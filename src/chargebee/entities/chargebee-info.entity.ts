@@ -13,7 +13,7 @@ export class Chargebee implements ChargebeeInfo {
 
     type: string;
 
-    price: string;
+    price: number;
 
     pricing_model: string;
 
@@ -25,4 +25,7 @@ export class Chargebee implements ChargebeeInfo {
 
     status: string;
 
+    created_at: Date;
+
+    updated_at: Date;
 }
