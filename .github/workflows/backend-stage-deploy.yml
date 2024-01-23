@@ -27,6 +27,9 @@ jobs:
     - run: npm run build --if-present
     - name: Copying env file
       run: |
+        cd ./dist
         touch .env
         echo "${{secrets.STAGE_ENV_FILE}}" > .env
+    - name: Restarting the application
+      run: pm2 restart backend
         
