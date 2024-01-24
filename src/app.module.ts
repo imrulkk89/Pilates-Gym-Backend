@@ -5,9 +5,18 @@ import { ConfigModule } from '@nestjs/config';
 import { SurveryModule } from './survery/survery.module';
 import { StudioModule } from './studio/studio.module';
 import { ChargebeeModule } from './chargebee/chargebee.module';
+import { AuthModule } from './auth/auth.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
-  imports: [ ConfigModule.forRoot(), SurveryModule, StudioModule, ChargebeeModule ],
+  imports: [ 
+    ConfigModule.forRoot({ isGlobal: true}), 
+    SurveryModule, 
+    StudioModule, 
+    ChargebeeModule, 
+    AuthModule, 
+    UsersModule 
+  ],
   controllers: [AppController],
   providers: [AppService],
 })

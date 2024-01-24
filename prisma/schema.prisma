@@ -11,19 +11,19 @@ datasource db {
 }
 
 model Survey{
-  id Int @id @default(autoincrement())
-  option String
-  description String
-  enable Boolean
+  id            Int @id @default(autoincrement())
+  option        String
+  description   String
+  enable        Boolean
 }
 
 model HomeStudio {
-  id Int @id @default(autoincrement())
-  name String
-  seat Int 
-  occupied Int
-  created_at DateTime @default(now())
-  updated_at DateTime @default(now())
+  id            Int @id @default(autoincrement())
+  name          String
+  seat          Int 
+  occupied      Int
+  created_at    DateTime @default(now())
+  updated_at    DateTime @default(now())
 }
 
 model ChargebeeInfo {
@@ -41,4 +41,18 @@ model ChargebeeInfo {
   status        String  
   created_at    DateTime @default(now())
   updated_at    DateTime @default(now())
+}
+
+model User {
+  id            Int       @id @default(autoincrement())
+  first_name    String
+  last_name     String?
+  email         String    @unique
+  phone         String?    
+  company       String?
+  password      String    
+  refresh_token String    
+  status        String
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
 }
