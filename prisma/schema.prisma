@@ -51,8 +51,8 @@ model User {
   phone         String?    
   company       String?
   password      String    
-  refresh_token String    
-  status        String
+  refresh_token String?     
+  status        String    @default("active")
   created_at    DateTime  @default(now())
   updated_at    DateTime  @updatedAt
 }

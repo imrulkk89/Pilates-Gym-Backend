@@ -7,8 +7,8 @@ CREATE TABLE "User" (
     "phone" TEXT,
     "company" TEXT,
     "password" TEXT NOT NULL,
-    "refresh_token" TEXT NOT NULL,
-    "status" TEXT NOT NULL,
+    "refresh_token" TEXT,
+    "status" TEXT NOT NULL DEFAULT 'active',
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
 
