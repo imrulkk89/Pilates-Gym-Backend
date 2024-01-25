@@ -1,31 +1,31 @@
 import {
   Controller,
   Get,
-  Post,
+  /*   Post,
   Body,
   Patch,
   Param,
-  Delete,
+  Delete, */
 } from '@nestjs/common';
 import { StudioService } from './studio.service';
-import { CreateStudioDto } from './dto/create-studio.dto';
-import { UpdateStudioDto } from './dto/update-studio.dto';
+/* import { CreateStudioDto } from './dto/create-studio.dto';
+import { UpdateStudioDto } from './dto/update-studio.dto'; */
 
 @Controller('studio')
 export class StudioController {
   constructor(private readonly studioService: StudioService) {}
 
-  @Post()
+  /* @Post()
   create(@Body() createStudioDto: CreateStudioDto) {
     return this.studioService.create(createStudioDto);
-  }
+  } */
 
   @Get()
   findAll() {
     return this.studioService.findAll();
   }
 
-  @Get(':id')
+  /*  @Get(':id')
   findOne(@Param('id') id: string) {
     return this.studioService.findOne(+id);
   }
@@ -38,5 +38,5 @@ export class StudioController {
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.studioService.remove(+id);
-  }
+  } */
 }

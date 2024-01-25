@@ -1,18 +1,34 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  BadGatewayException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { User } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDTO } from './dto/update-user.dto';
+import { ChargebeeService } from 'src/chargebee/chargebee.service';
 
 @Injectable()
 export class UsersService {
-  constructor(private prismaService: PrismaService) {}
+  constructor(
+    private prismaService: PrismaService,
+    private readonly chargebeeService: ChargebeeService,
+  ) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
-    return this.prismaService.user.create({
+    const chargebeeCustomer =
+      await this.chargebeeService.createCustomer(createUserDto);
+    if (!chargebeeCustomer)
+      throw new BadGatewayException(
+        'Can not create Customer in ChargeBee Account',
+      );
+
+    const user = await this.prismaService.user.create({
       data: { ...createUserDto },
     });
+    return user;
   }
 
   async findUserById(id: number): Promise<User | null> {

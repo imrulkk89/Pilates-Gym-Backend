@@ -9,12 +9,13 @@ export class SurveryService {
 
   /*  create(createSurveryDto: CreateSurveryDto) {
     return 'This action adds a new survery';
-  }
+  } */
 
   findAll() {
     return this.primsaService.survey.findMany({ where: { enable: true } });
   }
 
+  /*
   findOne(id: number) {
     return `This action returns a #${id} survery`;
   }

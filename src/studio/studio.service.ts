@@ -9,12 +9,13 @@ export class StudioService {
 
   /*  create(_createStudioDto: CreateStudioDto) {
     return 'This action adds a new studio';
-  }
+  } */
 
   findAll() {
     return this.prismaService.homeStudio.findMany();
   }
 
+  /*
   findOne(id: number) {
     return `This action returns a #${id} studio`;
   }
