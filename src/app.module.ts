@@ -9,13 +9,13 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
-  imports: [ 
-    ConfigModule.forRoot({ isGlobal: true}), 
-    SurveryModule, 
-    StudioModule, 
-    ChargebeeModule, 
-    AuthModule, 
-    UsersModule 
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    SurveryModule,
+    StudioModule,
+    ChargebeeModule,
+    AuthModule,
+    UsersModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -6,6 +6,6 @@ import { PrismaModule } from 'src/prisma/prisma.module';
 @Module({
   controllers: [ChargebeeController],
   providers: [ChargebeeService],
-  imports: [PrismaModule]
+  imports: [PrismaModule],
 })
 export class ChargebeeModule {}

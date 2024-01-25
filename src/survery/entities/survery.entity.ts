@@ -1,11 +1,8 @@
 import { Survey } from '@prisma/client';
 
-export class Survery implements Survery {
-    id: number;
-
-    options: string;
-
-    descrition: string;
-
-    enable: boolean;
+export class Survery implements Survey {
+  id: number;
+  option: string;
+  description: string;
+  enable: boolean;
 }

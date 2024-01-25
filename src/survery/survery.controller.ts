@@ -1,4 +1,12 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+} from '@nestjs/common';
 import { SurveryService } from './survery.service';
 import { CreateSurveryDto } from './dto/create-survery.dto';
 import { UpdateSurveryDto } from './dto/update-survery.dto';

@@ -6,6 +6,6 @@ import { PrismaModule } from 'src/prisma/prisma.module';
 @Module({
   controllers: [SurveryController],
   providers: [SurveryService],
-  imports: [PrismaModule]
+  imports: [PrismaModule],
 })
 export class SurveryModule {}
