@@ -1,13 +1,36 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { Request } from 'express';
 import { AuthService } from './auth.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
+import { AuthDto } from './dto/auth.dto';
+import { RefreshTokenGuard } from 'src/common/guard/refreshToken.guard';
+import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 
 @Controller('auth')
 export class AuthController {
   constructor(private authService: AuthService) {}
 
   @Post('register')
-  async register(@Body() userData: CreateUserDto) {
-    return this.authService.register(userData);
+  async register(@Body() createUserDto: CreateUserDto) {
+    return this.authService.register(createUserDto);
+  }
+
+  @Post('login')
+  async login(@Body() data: AuthDto) {
+    return this.authService.login(data);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Get('logout')
+  async logout(@Req() req: Request) {
+    this.authService.logout(req.user['sub']);
+  }
+
+  @UseGuards(RefreshTokenGuard)
+  @Get('refresh')
+  refreshTokens(@Req() req: Request) {
+    const userId = req.user['sub'];
+    const refreshToken = req.user['refreshToken'];
+    return this.authService.refreshTokens(userId, refreshToken);
   }
 }
