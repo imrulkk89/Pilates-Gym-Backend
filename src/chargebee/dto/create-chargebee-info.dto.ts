@@ -6,7 +6,7 @@ export class CreateChargebeeInfoDto
 {
   @IsNotEmpty()
   @IsString()
-  chargebee_id: string;
+  item_id: string;
 
   @IsNotEmpty()
   @IsString()
@@ -27,6 +27,10 @@ export class CreateChargebeeInfoDto
   @IsNotEmpty()
   @IsString()
   status: string;
+
+  @IsNotEmpty()
+  @IsString()
+  price_id: string;
 
   @IsNotEmpty()
   @IsNumber()

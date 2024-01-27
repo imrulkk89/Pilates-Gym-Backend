@@ -15,6 +15,8 @@ model Survey{
   option        String
   description   String
   enable        Boolean
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
 }
 
 model HomeStudio {
@@ -23,16 +25,17 @@ model HomeStudio {
   seat          Int 
   occupied      Int
   created_at    DateTime @default(now())
-  updated_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
 }
 
 model ChargebeeInfo {
   id            Int     @id @default(autoincrement())
-  chargebee_id  String  @unique
+  item_id       String  @unique
   name          String
   description   String?
   family_id     String
   type          String
+  price_id      String  
   price         Int
   pricing_model String
   currency      String
@@ -40,7 +43,7 @@ model ChargebeeInfo {
   period_unit   String?
   status        String  
   created_at    DateTime @default(now())
-  updated_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
 }
 
 model User {
@@ -49,10 +52,10 @@ model User {
   last_name     String?
   email         String    @unique
   phone         String?    
-  company       String?
   password      String    
   refresh_token String?     
   status        String    @default("active")
   created_at    DateTime  @default(now())
   updated_at    DateTime  @updatedAt
 }
+

@@ -31,7 +31,7 @@ export class ChargebeeService {
 
       items.forEach((item: any) => {
         chargebeeItems.push({
-          chargebee_id: item.id,
+          item_id: item.id,
           name: item.name,
           description: item?.description || null,
           family_id: item.item_family_id,
@@ -44,9 +44,10 @@ export class ChargebeeService {
 
       chargebeeItems.forEach((item: any) => {
         prices.forEach((price: any) => {
-          if (item.chargebee_id === price.item_id) {
+          if (item.item_id === price.item_id) {
             result.push({
               ...item,
+              price_id: price.id,
               price: price.price,
               pricing_model: price.pricing_model,
               currency: price.currency_code,
@@ -98,7 +99,7 @@ export class ChargebeeService {
   ): Promise<void> {
     for (const chargebeeInfo of chargebeeInfos) {
       await this.prismaService.chargebeeInfo.upsert({
-        where: { chargebee_id: chargebeeInfo.chargebee_id },
+        where: { item_id: chargebeeInfo.item_id },
         update: chargebeeInfo,
         create: chargebeeInfo,
       });

@@ -3,7 +3,7 @@ import { ChargebeeInfo } from '@prisma/client';
 export class Chargebee implements ChargebeeInfo {
   id: number;
 
-  chargebee_id: string;
+  item_id: string;
 
   name: string;
 
@@ -12,6 +12,8 @@ export class Chargebee implements ChargebeeInfo {
   family_id: string;
 
   type: string;
+
+  price_id: string;
 
   price: number;
 
