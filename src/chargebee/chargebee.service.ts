@@ -4,6 +4,7 @@ import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
 import * as chargebee from 'chargebee';
 import { ConfigService } from '@nestjs/config';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
+import { ChargebeeInfo } from '@prisma/client';
 
 @Injectable()
 export class ChargebeeService {
@@ -65,33 +66,38 @@ export class ChargebeeService {
   }
 
   async createCustomer(createCustomerDto: CreateUserDto): Promise<any> {
-    /*  const result = await this.chargebee.customer.create({
-      first_name: createCustomerDto.first_name,
-      last_name: createCustomerDto.last_name,
-      email: createCustomerDto.email,
-    });
-
-    return result.customer; */
-    let customer: any = createCustomerDto;
-
-    this.chargebee.customer
+    const result = await this.chargebee.customer
       .create({
         first_name: createCustomerDto.first_name,
         last_name: createCustomerDto.last_name,
         email: createCustomerDto.email,
+        card: {
+          number: createCustomerDto.card_no,
+          expiry_month: createCustomerDto.card_exp_month,
+          expiry_year: createCustomerDto.card_exp_year,
+          cvv: createCustomerDto.card_cvv,
+        },
       })
-      .request(function (error: any, result: any) {
-        if (error) {
-          //handle error
-          console.log(error);
-        } else {
-          console.log(result);
-          //let card = result.card;
-          customer = result.customer;
-        }
-      });
+      .request();
 
-    return customer;
+    return result.customer;
+  }
+
+  async createSubscription(
+    chargebee_customer_id: string,
+    subscriptionItems: any,
+  ): Promise<any> {
+    const result = await this.chargebee.subscription
+      .create_with_items(chargebee_customer_id, {
+        subscription_items: subscriptionItems,
+      })
+      .request();
+
+    return result.subscription;
+  }
+
+  async findAll(): Promise<ChargebeeInfo[]> {
+    return await this.prismaService.chargebeeInfo.findMany();
   }
 
   private async updateOrCreateMany(

@@ -9,12 +9,14 @@ import * as bcrypt from 'bcryptjs';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDTO } from './dto/update-user.dto';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 
 @Injectable()
 export class UsersService {
   constructor(
     private prismaService: PrismaService,
     private readonly chargebeeService: ChargebeeService,
+    private readonly subscriptionService: SubscriptionsService,
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
@@ -25,9 +27,45 @@ export class UsersService {
         'Can not create Customer in ChargeBee Account',
       );
 
+    const customerId = chargebeeCustomer.id;
+
     const user = await this.prismaService.user.create({
-      data: { ...createUserDto },
+      data: {
+        first_name: createUserDto.first_name,
+        last_name: createUserDto.last_name,
+        email: createUserDto.email,
+        chargebee_id: customerId,
+        phone: createUserDto.phone,
+        password: createUserDto.password,
+        status: createUserDto.status,
+      },
     });
+
+    const subscriptionItems = [];
+    const priceIds = createUserDto.price_ids;
+
+    const chargebeeInfo = await this.chargebeeService.findAll();
+
+    priceIds.forEach((item) => {
+      chargebeeInfo.forEach((element) => {
+        if (item === element.price_id) {
+          subscriptionItems.push({
+            item_price_id: element.price_id,
+            unit_price: element.price,
+          });
+        }
+      });
+    });
+
+    const chargebeeSubscription =
+      await this.chargebeeService.createSubscription(
+        customerId,
+        subscriptionItems,
+      );
+
+    const subscriptionId = chargebeeSubscription.id;
+    await this.subscriptionService.create(subscriptionId, createUserDto);
+
     return user;
   }
 

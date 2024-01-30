@@ -24,6 +24,7 @@ model HomeStudio {
   name          String
   seat          Int 
   occupied      Int
+  subscriptions Subscription[]
   created_at    DateTime @default(now())
   updated_at    DateTime @updatedAt
 }
@@ -41,7 +42,8 @@ model ChargebeeInfo {
   currency      String
   period        Int?
   period_unit   String?
-  status        String  
+  status        String
+  subscriptions Subscription[]  
   created_at    DateTime @default(now())
   updated_at    DateTime @updatedAt
 }
@@ -51,11 +53,28 @@ model User {
   first_name    String
   last_name     String?
   email         String    @unique
+  chargebee_id  String    
   phone         String?    
   password      String    
   refresh_token String?     
   status        String    @default("active")
+  subscription  Subscription?
   created_at    DateTime  @default(now())
   updated_at    DateTime  @updatedAt
+}
+
+model Subscription {
+  id            Int           @id @default(autoincrement())
+  chargebee_id  String
+  survey_id     Int
+  studio        HomeStudio    @relation(references: [id], fields: [studio_id])
+  studio_id     Int           
+  user          User          @relation(references: [email], fields: [user_email])  
+  user_email    String        @unique
+  chargebee     ChargebeeInfo @relation(references: [item_id], fields: [item])
+  item          String        
+  price_ids     String[]
+  created_at    DateTime      @default(now())
+  updated_at    DateTime      @updatedAt
 }
 

@@ -1,6 +1,8 @@
 import { Prisma } from '@prisma/client';
 import {
+  IsArray,
   IsNotEmpty,
+  IsNumber,
   IsOptional,
   IsString,
   Matches,
@@ -25,10 +27,6 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   @IsString()
   phone?: string;
 
-  @IsOptional()
-  @IsString()
-  company?: string;
-
   @IsNotEmpty()
   @IsString()
   @MinLength(8)
@@ -45,4 +43,36 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   @IsOptional()
   @IsString()
   status?: string = 'active';
+
+  @IsNotEmpty()
+  @IsString()
+  card_no: string;
+
+  @IsNotEmpty()
+  @IsNumber()
+  card_exp_month: number;
+
+  @IsNotEmpty()
+  @IsNumber()
+  card_exp_year: number;
+
+  @IsNotEmpty()
+  @IsString()
+  card_cvv: string;
+
+  @IsNotEmpty()
+  @IsNumber()
+  survey_id: number;
+
+  @IsNotEmpty()
+  @IsNumber()
+  studio_id: number;
+
+  @IsNotEmpty()
+  @IsString()
+  item: string;
+
+  @IsNotEmpty()
+  @IsArray()
+  price_ids: string[];
 }
