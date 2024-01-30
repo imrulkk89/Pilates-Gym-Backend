@@ -1,10 +1,12 @@
 import { Prisma } from '@prisma/client';
 import { IsNotEmpty, IsString, IsNumber, IsOptional } from 'class-validator';
 
-export class CreateChargebeeInfoDto implements Prisma.ChargebeeInfoUncheckedCreateInput {
+export class CreateChargebeeInfoDto
+  implements Prisma.ChargebeeInfoUncheckedCreateInput
+{
   @IsNotEmpty()
   @IsString()
-  chargebee_id: string;
+  item_id: string;
 
   @IsNotEmpty()
   @IsString()
@@ -25,6 +27,10 @@ export class CreateChargebeeInfoDto implements Prisma.ChargebeeInfoUncheckedCrea
   @IsNotEmpty()
   @IsString()
   status: string;
+
+  @IsNotEmpty()
+  @IsString()
+  price_id: string;
 
   @IsNotEmpty()
   @IsNumber()

@@ -1,31 +1,33 @@
 import { ChargebeeInfo } from '@prisma/client';
 
 export class Chargebee implements ChargebeeInfo {
-    id: number;
+  id: number;
 
-    chargebee_id: string;
+  item_id: string;
 
-    name: string;
+  name: string;
 
-    description: string;
+  description: string;
 
-    family_id: string;
+  family_id: string;
 
-    type: string;
+  type: string;
 
-    price: number;
+  price_id: string;
 
-    pricing_model: string;
+  price: number;
 
-    currency: string;
+  pricing_model: string;
 
-    period: number;
+  currency: string;
 
-    period_unit: string;
+  period: number;
 
-    status: string;
+  period_unit: string;
 
-    created_at: Date;
+  status: string;
 
-    updated_at: Date;
+  created_at: Date;
+
+  updated_at: Date;
 }

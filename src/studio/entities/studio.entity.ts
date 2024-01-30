@@ -1,15 +1,15 @@
 import { HomeStudio } from '@prisma/client';
 
 export class Studio implements HomeStudio {
-    id: number;
+  id: number;
 
-    name: string;
+  name: string;
 
-    seat: number;
+  seat: number;
 
-    occupied: number;
+  occupied: number;
 
-    created_at: Date;
+  created_at: Date;
 
-    updated_at: Date;
+  updated_at: Date;
 }

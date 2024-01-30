@@ -1,18 +1,114 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
+import * as chargebee from 'chargebee';
+import { ConfigService } from '@nestjs/config';
+import { CreateUserDto } from 'src/users/dto/create-user.dto';
+import { ChargebeeInfo } from '@prisma/client';
 
 @Injectable()
 export class ChargebeeService {
-    constructor(private readonly prismaService: PrismaService){}
+  private chargebee: any;
+  constructor(
+    private readonly prismaService: PrismaService,
+    configService: ConfigService,
+  ) {
+    this.chargebee = chargebee;
+    this.chargebee.configure({
+      site: configService.get('CHARGEBEE_SITE'),
+      api_key: configService.get('CHARGEBEE_API_KEY'),
+    });
+  }
 
-    async updateOrCreateMany(chargebeeInfos: CreateChargebeeInfoDto[]): Promise<void> {
-         for(const chargebeeInfo of chargebeeInfos ){
-            await this.prismaService.chargebeeInfo.upsert({
-                where: { chargebee_id: chargebeeInfo.chargebee_id},
-                update: chargebeeInfo,
-                create: chargebeeInfo
-            })
-         }
+  async sync(): Promise<void> {
+    try {
+      const itemResult = await this.chargebee.item.list({}).request();
+      const items = itemResult.list.map((element: any) => element.item);
+
+      const priceResult = await this.chargebee.item_price.list({}).request();
+      const prices = priceResult.list.map((element: any) => element.item_price);
+
+      const chargebeeItems = [];
+
+      items.forEach((item: any) => {
+        chargebeeItems.push({
+          item_id: item.id,
+          name: item.name,
+          description: item?.description || null,
+          family_id: item.item_family_id,
+          type: item.type,
+          status: item.status,
+        });
+      });
+
+      const result = [];
+
+      chargebeeItems.forEach((item: any) => {
+        prices.forEach((price: any) => {
+          if (item.item_id === price.item_id) {
+            result.push({
+              ...item,
+              price_id: price.id,
+              price: price.price,
+              pricing_model: price.pricing_model,
+              currency: price.currency_code,
+              period: price?.period || null,
+              period_unit: price?.period_unit || null,
+            });
+          }
+        });
+      });
+
+      return await this.updateOrCreateMany(result);
+    } catch (error) {
+      console.log(error);
     }
+  }
+
+  async createCustomer(createCustomerDto: CreateUserDto): Promise<any> {
+    const result = await this.chargebee.customer
+      .create({
+        first_name: createCustomerDto.first_name,
+        last_name: createCustomerDto.last_name,
+        email: createCustomerDto.email,
+        card: {
+          number: createCustomerDto.card_no,
+          expiry_month: createCustomerDto.card_exp_month,
+          expiry_year: createCustomerDto.card_exp_year,
+          cvv: createCustomerDto.card_cvv,
+        },
+      })
+      .request();
+
+    return result.customer;
+  }
+
+  async createSubscription(
+    chargebee_customer_id: string,
+    subscriptionItems: any,
+  ): Promise<any> {
+    const result = await this.chargebee.subscription
+      .create_with_items(chargebee_customer_id, {
+        subscription_items: subscriptionItems,
+      })
+      .request();
+
+    return result.subscription;
+  }
+
+  async findAll(): Promise<ChargebeeInfo[]> {
+    return await this.prismaService.chargebeeInfo.findMany();
+  }
+
+  private async updateOrCreateMany(
+    chargebeeInfos: CreateChargebeeInfoDto[],
+  ): Promise<void> {
+    for (const chargebeeInfo of chargebeeInfos) {
+      await this.prismaService.chargebeeInfo.upsert({
+        where: { item_id: chargebeeInfo.item_id },
+        update: chargebeeInfo,
+        create: chargebeeInfo,
+      });
+    }
+  }
 }
