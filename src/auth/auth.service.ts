@@ -66,8 +66,8 @@ export class AuthService {
     this.usersService.update(email, { refresh_token: null });
   }
 
-  async refreshTokens(userId: number, refreshToken: string) {
-    const user = await this.usersService.findUserById(userId);
+  async refreshTokens(userEmail: string, refreshToken: string) {
+    const user = await this.usersService.findUserByEmail(userEmail);
     if (!user || !user.refresh_token)
       throw new ForbiddenException('Access Denied!');
 

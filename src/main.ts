@@ -7,7 +7,9 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const configService = app.get(ConfigService);
 
-  app.enableCors();
+  app.enableCors({
+    origin: true,
+  });
   app.useGlobalPipes(new ValidationPipe({ transform: true }));
 
   const port = configService.get('PORT');
