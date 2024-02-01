@@ -111,4 +111,14 @@ export class ChargebeeService {
       });
     }
   }
+
+  async cancelSubscription(chargebee_subscription_id: string): Promise<any> {
+    const result = await this.chargebee.subscription
+      .cancel_for_items(chargebee_subscription_id, {
+        end_of_term: true,
+      })
+      .request();
+
+    return result.subscription;
+  }
 }
