@@ -25,28 +25,34 @@ export class AuthService {
   ) {}
 
   async register(createUserDto: CreateUserDto) {
-    //check if user exists
-    const userExist: User = await this.usersService.findUserByEmail(
-      createUserDto.email,
-    );
+    try {
+      //check if user exists
+      const userExist: User = await this.usersService.findUserByEmail(
+        createUserDto.email,
+      );
 
-    if (userExist) {
-      throw new BadRequestException('User already exists!');
+      if (userExist) {
+        throw new BadRequestException('User already exists!');
+      }
+
+      //Hash password
+      const hashedPassword: string = await this.hashData(
+        createUserDto.password,
+      );
+      const newUser: User = await this.usersService.create({
+        ...createUserDto,
+        password: hashedPassword,
+      });
+
+      const token: Token = await this.getTokens(
+        newUser.email,
+        newUser.first_name,
+      );
+      await this.updateRefreshToken(newUser.email, token.refreshToken);
+      return token;
+    } catch (error) {
+      return error;
     }
-
-    //Hash password
-    const hashedPassword: string = await this.hashData(createUserDto.password);
-    const newUser: User = await this.usersService.create({
-      ...createUserDto,
-      password: hashedPassword,
-    });
-
-    const token: Token = await this.getTokens(
-      newUser.email,
-      newUser.first_name,
-    );
-    await this.updateRefreshToken(newUser.email, token.refreshToken);
-    return token;
   }
 
   async login(data: AuthDto) {
