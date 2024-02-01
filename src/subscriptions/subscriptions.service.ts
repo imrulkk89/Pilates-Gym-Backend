@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Subscription } from '@prisma/client';
-import { exclude } from 'helpers/sanitize';
+import { exclude } from 'src/helpers/sanitize';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
