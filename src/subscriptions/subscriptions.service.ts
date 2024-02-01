@@ -5,6 +5,11 @@ import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 
+enum SubscriptionStatus {
+  ACTIVE = 'active',
+  CANCELED = 'canceled',
+}
+
 @Injectable()
 export class SubscriptionsService {
   constructor(
@@ -50,5 +55,25 @@ export class SubscriptionsService {
         chargebee: true,
       },
     });
+  }
+
+  async cancelSubscription(email: string): Promise<Subscription> {
+    let updatedSubscription = await this.prismaService.subscription.update({
+      where: { user_email: email },
+      data: { status: SubscriptionStatus.CANCELED },
+    });
+
+    const chargebeeResult = await this.chargebeeService.cancelSubscription(
+      updatedSubscription.chargebee_id,
+    );
+
+    if (!chargebeeResult || chargebeeResult?.status !== 'non_renewing') {
+      updatedSubscription = await this.prismaService.subscription.update({
+        where: { user_email: email },
+        data: { status: SubscriptionStatus.ACTIVE },
+      });
+    }
+
+    return updatedSubscription;
   }
 }
