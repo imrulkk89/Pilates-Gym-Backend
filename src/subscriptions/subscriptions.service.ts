@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Subscription } from '@prisma/client';
+import { exclude } from 'helpers/sanitize';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
@@ -28,9 +29,17 @@ export class SubscriptionsService {
   }
 
   async findByUserEmail(email: string): Promise<Subscription> {
-    return await this.prismaService.subscription.findUnique({
+    const result = await this.prismaService.subscription.findUnique({
       where: { user_email: email },
+      include: {
+        studio: true,
+        user: true,
+        chargebee: true,
+      },
     });
+    const sanitizeUser = exclude(result.user, 'password', 'refresh_token');
+    result.user = sanitizeUser;
+    return result;
   }
 
   async findAll(): Promise<Subscription[]> {
