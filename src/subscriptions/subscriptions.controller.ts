@@ -1,7 +1,8 @@
-import { Controller, Get, Req, UseGuards, Post } from '@nestjs/common';
+import { Controller, Get, Req, UseGuards, Post, Body } from '@nestjs/common';
 import { Request } from 'express';
 import { SubscriptionsService } from './subscriptions.service';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
+import { PauseSubscriptionDto } from './dto/pause-subscription.dto';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -19,5 +20,18 @@ export class SubscriptionsController {
   async cancelSubscription(@Req() req: Request) {
     const userEmail = req.user['sub'];
     return await this.subscriptionsService.cancelSubscription(userEmail);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Post('pause')
+  async pauseSubscription(
+    @Req() req: Request,
+    @Body() body: PauseSubscriptionDto,
+  ) {
+    const userEmail = req.user['sub'];
+    return await this.subscriptionsService.pauseSubscription(
+      userEmail,
+      body.resume_date,
+    );
   }
 }
