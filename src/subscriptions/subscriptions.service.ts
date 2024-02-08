@@ -19,6 +19,9 @@ export class SubscriptionsService {
 
   async create(
     chargebeeId: string,
+    monthlyBill: number,
+    startDate: Date,
+    endDate: Date,
     userData: CreateUserDto,
   ): Promise<Subscription> {
     return await this.prismaService.subscription.create({
@@ -29,6 +32,9 @@ export class SubscriptionsService {
         user_email: userData.email,
         item: userData.item,
         price_ids: userData.price_ids,
+        monthly_bill: monthlyBill,
+        start_date: startDate,
+        end_date: endDate,
       },
     });
   }
