@@ -4,10 +4,12 @@ import { exclude } from 'src/helpers/sanitize';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
+import * as moment from 'moment';
 
 enum SubscriptionStatus {
   ACTIVE = 'active',
   CANCELED = 'canceled',
+  PAUSED = 'paused',
 }
 
 @Injectable()
@@ -81,5 +83,36 @@ export class SubscriptionsService {
     }
 
     return updatedSubscription;
+  }
+
+  async pauseSubscription(
+    email: string,
+    resumeDate: string,
+  ): Promise<Subscription> {
+    let userSubscription = await this.prismaService.subscription.findUnique({
+      where: { user_email: email },
+    });
+
+    const subResumesAt: number = moment(resumeDate).utc().unix();
+
+    const chargebeeResult = await this.chargebeeService.pauseSubscription(
+      userSubscription.chargebee_id,
+      subResumesAt,
+    );
+
+    if (chargebeeResult && chargebeeResult.status === 'paused') {
+      userSubscription = await this.prismaService.subscription.update({
+        where: { user_email: email },
+        data: {
+          pause_date: new Date(chargebeeResult.pause_date * 1000),
+          resume_date: new Date(chargebeeResult.resume_date * 1000),
+          activated_date: new Date(chargebeeResult.activated_at * 1000),
+          next_billing_date: new Date(chargebeeResult.next_billing_at * 1000),
+          status: SubscriptionStatus.PAUSED,
+        },
+      });
+    }
+
+    return userSubscription;
   }
 }

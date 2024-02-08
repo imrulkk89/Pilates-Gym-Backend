@@ -121,4 +121,18 @@ export class ChargebeeService {
 
     return result.subscription;
   }
+
+  async pauseSubscription(
+    chargebee_subscription_id: string,
+    resumeDate: number,
+  ): Promise<any> {
+    const result = await this.chargebee.subscription
+      .pause(chargebee_subscription_id, {
+        pause_option: 'immediately',
+        resume_date: resumeDate,
+      })
+      .request();
+
+    return result.subscription;
+  }
 }
