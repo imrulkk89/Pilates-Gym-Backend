@@ -64,7 +64,17 @@ export class UsersService {
       );
 
     const subscriptionId = chargebeeSubscription.id;
-    await this.subscriptionService.create(subscriptionId, createUserDto);
+    const monthlyBill = chargebeeSubscription.mrr;
+    const startDate = new Date(chargebeeSubscription.current_term_start * 1000);
+    const endDate = new Date(chargebeeSubscription.current_term_end * 1000);
+
+    await this.subscriptionService.create(
+      subscriptionId,
+      monthlyBill,
+      startDate,
+      endDate,
+      createUserDto,
+    );
 
     return user;
   }

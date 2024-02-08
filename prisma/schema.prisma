@@ -74,6 +74,9 @@ model Subscription {
   chargebee     ChargebeeInfo @relation(references: [item_id], fields: [item])
   item          String        
   price_ids     String[]
+  monthly_bill  Int           @default(0)
+  start_date    DateTime      @default(now())
+  end_date      DateTime      @default(now())
   meta_data     Json?
   status        String        @default("active")
   created_at    DateTime      @default(now())
