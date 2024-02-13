@@ -135,4 +135,14 @@ export class ChargebeeService {
 
     return result.subscription;
   }
+
+  async reactivateCanceledSubs(
+    chargebee_subscription_id: string,
+  ): Promise<any> {
+    const result = await this.chargebee.subscription
+      .remove_scheduled_cancellation(chargebee_subscription_id, {})
+      .request();
+
+    return result.subscription;
+  }
 }

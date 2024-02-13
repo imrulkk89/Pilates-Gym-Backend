@@ -115,4 +115,31 @@ export class SubscriptionsService {
 
     return userSubscription;
   }
+
+  async reactivateCanceledSubs(
+    email: string,
+    chargebeeId: string,
+  ): Promise<Subscription> {
+    let userSubscription: Subscription;
+
+    const chargebeeResult =
+      await this.chargebeeService.reactivateCanceledSubs(chargebeeId);
+
+    if (chargebeeResult && chargebeeResult.status === 'active') {
+      userSubscription = await this.prismaService.subscription.update({
+        where: { user_email: email },
+        data: {
+          activated_date: new Date(chargebeeResult.activated_at * 1000),
+          next_billing_date: new Date(chargebeeResult.next_billing_at * 1000),
+          status: SubscriptionStatus.ACTIVE,
+        },
+      });
+    } else {
+      userSubscription = await this.prismaService.subscription.findUnique({
+        where: { user_email: email },
+      });
+    }
+
+    return userSubscription;
+  }
 }
