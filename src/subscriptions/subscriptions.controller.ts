@@ -3,6 +3,7 @@ import { Request } from 'express';
 import { SubscriptionsService } from './subscriptions.service';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { PauseSubscriptionDto } from './dto/pause-subscription.dto';
+import { ReactivateCancelSubsDto } from './dto/reactivate-cancel-subs.dto';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -32,6 +33,19 @@ export class SubscriptionsController {
     return await this.subscriptionsService.pauseSubscription(
       userEmail,
       body.resume_date,
+    );
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Post('reactivate-cancel')
+  async reactivateCancelSubs(
+    @Req() req: Request,
+    @Body() body: ReactivateCancelSubsDto,
+  ) {
+    const userEmail = req.user['sub'];
+    return await this.subscriptionsService.reactivateCanceledSubs(
+      userEmail,
+      body.chargebee_id,
     );
   }
 }
