@@ -38,6 +38,9 @@ export class UsersService {
         phone: createUserDto.phone,
         password: createUserDto.password,
         status: createUserDto.status,
+        birth_date: new Date(createUserDto.birth_date),
+        marketing_email: createUserDto.marketing_email,
+        marketing_sms: createUserDto.marketing_sms,
       },
     });
 
