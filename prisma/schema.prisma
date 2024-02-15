@@ -49,18 +49,28 @@ model ChargebeeInfo {
 }
 
 model User {
-  id            Int       @id @default(autoincrement())
-  first_name    String
-  last_name     String?
-  email         String    @unique
-  chargebee_id  String    
-  phone         String?    
-  password      String    
-  refresh_token String?     
-  status        String    @default("active")
-  subscription  Subscription?
-  created_at    DateTime  @default(now())
-  updated_at    DateTime  @updatedAt
+  id              Int       @id @default(autoincrement())
+  first_name      String
+  last_name       String?
+  email           String    @unique
+  chargebee_id    String    
+  phone           String?    
+  password        String    
+  refresh_token   String?
+  birth_date      DateTime  @default(now())
+  address_line_1  String?
+  address_line_2  String?
+  town_suburb     String?
+  state           String?
+  postcode        String?
+  emergency_name  String?     
+  emergency_phone String?
+  marketing_email Boolean   @default(false)
+  marketing_sms   Boolean   @default(false)
+  status          String    @default("active")
+  subscription    Subscription?
+  created_at      DateTime  @default(now())
+  updated_at      DateTime  @updatedAt
 }
 
 model Subscription {

@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import {
   IsArray,
+  IsBoolean,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -32,7 +33,7 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   @MinLength(8)
   @MaxLength(32)
   @Matches(/((?=.*\d)|(?=.*\W+))(?![.\n])(?=.*[A-Z])(?=.*[a-z]).*$/, {
-    message: 'password too weak',
+    message: 'Password is too weak.',
   })
   password: string;
 
@@ -75,4 +76,44 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   @IsNotEmpty()
   @IsArray()
   price_ids: string[];
+
+  @IsNotEmpty()
+  @IsString()
+  birth_date?: string | Date;
+
+  @IsOptional()
+  @IsString()
+  address_line_1?: string;
+
+  @IsOptional()
+  @IsString()
+  address_line_2?: string;
+
+  @IsOptional()
+  @IsString()
+  town_suburb?: string;
+
+  @IsOptional()
+  @IsString()
+  state?: string;
+
+  @IsOptional()
+  @IsString()
+  postcode?: string;
+
+  @IsOptional()
+  @IsString()
+  emergency_name?: string;
+
+  @IsOptional()
+  @IsString()
+  emergency_phone?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  marketing_email?: boolean = false;
+
+  @IsOptional()
+  @IsBoolean()
+  marketing_sms?: boolean = false;
 }
