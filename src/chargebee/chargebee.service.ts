@@ -145,4 +145,14 @@ export class ChargebeeService {
 
     return result.subscription;
   }
+
+  async reactivatePausedSubs(chargebee_subscription_id: string): Promise<any> {
+    const result = await this.chargebee.subscription
+      .resume(chargebee_subscription_id, {
+        resume_option: 'immediately',
+      })
+      .request();
+
+    return result.subscription;
+  }
 }

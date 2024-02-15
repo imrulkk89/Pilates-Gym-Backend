@@ -1,6 +1,6 @@
 import { IsNotEmpty, IsString } from 'class-validator';
 
-export class ReactivateCancelSubsDto {
+export class ReactivateSubsDto {
   @IsNotEmpty()
   @IsString()
   chargebee_id: string;
