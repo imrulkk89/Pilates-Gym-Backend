@@ -20,18 +20,32 @@ model Survey{
 }
 
 model HomeStudio {
-  id            Int @id @default(autoincrement())
+  id            Int       @id @default(autoincrement())
   name          String
-  seat          Int 
-  occupied      Int
+  address_1     String?
+  address_2     String?
+  seat          Int? 
+  occupied      Int?
+  machine       Int?
+  lat           Float?
+  long          Float?
+  isLaunched    Boolean     @default(false)
+  isWaitlisted  Boolean     @default(false)
   subscriptions Subscription[]
-  created_at    DateTime @default(now())
-  updated_at    DateTime @updatedAt
+  town_id       Int?
+  town          Town?       @relation(references: [id], fields: [town_id])
+  state_id      Int?
+  state         State?      @relation(references: [id], fields: [state_id])
+  country_id    Int?
+  country       Country?    @relation(references: [id], fields: [country_id])
+  waitlist      StudioWaitlist[]
+  created_at    DateTime    @default(now())
+  updated_at    DateTime    @updatedAt
 }
 
 model ChargebeeInfo {
-  id            Int     @id @default(autoincrement())
-  item_id       String  @unique
+  id            Int         @id @default(autoincrement())
+  item_id       String      @unique
   name          String
   description   String?
   family_id     String
@@ -44,8 +58,8 @@ model ChargebeeInfo {
   period_unit   String?
   status        String
   subscriptions Subscription[]  
-  created_at    DateTime @default(now())
-  updated_at    DateTime @updatedAt
+  created_at    DateTime    @default(now())
+  updated_at    DateTime    @updatedAt
 }
 
 model User {
@@ -69,6 +83,7 @@ model User {
   marketing_sms   Boolean   @default(false)
   status          String    @default("active")
   subscription    Subscription?
+  waitlist        StudioWaitlist?
   created_at      DateTime  @default(now())
   updated_at      DateTime  @updatedAt
 }
@@ -93,6 +108,53 @@ model Subscription {
   next_billing_date DateTime?  
   meta_data         Json?
   status            String        @default("active")
+  created_at        DateTime      @default(now())
+  updated_at        DateTime      @updatedAt
+}
+
+
+model Country {
+  id                Int           @id @default(autoincrement())
+  name              String        @unique
+  state             State[]
+  town              Town[]
+  studio            HomeStudio[]
+  created_at        DateTime      @default(now())
+  updated_at        DateTime      @updatedAt
+}
+
+model State {
+  id                Int           @id @default(autoincrement())
+  name              String        
+  postal            String? 
+  coordinates       Json?
+  country_id        Int 
+  country           Country       @relation(references: [id], fields: [country_id])
+  town              Town[]
+  studio            HomeStudio[]
+  created_at        DateTime      @default(now())
+  updated_at        DateTime      @updatedAt
+}
+
+model Town {
+  id                Int           @id @default(autoincrement())
+  name              String        
+  coordinates       Json?
+  state_id          Int
+  state             State         @relation(references: [id], fields: [state_id])
+  country_id        Int 
+  country           Country       @relation(references: [id], fields: [country_id])
+  studio            HomeStudio[]
+  created_at        DateTime      @default(now())
+  updated_at        DateTime      @updatedAt
+}
+
+model StudioWaitlist {
+  id                Int           @id @default(autoincrement())
+  studio_id         Int
+  studio            HomeStudio    @relation(references: [id], fields: [studio_id])
+  user_email        String        @unique  
+  user              User          @relation(references: [email], fields: [user_email])
   created_at        DateTime      @default(now())
   updated_at        DateTime      @updatedAt
 }

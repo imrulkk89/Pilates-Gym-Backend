@@ -8,6 +8,7 @@ import { ChargebeeModule } from './chargebee/chargebee.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
+import { StateModule } from './state/state.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { SubscriptionsModule } from './subscriptions/subscriptions.module';
     AuthModule,
     UsersModule,
     SubscriptionsModule,
+    StateModule,
   ],
   controllers: [AppController],
   providers: [AppService],
