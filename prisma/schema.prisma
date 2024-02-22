@@ -53,6 +53,8 @@ model ChargebeeInfo {
   price_id      String  
   price         Int
   pricing_model String
+  total_class   Int?
+  class_price   Int?
   currency      String
   period        Int?
   period_unit   String?
