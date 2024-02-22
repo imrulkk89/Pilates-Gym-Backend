@@ -100,6 +100,12 @@ export class ChargebeeService {
     return await this.prismaService.chargebeeInfo.findMany();
   }
 
+  async findAllPlans(): Promise<ChargebeeInfo[]> {
+    return await this.prismaService.chargebeeInfo.findMany({
+      where: { type: 'plan' },
+    });
+  }
+
   private async updateOrCreateMany(
     chargebeeInfos: CreateChargebeeInfoDto[],
   ): Promise<void> {
