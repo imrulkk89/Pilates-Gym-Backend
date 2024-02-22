@@ -155,4 +155,19 @@ export class ChargebeeService {
 
     return result.subscription;
   }
+
+  async updateSubscription(
+    chargebee_subscription_id: string,
+    subscriptionItems: any,
+  ): Promise<any> {
+    const result = await this.chargebee.subscription
+      .update_for_items(chargebee_subscription_id, {
+        invoice_immediately: true,
+        replace_items_list: true,
+        subscription_items: subscriptionItems,
+      })
+      .request();
+
+    return result.subscription;
+  }
 }

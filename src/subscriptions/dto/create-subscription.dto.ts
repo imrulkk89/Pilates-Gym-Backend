@@ -33,7 +33,6 @@ export class CreateSubscriptionDto
   item: string;
 
   @IsNotEmpty()
-  @IsString()
   @IsArray()
   price_ids: string[];
 
