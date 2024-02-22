@@ -180,4 +180,51 @@ export class SubscriptionsService {
       data: subscriptionData,
     });
   }
+
+  async updateItems(
+    email: string,
+    subscriptionData: UpdateSubscriptionDto,
+  ): Promise<Subscription> {
+    let userSubscription: Subscription;
+    const priceIds = subscriptionData.price_ids;
+    const subscriptionItems = [];
+    const chargebeeInfo = await this.chargebeeService.findAll();
+
+    priceIds.forEach((item) => {
+      chargebeeInfo.forEach((element) => {
+        if (item === element.price_id) {
+          subscriptionItems.push({
+            item_price_id: element.price_id,
+            unit_price: element.price,
+          });
+        }
+      });
+    });
+
+    const chargebeeResult = await this.chargebeeService.updateSubscription(
+      subscriptionData.chargebee_id,
+      subscriptionItems,
+    );
+
+    if (chargebeeResult) {
+      const newPriceIds = [];
+      const subscriptionItems = chargebeeResult.subscription_items;
+      subscriptionItems.forEach((element: any) => {
+        newPriceIds.push(element.item_price_id);
+      });
+
+      userSubscription = await this.prismaService.subscription.update({
+        where: { user_email: email },
+        data: {
+          price_ids: newPriceIds,
+        },
+      });
+    } else {
+      userSubscription = await this.prismaService.subscription.findUnique({
+        where: { user_email: email },
+      });
+    }
+
+    return userSubscription;
+  }
 }

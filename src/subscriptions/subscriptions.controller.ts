@@ -77,4 +77,11 @@ export class SubscriptionsController {
     const userEmail = req.user['sub'];
     return await this.subscriptionsService.update(userEmail, body);
   }
+
+  @UseGuards(AccessTokenGuard)
+  @Patch('update-items')
+  async updateItems(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
+    const userEmail = req.user['sub'];
+    return await this.subscriptionsService.updateItems(userEmail, body);
+  }
 }
