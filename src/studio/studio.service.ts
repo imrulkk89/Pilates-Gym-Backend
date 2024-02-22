@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 /* import { CreateStudioDto } from './dto/create-studio.dto';
 import { UpdateStudioDto } from './dto/update-studio.dto'; */
 import { PrismaService } from 'src/prisma/prisma.service';
+import { CreateWaitlistDto } from './dto/create-waitlist.dto';
 
 @Injectable()
 export class StudioService {
@@ -12,7 +13,13 @@ export class StudioService {
   } */
 
   findAll() {
-    return this.prismaService.homeStudio.findMany();
+    return this.prismaService.homeStudio.findMany({
+      include: {
+        country: true,
+        state: true,
+        town: true,
+      },
+    });
   }
 
   /*
@@ -27,4 +34,17 @@ export class StudioService {
   remove(id: number) {
     return `This action removes a #${id} studio`;
   } */
+
+  findAllByState(state_id: number) {
+    return this.prismaService.homeStudio.findMany({
+      where: {
+        state_id: state_id,
+        OR: [{ isLaunched: true }, { isWaitlisted: true }],
+      },
+    });
+  }
+
+  createWaitlist(wishlistData: CreateWaitlistDto) {
+    return this.prismaService.studioWaitlist.create({ data: wishlistData });
+  }
 }

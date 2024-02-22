@@ -1,9 +1,18 @@
-import { Controller, Get, Req, UseGuards, Post, Body } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Req,
+  UseGuards,
+  Post,
+  Body,
+  Patch,
+} from '@nestjs/common';
 import { Request } from 'express';
 import { SubscriptionsService } from './subscriptions.service';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { PauseSubscriptionDto } from './dto/pause-subscription.dto';
 import { ReactivateSubsDto } from './dto/reactivate-cancel-subs.dto';
+import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -60,5 +69,12 @@ export class SubscriptionsController {
       userEmail,
       body.chargebee_id,
     );
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Patch()
+  async udpate(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
+    const userEmail = req.user['sub'];
+    return await this.subscriptionsService.update(userEmail, body);
   }
 }

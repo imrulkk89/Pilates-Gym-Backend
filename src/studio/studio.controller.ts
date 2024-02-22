@@ -1,13 +1,23 @@
 import {
+  Body,
+  /*  Body, */
   Controller,
   Get,
+  Param,
+  Post,
+  UseGuards,
+  Req,
   /*   Post,
   Body,
   Patch,
   Param,
   Delete, */
 } from '@nestjs/common';
+import { Request } from 'express';
 import { StudioService } from './studio.service';
+import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
+import { CreateWaitlistDto } from './dto/create-waitlist.dto';
+//import { UpdateStudioDto } from './dto/update-studio.dto';
 /* import { CreateStudioDto } from './dto/create-studio.dto';
 import { UpdateStudioDto } from './dto/update-studio.dto'; */
 
@@ -39,4 +49,19 @@ export class StudioController {
   remove(@Param('id') id: string) {
     return this.studioService.remove(+id);
   } */
+
+  @Get('in/state/:id')
+  findAllByState(@Param('id') id: number) {
+    return this.studioService.findAllByState(id);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Post('waitlist')
+  createWishlist(@Req() req: Request, @Body() body: CreateWaitlistDto) {
+    const userEmail = req.user['sub'];
+    return this.studioService.createWaitlist({
+      studio_id: body.studio_id,
+      user_email: userEmail,
+    });
+  }
 }

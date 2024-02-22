@@ -5,6 +5,7 @@ import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import * as moment from 'moment';
+import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 
 enum SubscriptionStatus {
   ACTIVE = 'active',
@@ -168,5 +169,15 @@ export class SubscriptionsService {
     }
 
     return userSubscription;
+  }
+
+  async update(
+    email: string,
+    subscriptionData: UpdateSubscriptionDto,
+  ): Promise<Subscription> {
+    return await this.prismaService.subscription.update({
+      where: { user_email: email },
+      data: subscriptionData,
+    });
   }
 }
