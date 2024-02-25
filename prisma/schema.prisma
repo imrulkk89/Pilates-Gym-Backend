@@ -59,9 +59,11 @@ model ChargebeeInfo {
   period        Int?
   period_unit   String?
   status        String
-  subscriptions Subscription[]  
+  subscriptions Subscription[] @relation(name: "ChargebeeSubscription")  
+  switch_plan   Subscription[] @relation(name: "SwitchPlanSubscription")
   created_at    DateTime    @default(now())
   updated_at    DateTime    @updatedAt
+
 }
 
 model User {
@@ -91,27 +93,30 @@ model User {
 }
 
 model Subscription {
-  id                Int           @id @default(autoincrement())
+  id                Int            @id @default(autoincrement())
   chargebee_id      String
   survey_id         Int
-  studio            HomeStudio    @relation(references: [id], fields: [studio_id])
+  studio            HomeStudio     @relation(references: [id], fields: [studio_id])
   studio_id         Int           
-  user              User          @relation(references: [email], fields: [user_email])  
-  user_email        String        @unique
-  chargebee         ChargebeeInfo @relation(references: [item_id], fields: [item])
-  item              String        
+  user              User           @relation(references: [email], fields: [user_email])  
+  user_email        String         @unique
+  chargebee         ChargebeeInfo  @relation(name: "ChargebeeSubscription", fields: [item], references: [item_id])
+  item              String
+  switch_item       String?
+  switch_date       DateTime?     
+  switch_plan       ChargebeeInfo? @relation(name: "SwitchPlanSubscription", fields: [switch_item], references: [item_id])   
   price_ids         String[]
-  monthly_bill      Int           @default(0)
-  start_date        DateTime      @default(now())
-  end_date          DateTime      @default(now())
+  monthly_bill      Int            @default(0)
+  start_date        DateTime       @default(now())
+  end_date          DateTime       @default(now())
   activated_date    DateTime?
   pause_date        DateTime?
   resume_date       DateTime?
   next_billing_date DateTime?  
   meta_data         Json?
-  status            String        @default("active")
-  created_at        DateTime      @default(now())
-  updated_at        DateTime      @updatedAt
+  status            String         @default("active")
+  created_at        DateTime       @default(now())
+  updated_at        DateTime       @updatedAt
 }
 
 

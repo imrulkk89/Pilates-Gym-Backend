@@ -49,6 +49,7 @@ export class SubscriptionsService {
         studio: true,
         user: true,
         chargebee: true,
+        switch_plan: true,
       },
     });
     const sanitizeUser = exclude(result.user, 'password', 'refresh_token');
@@ -217,6 +218,96 @@ export class SubscriptionsService {
         where: { user_email: email },
         data: {
           price_ids: newPriceIds,
+        },
+      });
+    } else {
+      userSubscription = await this.prismaService.subscription.findUnique({
+        where: { user_email: email },
+      });
+    }
+
+    return userSubscription;
+  }
+
+  async upgradePlan(
+    email: string,
+    subscriptionData: UpdateSubscriptionDto,
+  ): Promise<Subscription> {
+    let userSubscription: Subscription;
+    const priceIds = subscriptionData.price_ids;
+    const subscriptionItems = [];
+    const chargebeeInfo = await this.chargebeeService.findAll();
+
+    priceIds.forEach((item) => {
+      chargebeeInfo.forEach((element) => {
+        if (item === element.price_id) {
+          subscriptionItems.push({
+            item_price_id: element.price_id,
+            unit_price: element.price,
+          });
+        }
+      });
+    });
+
+    const chargebeeResult = await this.chargebeeService.upgradeSubscription(
+      subscriptionData.chargebee_id,
+      subscriptionItems,
+    );
+
+    if (chargebeeResult && !chargebeeResult.has_scheduled_changes) {
+      const newPriceIds = [];
+      const subscriptionItems = chargebeeResult.subscription_items;
+      subscriptionItems.forEach((element: any) => {
+        newPriceIds.push(element.item_price_id);
+      });
+
+      userSubscription = await this.prismaService.subscription.update({
+        where: { user_email: email },
+        data: {
+          price_ids: newPriceIds,
+          item: subscriptionData.item,
+        },
+      });
+    } else {
+      userSubscription = await this.prismaService.subscription.findUnique({
+        where: { user_email: email },
+      });
+    }
+
+    return userSubscription;
+  }
+
+  async downgradePlan(
+    email: string,
+    subscriptionData: UpdateSubscriptionDto,
+  ): Promise<Subscription> {
+    let userSubscription: Subscription;
+    const priceIds = subscriptionData.price_ids;
+    const subscriptionItems = [];
+    const chargebeeInfo = await this.chargebeeService.findAll();
+
+    priceIds.forEach((item) => {
+      chargebeeInfo.forEach((element) => {
+        if (item === element.price_id) {
+          subscriptionItems.push({
+            item_price_id: element.price_id,
+            unit_price: element.price,
+          });
+        }
+      });
+    });
+
+    const chargebeeResult = await this.chargebeeService.downgradeSubscription(
+      subscriptionData.chargebee_id,
+      subscriptionItems,
+    );
+
+    if (chargebeeResult && chargebeeResult.has_scheduled_changes) {
+      userSubscription = await this.prismaService.subscription.update({
+        where: { user_email: email },
+        data: {
+          switch_item: subscriptionData.switch_item,
+          switch_date: new Date(chargebeeResult.next_billing_at * 1000),
         },
       });
     } else {

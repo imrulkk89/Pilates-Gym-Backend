@@ -37,28 +37,36 @@ export class CreateSubscriptionDto
   price_ids: string[];
 
   @IsOptional()
+  @IsString()
+  switch_item?: string;
+
+  @IsOptional()
+  @IsDate()
+  switch_date?: string | Date;
+
+  @IsOptional()
   @IsNumber()
   monthly_bill: number;
 
   @IsOptional()
   @IsDate()
-  start_date: Date;
+  start_date: string | Date;
 
   @IsOptional()
   @IsDate()
-  end_date: Date;
+  end_date: string | Date;
 
   @IsOptional()
   @IsDate()
-  activated_date: Date;
+  activated_date: string | Date;
 
   @IsOptional()
   @IsDate()
-  pause_date: Date;
+  pause_date: string | Date;
 
   @IsOptional()
   @IsDate()
-  resume_date: Date;
+  resume_date: string | Date;
 
   @IsOptional()
   @IsDate()
