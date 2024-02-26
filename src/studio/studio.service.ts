@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 /* import { CreateStudioDto } from './dto/create-studio.dto';
 import { UpdateStudioDto } from './dto/update-studio.dto'; */
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -44,7 +44,20 @@ export class StudioService {
     });
   }
 
-  createWaitlist(wishlistData: CreateWaitlistDto) {
-    return this.prismaService.studioWaitlist.create({ data: wishlistData });
+  async createWaitlist(waitlistData: CreateWaitlistDto) {
+    const isWaitlisted = await this.prismaService.studioWaitlist.findUnique({
+      where: { user_email: waitlistData.user_email },
+      include: {
+        studio: true,
+      },
+    });
+
+    if (isWaitlisted) {
+      throw new HttpException(
+        `You are already waitlisted in ${isWaitlisted.studio.name}`,
+        HttpStatus.CONFLICT,
+      );
+    }
+    return this.prismaService.studioWaitlist.create({ data: waitlistData });
   }
 }
