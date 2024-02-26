@@ -1,19 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
-import * as chargebee from 'chargebee';
+import { ChargeBee } from 'chargebee-typescript';
 import { ConfigService } from '@nestjs/config';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { ChargebeeInfo } from '@prisma/client';
 
 @Injectable()
 export class ChargebeeService {
-  private chargebee: any;
+  private chargebee: ChargeBee;
   constructor(
     private readonly prismaService: PrismaService,
     configService: ConfigService,
   ) {
-    this.chargebee = chargebee;
+    this.chargebee = new ChargeBee();
     this.chargebee.configure({
       site: configService.get('CHARGEBEE_SITE'),
       api_key: configService.get('CHARGEBEE_API_KEY'),
@@ -170,6 +170,36 @@ export class ChargebeeService {
       .update_for_items(chargebee_subscription_id, {
         invoice_immediately: true,
         replace_items_list: true,
+        subscription_items: subscriptionItems,
+      })
+      .request();
+
+    return result.subscription;
+  }
+
+  async upgradeSubscription(
+    subscriptionId: string,
+    subscriptionItems: any,
+  ): Promise<any> {
+    const result = await this.chargebee.subscription
+      .update_for_items(subscriptionId, {
+        invoice_immediately: true,
+        replace_items_list: true,
+        subscription_items: subscriptionItems,
+      })
+      .request();
+
+    return result.subscription;
+  }
+
+  async downgradeSubscription(
+    subscriptionId: string,
+    subscriptionItems: any,
+  ): Promise<any> {
+    const result = await this.chargebee.subscription
+      .update_for_items(subscriptionId, {
+        replace_items_list: true,
+        end_of_term: true,
         subscription_items: subscriptionItems,
       })
       .request();

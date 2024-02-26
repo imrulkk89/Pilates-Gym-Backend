@@ -84,4 +84,21 @@ export class SubscriptionsController {
     const userEmail = req.user['sub'];
     return await this.subscriptionsService.updateItems(userEmail, body);
   }
+
+  @UseGuards(AccessTokenGuard)
+  @Patch('downgrade-plan')
+  async downgradePlan(
+    @Req() req: Request,
+    @Body() body: UpdateSubscriptionDto,
+  ) {
+    const userEmail = req.user['sub'];
+    return await this.subscriptionsService.downgradePlan(userEmail, body);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Patch('upgrade-plan')
+  async updatePlan(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
+    const userEmail = req.user['sub'];
+    return await this.subscriptionsService.upgradePlan(userEmail, body);
+  }
 }
