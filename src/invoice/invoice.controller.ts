@@ -18,9 +18,10 @@ export class InvoiceController {
     return this.invoiceService.findAllTransactions(userEmail);
   }
 
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.invoiceService.findOne(+id);
+  @UseGuards(AccessTokenGuard)
+  @Get('/pdf/:invoice_id')
+  getInvoicePdf(@Param('invoice_id') invoice_id: string) {
+    return this.invoiceService.getInvoicePdf(invoice_id);
   }
 
   /* @Patch(':id')

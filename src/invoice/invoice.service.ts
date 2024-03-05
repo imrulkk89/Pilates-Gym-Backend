@@ -1,11 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 /* import { CreateInvoiceDto } from './dto/create-invoice.dto'; 
 import { UpdateInvoiceDto } from './dto/update-invoice.dto'; */
 
 @Injectable()
 export class InvoiceService {
-  constructor(private readonly prismaService: PrismaService) {}
+  constructor(
+    private readonly prismaService: PrismaService,
+    private readonly chargebeeService: ChargebeeService,
+  ) {}
   /*  create(createInvoiceDto: CreateInvoiceDto) {
     return 'This action adds a new invoice';
   } */
@@ -19,8 +23,9 @@ export class InvoiceService {
     });
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} invoice`;
+  async getInvoicePdf(invoice_id: string) {
+    const { download } = await this.chargebeeService.getInvoicePdf(invoice_id);
+    return download;
   }
 
   /* update(id: number, updateInvoiceDto: UpdateInvoiceDto) {
