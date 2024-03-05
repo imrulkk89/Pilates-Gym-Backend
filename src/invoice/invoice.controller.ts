@@ -1,0 +1,35 @@
+import { Controller, Get, Param, Req, UseGuards } from '@nestjs/common';
+import { Request } from 'express';
+import { InvoiceService } from './invoice.service';
+import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
+
+@Controller('invoice')
+export class InvoiceController {
+  constructor(private readonly invoiceService: InvoiceService) {}
+
+  /* @Post()
+  create(@Body() createInvoiceDto: CreateInvoiceDto) {
+    return this.invoiceService.create(createInvoiceDto);
+  } */
+  @UseGuards(AccessTokenGuard)
+  @Get('/transactions')
+  findAllTransactions(@Req() req: Request) {
+    const userEmail = req.user['sub'];
+    return this.invoiceService.findAllTransactions(userEmail);
+  }
+
+  @Get(':id')
+  findOne(@Param('id') id: string) {
+    return this.invoiceService.findOne(+id);
+  }
+
+  /* @Patch(':id')
+  update(@Param('id') id: string, @Body() updateInvoiceDto: UpdateInvoiceDto) {
+    return this.invoiceService.update(+id, updateInvoiceDto);
+  }
+
+  @Delete(':id')
+  remove(@Param('id') id: string) {
+    return this.invoiceService.remove(+id);
+  } */
+}

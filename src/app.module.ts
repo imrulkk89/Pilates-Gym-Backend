@@ -9,6 +9,7 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { StateModule } from './state/state.module';
+import { InvoiceModule } from './invoice/invoice.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { StateModule } from './state/state.module';
     UsersModule,
     SubscriptionsModule,
     StateModule,
+    InvoiceModule,
   ],
   controllers: [AppController],
   providers: [AppService],
