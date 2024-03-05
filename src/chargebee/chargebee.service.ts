@@ -5,6 +5,7 @@ import { ChargeBee } from 'chargebee-typescript';
 import { ConfigService } from '@nestjs/config';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { ChargebeeInfo } from '@prisma/client';
+import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
 
 @Injectable()
 export class ChargebeeService {
@@ -209,5 +210,22 @@ export class ChargebeeService {
 
   async getInvoicePdf(invoice_id: string) {
     return await this.chargebee.invoice.pdf(invoice_id).request();
+  }
+
+  async updateUserCard(customerId: string, cardInfo: UpdateUserDTO) {
+    const result = await this.chargebee.payment_source
+      .create_card({
+        replace_primary_payment_source: true,
+        customer_id: customerId,
+        card: {
+          number: cardInfo.card_no,
+          cvv: cardInfo.card_cvv,
+          expiry_month: cardInfo.card_exp_month,
+          expiry_year: cardInfo.card_exp_year,
+        },
+      })
+      .request();
+
+    return result;
   }
 }

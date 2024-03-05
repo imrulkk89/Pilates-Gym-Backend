@@ -31,4 +31,14 @@ export class UsersController {
     const sanitizeUser: User = exclude(result, 'password', 'refresh_token');
     return sanitizeUser;
   }
+
+  @UseGuards(AccessTokenGuard)
+  @Patch('/card')
+  async updateCard(
+    @Req() req: Request,
+    @Body() body: UpdateUserDTO,
+  ): Promise<User> {
+    const userEmail = req.user['sub'];
+    return await this.usersService.updateUserCard(userEmail, body);
+  }
 }
