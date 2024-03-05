@@ -116,4 +116,8 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   @IsOptional()
   @IsBoolean()
   marketing_sms?: boolean = false;
+
+  @IsOptional()
+  @IsString()
+  chargebee_id?: string;
 }

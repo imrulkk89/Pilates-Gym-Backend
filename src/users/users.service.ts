@@ -2,6 +2,8 @@ import {
   Injectable,
   BadGatewayException,
   NotFoundException,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { Subscription, User } from '@prisma/client';
@@ -141,5 +143,37 @@ export class UsersService {
       where: { email },
       data: { ...updateUserDto },
     });
+  }
+
+  async updateUserCard(email: string, newCard: UpdateUserDTO): Promise<User> {
+    try {
+      const chargebeeCustomerId = newCard.chargebee_id;
+
+      const { customer, payment_source } =
+        await this.chargebeeService.updateUserCard(
+          chargebeeCustomerId,
+          newCard,
+        );
+
+      const updatedCard = payment_source.card;
+
+      if (customer && updatedCard) {
+        return await this.prismaService.user.update({
+          where: { email: email },
+          data: {
+            card_type: updatedCard.brand,
+            masked_card_number: updatedCard.masked_number,
+            card_exp_month: updatedCard.expiry_month,
+            card_exp_year: updatedCard.expiry_year,
+          },
+        });
+      } else {
+        return await this.prismaService.user.findUnique({
+          where: { email: email },
+        });
+      }
+    } catch (error) {
+      throw new HttpException(error, HttpStatus.NOT_ACCEPTABLE);
+    }
   }
 }
