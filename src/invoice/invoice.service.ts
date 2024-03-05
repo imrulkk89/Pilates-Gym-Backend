@@ -17,6 +17,9 @@ export class InvoiceService {
   findAllTransactions(email: string) {
     return this.prismaService.invoice.findMany({
       where: { user_email: email },
+      include: {
+        user: true,
+      },
       orderBy: {
         paid_date: 'desc',
       },
