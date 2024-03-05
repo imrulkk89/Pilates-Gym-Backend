@@ -206,4 +206,8 @@ export class ChargebeeService {
 
     return result;
   }
+
+  async getInvoicePdf(invoice_id: string) {
+    return await this.chargebee.invoice.pdf(invoice_id).request();
+  }
 }
