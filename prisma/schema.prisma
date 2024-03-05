@@ -67,34 +67,39 @@ model ChargebeeInfo {
 }
 
 model User {
-  id              Int       @id @default(autoincrement())
-  first_name      String
-  last_name       String?
-  email           String    @unique
-  chargebee_id    String    
-  phone           String?    
-  password        String    
-  refresh_token   String?
-  birth_date      DateTime  @default(now())
-  address_line_1  String?
-  address_line_2  String?
-  town_suburb     String?
-  state           String?
-  postcode        String?
-  emergency_name  String?     
-  emergency_phone String?
-  marketing_email Boolean   @default(false)
-  marketing_sms   Boolean   @default(false)
-  status          String    @default("active")
-  subscription    Subscription?
-  waitlist        StudioWaitlist?
-  created_at      DateTime  @default(now())
-  updated_at      DateTime  @updatedAt
+  id                  Int       @id @default(autoincrement())
+  first_name          String
+  last_name           String?
+  email               String    @unique
+  chargebee_id        String    
+  phone               String?    
+  password            String    
+  refresh_token       String?
+  birth_date          DateTime  @default(now())
+  card_type           String?
+  masked_card_number  String?
+  card_exp_month      Int?
+  card_exp_year       Int?
+  address_line_1      String?
+  address_line_2      String?
+  town_suburb         String?
+  state               String?
+  postcode            String?
+  emergency_name      String?     
+  emergency_phone     String?
+  marketing_email     Boolean   @default(false)
+  marketing_sms       Boolean   @default(false)
+  status              String    @default("active")
+  subscription        Subscription?
+  waitlist            StudioWaitlist?
+  invoice             Invoice[]
+  created_at          DateTime  @default(now())
+  updated_at          DateTime  @updatedAt
 }
 
 model Subscription {
   id                Int            @id @default(autoincrement())
-  chargebee_id      String
+  chargebee_id      String         @unique 
   survey_id         Int
   studio            HomeStudio     @relation(references: [id], fields: [studio_id])
   studio_id         Int           
@@ -114,6 +119,7 @@ model Subscription {
   resume_date       DateTime?
   next_billing_date DateTime?  
   meta_data         Json?
+  invoice           Invoice[]
   status            String         @default("active")
   created_at        DateTime       @default(now())
   updated_at        DateTime       @updatedAt
@@ -164,5 +170,25 @@ model StudioWaitlist {
   user              User          @relation(references: [email], fields: [user_email])
   created_at        DateTime      @default(now())
   updated_at        DateTime      @updatedAt
+}
+
+model Invoice {
+  id                  Int           @id @default(autoincrement())
+  chargebee_id        String
+  user_email          String
+  user                User          @relation(references: [email], fields: [user_email])
+  subscription_id     String           
+  subscription        Subscription  @relation(references: [chargebee_id], fields: [subscription_id])
+  price_ids           String[]
+  sub_total           Int
+  description         String?
+  masked_card_number  String
+  currency_code       String
+  date_from           DateTime
+  date_to             DateTime
+  paid_date           DateTime
+  status              String
+  created_at          DateTime      @default(now())
+  updated_at          DateTime      @updatedAt
 }
 

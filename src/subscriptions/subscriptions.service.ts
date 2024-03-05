@@ -202,14 +202,15 @@ export class SubscriptionsService {
       });
     });
 
-    const chargebeeResult = await this.chargebeeService.updateSubscription(
-      subscriptionData.chargebee_id,
-      subscriptionItems,
-    );
+    const { subscription, invoice, card } =
+      await this.chargebeeService.updateSubscription(
+        subscriptionData.chargebee_id,
+        subscriptionItems,
+      );
 
-    if (chargebeeResult) {
+    if (subscription) {
       const newPriceIds = [];
-      const subscriptionItems = chargebeeResult.subscription_items;
+      const subscriptionItems = subscription.subscription_items;
       subscriptionItems.forEach((element: any) => {
         newPriceIds.push(element.item_price_id);
       });
@@ -220,6 +221,36 @@ export class SubscriptionsService {
           price_ids: newPriceIds,
         },
       });
+
+      if (invoice.line_items) {
+        const priceIds: string[] = [];
+
+        invoice.line_items.forEach((item: any) => {
+          priceIds.push(item.entity_id);
+        });
+
+        const selectedPlan = chargebeeInfo.find(
+          (item) => item.price_id === priceIds[0],
+        );
+
+        //Create invoice
+        await this.prismaService.invoice.create({
+          data: {
+            chargebee_id: invoice.id,
+            user_email: email,
+            subscription_id: userSubscription.chargebee_id,
+            price_ids: priceIds,
+            sub_total: invoice.sub_total,
+            masked_card_number: card.masked_number,
+            currency_code: invoice.currency_code,
+            date_from: new Date(invoice.line_items[0].date_from * 1000),
+            date_to: new Date(invoice.line_items[0].date_to * 1000),
+            paid_date: new Date(invoice.paid_at * 1000),
+            status: invoice.status,
+            description: selectedPlan.name,
+          },
+        });
+      }
     } else {
       userSubscription = await this.prismaService.subscription.findUnique({
         where: { user_email: email },
@@ -249,14 +280,15 @@ export class SubscriptionsService {
       });
     });
 
-    const chargebeeResult = await this.chargebeeService.upgradeSubscription(
-      subscriptionData.chargebee_id,
-      subscriptionItems,
-    );
+    const { subscription, invoice, card } =
+      await this.chargebeeService.upgradeSubscription(
+        subscriptionData.chargebee_id,
+        subscriptionItems,
+      );
 
-    if (chargebeeResult && !chargebeeResult.has_scheduled_changes) {
+    if (subscription && !subscription.has_scheduled_changes) {
       const newPriceIds = [];
-      const subscriptionItems = chargebeeResult.subscription_items;
+      const subscriptionItems = subscription.subscription_items;
       subscriptionItems.forEach((element: any) => {
         newPriceIds.push(element.item_price_id);
       });
@@ -266,6 +298,34 @@ export class SubscriptionsService {
         data: {
           price_ids: newPriceIds,
           item: subscriptionData.item,
+        },
+      });
+
+      const priceIds: string[] = [];
+
+      invoice.line_items.forEach((item: any) => {
+        priceIds.push(item.entity_id);
+      });
+
+      const selectedPlan = chargebeeInfo.find(
+        (item) => item.item_id === userSubscription.item,
+      );
+
+      //Create invoice
+      await this.prismaService.invoice.create({
+        data: {
+          chargebee_id: invoice.id,
+          user_email: email,
+          subscription_id: userSubscription.chargebee_id,
+          price_ids: priceIds,
+          sub_total: invoice.sub_total,
+          masked_card_number: card.masked_number,
+          currency_code: invoice.currency_code,
+          date_from: new Date(invoice.line_items[0].date_from * 1000),
+          date_to: new Date(invoice.line_items[0].date_to * 1000),
+          paid_date: new Date(invoice.paid_at * 1000),
+          status: invoice.status,
+          description: selectedPlan.name,
         },
       });
     } else {

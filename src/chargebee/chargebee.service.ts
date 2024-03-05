@@ -80,7 +80,7 @@ export class ChargebeeService {
       })
       .request();
 
-    return result.customer;
+    return result;
   }
 
   async createSubscription(
@@ -93,7 +93,7 @@ export class ChargebeeService {
       })
       .request();
 
-    return result.subscription;
+    return result;
   }
 
   async findAll(): Promise<ChargebeeInfo[]> {
@@ -174,7 +174,7 @@ export class ChargebeeService {
       })
       .request();
 
-    return result.subscription;
+    return result;
   }
 
   async upgradeSubscription(
@@ -189,7 +189,7 @@ export class ChargebeeService {
       })
       .request();
 
-    return result.subscription;
+    return result;
   }
 
   async downgradeSubscription(
@@ -204,6 +204,6 @@ export class ChargebeeService {
       })
       .request();
 
-    return result.subscription;
+    return result;
   }
 }
