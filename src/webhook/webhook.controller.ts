@@ -1,0 +1,20 @@
+import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { WebhookService } from './webhook.service';
+
+@Controller('webhook')
+export class WebhookController {
+  constructor(private readonly webhookService: WebhookService) {}
+
+  @Post('/chargebee')
+  @HttpCode(HttpStatus.ACCEPTED)
+  async chargebeeWebhook(@Body() body: any): Promise<any> {
+    const eventType: string = body.event_type;
+
+    switch (eventType) {
+      case 'subscription_renewed':
+        this.webhookService.subscriptionRenewal(body.content);
+        return { message: 'accepted' };
+    }
+    return;
+  }
+}

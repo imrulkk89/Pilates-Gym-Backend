@@ -10,6 +10,7 @@ import { UsersModule } from './users/users.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { StateModule } from './state/state.module';
 import { InvoiceModule } from './invoice/invoice.module';
+import { WebhookModule } from './webhook/webhook.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { InvoiceModule } from './invoice/invoice.module';
     SubscriptionsModule,
     StateModule,
     InvoiceModule,
+    WebhookModule,
   ],
   controllers: [AppController],
   providers: [AppService],
