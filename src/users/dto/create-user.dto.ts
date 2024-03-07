@@ -10,6 +10,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { isEmailDomainValid } from 'src/common/validators/email-domain-validator';
 
 export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   @IsNotEmpty()
@@ -22,6 +23,7 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
 
   @IsNotEmpty()
   @IsString()
+  @isEmailDomainValid()
   email: string;
 
   @IsOptional()

@@ -4,10 +4,12 @@ import { PrismaModule } from 'src/prisma/prisma.module';
 import { ChargebeeModule } from 'src/chargebee/chargebee.module';
 import { SubscriptionsModule } from 'src/subscriptions/subscriptions.module';
 import { UsersController } from './users.controller';
+import { DnsModule } from 'src/dns/dns.module';
+import { EmailDomainValidator } from 'src/common/validators/email-domain-validator';
 
 @Module({
-  imports: [PrismaModule, ChargebeeModule, SubscriptionsModule],
-  providers: [UsersService],
+  imports: [PrismaModule, ChargebeeModule, SubscriptionsModule, DnsModule],
+  providers: [UsersService, EmailDomainValidator],
   exports: [UsersService],
   controllers: [UsersController],
 })
