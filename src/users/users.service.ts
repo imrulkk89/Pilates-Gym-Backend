@@ -31,6 +31,12 @@ export class UsersService {
 
     const customerId = customer.id;
 
+    const chargebeeInfo = await this.chargebeeService.findAll();
+
+    const selectedPlan = chargebeeInfo.find(
+      (item) => item.item_id === createUserDto.item,
+    );
+    
     const user = await this.prismaService.user.create({
       data: {
         first_name: createUserDto.first_name,
@@ -47,13 +53,12 @@ export class UsersService {
         masked_card_number: customerCard.masked_number,
         card_exp_month: customerCard.expiry_month,
         card_exp_year: customerCard.expiry_year,
+        regular_credits: selectedPlan.total_class
       },
     });
 
     const subscriptionItems = [];
     const priceIds = createUserDto.price_ids;
-
-    const chargebeeInfo = await this.chargebeeService.findAll();
 
     priceIds.forEach((item) => {
       chargebeeInfo.forEach((element) => {
@@ -77,6 +82,8 @@ export class UsersService {
     const startDate = new Date(subscription.current_term_start * 1000);
     const endDate = new Date(subscription.current_term_end * 1000);
 
+    
+
     const newSubscription: Subscription = await this.subscriptionService.create(
       subscriptionId,
       monthlyBill,
@@ -85,10 +92,7 @@ export class UsersService {
       createUserDto,
     );
 
-    const selectedPlan = chargebeeInfo.find(
-      (item) => item.item_id === createUserDto.item,
-    );
-
+    
     //create invoice
     await this.prismaService.invoice.create({
       data: {
