@@ -107,6 +107,8 @@ model Subscription {
   user_email        String         @unique
   chargebee         ChargebeeInfo  @relation(name: "ChargebeeSubscription", fields: [item], references: [item_id])
   item              String
+  usual_credits     Int            @default(0)
+  green_credits     Int            @default(0)
   switch_item       String?
   switch_date       DateTime?     
   switch_plan       ChargebeeInfo? @relation(name: "SwitchPlanSubscription", fields: [switch_item], references: [item_id])   
