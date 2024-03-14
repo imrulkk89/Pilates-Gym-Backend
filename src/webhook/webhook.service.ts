@@ -26,6 +26,12 @@ export class WebhookService {
           },
         });
 
+      const chargebeeInfo: ChargebeeInfo[] = await this.prismaService.chargebeeInfo.findMany();
+
+      const currentPlan: ChargebeeInfo = chargebeeInfo.find(
+        (item: ChargebeeInfo) => item.item_id === subscription.item,
+      );
+
       const user: User = await this.prismaService.user.update({
         where: { chargebee_id: customerData.id },
         data: {
@@ -33,6 +39,7 @@ export class WebhookService {
           masked_card_number: cardData.masked_number,
           card_exp_month: cardData.expiry_month,
           card_exp_year: cardData.expiry_year,
+          regular_credits: currentPlan.total_class
         },
       });
 
@@ -42,12 +49,7 @@ export class WebhookService {
         priceIds.push(item.entity_id);
       });
 
-      const chargebeeInfo: ChargebeeInfo[] =
-        await this.prismaService.chargebeeInfo.findMany();
-
-      const currentPlan = chargebeeInfo.find(
-        (item: ChargebeeInfo) => item.item_id === subscription.item,
-      );
+     
 
       return await this.prismaService.invoice.create({
         data: {

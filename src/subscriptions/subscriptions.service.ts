@@ -311,6 +311,13 @@ export class SubscriptionsService {
         (item) => item.item_id === userSubscription.item,
       );
 
+      await this.prismaService.user.update({
+        where: { email: email},
+        data: {
+          regular_credits: selectedPlan.total_class
+        }
+      })
+
       //Create invoice
       await this.prismaService.invoice.create({
         data: {
