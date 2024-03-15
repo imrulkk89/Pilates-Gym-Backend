@@ -60,10 +60,8 @@ model ChargebeeInfo {
   period_unit   String?
   status        String
   subscriptions Subscription[] @relation(name: "ChargebeeSubscription")  
-  switch_plan   Subscription[] @relation(name: "SwitchPlanSubscription")
   created_at    DateTime    @default(now())
   updated_at    DateTime    @updatedAt
-
 }
 
 model User {
@@ -110,8 +108,7 @@ model Subscription {
   chargebee         ChargebeeInfo  @relation(name: "ChargebeeSubscription", fields: [item], references: [item_id])
   item              String
   switch_item       String?
-  switch_date       DateTime?     
-  switch_plan       ChargebeeInfo? @relation(name: "SwitchPlanSubscription", fields: [switch_item], references: [item_id])   
+  switch_date       DateTime?       
   price_ids         String[]
   monthly_bill      Int            @default(0)
   start_date        DateTime       @default(now())
@@ -176,7 +173,7 @@ model StudioWaitlist {
 
 model Invoice {
   id                  Int           @id @default(autoincrement())
-  chargebee_id        String
+  chargebee_id        String        @unique
   user_email          String
   user                User          @relation(references: [email], fields: [user_email])
   subscription_id     String                   

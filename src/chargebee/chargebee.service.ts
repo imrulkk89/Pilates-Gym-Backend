@@ -197,7 +197,7 @@ export class ChargebeeService {
     subscriptionId: string,
     subscriptionItems: any,
   ): Promise<any> {
-    const result = await this.chargebee.subscription
+    const { subscription } = await this.chargebee.subscription
       .update_for_items(subscriptionId, {
         replace_items_list: true,
         end_of_term: true,
@@ -205,7 +205,7 @@ export class ChargebeeService {
       })
       .request();
 
-    return result;
+    return subscription;
   }
 
   async getInvoicePdf(invoice_id: string) {
@@ -227,5 +227,11 @@ export class ChargebeeService {
       .request();
 
     return result;
+  }
+
+  async findByItemId(itemId: string){
+    return this.prismaService.chargebeeInfo.findUnique({
+      where: { item_id: itemId }
+    });
   }
 }

@@ -13,10 +13,24 @@ export class WebhookService {
       const cardData = data.card;
       const invoiceData = data.invoice;
 
-      const subscription: Subscription =
-        await this.prismaService.subscription.update({
+      const subscriptionItems = subscriptionData.subscription_items;
+      const priceIds: string[] = [];
+
+      subscriptionItems.forEach((item: any) => {
+        priceIds.push(item.item_price_id)
+      });
+
+      let subscription: Subscription = await this.prismaService.subscription.findUnique({
+        where: { chargebee_id: subscriptionData.id }
+      });
+      
+      subscription = await this.prismaService.subscription.update({
           where: { chargebee_id: subscriptionData.id },
           data: {
+            item: subscription.switch_item ? subscription.switch_item : subscription.item,
+            price_ids: priceIds,
+            switch_item: null,
+            switch_date: null,
             start_date: new Date(subscriptionData.current_term_start * 1000),
             end_date: new Date(subscriptionData.current_term_end * 1000),
             activated_date: new Date(subscriptionData.activated_at * 1000),
@@ -26,12 +40,10 @@ export class WebhookService {
           },
         });
 
-      const chargebeeInfo: ChargebeeInfo[] = await this.prismaService.chargebeeInfo.findMany();
-
-      const currentPlan: ChargebeeInfo = chargebeeInfo.find(
-        (item: ChargebeeInfo) => item.item_id === subscription.item,
-      );
-
+      const currentPlan: ChargebeeInfo = await this.prismaService.chargebeeInfo.findUnique({
+        where: { item_id: subscription.item }
+      });
+  
       const user: User = await this.prismaService.user.update({
         where: { chargebee_id: customerData.id },
         data: {
@@ -42,18 +54,10 @@ export class WebhookService {
           regular_credits: currentPlan.total_class
         },
       });
-
-      const priceIds: string[] = [];
-
-      invoiceData.line_items.forEach((item: any) => {
-        priceIds.push(item.entity_id);
-      });
-
-     
-
-      return await this.prismaService.invoice.create({
-        data: {
-          chargebee_id: invoiceData.id,
+      
+      return await this.prismaService.invoice.upsert({
+        where: { chargebee_id: invoiceData.id },
+        update: {
           user_email: user.email,
           subscription_id: subscription.chargebee_id,
           price_ids: priceIds,
@@ -66,6 +70,20 @@ export class WebhookService {
           status: invoiceData.status,
           description: currentPlan.name,
         },
+        create: {
+          chargebee_id: invoiceData.id,
+          user_email: user.email,
+          subscription_id: subscription.chargebee_id,
+          price_ids: priceIds,
+          sub_total: invoiceData.sub_total,
+          masked_card_number: cardData.masked_number,
+          currency_code: invoiceData.currency_code,
+          date_from: new Date(invoiceData.line_items[0].date_from * 1000),
+          date_to: new Date(invoiceData.line_items[0].date_to * 1000),
+          paid_date: new Date(invoiceData.paid_at * 1000),
+          status: invoiceData.status,
+          description: currentPlan.name,
+        }
       });
     } catch (error) {
       console.log(error);
