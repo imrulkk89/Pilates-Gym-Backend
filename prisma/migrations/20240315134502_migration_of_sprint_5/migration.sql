@@ -80,6 +80,8 @@ CREATE TABLE "User" (
     "marketing_email" BOOLEAN NOT NULL DEFAULT false,
     "marketing_sms" BOOLEAN NOT NULL DEFAULT false,
     "status" TEXT NOT NULL DEFAULT 'active',
+    "regular_credits" INTEGER NOT NULL DEFAULT 0,
+    "special_credits" INTEGER NOT NULL DEFAULT 0,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
 
@@ -94,8 +96,6 @@ CREATE TABLE "Subscription" (
     "studio_id" INTEGER NOT NULL,
     "user_email" TEXT NOT NULL,
     "item" TEXT NOT NULL,
-    "usual_credits" INTEGER NOT NULL DEFAULT 0,
-    "green_credits" INTEGER NOT NULL DEFAULT 0,
     "switch_item" TEXT,
     "switch_date" TIMESTAMP(3),
     "price_ids" TEXT[],
@@ -203,6 +203,9 @@ CREATE UNIQUE INDEX "Country_name_key" ON "Country"("name");
 -- CreateIndex
 CREATE UNIQUE INDEX "StudioWaitlist_user_email_key" ON "StudioWaitlist"("user_email");
 
+-- CreateIndex
+CREATE UNIQUE INDEX "Invoice_chargebee_id_key" ON "Invoice"("chargebee_id");
+
 -- AddForeignKey
 ALTER TABLE "HomeStudio" ADD CONSTRAINT "HomeStudio_town_id_fkey" FOREIGN KEY ("town_id") REFERENCES "Town"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
@@ -220,9 +223,6 @@ ALTER TABLE "Subscription" ADD CONSTRAINT "Subscription_user_email_fkey" FOREIGN
 
 -- AddForeignKey
 ALTER TABLE "Subscription" ADD CONSTRAINT "Subscription_item_fkey" FOREIGN KEY ("item") REFERENCES "ChargebeeInfo"("item_id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "Subscription" ADD CONSTRAINT "Subscription_switch_item_fkey" FOREIGN KEY ("switch_item") REFERENCES "ChargebeeInfo"("item_id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "State" ADD CONSTRAINT "State_country_id_fkey" FOREIGN KEY ("country_id") REFERENCES "Country"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

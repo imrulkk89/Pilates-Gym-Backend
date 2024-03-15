@@ -42,18 +42,23 @@ export class SubscriptionsService {
     });
   }
 
-  async findByUserEmail(email: string): Promise<Subscription> {
-    const result = await this.prismaService.subscription.findUnique({
+  async findByUserEmail(email: string): Promise<any> {
+    let result: any = await this.prismaService.subscription.findUnique({
       where: { user_email: email },
       include: {
         studio: true,
         user: true,
         chargebee: true,
-        switch_plan: true,
       },
     });
     const sanitizeUser = exclude(result.user, 'password', 'refresh_token');
     result.user = sanitizeUser;
+
+    if(result.switch_item){
+      const switchPlan = await this.chargebeeService.findByItemId(result.switch_item);
+      result = { ...result, switch_plan: switchPlan}
+    }
+
     return result;
   }
 
@@ -348,7 +353,7 @@ export class SubscriptionsService {
     email: string,
     subscriptionData: UpdateSubscriptionDto,
   ): Promise<Subscription> {
-    let userSubscription: Subscription;
+    let userSubscription: any;
     const priceIds = subscriptionData.price_ids;
     const subscriptionItems = [];
     const chargebeeInfo = await this.chargebeeService.findAll();
@@ -377,6 +382,9 @@ export class SubscriptionsService {
           switch_date: new Date(chargebeeResult.next_billing_at * 1000),
         },
       });
+
+      const switchPlan = chargebeeInfo.find(item => item.item_id === subscriptionData.switch_item);
+      userSubscription = { ...userSubscription, switch_plan: switchPlan }
     } else {
       userSubscription = await this.prismaService.subscription.findUnique({
         where: { user_email: email },
