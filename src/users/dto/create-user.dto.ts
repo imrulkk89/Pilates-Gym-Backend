@@ -13,6 +13,10 @@ import {
 import { isEmailDomainValid } from 'src/common/validators/email-domain-validator';
 
 export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
+  @IsOptional()
+  @IsString()
+  id?: string;
+
   @IsNotEmpty()
   @IsString()
   first_name: string;
@@ -64,12 +68,12 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   card_cvv: string;
 
   @IsNotEmpty()
-  @IsNumber()
-  survey_id: number;
+  @IsString()
+  survey_id: string;
 
   @IsNotEmpty()
-  @IsNumber()
-  studio_id: number;
+  @IsString()
+  studio_id: string;
 
   @IsNotEmpty()
   @IsString()

@@ -17,16 +17,16 @@ export class CreateSubscriptionDto
   chargebee_id: string;
 
   @IsNotEmpty()
-  @IsNumber()
-  survey_id: number;
-
-  @IsNotEmpty()
-  @IsNumber()
-  studio_id: number;
+  @IsString()
+  survey_id: string;
 
   @IsNotEmpty()
   @IsString()
-  user_email: string;
+  studio_id: string;
+
+  @IsNotEmpty()
+  @IsString()
+  user_id: string;
 
   @IsNotEmpty()
   @IsString()

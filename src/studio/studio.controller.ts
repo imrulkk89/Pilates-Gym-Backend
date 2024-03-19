@@ -51,17 +51,17 @@ export class StudioController {
   } */
 
   @Get('in/state/:id')
-  findAllByState(@Param('id') id: number) {
+  findAllByState(@Param('id') id: string) {
     return this.studioService.findAllByState(id);
   }
 
   @UseGuards(AccessTokenGuard)
   @Post('waitlist')
   createWishlist(@Req() req: Request, @Body() body: CreateWaitlistDto) {
-    const userEmail = req.user['sub'];
+    const userId = req.user['sub'];
     return this.studioService.createWaitlist({
       studio_id: body.studio_id,
-      user_email: userEmail,
+      user_id: userId,
     });
   }
 }

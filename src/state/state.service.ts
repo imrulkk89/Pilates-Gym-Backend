@@ -31,7 +31,7 @@ export class StateService {
     return `This action removes a #${id} state`;
   } */
 
-  findAllByCountry(country_id: number) {
+  findAllByCountry(country_id: string) {
     return this.prismaService.state.findMany({
       where: { country_id: country_id },
     });

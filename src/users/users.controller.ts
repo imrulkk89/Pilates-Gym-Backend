@@ -13,8 +13,8 @@ export class UsersController {
   @UseGuards(AccessTokenGuard)
   @Get()
   async findUser(@Req() req: Request): Promise<User> {
-    const userEmail: string = req.user['sub'];
-    const result: User = await this.usersService.findUserByEmail(userEmail);
+    const userId: string = req.user['sub'];
+    const result: User = await this.usersService.findUserById(userId);
     const sanitizeUser: User = exclude(result, 'password', 'refresh_token');
     return sanitizeUser;
   }
