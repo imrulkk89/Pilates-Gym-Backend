@@ -1,14 +1,14 @@
 import { Prisma } from '@prisma/client';
-import { IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 export class CreateWaitlistDto
   implements Prisma.StudioWaitlistUncheckedCreateInput
 {
   @IsNotEmpty()
-  @IsNumber()
-  studio_id: number;
+  @IsString()
+  studio_id: string;
 
   @IsOptional()
   @IsString()
-  user_email: string;
+  user_id: string;
 }

@@ -43,7 +43,7 @@ export class StateController {
   } */
 
   @Get('in/country/:id')
-  findAllByCountry(@Param('id') id: number) {
+  findAllByCountry(@Param('id') id: string) {
     return this.stateService.findAllByCountry(id);
   }
 }

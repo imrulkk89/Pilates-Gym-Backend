@@ -35,7 +35,7 @@ export class StudioService {
     return `This action removes a #${id} studio`;
   } */
 
-  findAllByState(state_id: number) {
+  findAllByState(state_id: string) {
     return this.prismaService.homeStudio.findMany({
       where: {
         state_id: state_id,
@@ -46,7 +46,7 @@ export class StudioService {
 
   async createWaitlist(waitlistData: CreateWaitlistDto) {
     const isWaitlisted = await this.prismaService.studioWaitlist.findUnique({
-      where: { user_email: waitlistData.user_email },
+      where: { user_id: waitlistData.user_id },
       include: {
         studio: true,
       },

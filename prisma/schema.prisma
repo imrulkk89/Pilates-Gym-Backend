@@ -11,16 +11,16 @@ datasource db {
 }
 
 model Survey{
-  id            Int @id @default(autoincrement())
+  id            String    @id @default(uuid())
   option        String
   description   String
   enable        Boolean
-  created_at    DateTime @default(now())
-  updated_at    DateTime @updatedAt
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
 }
 
 model HomeStudio {
-  id            Int       @id @default(autoincrement())
+  id            String    @id @default(uuid())
   name          String
   address_1     String?
   address_2     String?
@@ -32,11 +32,11 @@ model HomeStudio {
   isLaunched    Boolean     @default(false)
   isWaitlisted  Boolean     @default(false)
   subscriptions Subscription[]
-  town_id       Int?
+  town_id       String?
   town          Town?       @relation(references: [id], fields: [town_id])
-  state_id      Int?
+  state_id      String?
   state         State?      @relation(references: [id], fields: [state_id])
-  country_id    Int?
+  country_id    String?
   country       Country?    @relation(references: [id], fields: [country_id])
   waitlist      StudioWaitlist[]
   created_at    DateTime    @default(now())
@@ -44,7 +44,8 @@ model HomeStudio {
 }
 
 model ChargebeeInfo {
-  id            Int         @id @default(autoincrement())
+  id            String      @id @default(uuid())
+  order         Int         @default(autoincrement())
   item_id       String      @unique
   name          String
   description   String?
@@ -65,15 +66,15 @@ model ChargebeeInfo {
 }
 
 model User {
-  id                  Int       @id @default(autoincrement())
+  id                  String      @id @default(uuid())
   first_name          String
   last_name           String?
-  email               String    @unique
-  chargebee_id        String    @unique   
+  email               String      @unique
+  chargebee_id        String      @unique   
   phone               String?    
   password            String    
   refresh_token       String?
-  birth_date          DateTime  @default(now())
+  birth_date          DateTime    @default(now())
   card_type           String?
   masked_card_number  String?
   card_exp_month      Int?
@@ -85,26 +86,26 @@ model User {
   postcode            String?
   emergency_name      String?     
   emergency_phone     String?
-  marketing_email     Boolean   @default(false)
-  marketing_sms       Boolean   @default(false)
-  status              String    @default("active")
+  marketing_email     Boolean     @default(false)
+  marketing_sms       Boolean     @default(false)
+  status              String      @default("active")
   subscription        Subscription?
   waitlist            StudioWaitlist?
   invoice             Invoice[]
-  regular_credits     Int       @default(0)
-  special_credits     Int       @default(0)
-  created_at          DateTime  @default(now())
-  updated_at          DateTime  @updatedAt
+  regular_credits     Int         @default(0)
+  special_credits     Int         @default(0)
+  created_at          DateTime    @default(now())
+  updated_at          DateTime    @updatedAt
 }
 
 model Subscription {
-  id                Int            @id @default(autoincrement())
+  id                String         @id @default(uuid())
   chargebee_id      String         @unique 
-  survey_id         Int
+  survey_id         String
   studio            HomeStudio     @relation(references: [id], fields: [studio_id])
-  studio_id         Int           
-  user              User           @relation(references: [email], fields: [user_email])  
-  user_email        String         @unique
+  studio_id         String           
+  user              User           @relation(references: [id], fields: [user_id])  
+  user_id           String         @unique
   chargebee         ChargebeeInfo  @relation(name: "ChargebeeSubscription", fields: [item], references: [item_id])
   item              String
   switch_item       String?
@@ -126,56 +127,56 @@ model Subscription {
 
 
 model Country {
-  id                Int           @id @default(autoincrement())
-  name              String        @unique
+  id                String          @id @default(uuid())
+  name              String          @unique
   state             State[]
   town              Town[]
   studio            HomeStudio[]
-  created_at        DateTime      @default(now())
-  updated_at        DateTime      @updatedAt
+  created_at        DateTime        @default(now())
+  updated_at        DateTime        @updatedAt
 }
 
 model State {
-  id                Int           @id @default(autoincrement())
+  id                String          @id @default(uuid())
   name              String        
   postal            String? 
   coordinates       Json?
-  country_id        Int 
-  country           Country       @relation(references: [id], fields: [country_id])
+  country_id        String 
+  country           Country         @relation(references: [id], fields: [country_id])
   town              Town[]
   studio            HomeStudio[]
-  created_at        DateTime      @default(now())
-  updated_at        DateTime      @updatedAt
+  created_at        DateTime        @default(now())
+  updated_at        DateTime        @updatedAt
 }
 
 model Town {
-  id                Int           @id @default(autoincrement())
+  id                String          @id @default(uuid())
   name              String        
   coordinates       Json?
-  state_id          Int
-  state             State         @relation(references: [id], fields: [state_id])
-  country_id        Int 
-  country           Country       @relation(references: [id], fields: [country_id])
+  state_id          String
+  state             State           @relation(references: [id], fields: [state_id])
+  country_id        String 
+  country           Country         @relation(references: [id], fields: [country_id])
   studio            HomeStudio[]
-  created_at        DateTime      @default(now())
-  updated_at        DateTime      @updatedAt
+  created_at        DateTime        @default(now())
+  updated_at        DateTime        @updatedAt
 }
 
 model StudioWaitlist {
-  id                Int           @id @default(autoincrement())
-  studio_id         Int
-  studio            HomeStudio    @relation(references: [id], fields: [studio_id])
-  user_email        String        @unique  
-  user              User          @relation(references: [email], fields: [user_email])
-  created_at        DateTime      @default(now())
-  updated_at        DateTime      @updatedAt
+  id                String          @id @default(uuid())
+  studio_id         String
+  studio            HomeStudio      @relation(references: [id], fields: [studio_id])
+  user_id           String          @unique  
+  user              User            @relation(references: [id], fields: [user_id])
+  created_at        DateTime        @default(now())
+  updated_at        DateTime        @updatedAt
 }
 
 model Invoice {
-  id                  Int           @id @default(autoincrement())
+  id                  String        @id @default(uuid())
   chargebee_id        String        @unique
-  user_email          String
-  user                User          @relation(references: [email], fields: [user_email])
+  user_id             String
+  user                User          @relation(references: [id], fields: [user_id])
   subscription_id     String                   
   subscription        Subscription  @relation(references: [chargebee_id], fields: [subscription_id])
   price_ids           String[]

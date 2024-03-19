@@ -58,7 +58,7 @@ export class WebhookService {
       return await this.prismaService.invoice.upsert({
         where: { chargebee_id: invoiceData.id },
         update: {
-          user_email: user.email,
+          user_id: user.id,
           subscription_id: subscription.chargebee_id,
           price_ids: priceIds,
           sub_total: invoiceData.sub_total,
@@ -72,7 +72,7 @@ export class WebhookService {
         },
         create: {
           chargebee_id: invoiceData.id,
-          user_email: user.email,
+          user_id: user.id,
           subscription_id: subscription.chargebee_id,
           price_ids: priceIds,
           sub_total: invoiceData.sub_total,

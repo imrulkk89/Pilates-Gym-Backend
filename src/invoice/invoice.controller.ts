@@ -14,8 +14,8 @@ export class InvoiceController {
   @UseGuards(AccessTokenGuard)
   @Get('/transactions')
   findAllTransactions(@Req() req: Request) {
-    const userEmail = req.user['sub'];
-    return this.invoiceService.findAllTransactions(userEmail);
+    const userId = req.user['sub'];
+    return this.invoiceService.findAllTransactions(userId);
   }
 
   @UseGuards(AccessTokenGuard)

@@ -1,6 +1,6 @@
 -- CreateTable
 CREATE TABLE "Survey" (
-    "id" SERIAL NOT NULL,
+    "id" TEXT NOT NULL,
     "option" TEXT NOT NULL,
     "description" TEXT NOT NULL,
     "enable" BOOLEAN NOT NULL,
@@ -12,7 +12,7 @@ CREATE TABLE "Survey" (
 
 -- CreateTable
 CREATE TABLE "HomeStudio" (
-    "id" SERIAL NOT NULL,
+    "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "address_1" TEXT,
     "address_2" TEXT,
@@ -23,9 +23,9 @@ CREATE TABLE "HomeStudio" (
     "long" DOUBLE PRECISION,
     "isLaunched" BOOLEAN NOT NULL DEFAULT false,
     "isWaitlisted" BOOLEAN NOT NULL DEFAULT false,
-    "town_id" INTEGER,
-    "state_id" INTEGER,
-    "country_id" INTEGER,
+    "town_id" TEXT,
+    "state_id" TEXT,
+    "country_id" TEXT,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
 
@@ -34,7 +34,8 @@ CREATE TABLE "HomeStudio" (
 
 -- CreateTable
 CREATE TABLE "ChargebeeInfo" (
-    "id" SERIAL NOT NULL,
+    "id" TEXT NOT NULL,
+    "order" SERIAL NOT NULL,
     "item_id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "description" TEXT,
@@ -57,7 +58,7 @@ CREATE TABLE "ChargebeeInfo" (
 
 -- CreateTable
 CREATE TABLE "User" (
-    "id" SERIAL NOT NULL,
+    "id" TEXT NOT NULL,
     "first_name" TEXT NOT NULL,
     "last_name" TEXT,
     "email" TEXT NOT NULL,
@@ -90,11 +91,11 @@ CREATE TABLE "User" (
 
 -- CreateTable
 CREATE TABLE "Subscription" (
-    "id" SERIAL NOT NULL,
+    "id" TEXT NOT NULL,
     "chargebee_id" TEXT NOT NULL,
-    "survey_id" INTEGER NOT NULL,
-    "studio_id" INTEGER NOT NULL,
-    "user_email" TEXT NOT NULL,
+    "survey_id" TEXT NOT NULL,
+    "studio_id" TEXT NOT NULL,
+    "user_id" TEXT NOT NULL,
     "item" TEXT NOT NULL,
     "switch_item" TEXT,
     "switch_date" TIMESTAMP(3),
@@ -116,7 +117,7 @@ CREATE TABLE "Subscription" (
 
 -- CreateTable
 CREATE TABLE "Country" (
-    "id" SERIAL NOT NULL,
+    "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
@@ -126,11 +127,11 @@ CREATE TABLE "Country" (
 
 -- CreateTable
 CREATE TABLE "State" (
-    "id" SERIAL NOT NULL,
+    "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "postal" TEXT,
     "coordinates" JSONB,
-    "country_id" INTEGER NOT NULL,
+    "country_id" TEXT NOT NULL,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
 
@@ -139,11 +140,11 @@ CREATE TABLE "State" (
 
 -- CreateTable
 CREATE TABLE "Town" (
-    "id" SERIAL NOT NULL,
+    "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "coordinates" JSONB,
-    "state_id" INTEGER NOT NULL,
-    "country_id" INTEGER NOT NULL,
+    "state_id" TEXT NOT NULL,
+    "country_id" TEXT NOT NULL,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
 
@@ -152,9 +153,9 @@ CREATE TABLE "Town" (
 
 -- CreateTable
 CREATE TABLE "StudioWaitlist" (
-    "id" SERIAL NOT NULL,
-    "studio_id" INTEGER NOT NULL,
-    "user_email" TEXT NOT NULL,
+    "id" TEXT NOT NULL,
+    "studio_id" TEXT NOT NULL,
+    "user_id" TEXT NOT NULL,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
 
@@ -163,9 +164,9 @@ CREATE TABLE "StudioWaitlist" (
 
 -- CreateTable
 CREATE TABLE "Invoice" (
-    "id" SERIAL NOT NULL,
+    "id" TEXT NOT NULL,
     "chargebee_id" TEXT NOT NULL,
-    "user_email" TEXT NOT NULL,
+    "user_id" TEXT NOT NULL,
     "subscription_id" TEXT NOT NULL,
     "price_ids" TEXT[],
     "sub_total" INTEGER NOT NULL,
@@ -195,13 +196,13 @@ CREATE UNIQUE INDEX "User_chargebee_id_key" ON "User"("chargebee_id");
 CREATE UNIQUE INDEX "Subscription_chargebee_id_key" ON "Subscription"("chargebee_id");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Subscription_user_email_key" ON "Subscription"("user_email");
+CREATE UNIQUE INDEX "Subscription_user_id_key" ON "Subscription"("user_id");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Country_name_key" ON "Country"("name");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "StudioWaitlist_user_email_key" ON "StudioWaitlist"("user_email");
+CREATE UNIQUE INDEX "StudioWaitlist_user_id_key" ON "StudioWaitlist"("user_id");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Invoice_chargebee_id_key" ON "Invoice"("chargebee_id");
@@ -219,7 +220,7 @@ ALTER TABLE "HomeStudio" ADD CONSTRAINT "HomeStudio_country_id_fkey" FOREIGN KEY
 ALTER TABLE "Subscription" ADD CONSTRAINT "Subscription_studio_id_fkey" FOREIGN KEY ("studio_id") REFERENCES "HomeStudio"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "Subscription" ADD CONSTRAINT "Subscription_user_email_fkey" FOREIGN KEY ("user_email") REFERENCES "User"("email") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "Subscription" ADD CONSTRAINT "Subscription_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Subscription" ADD CONSTRAINT "Subscription_item_fkey" FOREIGN KEY ("item") REFERENCES "ChargebeeInfo"("item_id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -237,10 +238,10 @@ ALTER TABLE "Town" ADD CONSTRAINT "Town_country_id_fkey" FOREIGN KEY ("country_i
 ALTER TABLE "StudioWaitlist" ADD CONSTRAINT "StudioWaitlist_studio_id_fkey" FOREIGN KEY ("studio_id") REFERENCES "HomeStudio"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "StudioWaitlist" ADD CONSTRAINT "StudioWaitlist_user_email_fkey" FOREIGN KEY ("user_email") REFERENCES "User"("email") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "StudioWaitlist" ADD CONSTRAINT "StudioWaitlist_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "Invoice" ADD CONSTRAINT "Invoice_user_email_fkey" FOREIGN KEY ("user_email") REFERENCES "User"("email") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "Invoice" ADD CONSTRAINT "Invoice_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Invoice" ADD CONSTRAINT "Invoice_subscription_id_fkey" FOREIGN KEY ("subscription_id") REFERENCES "Subscription"("chargebee_id") ON DELETE RESTRICT ON UPDATE CASCADE;

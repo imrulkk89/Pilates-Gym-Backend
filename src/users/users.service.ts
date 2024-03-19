@@ -89,7 +89,7 @@ export class UsersService {
       monthlyBill,
       startDate,
       endDate,
-      createUserDto,
+      { ...createUserDto, id: user.id },
     );
 
     
@@ -97,7 +97,7 @@ export class UsersService {
     await this.prismaService.invoice.create({
       data: {
         chargebee_id: invoice.id,
-        user_email: user.email,
+        user_id: user.id,
         subscription_id: newSubscription.chargebee_id,
         price_ids: priceIds,
         sub_total: invoice.sub_total,
@@ -114,7 +114,7 @@ export class UsersService {
     return user;
   }
 
-  async findUserById(id: number): Promise<User | null> {
+  async findUserById(id: string): Promise<User | null> {
     return this.prismaService.user.findUnique({
       where: { id },
     });
@@ -142,9 +142,9 @@ export class UsersService {
     return null;
   }
 
-  async update(email: string, updateUserDto: UpdateUserDTO): Promise<User> {
+  async update(userId: string, updateUserDto: UpdateUserDTO): Promise<User> {
     return this.prismaService.user.update({
-      where: { email },
+      where: { id: userId },
       data: { ...updateUserDto },
     });
   }

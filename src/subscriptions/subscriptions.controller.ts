@@ -21,15 +21,15 @@ export class SubscriptionsController {
   @UseGuards(AccessTokenGuard)
   @Get()
   async getUserSubscriptionInfo(@Req() req: Request) {
-    const userEmail = req.user['sub'];
-    return await this.subscriptionsService.findByUserEmail(userEmail);
+    const userId = req.user['sub'];
+    return await this.subscriptionsService.findByUserEmail(userId);
   }
 
   @UseGuards(AccessTokenGuard)
   @Post('cancel')
   async cancelSubscription(@Req() req: Request) {
-    const userEmail = req.user['sub'];
-    return await this.subscriptionsService.cancelSubscription(userEmail);
+    const userId = req.user['sub'];
+    return await this.subscriptionsService.cancelSubscription(userId);
   }
 
   @UseGuards(AccessTokenGuard)
@@ -38,9 +38,9 @@ export class SubscriptionsController {
     @Req() req: Request,
     @Body() body: PauseSubscriptionDto,
   ) {
-    const userEmail = req.user['sub'];
+    const userId = req.user['sub'];
     return await this.subscriptionsService.pauseSubscription(
-      userEmail,
+      userId,
       body.resume_date,
     );
   }
@@ -51,9 +51,9 @@ export class SubscriptionsController {
     @Req() req: Request,
     @Body() body: ReactivateSubsDto,
   ) {
-    const userEmail = req.user['sub'];
+    const userId = req.user['sub'];
     return await this.subscriptionsService.reactivateCanceledSubs(
-      userEmail,
+      userId,
       body.chargebee_id,
     );
   }
@@ -64,9 +64,9 @@ export class SubscriptionsController {
     @Req() req: Request,
     @Body() body: ReactivateSubsDto,
   ) {
-    const userEmail = req.user['sub'];
+    const userId = req.user['sub'];
     return await this.subscriptionsService.reactivatePausedSubs(
-      userEmail,
+      userId,
       body.chargebee_id,
     );
   }
@@ -74,15 +74,15 @@ export class SubscriptionsController {
   @UseGuards(AccessTokenGuard)
   @Patch()
   async udpate(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
-    const userEmail = req.user['sub'];
-    return await this.subscriptionsService.update(userEmail, body);
+    const userId = req.user['sub'];
+    return await this.subscriptionsService.update(userId, body);
   }
 
   @UseGuards(AccessTokenGuard)
   @Patch('update-items')
   async updateItems(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
-    const userEmail = req.user['sub'];
-    return await this.subscriptionsService.updateItems(userEmail, body);
+    const userId = req.user['sub'];
+    return await this.subscriptionsService.updateItems(userId, body);
   }
 
   @UseGuards(AccessTokenGuard)
@@ -91,14 +91,14 @@ export class SubscriptionsController {
     @Req() req: Request,
     @Body() body: UpdateSubscriptionDto,
   ) {
-    const userEmail = req.user['sub'];
-    return await this.subscriptionsService.downgradePlan(userEmail, body);
+    const userId = req.user['sub'];
+    return await this.subscriptionsService.downgradePlan(userId, body);
   }
 
   @UseGuards(AccessTokenGuard)
   @Patch('upgrade-plan')
   async updatePlan(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
-    const userEmail = req.user['sub'];
-    return await this.subscriptionsService.upgradePlan(userEmail, body);
+    const userId = req.user['sub'];
+    return await this.subscriptionsService.upgradePlan(userId, body);
   }
 }

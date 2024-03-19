@@ -45,10 +45,10 @@ export class AuthService {
       });
 
       const token: Token = await this.getTokens(
+        newUser.id,
         newUser.email,
-        newUser.first_name,
       );
-      await this.updateRefreshToken(newUser.email, token.refreshToken);
+      await this.updateRefreshToken(newUser.id, token.refreshToken);
       return token;
     } catch (error) {
       return error;
@@ -63,17 +63,17 @@ export class AuthService {
     const passwordMatch = await argon2.verify(user.password, data.password);
     if (!passwordMatch) throw new BadRequestException('Password is incorrect!');
 
-    const token: Token = await this.getTokens(user.email, user.first_name);
-    await this.updateRefreshToken(user.email, token.refreshToken);
+    const token: Token = await this.getTokens(user.id, user.email);
+    await this.updateRefreshToken(user.id, token.refreshToken);
     return token;
   }
 
-  async logout(email: string) {
-    this.usersService.update(email, { refresh_token: null });
+  async logout(userId: string) {
+    this.usersService.update(userId, { refresh_token: null });
   }
 
-  async refreshTokens(userEmail: string, refreshToken: string) {
-    const user = await this.usersService.findUserByEmail(userEmail);
+  async refreshTokens(userId: string, refreshToken: string) {
+    const user = await this.usersService.findUserById(userId);
     if (!user || !user.refresh_token)
       throw new ForbiddenException('Access Denied!');
 
@@ -83,8 +83,8 @@ export class AuthService {
     );
     if (!refreshTokenMatches) throw new ForbiddenException('Access Denied!');
 
-    const token: Token = await this.getTokens(user.email, user.first_name);
-    await this.updateRefreshToken(user.email, token.refreshToken);
+    const token: Token = await this.getTokens(user.id, user.email);
+    await this.updateRefreshToken(user.id, token.refreshToken);
     return token;
   }
 
@@ -92,12 +92,12 @@ export class AuthService {
     return argon2.hash(data);
   }
 
-  async getTokens(email: string, firstName: string) {
+  async getTokens(userId: string, email: string) {
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(
         {
-          sub: email,
-          firstName,
+          sub: userId,
+          email,
         },
         {
           secret: this.configService.get<string>('JWT_ACCESS_SECRET'),
@@ -106,8 +106,8 @@ export class AuthService {
       ),
       this.jwtService.signAsync(
         {
-          sub: email,
-          firstName,
+          sub: userId,
+          email,
         },
         {
           secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
@@ -122,9 +122,9 @@ export class AuthService {
     };
   }
 
-  async updateRefreshToken(email: string, refreshToken: string) {
+  async updateRefreshToken(userId: string, refreshToken: string) {
     const hashedRefreshToken = await this.hashData(refreshToken);
-    await this.usersService.update(email, {
+    await this.usersService.update(userId, {
       refresh_token: hashedRefreshToken,
     });
   }

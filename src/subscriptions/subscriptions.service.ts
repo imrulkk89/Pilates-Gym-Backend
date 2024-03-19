@@ -7,6 +7,7 @@ import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import * as moment from 'moment';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 
+
 enum SubscriptionStatus {
   ACTIVE = 'active',
   CANCELED = 'canceled',
@@ -32,7 +33,7 @@ export class SubscriptionsService {
         chargebee_id: chargebeeId,
         survey_id: userData.survey_id,
         studio_id: userData.studio_id,
-        user_email: userData.email,
+        user_id: userData.id,
         item: userData.item,
         price_ids: userData.price_ids,
         monthly_bill: monthlyBill,
@@ -42,9 +43,9 @@ export class SubscriptionsService {
     });
   }
 
-  async findByUserEmail(email: string): Promise<any> {
+  async findByUserEmail(userId: string): Promise<any> {
     let result: any = await this.prismaService.subscription.findUnique({
-      where: { user_email: email },
+      where: { user_id: userId },
       include: {
         studio: true,
         user: true,
@@ -72,9 +73,9 @@ export class SubscriptionsService {
     });
   }
 
-  async cancelSubscription(email: string): Promise<Subscription> {
+  async cancelSubscription(userId: string): Promise<Subscription> {
     let updatedSubscription = await this.prismaService.subscription.update({
-      where: { user_email: email },
+      where: { user_id: userId },
       data: { status: SubscriptionStatus.CANCELED },
     });
 
@@ -84,7 +85,7 @@ export class SubscriptionsService {
 
     if (!chargebeeResult || chargebeeResult?.status !== 'non_renewing') {
       updatedSubscription = await this.prismaService.subscription.update({
-        where: { user_email: email },
+        where: { user_id: userId },
         data: { status: SubscriptionStatus.ACTIVE },
       });
     }
@@ -93,11 +94,11 @@ export class SubscriptionsService {
   }
 
   async pauseSubscription(
-    email: string,
+    userId: string,
     resumeDate: string,
   ): Promise<Subscription> {
     let userSubscription = await this.prismaService.subscription.findUnique({
-      where: { user_email: email },
+      where: { user_id: userId },
     });
 
     const subResumesAt: number = moment(resumeDate).utc().unix();
@@ -109,7 +110,7 @@ export class SubscriptionsService {
 
     if (chargebeeResult && chargebeeResult.status === 'paused') {
       userSubscription = await this.prismaService.subscription.update({
-        where: { user_email: email },
+        where: { user_id: userId },
         data: {
           pause_date: new Date(chargebeeResult.pause_date * 1000),
           resume_date: new Date(chargebeeResult.resume_date * 1000),
@@ -124,7 +125,7 @@ export class SubscriptionsService {
   }
 
   async reactivateCanceledSubs(
-    email: string,
+    userId: string,
     chargebeeId: string,
   ): Promise<Subscription> {
     let userSubscription: Subscription;
@@ -134,7 +135,7 @@ export class SubscriptionsService {
 
     if (chargebeeResult && chargebeeResult.status === 'active') {
       userSubscription = await this.prismaService.subscription.update({
-        where: { user_email: email },
+        where: { user_id: userId },
         data: {
           activated_date: new Date(chargebeeResult.activated_at * 1000),
           next_billing_date: new Date(chargebeeResult.next_billing_at * 1000),
@@ -143,7 +144,7 @@ export class SubscriptionsService {
       });
     } else {
       userSubscription = await this.prismaService.subscription.findUnique({
-        where: { user_email: email },
+        where: { user_id: userId },
       });
     }
 
@@ -151,7 +152,7 @@ export class SubscriptionsService {
   }
 
   async reactivatePausedSubs(
-    email: string,
+    userId: string,
     chargebeeId: string,
   ): Promise<Subscription> {
     let userSubscription: Subscription;
@@ -161,7 +162,7 @@ export class SubscriptionsService {
 
     if (chargebeeResult && chargebeeResult.status === 'active') {
       userSubscription = await this.prismaService.subscription.update({
-        where: { user_email: email },
+        where: { user_id: userId},
         data: {
           activated_date: new Date(chargebeeResult.activated_at * 1000),
           next_billing_date: new Date(chargebeeResult.next_billing_at * 1000),
@@ -170,7 +171,7 @@ export class SubscriptionsService {
       });
     } else {
       userSubscription = await this.prismaService.subscription.findUnique({
-        where: { user_email: email },
+        where: { user_id: userId },
       });
     }
 
@@ -178,17 +179,17 @@ export class SubscriptionsService {
   }
 
   async update(
-    email: string,
+    userId: string,
     subscriptionData: UpdateSubscriptionDto,
   ): Promise<Subscription> {
     return await this.prismaService.subscription.update({
-      where: { user_email: email },
+      where: { user_id: userId },
       data: subscriptionData,
     });
   }
 
   async updateItems(
-    email: string,
+    userId: string,
     subscriptionData: UpdateSubscriptionDto,
   ): Promise<Subscription> {
     let userSubscription: Subscription;
@@ -221,7 +222,7 @@ export class SubscriptionsService {
       });
 
       userSubscription = await this.prismaService.subscription.update({
-        where: { user_email: email },
+        where: { user_id: userId },
         data: {
           price_ids: newPriceIds,
         },
@@ -242,7 +243,7 @@ export class SubscriptionsService {
         await this.prismaService.invoice.create({
           data: {
             chargebee_id: invoice.id,
-            user_email: email,
+            user_id: userId,
             subscription_id: userSubscription.chargebee_id,
             price_ids: priceIds,
             sub_total: invoice.sub_total,
@@ -258,7 +259,7 @@ export class SubscriptionsService {
       }
     } else {
       userSubscription = await this.prismaService.subscription.findUnique({
-        where: { user_email: email },
+        where: { user_id: userId },
       });
     }
 
@@ -266,7 +267,7 @@ export class SubscriptionsService {
   }
 
   async upgradePlan(
-    email: string,
+    userId: string,
     subscriptionData: UpdateSubscriptionDto,
   ): Promise<Subscription> {
     let userSubscription: Subscription;
@@ -299,7 +300,7 @@ export class SubscriptionsService {
       });
 
       userSubscription = await this.prismaService.subscription.update({
-        where: { user_email: email },
+        where: { user_id: userId },
         data: {
           price_ids: newPriceIds,
           item: subscriptionData.item,
@@ -317,7 +318,7 @@ export class SubscriptionsService {
       );
 
       await this.prismaService.user.update({
-        where: { email: email},
+        where: { id: userId},
         data: {
           regular_credits: selectedPlan.total_class
         }
@@ -327,7 +328,7 @@ export class SubscriptionsService {
       await this.prismaService.invoice.create({
         data: {
           chargebee_id: invoice.id,
-          user_email: email,
+          user_id: userId,
           subscription_id: userSubscription.chargebee_id,
           price_ids: priceIds,
           sub_total: invoice.sub_total,
@@ -342,7 +343,7 @@ export class SubscriptionsService {
       });
     } else {
       userSubscription = await this.prismaService.subscription.findUnique({
-        where: { user_email: email },
+        where: { user_id: userId },
       });
     }
 
@@ -350,7 +351,7 @@ export class SubscriptionsService {
   }
 
   async downgradePlan(
-    email: string,
+    userId: string,
     subscriptionData: UpdateSubscriptionDto,
   ): Promise<Subscription> {
     let userSubscription: any;
@@ -376,7 +377,7 @@ export class SubscriptionsService {
 
     if (chargebeeResult && chargebeeResult.has_scheduled_changes) {
       userSubscription = await this.prismaService.subscription.update({
-        where: { user_email: email },
+        where: { user_id: userId },
         data: {
           switch_item: subscriptionData.switch_item,
           switch_date: new Date(chargebeeResult.next_billing_at * 1000),
@@ -387,7 +388,7 @@ export class SubscriptionsService {
       userSubscription = { ...userSubscription, switch_plan: switchPlan }
     } else {
       userSubscription = await this.prismaService.subscription.findUnique({
-        where: { user_email: email },
+        where: { user_id: userId },
       });
     }
 

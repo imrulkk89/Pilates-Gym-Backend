@@ -14,9 +14,9 @@ export class InvoiceService {
     return 'This action adds a new invoice';
   } */
 
-  findAllTransactions(email: string) {
+  findAllTransactions(userId: string) {
     return this.prismaService.invoice.findMany({
-      where: { user_email: email },
+      where: { user_id: userId },
       include: {
         user: true,
       },
