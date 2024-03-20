@@ -3,7 +3,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
 import { ChargeBee } from 'chargebee-typescript';
 import { ConfigService } from '@nestjs/config';
-import { CreateUserDto } from 'src/users/dto/create-user.dto';
+import { BillingAddressDto, CreateUserDto } from 'src/users/dto/create-user.dto';
 import { ChargebeeInfo } from '@prisma/client';
 import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
 
@@ -67,6 +67,9 @@ export class ChargebeeService {
   }
 
   async createCustomer(createCustomerDto: CreateUserDto): Promise<any> {
+
+    const billingAddress = createCustomerDto.billing_address as BillingAddressDto;
+    
     const result = await this.chargebee.customer
       .create({
         first_name: createCustomerDto.first_name,
@@ -78,6 +81,7 @@ export class ChargebeeService {
           expiry_year: createCustomerDto.card_exp_year,
           cvv: createCustomerDto.card_cvv,
         },
+        billing_address: billingAddress
       })
       .request();
 

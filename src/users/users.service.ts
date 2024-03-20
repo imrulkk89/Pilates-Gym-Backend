@@ -53,7 +53,9 @@ export class UsersService {
         masked_card_number: customerCard.masked_number,
         card_exp_month: customerCard.expiry_month,
         card_exp_year: customerCard.expiry_year,
-        regular_credits: selectedPlan.total_class
+        regular_credits: selectedPlan.total_class,
+        country_id: createUserDto.country_id,
+        billing_address: createUserDto.billing_address
       },
     });
 

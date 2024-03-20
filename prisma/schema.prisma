@@ -79,11 +79,14 @@ model User {
   masked_card_number  String?
   card_exp_month      Int?
   card_exp_year       Int?
+  country_id          String?
+  country             Country?     @relation(references: [id], fields: [country_id])
   address_line_1      String?
   address_line_2      String?
   town_suburb         String?
   state               String?
   postcode            String?
+  billing_address     Json?
   emergency_name      String?     
   emergency_phone     String?
   marketing_email     Boolean     @default(false)
@@ -132,6 +135,7 @@ model Country {
   state             State[]
   town              Town[]
   studio            HomeStudio[]
+  user              User[]
   created_at        DateTime        @default(now())
   updated_at        DateTime        @updatedAt
 }

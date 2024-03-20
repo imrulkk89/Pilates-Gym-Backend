@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
@@ -11,6 +12,36 @@ import {
   MinLength,
 } from 'class-validator';
 import { isEmailDomainValid } from 'src/common/validators/email-domain-validator';
+
+export class BillingAddressDto {
+  @IsOptional()
+  @IsString()
+  first_name?: string;
+
+  @IsOptional()
+  @IsString()
+  last_name?: string;
+  
+  @IsOptional()
+  @IsString()
+  line1?: string;
+
+  @IsOptional()
+  @IsString()
+  city?: string;
+
+  @IsOptional()
+  @IsString()
+  state?: string;
+
+  @IsOptional()
+  @IsString()
+  zip?: string;
+
+  @IsOptional()
+  @IsString()
+  country?: string;
+}
 
 export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   @IsOptional()
@@ -126,4 +157,12 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   @IsOptional()
   @IsString()
   chargebee_id?: string;
+
+  @IsOptional()
+  @IsString()
+  country_id?: string;
+
+  @IsOptional()
+  @Type(()=> BillingAddressDto)
+  billing_address?: Prisma.JsonValue | null;
 }
