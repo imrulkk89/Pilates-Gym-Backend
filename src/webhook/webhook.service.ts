@@ -69,6 +69,7 @@ export class WebhookService {
           paid_date: new Date(invoiceData.paid_at * 1000),
           status: invoiceData.status,
           description: currentPlan.name,
+          tax: invoiceData.tax,
         },
         create: {
           chargebee_id: invoiceData.id,
@@ -83,6 +84,7 @@ export class WebhookService {
           paid_date: new Date(invoiceData.paid_at * 1000),
           status: invoiceData.status,
           description: currentPlan.name,
+          tax: invoiceData.tax,
         }
       });
     } catch (error) {

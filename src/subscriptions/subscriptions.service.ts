@@ -202,7 +202,7 @@ export class SubscriptionsService {
         if (item === element.price_id) {
           subscriptionItems.push({
             item_price_id: element.price_id,
-            unit_price: element.price,
+            /* unit_price: element.price, */
           });
         }
       });
@@ -254,6 +254,7 @@ export class SubscriptionsService {
             paid_date: new Date(invoice.paid_at * 1000),
             status: invoice.status,
             description: selectedPlan.name,
+            tax: invoice.tax
           },
         });
       }
@@ -280,7 +281,7 @@ export class SubscriptionsService {
         if (item === element.price_id) {
           subscriptionItems.push({
             item_price_id: element.price_id,
-            unit_price: element.price,
+            /* unit_price: element.price, */
           });
         }
       });
@@ -339,6 +340,7 @@ export class SubscriptionsService {
           paid_date: new Date(invoice.paid_at * 1000),
           status: invoice.status,
           description: selectedPlan.name,
+          tax: invoice.tax
         },
       });
     } else {
@@ -364,7 +366,7 @@ export class SubscriptionsService {
         if (item === element.price_id) {
           subscriptionItems.push({
             item_price_id: element.price_id,
-            unit_price: element.price,
+            /* unit_price: element.price, */
           });
         }
       });

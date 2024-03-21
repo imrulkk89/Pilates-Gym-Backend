@@ -67,7 +67,7 @@ export class UsersService {
         if (item === element.price_id) {
           subscriptionItems.push({
             item_price_id: element.price_id,
-            unit_price: element.price,
+            /* unit_price: element.price, */
           });
         }
       });
@@ -110,6 +110,7 @@ export class UsersService {
         paid_date: new Date(invoice.paid_at * 1000),
         status: invoice.status,
         description: selectedPlan.name,
+        tax: invoice.tax
       },
     });
 
