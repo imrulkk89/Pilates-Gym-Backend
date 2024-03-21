@@ -44,15 +44,16 @@ model HomeStudio {
 }
 
 model ChargebeeInfo {
-  id            String      @id @default(uuid())
-  order         Int         @default(autoincrement())
-  item_id       String      @unique
+  id            String        @id @default(uuid())
+  order         Int           @default(autoincrement())
+  item_id       String        @unique
   name          String
   description   String?
   family_id     String
   type          String
   price_id      String  
   price         Int
+  tax           Int            @default(0)
   pricing_model String
   total_class   Int?
   class_price   Int?
@@ -60,9 +61,9 @@ model ChargebeeInfo {
   period        Int?
   period_unit   String?
   status        String
-  subscriptions Subscription[] @relation(name: "ChargebeeSubscription")  
-  created_at    DateTime    @default(now())
-  updated_at    DateTime    @updatedAt
+  subscriptions Subscription[]  @relation(name: "ChargebeeSubscription")  
+  created_at    DateTime        @default(now())
+  updated_at    DateTime        @updatedAt
 }
 
 model User {
@@ -185,6 +186,7 @@ model Invoice {
   subscription        Subscription  @relation(references: [chargebee_id], fields: [subscription_id])
   price_ids           String[]
   sub_total           Int
+  tax                 Int             
   description         String?
   masked_card_number  String
   currency_code       String
