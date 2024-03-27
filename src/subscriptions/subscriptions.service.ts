@@ -10,6 +10,7 @@ import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 
 enum SubscriptionStatus {
   ACTIVE = 'active',
+  SCHEDULED_CANCEL = 'scheduled_cancel',
   CANCELED = 'canceled',
   PAUSED = 'paused',
 }
@@ -76,7 +77,7 @@ export class SubscriptionsService {
   async cancelSubscription(userId: string): Promise<Subscription> {
     let updatedSubscription = await this.prismaService.subscription.update({
       where: { user_id: userId },
-      data: { status: SubscriptionStatus.CANCELED },
+      data: { status: SubscriptionStatus.SCHEDULED_CANCEL },
     });
 
     const chargebeeResult = await this.chargebeeService.cancelSubscription(

@@ -2,6 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { ChargebeeInfo, Subscription, User } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 
+enum SubscriptionStatus {
+  ACTIVE = 'active',
+  SCHEDULED_CANCEL = 'scheduled_cancel',
+  CANCELED = 'canceled',
+  PAUSED = 'paused',
+}
+
 @Injectable()
 export class WebhookService {
   constructor(private readonly prismaService: PrismaService) {}
@@ -87,6 +94,35 @@ export class WebhookService {
           tax: invoiceData.tax,
         }
       });
+    } catch (error) {
+      console.log(error);
+      return;
+    }
+  }
+
+  async subscriptionCancelScheduled(data: any){
+    try {
+
+      const subscriptionData = data.subscription;
+      const customerData = data.customer;
+      /*const cardData = data.card; */
+
+      await this.prismaService.subscription.update({
+        where: { chargebee_id: subscriptionData.id },
+        data: {
+          status: SubscriptionStatus.CANCELED
+        }
+      });
+
+      await this.prismaService.user.update({
+        where: {chargebee_id: customerData.id },
+        data: {
+          regular_credits: 0
+        }
+      });
+
+      return;
+      
     } catch (error) {
       console.log(error);
       return;
