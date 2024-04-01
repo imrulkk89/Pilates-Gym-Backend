@@ -24,7 +24,7 @@ export class SubscriptionsService {
 
   async create(
     chargebeeId: string,
-    monthlyBill: number,
+    billingPeriod: string,
     startDate: Date,
     endDate: Date,
     userData: CreateUserDto,
@@ -37,9 +37,9 @@ export class SubscriptionsService {
         user_id: userData.id,
         item: userData.item,
         price_ids: userData.price_ids,
-        monthly_bill: monthlyBill,
         start_date: startDate,
         end_date: endDate,
+        billing_period: billingPeriod,
       },
     });
   }
@@ -50,7 +50,11 @@ export class SubscriptionsService {
       include: {
         studio: true,
         user: true,
-        chargebee: true,
+        chargebee: {
+          include: {
+            item_details: true
+          }
+        }
       },
     });
     const sanitizeUser = exclude(result.user, 'password', 'refresh_token');
@@ -195,19 +199,8 @@ export class SubscriptionsService {
   ): Promise<Subscription> {
     let userSubscription: Subscription;
     const priceIds = subscriptionData.price_ids;
-    const subscriptionItems = [];
+    const subscriptionItems = priceIds.map(priceId => ({ item_price_id: priceId }));
     const chargebeeInfo = await this.chargebeeService.findAll();
-
-    priceIds.forEach((item) => {
-      chargebeeInfo.forEach((element) => {
-        if (item === element.price_id) {
-          subscriptionItems.push({
-            item_price_id: element.price_id,
-            /* unit_price: element.price, */
-          });
-        }
-      });
-    });
 
     const { subscription, invoice, card } =
       await this.chargebeeService.updateSubscription(
@@ -239,7 +232,7 @@ export class SubscriptionsService {
         const selectedPlan = chargebeeInfo.find(
           (item) => item.price_id === priceIds[0],
         );
-
+        
         //Create invoice
         await this.prismaService.invoice.create({
           data: {
@@ -274,19 +267,8 @@ export class SubscriptionsService {
   ): Promise<Subscription> {
     let userSubscription: Subscription;
     const priceIds = subscriptionData.price_ids;
-    const subscriptionItems = [];
+    const subscriptionItems = priceIds.map(priceId => ({ item_price_id: priceId }));
     const chargebeeInfo = await this.chargebeeService.findAll();
-
-    priceIds.forEach((item) => {
-      chargebeeInfo.forEach((element) => {
-        if (item === element.price_id) {
-          subscriptionItems.push({
-            item_price_id: element.price_id,
-            /* unit_price: element.price, */
-          });
-        }
-      });
-    });
 
     const { subscription, invoice, card } =
       await this.chargebeeService.upgradeSubscription(
@@ -359,19 +341,8 @@ export class SubscriptionsService {
   ): Promise<Subscription> {
     let userSubscription: any;
     const priceIds = subscriptionData.price_ids;
-    const subscriptionItems = [];
+    const subscriptionItems = priceIds.map(priceId => ({ item_price_id: priceId }));
     const chargebeeInfo = await this.chargebeeService.findAll();
-
-    priceIds.forEach((item) => {
-      chargebeeInfo.forEach((element) => {
-        if (item === element.price_id) {
-          subscriptionItems.push({
-            item_price_id: element.price_id,
-            /* unit_price: element.price, */
-          });
-        }
-      });
-    });
 
     const chargebeeResult = await this.chargebeeService.downgradeSubscription(
       subscriptionData.chargebee_id,

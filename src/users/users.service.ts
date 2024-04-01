@@ -30,7 +30,6 @@ export class UsersService {
       );
 
     const customerId = customer.id;
-
     const chargebeeInfo = await this.chargebeeService.findAll();
 
     const selectedPlan = chargebeeInfo.find(
@@ -59,20 +58,10 @@ export class UsersService {
       },
     });
 
-    const subscriptionItems = [];
+    
     const priceIds = createUserDto.price_ids;
-
-    priceIds.forEach((item) => {
-      chargebeeInfo.forEach((element) => {
-        if (item === element.price_id) {
-          subscriptionItems.push({
-            item_price_id: element.price_id,
-            /* unit_price: element.price, */
-          });
-        }
-      });
-    });
-
+    const subscriptionItems = priceIds.map(priceId => ({ item_price_id: priceId }));
+    
     const { subscription, invoice, card } =
       await this.chargebeeService.createSubscription(
         customerId,
@@ -80,21 +69,18 @@ export class UsersService {
       );
 
     const subscriptionId = subscription.id;
-    const monthlyBill = subscription.mrr;
+    const billingPeriod = createUserDto.billing_period;
     const startDate = new Date(subscription.current_term_start * 1000);
     const endDate = new Date(subscription.current_term_end * 1000);
 
-    
-
     const newSubscription: Subscription = await this.subscriptionService.create(
       subscriptionId,
-      monthlyBill,
+      billingPeriod,
       startDate,
       endDate,
       { ...createUserDto, id: user.id },
     );
 
-    
     //create invoice
     await this.prismaService.invoice.create({
       data: {

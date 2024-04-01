@@ -21,7 +21,7 @@ export class ChargebeeService {
     });
   }
 
-  async sync(): Promise<void> {
+  async sync(): Promise<any> {
     try {
       const itemResult = await this.chargebee.item.list({}).request();
       const items = itemResult.list.map((element: any) => element.item);
@@ -29,10 +29,13 @@ export class ChargebeeService {
       const priceResult = await this.chargebee.item_price.list({}).request();
       const prices = priceResult.list.map((element: any) => element.item_price);
 
-      const chargebeeItems = [];
+      const country = await this.prismaService.country.findUnique({
+        where: { name: 'Australia'}
+      });
 
+      const chargebeeInfos = [];
       items.forEach((item: any) => {
-        chargebeeItems.push({
+        chargebeeInfos.push({
           item_id: item.id,
           name: item.name,
           description: item?.description || null,
@@ -42,25 +45,38 @@ export class ChargebeeService {
         });
       });
 
-      const result = [];
+      for(const chargebeeInfo of chargebeeInfos){
+        await this.prismaService.chargebeeInfo.upsert({
+          where: { item_id: chargebeeInfo.item_id },
+          update: chargebeeInfo,
+          create: chargebeeInfo,
+        });
+      }
 
-      chargebeeItems.forEach((item: any) => {
-        prices.forEach((price: any) => {
-          if (item.item_id === price.item_id) {
-            result.push({
-              ...item,
-              price_id: price.id,
-              price: price.price,
-              pricing_model: price.pricing_model,
-              currency: price.currency_code,
-              period: price?.period || null,
-              period_unit: price?.period_unit || null,
-            });
-          }
+      const chargebeeItems = [];
+      prices.forEach((element: any) => {
+        chargebeeItems.push({
+          item: element.item_id,
+          price_id: element.id,
+          price: element.price,
+          pricing_model: element.pricing_model,
+          country_id: country.id,
+          currency: element.currency_code,
+          period: element?.period || null,
+          period_unit: element?.period_unit || null
         });
       });
 
-      return await this.updateOrCreateMany(result);
+      for(const chargebeeItem of chargebeeItems){
+        await this.prismaService.chargebeeItem.upsert({
+          where: { price_id: chargebeeItem.price_id },
+          update: chargebeeItem,
+          create: chargebeeItem
+        });
+      }
+
+      return { message: 'succesfully sync with chargebee.'}
+
     } catch (error) {
       console.log(error);
     }
@@ -101,14 +117,51 @@ export class ChargebeeService {
     return result;
   }
 
-  async findAll(): Promise<ChargebeeInfo[]> {
-    return await this.prismaService.chargebeeInfo.findMany();
+  async findAll(): Promise<any[]> {
+    return await this.prismaService.$queryRaw`
+    SELECT 
+      CI.name, 
+      CI.description, 
+      CI.family_id, 
+      CI.type, 
+      CI.total_class, 
+      CI.class_price, 
+      CI.item_id, 
+      CT.price_id, 
+      CT.price,
+      CT.pricing_model,
+      CT.country_id,
+      CO.name AS country_name,
+      CT.tax,
+      CT.currency,
+      CT.period,
+      CT.period_unit,
+      CI.status
+    FROM public."ChargebeeInfo" AS CI
+    LEFT JOIN public."ChargebeeItem" AS CT ON CI.item_id = CT.item
+    LEFT JOIN public."Country" AS CO ON CT.country_id = CO.id;
+    `;
   }
 
-  async findAllPlans(): Promise<ChargebeeInfo[]> {
-    return await this.prismaService.chargebeeInfo.findMany({
-      where: { type: 'plan' },
-    });
+  async findAllPlans(): Promise<any[]> {
+    return await this.prismaService.$queryRaw`
+    SELECT
+      CI.order,
+      CT.id,
+      CI.name, 
+      CI.item_id, 
+      CT.price_id,       
+      CI.total_class, 
+      CI.class_price,
+	    CT.price,
+	    CT.tax,
+      CT.period_unit,
+      CI.meta_data
+    FROM public."ChargebeeInfo" AS CI
+    INNER JOIN public."ChargebeeItem" AS CT 
+    ON CI.item_id = CT.item AND CI.status = 'active' AND (CI.type = 'plan' OR CI.type = 'addon')
+    ORDER BY CI.order ASC;
+  `;
   }
 
   private async updateOrCreateMany(
