@@ -21,7 +21,7 @@ export class InvoiceService {
         user: true,
       },
       orderBy: {
-        paid_date: 'desc',
+        created_at: 'desc',
       },
     });
   }

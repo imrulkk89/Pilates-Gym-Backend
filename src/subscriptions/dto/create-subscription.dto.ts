@@ -44,9 +44,9 @@ export class CreateSubscriptionDto
   @IsDate()
   switch_date?: string | Date;
 
-  @IsOptional()
-  @IsNumber()
-  monthly_bill: number;
+  @IsNotEmpty()
+  @IsString()
+  billing_period: string;
 
   @IsOptional()
   @IsDate()
