@@ -10,48 +10,54 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model Survey{
-  id            String    @id @default(uuid())
-  option        String
-  description   String
-  enable        Boolean
-  created_at    DateTime  @default(now())
-  updated_at    DateTime  @updatedAt
+model Survey {
+  id          String   @id @default(uuid())
+  option      String
+  description String
+  enable      Boolean
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
 }
 
 model HomeStudio {
-  id            String    @id @default(uuid())
+  id            String           @id @default(uuid())
   name          String
+  email         String
+  phone_number  String
+  facebook      String?
+  instagram     String?
+  website_url   String?
   address_1     String?
   address_2     String?
-  seat          Int? 
+  seat          Int?
   occupied      Int?
   machine       Int?
   lat           Float?
   long          Float?
-  isLaunched    Boolean     @default(false)
-  isWaitlisted  Boolean     @default(false)
+  isLaunched    Boolean          @default(false)
+  isWaitlisted  Boolean          @default(false)
   subscriptions Subscription[]
   town_id       String?
-  town          Town?       @relation(references: [id], fields: [town_id])
+  town          Town?            @relation(references: [id], fields: [town_id])
   state_id      String?
-  state         State?      @relation(references: [id], fields: [state_id])
+  state         State?           @relation(references: [id], fields: [state_id])
   country_id    String?
-  country       Country?    @relation(references: [id], fields: [country_id])
+  country       Country?         @relation(references: [id], fields: [country_id])
   waitlist      StudioWaitlist[]
-  created_at    DateTime    @default(now())
-  updated_at    DateTime    @updatedAt
+  postal_code   String?
+  created_at    DateTime         @default(now())
+  updated_at    DateTime         @updatedAt
 }
 
 model ChargebeeInfo {
-  id            String        @id @default(uuid())
-  order         Int           @default(autoincrement())
-  item_id       String        @unique
+  id            String         @id @default(uuid())
+  order         Int            @default(autoincrement())
+  item_id       String         @unique
   name          String
   description   String?
   family_id     String
   type          String
-  price_id      String  
+  price_id      String
   price         Int
   tax           Int            @default(0)
   pricing_model String
@@ -61,140 +67,160 @@ model ChargebeeInfo {
   period        Int?
   period_unit   String?
   status        String
-  subscriptions Subscription[]  @relation(name: "ChargebeeSubscription")  
-  created_at    DateTime        @default(now())
-  updated_at    DateTime        @updatedAt
+  subscriptions Subscription[] @relation(name: "ChargebeeSubscription")
+  created_at    DateTime       @default(now())
+  updated_at    DateTime       @updatedAt
 }
 
 model User {
-  id                  String      @id @default(uuid())
-  first_name          String
-  last_name           String?
-  email               String      @unique
-  chargebee_id        String      @unique   
-  phone               String?    
-  password            String    
-  refresh_token       String?
-  birth_date          DateTime    @default(now())
-  card_type           String?
-  masked_card_number  String?
-  card_exp_month      Int?
-  card_exp_year       Int?
-  country_id          String?
-  country             Country?     @relation(references: [id], fields: [country_id])
-  address_line_1      String?
-  address_line_2      String?
-  town_suburb         String?
-  state               String?
-  postcode            String?
-  billing_address     Json?
-  emergency_name      String?     
-  emergency_phone     String?
-  marketing_email     Boolean     @default(false)
-  marketing_sms       Boolean     @default(false)
-  status              String      @default("active")
-  subscription        Subscription?
-  waitlist            StudioWaitlist?
-  invoice             Invoice[]
-  regular_credits     Int         @default(0)
-  special_credits     Int         @default(0)
-  created_at          DateTime    @default(now())
-  updated_at          DateTime    @updatedAt
+  id                 String          @id @default(uuid())
+  first_name         String
+  last_name          String?
+  email              String          @unique
+  chargebee_id       String          @unique
+  phone              String?
+  password           String
+  refresh_token      String?
+  birth_date         DateTime        @default(now())
+  card_type          String?
+  masked_card_number String?
+  card_exp_month     Int?
+  card_exp_year      Int?
+  country_id         String?
+  country            Country?        @relation(references: [id], fields: [country_id])
+  address_line_1     String?
+  address_line_2     String?
+  town_suburb        String?
+  state              String?
+  postcode           String?
+  billing_address    Json?
+  emergency_name     String?
+  emergency_phone    String?
+  marketing_email    Boolean         @default(false)
+  marketing_sms      Boolean         @default(false)
+  status             String          @default("active")
+  subscription       Subscription?
+  waitlist           StudioWaitlist?
+  invoice            Invoice[]
+  regular_credits    Int             @default(0)
+  special_credits    Int             @default(0)
+  created_at         DateTime        @default(now())
+  updated_at         DateTime        @updatedAt
 }
 
 model Subscription {
-  id                String         @id @default(uuid())
-  chargebee_id      String         @unique 
+  id                String        @id @default(uuid())
+  chargebee_id      String        @unique
   survey_id         String
-  studio            HomeStudio     @relation(references: [id], fields: [studio_id])
-  studio_id         String           
-  user              User           @relation(references: [id], fields: [user_id])  
-  user_id           String         @unique
-  chargebee         ChargebeeInfo  @relation(name: "ChargebeeSubscription", fields: [item], references: [item_id])
+  studio            HomeStudio    @relation(references: [id], fields: [studio_id])
+  studio_id         String
+  user              User          @relation(references: [id], fields: [user_id])
+  user_id           String        @unique
+  chargebee         ChargebeeInfo @relation(name: "ChargebeeSubscription", fields: [item], references: [item_id])
   item              String
   switch_item       String?
-  switch_date       DateTime?       
+  switch_date       DateTime?
   price_ids         String[]
-  monthly_bill      Int            @default(0)
-  start_date        DateTime       @default(now())
-  end_date          DateTime       @default(now())
+  monthly_bill      Int           @default(0)
+  start_date        DateTime      @default(now())
+  end_date          DateTime      @default(now())
   activated_date    DateTime?
   pause_date        DateTime?
   resume_date       DateTime?
-  next_billing_date DateTime?  
+  next_billing_date DateTime?
   meta_data         Json?
   invoice           Invoice[]
-  status            String         @default("active")
-  created_at        DateTime       @default(now())
-  updated_at        DateTime       @updatedAt
+  status            String        @default("active")
+  created_at        DateTime      @default(now())
+  updated_at        DateTime      @updatedAt
 }
 
-
 model Country {
-  id                String          @id @default(uuid())
-  name              String          @unique
-  state             State[]
-  town              Town[]
-  studio            HomeStudio[]
-  user              User[]
-  created_at        DateTime        @default(now())
-  updated_at        DateTime        @updatedAt
+  id         String       @id @default(uuid())
+  name       String       @unique
+  state      State[]
+  town       Town[]
+  studio     HomeStudio[]
+  user       User[]
+  created_at DateTime     @default(now())
+  updated_at DateTime     @updatedAt
 }
 
 model State {
-  id                String          @id @default(uuid())
-  name              String        
-  postal            String? 
-  coordinates       Json?
-  country_id        String 
-  country           Country         @relation(references: [id], fields: [country_id])
-  town              Town[]
-  studio            HomeStudio[]
-  created_at        DateTime        @default(now())
-  updated_at        DateTime        @updatedAt
+  id          String       @id @default(uuid())
+  name        String
+  postal      String?
+  coordinates Json?
+  country_id  String
+  country     Country      @relation(references: [id], fields: [country_id])
+  town        Town[]
+  studio      HomeStudio[]
+  created_at  DateTime     @default(now())
+  updated_at  DateTime     @updatedAt
 }
 
 model Town {
-  id                String          @id @default(uuid())
-  name              String        
-  coordinates       Json?
-  state_id          String
-  state             State           @relation(references: [id], fields: [state_id])
-  country_id        String 
-  country           Country         @relation(references: [id], fields: [country_id])
-  studio            HomeStudio[]
-  created_at        DateTime        @default(now())
-  updated_at        DateTime        @updatedAt
+  id          String       @id @default(uuid())
+  name        String
+  coordinates Json?
+  state_id    String
+  state       State        @relation(references: [id], fields: [state_id])
+  country_id  String
+  country     Country      @relation(references: [id], fields: [country_id])
+  studio      HomeStudio[]
+  created_at  DateTime     @default(now())
+  updated_at  DateTime     @updatedAt
 }
 
 model StudioWaitlist {
-  id                String          @id @default(uuid())
-  studio_id         String
-  studio            HomeStudio      @relation(references: [id], fields: [studio_id])
-  user_id           String          @unique  
-  user              User            @relation(references: [id], fields: [user_id])
-  created_at        DateTime        @default(now())
-  updated_at        DateTime        @updatedAt
+  id         String     @id @default(uuid())
+  studio_id  String
+  studio     HomeStudio @relation(references: [id], fields: [studio_id])
+  user_id    String     @unique
+  user       User       @relation(references: [id], fields: [user_id])
+  created_at DateTime   @default(now())
+  updated_at DateTime   @updatedAt
 }
 
 model Invoice {
-  id                  String        @id @default(uuid())
-  chargebee_id        String        @unique
-  user_id             String
-  user                User          @relation(references: [id], fields: [user_id])
-  subscription_id     String                   
-  subscription        Subscription  @relation(references: [chargebee_id], fields: [subscription_id])
-  price_ids           String[]
-  sub_total           Int
-  tax                 Int             
-  description         String?
-  masked_card_number  String
-  currency_code       String
-  date_from           DateTime
-  date_to             DateTime
-  paid_date           DateTime
-  status              String
-  created_at          DateTime      @default(now())
-  updated_at          DateTime      @updatedAt
+  id                 String       @id @default(uuid())
+  chargebee_id       String       @unique
+  user_id            String
+  user               User         @relation(references: [id], fields: [user_id])
+  subscription_id    String
+  subscription       Subscription @relation(references: [chargebee_id], fields: [subscription_id])
+  price_ids          String[]
+  sub_total          Int
+  tax                Int
+  description        String?
+  masked_card_number String
+  currency_code      String
+  date_from          DateTime
+  date_to            DateTime
+  paid_date          DateTime
+  status             String
+  created_at         DateTime     @default(now())
+  updated_at         DateTime     @updatedAt
 }
 
+model AdminUser {
+  id         String    @id @default(uuid())
+  email      String    @unique
+  password   String
+  first_name String
+  last_name  String
+  session    Session[]
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
+}
+
+model Session {
+  id         String    @id @default(uuid())
+  hash       String
+  user_id    String
+  user       AdminUser @relation(references: [id], fields: [user_id])
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
+}
