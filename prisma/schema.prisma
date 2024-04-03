@@ -135,7 +135,7 @@ model Subscription {
   status            String        @default("active")
   created_at        DateTime      @default(now())
   updated_at        DateTime      @updatedAt
-  billing_period    String?       
+  billing_period    String?
   invoice           Invoice[]
   chargebee         ChargebeeInfo @relation("ChargebeeSubscription", fields: [item], references: [item_id])
   studio            HomeStudio    @relation(fields: [studio_id], references: [id])
@@ -211,4 +211,19 @@ model Invoice {
   tax                Int
   subscription       Subscription @relation(fields: [subscription_id], references: [chargebee_id])
   user               User         @relation(fields: [user_id], references: [id])
+}
+
+model Coupon {
+  id                 String       @id @default(uuid())
+  chargebee_id       String       @unique
+  discount_type      String
+  discount_value     Float        
+  duration_type      String
+  valid_till         DateTime?
+  redemptions        Int          @default(0)
+  apply_on           String
+  applicable_items   String[]
+  status             String
+  created_at         DateTime     @default(now())
+  updated_at         DateTime     @updatedAt 
 }
