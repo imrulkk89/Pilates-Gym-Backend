@@ -11,6 +11,7 @@ import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { StateModule } from './state/state.module';
 import { InvoiceModule } from './invoice/invoice.module';
 import { WebhookModule } from './webhook/webhook.module';
+import { CouponModule } from './coupon/coupon.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { WebhookModule } from './webhook/webhook.module';
     StateModule,
     InvoiceModule,
     WebhookModule,
+    CouponModule,
   ],
   controllers: [AppController],
   providers: [AppService],
