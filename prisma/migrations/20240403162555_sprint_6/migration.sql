@@ -14,6 +14,11 @@ CREATE TABLE "Survey" (
 CREATE TABLE "HomeStudio" (
     "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
+    "email" TEXT NOT NULL,
+    "phone_number" TEXT NOT NULL,
+    "facebook" TEXT,
+    "instagram" TEXT,
+    "website_url" TEXT,
     "address_1" TEXT,
     "address_2" TEXT,
     "seat" INTEGER,
@@ -26,6 +31,7 @@ CREATE TABLE "HomeStudio" (
     "town_id" TEXT,
     "state_id" TEXT,
     "country_id" TEXT,
+    "postal_code" TEXT,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
 
@@ -41,19 +47,34 @@ CREATE TABLE "ChargebeeInfo" (
     "description" TEXT,
     "family_id" TEXT NOT NULL,
     "type" TEXT NOT NULL,
-    "price_id" TEXT NOT NULL,
-    "price" INTEGER NOT NULL,
-    "pricing_model" TEXT NOT NULL,
     "total_class" INTEGER,
     "class_price" INTEGER,
-    "currency" TEXT NOT NULL,
-    "period" INTEGER,
-    "period_unit" TEXT,
     "status" TEXT NOT NULL,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
+    "meta_data" JSONB,
 
     CONSTRAINT "ChargebeeInfo_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "ChargebeeItem" (
+    "id" TEXT NOT NULL,
+    "item" TEXT NOT NULL,
+    "price_id" TEXT NOT NULL,
+    "price" INTEGER NOT NULL,
+    "pricing_model" TEXT NOT NULL,
+    "country_id" TEXT NOT NULL,
+    "state_id" TEXT,
+    "town_id" TEXT,
+    "tax" INTEGER NOT NULL DEFAULT 0,
+    "currency" TEXT NOT NULL,
+    "period" INTEGER,
+    "period_unit" TEXT,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "ChargebeeItem_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -85,6 +106,8 @@ CREATE TABLE "User" (
     "special_credits" INTEGER NOT NULL DEFAULT 0,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
+    "billing_address" JSONB,
+    "country_id" TEXT,
 
     CONSTRAINT "User_pkey" PRIMARY KEY ("id")
 );
@@ -100,7 +123,6 @@ CREATE TABLE "Subscription" (
     "switch_item" TEXT,
     "switch_date" TIMESTAMP(3),
     "price_ids" TEXT[],
-    "monthly_bill" INTEGER NOT NULL DEFAULT 0,
     "start_date" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "end_date" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "activated_date" TIMESTAMP(3),
@@ -111,6 +133,7 @@ CREATE TABLE "Subscription" (
     "status" TEXT NOT NULL DEFAULT 'active',
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
+    "billing_period" TEXT,
 
     CONSTRAINT "Subscription_pkey" PRIMARY KEY ("id")
 );
@@ -179,12 +202,60 @@ CREATE TABLE "Invoice" (
     "status" TEXT NOT NULL,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
+    "tax" INTEGER NOT NULL,
 
     CONSTRAINT "Invoice_pkey" PRIMARY KEY ("id")
 );
 
+-- CreateTable
+CREATE TABLE "Coupon" (
+    "id" TEXT NOT NULL,
+    "chargebee_id" TEXT NOT NULL,
+    "discount_type" TEXT NOT NULL,
+    "discount_value" DOUBLE PRECISION NOT NULL,
+    "duration_type" TEXT NOT NULL,
+    "valid_till" TIMESTAMP(3),
+    "redemptions" INTEGER NOT NULL DEFAULT 0,
+    "apply_on" TEXT NOT NULL,
+    "applicable_items" TEXT[],
+    "status" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "Coupon_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "AdminUser" (
+    "id" TEXT NOT NULL,
+    "email" TEXT NOT NULL,
+    "password" TEXT NOT NULL,
+    "first_name" TEXT NOT NULL,
+    "last_name" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+    "deleted_at" TIMESTAMP(3),
+
+    CONSTRAINT "AdminUser_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "Session" (
+    "id" TEXT NOT NULL,
+    "hash" TEXT NOT NULL,
+    "user_id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+    "deleted_at" TIMESTAMP(3),
+
+    CONSTRAINT "Session_pkey" PRIMARY KEY ("id")
+);
+
 -- CreateIndex
 CREATE UNIQUE INDEX "ChargebeeInfo_item_id_key" ON "ChargebeeInfo"("item_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "ChargebeeItem_price_id_key" ON "ChargebeeItem"("price_id");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "User_email_key" ON "User"("email");
@@ -207,6 +278,12 @@ CREATE UNIQUE INDEX "StudioWaitlist_user_id_key" ON "StudioWaitlist"("user_id");
 -- CreateIndex
 CREATE UNIQUE INDEX "Invoice_chargebee_id_key" ON "Invoice"("chargebee_id");
 
+-- CreateIndex
+CREATE UNIQUE INDEX "Coupon_chargebee_id_key" ON "Coupon"("chargebee_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "AdminUser_email_key" ON "AdminUser"("email");
+
 -- AddForeignKey
 ALTER TABLE "HomeStudio" ADD CONSTRAINT "HomeStudio_town_id_fkey" FOREIGN KEY ("town_id") REFERENCES "Town"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
@@ -217,22 +294,37 @@ ALTER TABLE "HomeStudio" ADD CONSTRAINT "HomeStudio_state_id_fkey" FOREIGN KEY (
 ALTER TABLE "HomeStudio" ADD CONSTRAINT "HomeStudio_country_id_fkey" FOREIGN KEY ("country_id") REFERENCES "Country"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "ChargebeeItem" ADD CONSTRAINT "ChargebeeItem_country_id_fkey" FOREIGN KEY ("country_id") REFERENCES "Country"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ChargebeeItem" ADD CONSTRAINT "ChargebeeItem_item_fkey" FOREIGN KEY ("item") REFERENCES "ChargebeeInfo"("item_id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ChargebeeItem" ADD CONSTRAINT "ChargebeeItem_state_id_fkey" FOREIGN KEY ("state_id") REFERENCES "State"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ChargebeeItem" ADD CONSTRAINT "ChargebeeItem_town_id_fkey" FOREIGN KEY ("town_id") REFERENCES "Town"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "User" ADD CONSTRAINT "User_country_id_fkey" FOREIGN KEY ("country_id") REFERENCES "Country"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Subscription" ADD CONSTRAINT "Subscription_item_fkey" FOREIGN KEY ("item") REFERENCES "ChargebeeInfo"("item_id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "Subscription" ADD CONSTRAINT "Subscription_studio_id_fkey" FOREIGN KEY ("studio_id") REFERENCES "HomeStudio"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Subscription" ADD CONSTRAINT "Subscription_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "Subscription" ADD CONSTRAINT "Subscription_item_fkey" FOREIGN KEY ("item") REFERENCES "ChargebeeInfo"("item_id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
 ALTER TABLE "State" ADD CONSTRAINT "State_country_id_fkey" FOREIGN KEY ("country_id") REFERENCES "Country"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "Town" ADD CONSTRAINT "Town_state_id_fkey" FOREIGN KEY ("state_id") REFERENCES "State"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "Town" ADD CONSTRAINT "Town_country_id_fkey" FOREIGN KEY ("country_id") REFERENCES "Country"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "Town" ADD CONSTRAINT "Town_country_id_fkey" FOREIGN KEY ("country_id") REFERENCES "Country"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "Town" ADD CONSTRAINT "Town_state_id_fkey" FOREIGN KEY ("state_id") REFERENCES "State"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "StudioWaitlist" ADD CONSTRAINT "StudioWaitlist_studio_id_fkey" FOREIGN KEY ("studio_id") REFERENCES "HomeStudio"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -241,7 +333,10 @@ ALTER TABLE "StudioWaitlist" ADD CONSTRAINT "StudioWaitlist_studio_id_fkey" FORE
 ALTER TABLE "StudioWaitlist" ADD CONSTRAINT "StudioWaitlist_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "Invoice" ADD CONSTRAINT "Invoice_subscription_id_fkey" FOREIGN KEY ("subscription_id") REFERENCES "Subscription"("chargebee_id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "Invoice" ADD CONSTRAINT "Invoice_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "Invoice" ADD CONSTRAINT "Invoice_subscription_id_fkey" FOREIGN KEY ("subscription_id") REFERENCES "Subscription"("chargebee_id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "Session" ADD CONSTRAINT "Session_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "AdminUser"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
