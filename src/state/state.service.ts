@@ -34,6 +34,9 @@ export class StateService {
   findAllByCountry(country_id: string) {
     return this.prismaService.state.findMany({
       where: { country_id: country_id },
+      include: {
+        town: true,
+      },
     });
   }
 }

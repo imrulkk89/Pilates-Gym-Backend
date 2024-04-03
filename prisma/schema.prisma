@@ -19,6 +19,11 @@ model Survey {
 model HomeStudio {
   id            String           @id @default(uuid())
   name          String
+  email         String
+  phone_number  String
+  facebook      String?
+  instagram     String?
+  website_url   String?
   address_1     String?
   address_2     String?
   seat          Int?
@@ -28,16 +33,17 @@ model HomeStudio {
   long          Float?
   isLaunched    Boolean          @default(false)
   isWaitlisted  Boolean          @default(false)
+  subscriptions Subscription[]
   town_id       String?
+  town          Town?            @relation(references: [id], fields: [town_id])
   state_id      String?
+  state         State?           @relation(references: [id], fields: [state_id])
   country_id    String?
+  country       Country?         @relation(references: [id], fields: [country_id])
+  waitlist      StudioWaitlist[]
+  postal_code   String?
   created_at    DateTime         @default(now())
   updated_at    DateTime         @updatedAt
-  country       Country?         @relation(fields: [country_id], references: [id])
-  state         State?           @relation(fields: [state_id], references: [id])
-  town          Town?            @relation(fields: [town_id], references: [id])
-  waitlist      StudioWaitlist[]
-  subscriptions Subscription[]
 }
 
 model ChargebeeInfo {
@@ -211,4 +217,26 @@ model Invoice {
   tax                Int
   subscription       Subscription @relation(fields: [subscription_id], references: [chargebee_id])
   user               User         @relation(fields: [user_id], references: [id])
+}
+
+model AdminUser {
+  id         String    @id @default(uuid())
+  email      String    @unique
+  password   String
+  first_name String
+  last_name  String
+  session    Session[]
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
+}
+
+model Session {
+  id         String    @id @default(uuid())
+  hash       String
+  user_id    String
+  user       AdminUser @relation(references: [id], fields: [user_id])
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
 }

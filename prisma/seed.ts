@@ -67,13 +67,13 @@ const main = async () => {
 
     await prisma.homeStudio.createMany({
         data: [
-            {name: 'Applecross', address_1: null, address_2: null, seat: 10, occupied: 7, machine: 10, lat: null, long: null, isLaunched: true, isWaitlisted: false, town_id: applecross.id, state_id: WA.id, country_id: country.id},
-            {name: 'Cottesloe', address_1: null, address_2: null, seat: 15, occupied: 8, machine: 15, lat: null, long: null, isLaunched: true, isWaitlisted: false, town_id: cottesloe.id, state_id: WA.id, country_id: country.id},
-            {name: 'Claremont', address_1: null, address_2: null, seat: 20, occupied: 12, machine: 12, lat: null, long: null, isLaunched: true, isWaitlisted: false, town_id: claremont.id, state_id: WA.id, country_id: country.id},
-            {name: 'Mount Lawley', address_1: null, address_2: null, seat: 30, occupied: 25, machine: 30, lat: null, long: null, isLaunched: true, isWaitlisted: false, town_id: mountLawley.id, state_id: WA.id, country_id: country.id},
-            {name: 'Mount Gravatt', address_1: null, address_2: null, seat: 20, occupied: 14, machine: 20, lat: null, long: null, isLaunched: true, isWaitlisted: false, town_id: mountGravatt.id, state_id: QLD.id, country_id: country.id},
-            {name: 'North Lakes', address_1: null, address_2: null, seat: 30, occupied: 25, machine: 30, lat: null, long: null, isLaunched: true, isWaitlisted: false, town_id: northLakes.id, state_id: QLD.id, country_id: country.id},
-            {name: 'Richmond', address_1: null, address_2: null, seat: 30, occupied: 25, machine: 30, lat: null, long: null, isLaunched: true, isWaitlisted: false, town_id: richmond.id, state_id: VIC.id, country_id: country.id},            
+            {name: 'Applecross', email: 'admin@prontopilates.com', phone_number: '1300987933', address_1: null, address_2: null, seat: 10, occupied: 7, machine: 10, lat: null, long: null, isLaunched: true, isWaitlisted: false, town_id: applecross.id, state_id: WA.id, country_id: country.id},
+            {name: 'Cottesloe',  email: 'admin@prontopilates.com', phone_number: '1300987933', address_1: null, address_2: null, seat: 15, occupied: 8, machine: 15, lat: null, long: null, isLaunched: true, isWaitlisted: false, town_id: cottesloe.id, state_id: WA.id, country_id: country.id},
+            {name: 'Claremont', email: 'admin@prontopilates.com', phone_number: '1300987933', address_1: null, address_2: null, seat: 20, occupied: 12, machine: 12, lat: null, long: null, isLaunched: true, isWaitlisted: false, town_id: claremont.id, state_id: WA.id, country_id: country.id},
+            {name: 'Mount Lawley',  email: 'admin@prontopilates.com', phone_number: '1300987933', address_1: null, address_2: null, seat: 30, occupied: 25, machine: 30, lat: null, long: null, isLaunched: true, isWaitlisted: false, town_id: mountLawley.id, state_id: WA.id, country_id: country.id},
+            {name: 'Mount Gravatt', email: 'admin@prontopilates.com', phone_number: '1300987933', address_1: null, address_2: null, seat: 20, occupied: 14, machine: 20, lat: null, long: null, isLaunched: true, isWaitlisted: false, town_id: mountGravatt.id, state_id: QLD.id, country_id: country.id},
+            {name: 'North Lakes', email: 'admin@prontopilates.com', phone_number: '1300987933', address_1: null, address_2: null, seat: 30, occupied: 25, machine: 30, lat: null, long: null, isLaunched: true, isWaitlisted: false, town_id: northLakes.id, state_id: QLD.id, country_id: country.id},
+            {name: 'Richmond', email: 'admin@prontopilates.com', phone_number: '1300987933', address_1: null, address_2: null, seat: 30, occupied: 25, machine: 30, lat: null, long: null, isLaunched: true, isWaitlisted: false, town_id: richmond.id, state_id: VIC.id, country_id: country.id},            
         ]
     });
 
