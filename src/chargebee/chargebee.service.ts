@@ -29,6 +29,9 @@ export class ChargebeeService {
       const priceResult = await this.chargebee.item_price.list({}).request();
       const prices = priceResult.list.map((element: any) => element.item_price);
 
+      const couponResult = await this.chargebee.coupon.list({}).request();
+      const couponList = couponResult.list.map((element: any) => element.coupon);
+
       const country = await this.prismaService.country.findUnique({
         where: { name: 'Australia'}
       });
@@ -72,6 +75,39 @@ export class ChargebeeService {
           where: { price_id: chargebeeItem.price_id },
           update: chargebeeItem,
           create: chargebeeItem
+        });
+      }
+
+      const coupons = [];
+      couponList.forEach((coupon: any) => {
+        const applicableItems = [];
+
+        if(coupon.apply_on === 'each_specified_item'){
+          coupon.item_constraints.forEach((element: any) => {
+            element.item_price_ids && element.item_price_ids.forEach((item: any) => {
+              applicableItems.push(item);
+            }); 
+          });
+        }
+
+        coupons.push({
+          chargebee_id: coupon.id,
+          discount_type: coupon.discount_type,
+          discount_value: coupon.discount_percentage,
+          duration_type: coupon.duration_type,
+          valid_till: coupon.valid_till ? new Date(coupon.valid_till * 1000) : null,
+          redemptions: coupon.redemptions,
+          apply_on: coupon.apply_on,
+          applicable_items: applicableItems,
+          status: coupon.status
+        });
+      });
+
+      for(const coupon of coupons){
+        await this.prismaService.coupon.upsert({
+          where: {chargebee_id: coupon.chargebee_id},
+          update: coupon,
+          create: coupon
         });
       }
 
