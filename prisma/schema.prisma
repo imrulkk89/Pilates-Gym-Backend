@@ -222,6 +222,7 @@ model Invoice {
 model Coupon {
   id                 String       @id @default(uuid())
   chargebee_id       String       @unique
+  invoice_name       String? 
   discount_type      String
   discount_value     Float        
   duration_type      String
