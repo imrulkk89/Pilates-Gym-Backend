@@ -5,10 +5,10 @@ import { PrismaService } from 'src/prisma/prisma.service';
 export class CouponService {
   constructor(private readonly prismaService: PrismaService){}
  
-  findOne(coupon: string) {
+  findOne(code: string) {
     return this.prismaService.coupon.findUnique({
       where: {
-        chargebee_id: coupon
+        chargebee_id: code
       }
     })
   }

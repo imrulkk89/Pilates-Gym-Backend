@@ -92,6 +92,7 @@ export class ChargebeeService {
 
         coupons.push({
           chargebee_id: coupon.id,
+          invoice_name: coupon?.invoice_name || null,
           discount_type: coupon.discount_type,
           discount_value: coupon.discount_percentage,
           duration_type: coupon.duration_type,
@@ -143,10 +144,12 @@ export class ChargebeeService {
   async createSubscription(
     chargebee_customer_id: string,
     subscriptionItems: any,
+    couponIds: string[],
   ): Promise<any> {
     const result = await this.chargebee.subscription
       .create_with_items(chargebee_customer_id, {
         subscription_items: subscriptionItems,
+        coupon_ids: couponIds
       })
       .request();
 

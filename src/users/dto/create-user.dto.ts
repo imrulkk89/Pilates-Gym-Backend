@@ -169,4 +169,8 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   @IsOptional()
   @Type(()=> BillingAddressDto)
   billing_address?: Prisma.JsonValue | null;
+
+  @IsOptional()
+  @IsString()
+  coupon?: string;
 }

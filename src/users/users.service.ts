@@ -61,11 +61,13 @@ export class UsersService {
     
     const priceIds = createUserDto.price_ids;
     const subscriptionItems = priceIds.map(priceId => ({ item_price_id: priceId }));
+    const couponIds = createUserDto.coupon.length > 0 ? [createUserDto.coupon] : [];
     
     const { subscription, invoice, card } =
       await this.chargebeeService.createSubscription(
         customerId,
         subscriptionItems,
+        couponIds
       );
 
     const subscriptionId = subscription.id;
