@@ -327,7 +327,10 @@ export class ChargebeeService {
 
   async findByItemId(itemId: string){
     return this.prismaService.chargebeeInfo.findUnique({
-      where: { item_id: itemId }
+      where: { item_id: itemId },
+      include: {
+        item_details: true
+      }
     });
   }
 }
