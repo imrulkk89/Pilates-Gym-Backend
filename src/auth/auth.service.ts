@@ -5,11 +5,12 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { User } from '@prisma/client';
+import { Subscription, User } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { UsersService } from 'src/users/users.service';
 import { AuthDto } from './dto/auth.dto';
+import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 
 type Token = {
   accessToken: string;
@@ -22,6 +23,7 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly subscriptionService: SubscriptionsService
   ) {}
 
   async register(createUserDto: CreateUserDto) {
@@ -49,7 +51,13 @@ export class AuthService {
         newUser.email,
       );
       await this.updateRefreshToken(newUser.id, token.refreshToken);
-      return token;
+
+      const subscription = await this.subscriptionService.findByUserId(newUser.id);
+
+      return {
+        ...token,
+        subscription
+      }
     } catch (error) {
       return error;
     }
@@ -57,7 +65,7 @@ export class AuthService {
 
   async login(data: AuthDto) {
     //check if user exist or not
-    const user = await this.usersService.findUserByEmail(data.email);
+    const user: User = await this.usersService.findUserByEmail(data.email);
     if (!user) throw new BadRequestException('User does not exists!');
 
     const passwordMatch = await argon2.verify(user.password, data.password);
@@ -65,6 +73,12 @@ export class AuthService {
 
     const token: Token = await this.getTokens(user.id, user.email);
     await this.updateRefreshToken(user.id, token.refreshToken);
+    const subscription: Subscription = await this.subscriptionService.findByUserId(user.id);
+    
+    return {
+      ...token,
+      subscription
+    }
     return token;
   }
 

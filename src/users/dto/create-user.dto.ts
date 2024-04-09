@@ -172,5 +172,5 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
 
   @IsOptional()
   @IsString()
-  coupon?: string;
+  coupon?: string = "";
 }
