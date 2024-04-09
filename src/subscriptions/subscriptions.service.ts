@@ -44,7 +44,7 @@ export class SubscriptionsService {
     });
   }
 
-  async findByUserEmail(userId: string): Promise<any> {
+  async findByUserId(userId: string): Promise<any> {
     let result: any = await this.prismaService.subscription.findUnique({
       where: { user_id: userId },
       include: {

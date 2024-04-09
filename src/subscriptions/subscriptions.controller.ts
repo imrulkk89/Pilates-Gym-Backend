@@ -22,7 +22,7 @@ export class SubscriptionsController {
   @Get()
   async getUserSubscriptionInfo(@Req() req: Request) {
     const userId = req.user['sub'];
-    return await this.subscriptionsService.findByUserEmail(userId);
+    return await this.subscriptionsService.findByUserId(userId);
   }
 
   @UseGuards(AccessTokenGuard)
