@@ -82,6 +82,15 @@ export class SubscriptionsService {
     let updatedSubscription = await this.prismaService.subscription.update({
       where: { user_id: userId },
       data: { status: SubscriptionStatus.SCHEDULED_CANCEL },
+      include: {
+        studio: true,
+        user: true,
+        chargebee: {
+          include: {
+            item_details: true
+          }
+        }
+      }
     });
 
     const chargebeeResult = await this.chargebeeService.cancelSubscription(
@@ -92,6 +101,15 @@ export class SubscriptionsService {
       updatedSubscription = await this.prismaService.subscription.update({
         where: { user_id: userId },
         data: { status: SubscriptionStatus.ACTIVE },
+        include: {
+          studio: true,
+          user: true,
+          chargebee: {
+            include: {
+              item_details: true
+            }
+          }
+        }
       });
     }
 
