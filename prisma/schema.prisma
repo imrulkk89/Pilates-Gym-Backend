@@ -34,6 +34,7 @@ model HomeStudio {
   isLaunched    Boolean          @default(false)
   isWaitlisted  Boolean          @default(false)
   subscriptions Subscription[]
+  opening_hours OpeningHours?
   town_id       String?
   town          Town?            @relation(references: [id], fields: [town_id])
   state_id      String?
@@ -44,6 +45,15 @@ model HomeStudio {
   postal_code   String?
   created_at    DateTime         @default(now())
   updated_at    DateTime         @updatedAt
+}
+
+model OpeningHours {
+  id         String     @id @default(uuid())
+  studio_id  String     @unique
+  info       Json        
+  created_at DateTime   @default(now())
+  updated_at DateTime   @updatedAt
+  studio     HomeStudio @relation(fields: [studio_id], references: [id])
 }
 
 model ChargebeeInfo {
@@ -220,19 +230,19 @@ model Invoice {
 }
 
 model Coupon {
-  id                 String       @id @default(uuid())
-  chargebee_id       String       @unique
-  invoice_name       String? 
-  discount_type      String
-  discount_value     Float        
-  duration_type      String
-  valid_till         DateTime?
-  redemptions        Int          @default(0)
-  apply_on           String
-  applicable_items   String[]
-  status             String
-  created_at         DateTime     @default(now())
-  updated_at         DateTime     @updatedAt 
+  id               String    @id @default(uuid())
+  chargebee_id     String    @unique
+  invoice_name     String? 
+  discount_type    String
+  discount_value   Float        
+  duration_type    String
+  valid_till       DateTime?
+  redemptions      Int       @default(0)
+  apply_on         String
+  applicable_items String[]
+  status           String
+  created_at       DateTime  @default(now())
+  updated_at       DateTime  @updatedAt 
 }
 
 model AdminUser {
