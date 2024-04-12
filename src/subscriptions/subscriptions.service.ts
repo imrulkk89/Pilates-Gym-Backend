@@ -3,10 +3,10 @@ import { Subscription } from '@prisma/client';
 import { exclude } from 'src/helpers/sanitize';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { AnalyticsService } from 'src/segment/analytics.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import * as moment from 'moment';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
-
 
 enum SubscriptionStatus {
   ACTIVE = 'active',
@@ -20,6 +20,7 @@ export class SubscriptionsService {
   constructor(
     private readonly prismaService: PrismaService,
     private readonly chargebeeService: ChargebeeService,
+    private readonly analyticsService: AnalyticsService,
   ) {}
 
   async create(
@@ -29,7 +30,7 @@ export class SubscriptionsService {
     endDate: Date,
     userData: CreateUserDto,
   ): Promise<Subscription> {
-    return await this.prismaService.subscription.create({
+    const subscription = await this.prismaService.subscription.create({
       data: {
         chargebee_id: chargebeeId,
         survey_id: userData.survey_id,
@@ -42,6 +43,16 @@ export class SubscriptionsService {
         billing_period: billingPeriod,
       },
     });
+
+    await this.analyticsService.track(
+      'CREATE_SUB',
+      { userId: userData.id },
+      {
+        studio_id: userData.studio_id,
+      },
+    );
+
+    return subscription;
   }
 
   async findByUserId(userId: string): Promise<any> {
@@ -52,17 +63,19 @@ export class SubscriptionsService {
         user: true,
         chargebee: {
           include: {
-            item_details: true
-          }
-        }
+            item_details: true,
+          },
+        },
       },
     });
     const sanitizeUser = exclude(result.user, 'password', 'refresh_token');
     result.user = sanitizeUser;
 
-    if(result.switch_item){
-      const switchPlan = await this.chargebeeService.findByItemId(result.switch_item);
-      result = { ...result, switch_plan: switchPlan}
+    if (result.switch_item) {
+      const switchPlan = await this.chargebeeService.findByItemId(
+        result.switch_item,
+      );
+      result = { ...result, switch_plan: switchPlan };
     }
 
     return result;
@@ -87,10 +100,10 @@ export class SubscriptionsService {
         user: true,
         chargebee: {
           include: {
-            item_details: true
-          }
-        }
-      }
+            item_details: true,
+          },
+        },
+      },
     });
 
     const chargebeeResult = await this.chargebeeService.cancelSubscription(
@@ -106,11 +119,19 @@ export class SubscriptionsService {
           user: true,
           chargebee: {
             include: {
-              item_details: true
-            }
-          }
-        }
+              item_details: true,
+            },
+          },
+        },
       });
+    } else {
+      await this.analyticsService.track(
+        'CANCEL_SUB',
+        { userId },
+        {
+          studio_id: updatedSubscription.studio_id,
+        },
+      );
     }
 
     return updatedSubscription;
@@ -185,7 +206,7 @@ export class SubscriptionsService {
 
     if (chargebeeResult && chargebeeResult.status === 'active') {
       userSubscription = await this.prismaService.subscription.update({
-        where: { user_id: userId},
+        where: { user_id: userId },
         data: {
           activated_date: new Date(chargebeeResult.activated_at * 1000),
           next_billing_date: new Date(chargebeeResult.next_billing_at * 1000),
@@ -217,7 +238,9 @@ export class SubscriptionsService {
   ): Promise<Subscription> {
     let userSubscription: Subscription;
     const priceIds = subscriptionData.price_ids;
-    const subscriptionItems = priceIds.map(priceId => ({ item_price_id: priceId }));
+    const subscriptionItems = priceIds.map((priceId) => ({
+      item_price_id: priceId,
+    }));
     const chargebeeInfo = await this.chargebeeService.findAll();
 
     const { subscription, invoice, card } =
@@ -250,7 +273,7 @@ export class SubscriptionsService {
         const selectedPlan = chargebeeInfo.find(
           (item) => item.price_id === priceIds[0],
         );
-        
+
         //Create invoice
         await this.prismaService.invoice.create({
           data: {
@@ -266,7 +289,7 @@ export class SubscriptionsService {
             paid_date: new Date(invoice.paid_at * 1000),
             status: invoice.status,
             description: selectedPlan.name,
-            tax: invoice.tax
+            tax: invoice.tax,
           },
         });
       }
@@ -285,7 +308,9 @@ export class SubscriptionsService {
   ): Promise<Subscription> {
     let userSubscription: Subscription;
     const priceIds = subscriptionData.price_ids;
-    const subscriptionItems = priceIds.map(priceId => ({ item_price_id: priceId }));
+    const subscriptionItems = priceIds.map((priceId) => ({
+      item_price_id: priceId,
+    }));
     const chargebeeInfo = await this.chargebeeService.findAll();
 
     const { subscription, invoice, card } =
@@ -320,11 +345,11 @@ export class SubscriptionsService {
       );
 
       await this.prismaService.user.update({
-        where: { id: userId},
+        where: { id: userId },
         data: {
-          regular_credits: selectedPlan.total_class
-        }
-      })
+          regular_credits: selectedPlan.total_class,
+        },
+      });
 
       //Create invoice
       await this.prismaService.invoice.create({
@@ -341,7 +366,7 @@ export class SubscriptionsService {
           paid_date: new Date(invoice.paid_at * 1000),
           status: invoice.status,
           description: selectedPlan.name,
-          tax: invoice.tax
+          tax: invoice.tax,
         },
       });
     } else {
@@ -359,7 +384,9 @@ export class SubscriptionsService {
   ): Promise<Subscription> {
     let userSubscription: any;
     const priceIds = subscriptionData.price_ids;
-    const subscriptionItems = priceIds.map(priceId => ({ item_price_id: priceId }));
+    const subscriptionItems = priceIds.map((priceId) => ({
+      item_price_id: priceId,
+    }));
     const chargebeeInfo = await this.chargebeeService.findAll();
 
     const chargebeeResult = await this.chargebeeService.downgradeSubscription(
@@ -376,8 +403,10 @@ export class SubscriptionsService {
         },
       });
 
-      const switchPlan = chargebeeInfo.find(item => item.item_id === subscriptionData.switch_item);
-      userSubscription = { ...userSubscription, switch_plan: switchPlan }
+      const switchPlan = chargebeeInfo.find(
+        (item) => item.item_id === subscriptionData.switch_item,
+      );
+      userSubscription = { ...userSubscription, switch_plan: switchPlan };
     } else {
       userSubscription = await this.prismaService.subscription.findUnique({
         where: { user_id: userId },
