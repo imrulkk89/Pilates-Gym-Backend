@@ -42,13 +42,38 @@ export class SubscriptionsService {
         end_date: endDate,
         billing_period: billingPeriod,
       },
+      include: {
+        studio: true,
+        user: {
+          include: {
+            country: true,
+          },
+        },
+        chargebee: {
+          include: {
+            item_details: true,
+          },
+        },
+      },
     });
+
+    const isRoaming =
+      subscription?.price_ids.includes('Roaming-AUD-Monthly') ||
+      subscription?.price_ids.includes('Roaming-AUD-Yearly');
 
     await this.analyticsService.track(
       'CREATE_SUB',
       { userId: userData.id },
       {
         studio_id: userData.studio_id,
+        studio: subscription.studio.name,
+        plan: subscription.chargebee.name,
+        plan_cadence: subscription.billing_period,
+        roaming: isRoaming,
+        cancel_date: new Date(),
+        membership_end_date: subscription.end_date,
+        membership_start_date: subscription.start_date,
+        country: subscription.user.country.name,
       },
     );
 
@@ -97,7 +122,11 @@ export class SubscriptionsService {
       data: { status: SubscriptionStatus.SCHEDULED_CANCEL },
       include: {
         studio: true,
-        user: true,
+        user: {
+          include: {
+            country: true,
+          },
+        },
         chargebee: {
           include: {
             item_details: true,
@@ -116,7 +145,11 @@ export class SubscriptionsService {
         data: { status: SubscriptionStatus.ACTIVE },
         include: {
           studio: true,
-          user: true,
+          user: {
+            include: {
+              country: true,
+            },
+          },
           chargebee: {
             include: {
               item_details: true,
@@ -125,11 +158,23 @@ export class SubscriptionsService {
         },
       });
     } else {
+      const isRoaming =
+        updatedSubscription?.price_ids.includes('Roaming-AUD-Monthly') ||
+        updatedSubscription?.price_ids.includes('Roaming-AUD-Yearly');
+
       await this.analyticsService.track(
         'CANCEL_SUB',
         { userId },
         {
           studio_id: updatedSubscription.studio_id,
+          studio: updatedSubscription.studio.name,
+          plan: updatedSubscription.chargebee.name,
+          plan_cadence: updatedSubscription.billing_period,
+          roaming: isRoaming,
+          cancel_date: new Date(),
+          membership_end_date: updatedSubscription.end_date,
+          membership_start_date: updatedSubscription.start_date,
+          country: updatedSubscription.user.country.name,
         },
       );
     }
