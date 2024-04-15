@@ -12,11 +12,11 @@ export class WebhookController {
 
     switch (eventType) {
       case 'subscription_renewed':
-            this.webhookService.subscriptionRenewal(body.content);
-          return { message: 'accepted' };
+        this.webhookService.subscriptionRenewal(body.content);
+        return { message: 'accepted' };
       case 'subscription_cancellation_scheduled':
-            this.webhookService.subscriptionCancelScheduled(body.content);
-          return { message: 'accepted'}
+        this.webhookService.subscriptionCancelScheduled(body.content);
+        return { message: 'accepted' };
     }
     return;
   }
