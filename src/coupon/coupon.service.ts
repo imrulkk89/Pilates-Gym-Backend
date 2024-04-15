@@ -6,9 +6,12 @@ export class CouponService {
   constructor(private readonly prismaService: PrismaService){}
  
   findOne(code: string) {
-    return this.prismaService.coupon.findUnique({
+    return this.prismaService.coupon.findFirst({
       where: {
-        chargebee_id: code
+        chargebee_id: {
+          contains: code,
+          mode: 'insensitive'
+        }
       }
     })
   }
