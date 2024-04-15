@@ -17,7 +17,7 @@ model Survey {
 }
 
 model HomeStudio {
-  id                String           @id @default(uuid())
+  id                String             @id @default(uuid())
   name              String
   email             String
   phone_number      String
@@ -31,21 +31,22 @@ model HomeStudio {
   machine           Int?
   lat               Float?
   long              Float?
-  isLaunched        Boolean          @default(false)
-  isWaitlisted      Boolean          @default(false)
+  isLaunched        Boolean           @default(false)
+  isWaitlisted      Boolean           @default(false)
   subscriptions     Subscription[]
   opening_hours     OpeningHours?
-  capacity_settings CapacitySettings?
+  capacity_settings CapacitySettings? 
+  booking_settings  BookingSettings?
   town_id           String?
-  town              Town?            @relation(references: [id], fields: [town_id])
+  town              Town?             @relation(references: [id], fields: [town_id])
   state_id          String?
-  state             State?           @relation(references: [id], fields: [state_id])
+  state             State?            @relation(references: [id], fields: [state_id])
   country_id        String?
-  country           Country?         @relation(references: [id], fields: [country_id])
+  country           Country?          @relation(references: [id], fields: [country_id])
   waitlist          StudioWaitlist[]
   postal_code       String?
-  created_at        DateTime         @default(now())
-  updated_at        DateTime         @updatedAt
+  created_at        DateTime          @default(now())
+  updated_at        DateTime          @updatedAt
 }
 
 model OpeningHours {
@@ -73,6 +74,26 @@ model CapacitySettings {
   created_at                       DateTime         @default(now())
   updated_at                       DateTime         @updatedAt
   studio                           HomeStudio       @relation(fields: [studio_id], references: [id])
+}
+
+enum FillStragety {
+  NOTIFY_EVERYONE
+  FILL_AUTOMATICALLY
+}
+
+model BookingSettings {
+  id                           String       @id @default(uuid())
+  studio_id                    String       @unique
+  time_table_weeks             Int         
+  cancel_limit                 Int         
+  is_late_cancellation_charged Boolean      @default(true)
+  is_no_show_charged           Boolean      @default(true)
+  is_wait_list_enabled         Boolean      @default(true)
+  wait_list_spaces             Int?   
+  fill_strategy                FillStragety @default(NOTIFY_EVERYONE)
+  created_at                   DateTime     @default(now())
+  updated_at                   DateTime     @updatedAt
+  studio                       HomeStudio   @relation(fields: [studio_id], references: [id])
 }
 
 model ChargebeeInfo {
