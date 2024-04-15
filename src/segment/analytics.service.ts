@@ -1,0 +1,38 @@
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Analytics } from '@segment/analytics-node';
+
+@Injectable()
+export class AnalyticsService {
+  private analytics: Analytics;
+
+  constructor(private readonly configService: ConfigService) {
+    this.analytics = new Analytics({
+      writeKey: configService.get('SEGMENT_WRITE_KEY'),
+    });
+  }
+
+  async track(
+    event: string,
+    { userId, anonymousId }: { userId?: string; anonymousId?: string },
+    properties: any = {},
+  ): Promise<any> {
+    try {
+      // Track some metric
+      const options: any = {
+        event,
+        properties,
+      };
+
+      if (userId) options.userId = userId;
+      if (anonymousId) options.anonymousId = anonymousId;
+
+      this.analytics.track(options);
+
+      return { message: 'Segment: Event tracking successful.' };
+    } catch (error) {
+      // Log error
+      console.log(error);
+    }
+  }
+}
