@@ -44,16 +44,8 @@ export class SubscriptionsService {
       },
       include: {
         studio: true,
-        user: {
-          include: {
-            country: true,
-          },
-        },
-        chargebee: {
-          include: {
-            item_details: true,
-          },
-        },
+        user: { include: { country: true } },
+        chargebee: { include: { item_details: true } },
       },
     });
 
@@ -70,7 +62,7 @@ export class SubscriptionsService {
         plan: subscription.chargebee.name,
         plan_cadence: subscription.billing_period,
         roaming: isRoaming,
-        cancel_date: new Date(),
+        create_date: subscription.created_at,
         membership_end_date: subscription.end_date,
         membership_start_date: subscription.start_date,
         country: subscription.user.country.name,
@@ -86,11 +78,7 @@ export class SubscriptionsService {
       include: {
         studio: true,
         user: true,
-        chargebee: {
-          include: {
-            item_details: true,
-          },
-        },
+        chargebee: { include: { item_details: true } },
       },
     });
     const sanitizeUser = exclude(result.user, 'password', 'refresh_token');
@@ -122,16 +110,8 @@ export class SubscriptionsService {
       data: { status: SubscriptionStatus.SCHEDULED_CANCEL },
       include: {
         studio: true,
-        user: {
-          include: {
-            country: true,
-          },
-        },
-        chargebee: {
-          include: {
-            item_details: true,
-          },
-        },
+        user: { include: { country: true } },
+        chargebee: { include: { item_details: true } },
       },
     });
 
@@ -145,16 +125,8 @@ export class SubscriptionsService {
         data: { status: SubscriptionStatus.ACTIVE },
         include: {
           studio: true,
-          user: {
-            include: {
-              country: true,
-            },
-          },
-          chargebee: {
-            include: {
-              item_details: true,
-            },
-          },
+          user: { include: { country: true } },
+          chargebee: { include: { item_details: true } },
         },
       });
     } else {
@@ -190,16 +162,8 @@ export class SubscriptionsService {
       where: { user_id: userId },
       include: {
         studio: true,
-        user: {
-          include: {
-            country: true,
-          },
-        },
-        chargebee: {
-          include: {
-            item_details: true,
-          },
-        },
+        user: { include: { country: true } },
+        chargebee: { include: { item_details: true } },
       },
     });
 
@@ -222,16 +186,8 @@ export class SubscriptionsService {
         },
         include: {
           studio: true,
-          user: {
-            include: {
-              country: true,
-            },
-          },
-          chargebee: {
-            include: {
-              item_details: true,
-            },
-          },
+          user: { include: { country: true } },
+          chargebee: { include: { item_details: true } },
         },
       });
 
@@ -279,16 +235,8 @@ export class SubscriptionsService {
         },
         include: {
           studio: true,
-          chargebee: {
-            include: {
-              item_details: true,
-            },
-          },
-          user: {
-            include: {
-              country: true,
-            },
-          },
+          chargebee: { include: { item_details: true } },
+          user: { include: { country: true } },
         },
       });
 
@@ -341,16 +289,8 @@ export class SubscriptionsService {
         },
         include: {
           studio: true,
-          chargebee: {
-            include: {
-              item_details: true,
-            },
-          },
-          user: {
-            include: {
-              country: true,
-            },
-          },
+          chargebee: { include: { item_details: true } },
+          user: { include: { country: true } },
         },
       });
 
@@ -398,7 +338,15 @@ export class SubscriptionsService {
     userId: string,
     subscriptionData: UpdateSubscriptionDto,
   ): Promise<Subscription> {
-    let userSubscription: Subscription;
+    let userSubscription: any =
+      await this.prismaService.subscription.findUnique({
+        where: { user_id: userId },
+      });
+
+    const oldIsRoaming =
+      userSubscription.price_ids.includes('Roaming-AUD-Monthly') ||
+      userSubscription.price_ids.includes('Roaming-AUD-Yearly');
+
     const priceIds = subscriptionData.price_ids;
     const subscriptionItems = priceIds.map((priceId) => ({
       item_price_id: priceId,
@@ -423,7 +371,33 @@ export class SubscriptionsService {
         data: {
           price_ids: newPriceIds,
         },
+        include: {
+          studio: true,
+          user: { include: { country: true } },
+          chargebee: { include: { item_details: true } },
+        },
       });
+
+      const newIsRoaming =
+        userSubscription?.price_ids.includes('Roaming-AUD-Monthly') ||
+        userSubscription?.price_ids.includes('Roaming-AUD-Yearly');
+
+      await this.analyticsService.track(
+        'CHANGE_SUB',
+        { userId },
+        {
+          studio_id: userSubscription.studio_id,
+          studio: userSubscription.studio.name,
+          plan: userSubscription.chargebee.name,
+          plan_cadence: userSubscription.billing_period,
+          roaming: newIsRoaming,
+          add_roaming: !oldIsRoaming && newIsRoaming,
+          remove_roaming: oldIsRoaming && !newIsRoaming,
+          membership_end_date: userSubscription.end_date,
+          membership_start_date: userSubscription.start_date,
+          country: userSubscription.user.country.name,
+        },
+      );
 
       if (invoice.line_items) {
         const priceIds: string[] = [];
@@ -468,7 +442,13 @@ export class SubscriptionsService {
     userId: string,
     subscriptionData: UpdateSubscriptionDto,
   ): Promise<Subscription> {
-    let userSubscription;
+    let userSubscription: any =
+      await this.prismaService.subscription.findUnique({
+        where: { user_id: userId },
+      });
+
+    const oldPlan = userSubscription.price_ids;
+
     const priceIds = subscriptionData.price_ids;
     const subscriptionItems = priceIds.map((priceId) => ({
       item_price_id: priceId,
@@ -496,44 +476,23 @@ export class SubscriptionsService {
         },
         include: {
           studio: true,
-          chargebee: {
-            include: {
-              item_details: true,
-            },
-          },
-          user: {
-            include: {
-              country: true,
-            },
-          },
+          chargebee: { include: { item_details: true } },
+          user: { include: { country: true } },
         },
       });
-
-      const oldIsRoaming =
-        subscriptionData.price_ids.includes('Roaming-AUD-Monthly') ||
-        subscriptionData.price_ids.includes('Roaming-AUD-Yearly');
-
-      const newIsRoaming =
-        userSubscription?.price_ids.includes('Roaming-AUD-Monthly') ||
-        userSubscription?.price_ids.includes('Roaming-AUD-Yearly');
 
       await this.analyticsService.track(
         'CHANGE_SUB',
         { userId },
         {
           type: 'upgrade',
-          // TODO: Add old_plan details via db call or pass from frontend
-          // old_plan: subscriptionData.price_ids.find(
-          //   (item) => !item.includes('Roaming'),
-          // ),
+          old_plan: oldPlan.find((item) => !item.includes('Roaming')),
           new_plan: newPriceIds.find((item) => !item.includes('Roaming')),
           studio_id: userSubscription.studio_id,
           studio: userSubscription.studio.name,
           plan: userSubscription.chargebee.name,
           plan_cadence: userSubscription.billing_period,
-          roaming: newIsRoaming,
-          add_roaming: !oldIsRoaming && newIsRoaming,
-          remove_roaming: oldIsRoaming && !newIsRoaming,
+          roaming: newPriceIds.find((item) => item.includes('Roaming')),
           membership_end_date: userSubscription.end_date,
           membership_start_date: userSubscription.start_date,
           country: userSubscription.user.country.name,
@@ -588,7 +547,13 @@ export class SubscriptionsService {
     userId: string,
     subscriptionData: UpdateSubscriptionDto,
   ): Promise<Subscription> {
-    let userSubscription: any;
+    let userSubscription: any =
+      await this.prismaService.subscription.findUnique({
+        where: { user_id: userId },
+      });
+
+    const oldPlan = userSubscription.price_ids;
+
     const priceIds = subscriptionData.price_ids;
     const subscriptionItems = priceIds.map((priceId) => ({
       item_price_id: priceId,
@@ -609,16 +574,8 @@ export class SubscriptionsService {
         },
         include: {
           studio: true,
-          chargebee: {
-            include: {
-              item_details: true,
-            },
-          },
-          user: {
-            include: {
-              country: true,
-            },
-          },
+          chargebee: { include: { item_details: true } },
+          user: { include: { country: true } },
         },
       });
 
@@ -628,31 +585,20 @@ export class SubscriptionsService {
           item.period_unit === userSubscription.billing_period,
       );
 
-      const oldIsRoaming =
-        subscriptionData.price_ids.includes('Roaming-AUD-Monthly') ||
-        subscriptionData.price_ids.includes('Roaming-AUD-Yearly');
-
-      const newIsRoaming =
-        userSubscription?.price_ids.includes('Roaming-AUD-Monthly') ||
-        userSubscription?.price_ids.includes('Roaming-AUD-Yearly');
-
       await this.analyticsService.track(
         'CHANGE_SUB',
         { userId },
         {
           type: 'downgrade',
-          // TODO: Add old_plan details via db call or pass from frontend
-          // old_plan: subscriptionData.price_ids.find(
-          //   (item) => !item.includes('Roaming'),
-          // ),
+          old_plan: oldPlan.find((item) => !item.includes('Roaming')),
           new_plan: switchPlan.price_id,
           studio_id: userSubscription.studio_id,
           studio: userSubscription.studio.name,
           plan: userSubscription.chargebee.name,
           plan_cadence: userSubscription.billing_period,
-          roaming: newIsRoaming,
-          add_roaming: !oldIsRoaming && newIsRoaming,
-          remove_roaming: oldIsRoaming && !newIsRoaming,
+          roaming: userSubscription.price_ids.find((item) =>
+            item.includes('Roaming'),
+          ),
           membership_end_date: userSubscription.end_date,
           membership_start_date: userSubscription.start_date,
           country: userSubscription.user.country.name,
