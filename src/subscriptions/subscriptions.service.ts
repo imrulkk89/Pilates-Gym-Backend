@@ -328,10 +328,46 @@ export class SubscriptionsService {
     userId: string,
     subscriptionData: UpdateSubscriptionDto,
   ): Promise<Subscription> {
-    return await this.prismaService.subscription.update({
+    // Find original subscription to compare
+    const originalsubscription =
+      await this.prismaService.subscription.findUnique({
+        where: { user_id: userId },
+        include: { studio: true },
+      });
+
+    const updatedSubscription = await this.prismaService.subscription.update({
       where: { user_id: userId },
       data: subscriptionData,
+      include: {
+        studio: true,
+        user: { include: { country: true } },
+        chargebee: { include: { item_details: true } },
+      },
     });
+
+    let eventName = 'CHANGE_SUB';
+
+    const properties: any = {
+      studio_id: updatedSubscription.studio_id,
+      studio: updatedSubscription.studio.name,
+      plan: updatedSubscription.chargebee.name,
+      plan_cadence: updatedSubscription.billing_period,
+      roaming: !!updatedSubscription.price_ids.find((item) =>
+        item.includes('Roaming'),
+      ),
+      membership_end_date: updatedSubscription.end_date,
+      membership_start_date: updatedSubscription.start_date,
+      country: updatedSubscription.user.country.name,
+    };
+
+    if (subscriptionData.studio_id) {
+      eventName = 'CHANGE_HOME_STUDIO';
+      properties.old_studio = originalsubscription.studio.name;
+    }
+
+    await this.analyticsService.track(eventName, { userId }, properties);
+
+    return updatedSubscription;
   }
 
   async updateItems(
@@ -382,8 +418,13 @@ export class SubscriptionsService {
         userSubscription?.price_ids.includes('Roaming-AUD-Monthly') ||
         userSubscription?.price_ids.includes('Roaming-AUD-Yearly');
 
+      let eventName = 'CHANGE_SUB';
+
+      if (!oldIsRoaming && newIsRoaming) eventName = 'ADD_ROAMING';
+      if (oldIsRoaming && !newIsRoaming) eventName = 'REMOVE_ROAMING';
+
       await this.analyticsService.track(
-        'CHANGE_SUB',
+        eventName,
         { userId },
         {
           studio_id: userSubscription.studio_id,
@@ -391,8 +432,6 @@ export class SubscriptionsService {
           plan: userSubscription.chargebee.name,
           plan_cadence: userSubscription.billing_period,
           roaming: newIsRoaming,
-          add_roaming: !oldIsRoaming && newIsRoaming,
-          remove_roaming: oldIsRoaming && !newIsRoaming,
           membership_end_date: userSubscription.end_date,
           membership_start_date: userSubscription.start_date,
           country: userSubscription.user.country.name,
@@ -482,17 +521,16 @@ export class SubscriptionsService {
       });
 
       await this.analyticsService.track(
-        'CHANGE_SUB',
+        'UPGRADE_PLAN',
         { userId },
         {
-          type: 'upgrade',
           old_plan: oldPlan.find((item) => !item.includes('Roaming')),
           new_plan: newPriceIds.find((item) => !item.includes('Roaming')),
           studio_id: userSubscription.studio_id,
           studio: userSubscription.studio.name,
           plan: userSubscription.chargebee.name,
           plan_cadence: userSubscription.billing_period,
-          roaming: newPriceIds.find((item) => item.includes('Roaming')),
+          roaming: !!newPriceIds.find((item) => item.includes('Roaming')),
           membership_end_date: userSubscription.end_date,
           membership_start_date: userSubscription.start_date,
           country: userSubscription.user.country.name,
@@ -586,17 +624,16 @@ export class SubscriptionsService {
       );
 
       await this.analyticsService.track(
-        'CHANGE_SUB',
+        'DOWNGRADE_PLAN',
         { userId },
         {
-          type: 'downgrade',
           old_plan: oldPlan.find((item) => !item.includes('Roaming')),
           new_plan: switchPlan.price_id,
           studio_id: userSubscription.studio_id,
           studio: userSubscription.studio.name,
           plan: userSubscription.chargebee.name,
           plan_cadence: userSubscription.billing_period,
-          roaming: userSubscription.price_ids.find((item) =>
+          roaming: !!userSubscription.price_ids.find((item) =>
             item.includes('Roaming'),
           ),
           membership_end_date: userSubscription.end_date,
