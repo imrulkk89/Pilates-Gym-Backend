@@ -17,34 +17,35 @@ model Survey {
 }
 
 model HomeStudio {
-  id            String           @id @default(uuid())
-  name          String
-  email         String
-  phone_number  String
-  facebook      String?
-  instagram     String?
-  website_url   String?
-  address_1     String?
-  address_2     String?
-  seat          Int?
-  occupied      Int?
-  machine       Int?
-  lat           Float?
-  long          Float?
-  isLaunched    Boolean          @default(false)
-  isWaitlisted  Boolean          @default(false)
-  subscriptions Subscription[]
-  opening_hours OpeningHours?
-  town_id       String?
-  town          Town?            @relation(references: [id], fields: [town_id])
-  state_id      String?
-  state         State?           @relation(references: [id], fields: [state_id])
-  country_id    String?
-  country       Country?         @relation(references: [id], fields: [country_id])
-  waitlist      StudioWaitlist[]
-  postal_code   String?
-  created_at    DateTime         @default(now())
-  updated_at    DateTime         @updatedAt
+  id                String           @id @default(uuid())
+  name              String
+  email             String
+  phone_number      String
+  facebook          String?
+  instagram         String?
+  website_url       String?
+  address_1         String?
+  address_2         String?
+  seat              Int?
+  occupied          Int?
+  machine           Int?
+  lat               Float?
+  long              Float?
+  isLaunched        Boolean          @default(false)
+  isWaitlisted      Boolean          @default(false)
+  subscriptions     Subscription[]
+  opening_hours     OpeningHours?
+  capacity_settings CapacitySettings?
+  town_id           String?
+  town              Town?            @relation(references: [id], fields: [town_id])
+  state_id          String?
+  state             State?           @relation(references: [id], fields: [state_id])
+  country_id        String?
+  country           Country?         @relation(references: [id], fields: [country_id])
+  waitlist          StudioWaitlist[]
+  postal_code       String?
+  created_at        DateTime         @default(now())
+  updated_at        DateTime         @updatedAt
 }
 
 model OpeningHours {
@@ -54,6 +55,24 @@ model OpeningHours {
   created_at DateTime   @default(now())
   updated_at DateTime   @updatedAt
   studio     HomeStudio @relation(fields: [studio_id], references: [id])
+}
+
+enum WaitListStragety {
+  FIRST_PERSON
+  FIRST_OFF_PEAK
+}
+
+model CapacitySettings {
+  id                               String           @id @default(uuid())
+  studio_id                        String           @unique
+  is_peak_registration_enabled     Boolean          @default(false)
+  is_off_peak_registration_enabled Boolean          @default(false)
+  peak_member_limit                Int?
+  off_peak_member_limit            Int?
+  wait_list_strategy               WaitListStragety @default(FIRST_PERSON)
+  created_at                       DateTime         @default(now())
+  updated_at                       DateTime         @updatedAt
+  studio                           HomeStudio       @relation(fields: [studio_id], references: [id])
 }
 
 model ChargebeeInfo {
