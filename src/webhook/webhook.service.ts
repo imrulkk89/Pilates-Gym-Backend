@@ -128,7 +128,7 @@ export class WebhookService {
     }
   }
 
-  async subscriptionCancelScheduled(data: any) {
+  async subscriptionCancelled(data: any) {
     try {
       const subscriptionData = data.subscription;
       const customerData = data.customer;
