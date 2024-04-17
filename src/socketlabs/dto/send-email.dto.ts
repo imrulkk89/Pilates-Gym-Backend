@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsNotEmpty, IsObject, IsOptional, IsString } from 'class-validator';
 
 export class SendEmailDto {
   @IsNotEmpty()
@@ -8,4 +8,8 @@ export class SendEmailDto {
   @IsOptional()
   @IsString()
   subject: string;
+
+  @IsOptional()
+  @IsObject()
+  mergeData: object;
 }

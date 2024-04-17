@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { SocketLabsClient } from '@socketlabs/email';
+import { SocketLabsClient, MergeData } from '@socketlabs/email';
 
 @Injectable()
 export class SocketlabsService {
@@ -14,20 +14,29 @@ export class SocketlabsService {
 
   async sendEmail(
     recipientEmail: string,
-    { subject = 'Sending A Test Message' } = {},
+    { subject = 'Sending A Test Message', mergeData = {} } = {},
   ): Promise<any> {
     try {
+      const globalMergeData = [];
+
+      Object.keys(mergeData).forEach((key) => {
+        globalMergeData.push(new MergeData(key, mergeData[key]));
+      });
+
       const message = {
         to: recipientEmail,
-        from: 'support@notifications.prontopilates.com',
+        from: {
+          emailAddress: 'support@notifications.prontopilates.com',
+          friendlyName: 'Pronto Pilates Support',
+        },
         subject,
-        apiTemplate: 1, // Welcome email template on SocketLabs designer
-        messageType: 'basic',
+        apiTemplate: 1,
+        messageType: 'bulk', // Merge Data only works on "bulk" email type
+        globalMergeData,
       };
 
       const res = await this.socketlabs.send(message);
 
-      // TODO: return result to display on frontend, if needed.
       // EXAMPLE RESPONSE:
       // SendResponse {
       //   transactionReceipt: null,
@@ -35,7 +44,39 @@ export class SocketlabsService {
       //   result: { name: 'Success', value: 2, message: 'Successful send of message' },
       //   responseMessage: 'Successful send of message'
       // }
-      console.log('SUCCESS:', res);
+
+      return res.result;
+    } catch (error) {
+      console.log('ERROR:', error);
+    }
+  }
+
+  async sendWelcomeEmail(
+    recipientEmail: string,
+    { subject = 'Welcome to Pronto Pilates!', mergeData = {} } = {},
+  ): Promise<any> {
+    try {
+      const globalMergeData = [];
+
+      Object.keys(mergeData).forEach((key) => {
+        globalMergeData.push(new MergeData(key, mergeData[key]));
+      });
+
+      const message = {
+        to: recipientEmail,
+        from: {
+          emailAddress: 'support@notifications.prontopilates.com',
+          friendlyName: 'Pronto Pilates Support',
+        },
+        subject,
+        apiTemplate: 1, // Welcome email template on SocketLabs designer
+        messageType: 'bulk',
+        globalMergeData,
+      };
+
+      const res = await this.socketlabs.send(message);
+
+      return res.result;
     } catch (error) {
       console.log('ERROR:', error);
     }

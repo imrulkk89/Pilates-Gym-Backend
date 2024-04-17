@@ -6,13 +6,14 @@ import { AccessTokenStrategy } from './strategies/accessToken.strategy';
 import { RefreshTokenStrategy } from './strategies/refreshToken.strategy';
 import { UsersModule } from 'src/users/users.module';
 import { SubscriptionsModule } from 'src/subscriptions/subscriptions.module';
-
+import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 
 @Module({
   imports: [
-    JwtModule.register({}), 
+    JwtModule.register({}),
     UsersModule,
-    SubscriptionsModule
+    SubscriptionsModule,
+    SocketlabsModule,
   ],
   controllers: [AuthController],
   providers: [AuthService, AccessTokenStrategy, RefreshTokenStrategy],

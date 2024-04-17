@@ -15,6 +15,10 @@ export class SocketlabsController {
       options.subject = body.subject;
     }
 
+    if (body.mergeData) {
+      options.mergeData = body.mergeData;
+    }
+
     return await this.socketlabsService.sendEmail(recipientEmail, options);
   }
 }
