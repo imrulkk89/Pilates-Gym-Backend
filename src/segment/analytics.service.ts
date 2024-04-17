@@ -12,6 +12,21 @@ export class AnalyticsService {
     });
   }
 
+  async identify(userId: string, traits: any = {}) {
+    try {
+      // Identify user with traits
+      this.analytics.identify({
+        userId,
+        traits,
+      });
+
+      return { message: 'Segment: User identify successful.' };
+    } catch (error) {
+      // log error
+      console.log(error);
+    }
+  }
+
   async track(
     event: string,
     { userId, anonymousId }: { userId?: string; anonymousId?: string },
