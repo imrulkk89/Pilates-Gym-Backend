@@ -134,19 +134,44 @@ export class WebhookService {
       const customerData = data.customer;
       /*const cardData = data.card; */
 
-      await this.prismaService.subscription.update({
+      const subscription = await this.prismaService.subscription.update({
         where: { chargebee_id: subscriptionData.id },
         data: {
           status: SubscriptionStatus.CANCELED,
         },
+        include: {
+          studio: true,
+          user: { include: { country: true } },
+          chargebee: true,
+        },
       });
 
-      await this.prismaService.user.update({
+      const user = await this.prismaService.user.update({
         where: { chargebee_id: customerData.id },
         data: {
           regular_credits: 0,
         },
       });
+
+      const isRoaming =
+        subscription?.price_ids.includes('Roaming-AUD-Monthly') ||
+        subscription?.price_ids.includes('Roaming-AUD-Yearly');
+
+      await this.analyticsService.track(
+        'SUB_CANCELLED',
+        { userId: user.id },
+        {
+          studio_id: subscription.studio_id,
+          studio: subscription.studio.name,
+          plan: subscription.chargebee.name,
+          plan_cadence: subscription.billing_period,
+          roaming: isRoaming,
+          cancel_date: new Date(),
+          membership_end_date: subscription.end_date,
+          membership_start_date: subscription.start_date,
+          country: subscription.user.country.name,
+        },
+      );
 
       return;
     } catch (error) {

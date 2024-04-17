@@ -45,7 +45,7 @@ export class SubscriptionsService {
       include: {
         studio: true,
         user: { include: { country: true } },
-        chargebee: { include: { item_details: true } },
+        chargebee: true,
       },
     });
 
@@ -111,7 +111,7 @@ export class SubscriptionsService {
       include: {
         studio: true,
         user: { include: { country: true } },
-        chargebee: { include: { item_details: true } },
+        chargebee: true,
       },
     });
 
@@ -126,7 +126,7 @@ export class SubscriptionsService {
         include: {
           studio: true,
           user: { include: { country: true } },
-          chargebee: { include: { item_details: true } },
+          chargebee: true,
         },
       });
     } else {
@@ -135,7 +135,7 @@ export class SubscriptionsService {
         updatedSubscription?.price_ids.includes('Roaming-AUD-Yearly');
 
       await this.analyticsService.track(
-        'CANCEL_SUB',
+        'MEMBER_SCHEDULED_CANCEL',
         { userId },
         {
           studio_id: updatedSubscription.studio_id,
@@ -143,7 +143,7 @@ export class SubscriptionsService {
           plan: updatedSubscription.chargebee.name,
           plan_cadence: updatedSubscription.billing_period,
           roaming: isRoaming,
-          cancel_date: new Date(),
+          scheduled_cancel_date: updatedSubscription.end_date,
           membership_end_date: updatedSubscription.end_date,
           membership_start_date: updatedSubscription.start_date,
           country: updatedSubscription.user.country.name,
@@ -163,7 +163,7 @@ export class SubscriptionsService {
       include: {
         studio: true,
         user: { include: { country: true } },
-        chargebee: { include: { item_details: true } },
+        chargebee: true,
       },
     });
 
@@ -187,7 +187,7 @@ export class SubscriptionsService {
         include: {
           studio: true,
           user: { include: { country: true } },
-          chargebee: { include: { item_details: true } },
+          chargebee: true,
         },
       });
 
@@ -235,7 +235,7 @@ export class SubscriptionsService {
         },
         include: {
           studio: true,
-          chargebee: { include: { item_details: true } },
+          chargebee: true,
           user: { include: { country: true } },
         },
       });
@@ -289,7 +289,7 @@ export class SubscriptionsService {
         },
         include: {
           studio: true,
-          chargebee: { include: { item_details: true } },
+          chargebee: true,
           user: { include: { country: true } },
         },
       });
@@ -341,7 +341,7 @@ export class SubscriptionsService {
       include: {
         studio: true,
         user: { include: { country: true } },
-        chargebee: { include: { item_details: true } },
+        chargebee: true,
       },
     });
 
@@ -410,7 +410,7 @@ export class SubscriptionsService {
         include: {
           studio: true,
           user: { include: { country: true } },
-          chargebee: { include: { item_details: true } },
+          chargebee: true,
         },
       });
 
@@ -515,7 +515,7 @@ export class SubscriptionsService {
         },
         include: {
           studio: true,
-          chargebee: { include: { item_details: true } },
+          chargebee: true,
           user: { include: { country: true } },
         },
       });
@@ -612,7 +612,7 @@ export class SubscriptionsService {
         },
         include: {
           studio: true,
-          chargebee: { include: { item_details: true } },
+          chargebee: true,
           user: { include: { country: true } },
         },
       });
