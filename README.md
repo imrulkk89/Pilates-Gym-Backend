@@ -1,3 +1,5 @@
+# Made with NestJS
+
 <p align="center">
   <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="200" alt="Nest Logo" /></a>
 </p>
@@ -26,11 +28,69 @@
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
 
+# Getting started
+
+## Stack
+
+This project uses:
+- NestJS
+- TypeScript
+- Prisma (PostgreSQL)
+
+## Integrations
+
+We also integrate with:
+- ChargeBee (Subscription management)
+
+
 ## Installation
+
+### 1. Dependencies
+
+To install dependencies, run:
 
 ```bash
 $ npm install
 ```
+
+### 2. Prisma and PostgreSQL
+
+You will also need to configure Prisma and setup your PostgreSQL database:
+
+First, create a database in PostgreSQL and save the database URL in an environment variable called `DATABASE_URL`. Your database URL should take the form `postgresql://<username>:<password>@localhost:5432/<database_name>`.
+
+Once done, run the following commands:
+
+```bash
+# Generate the Prisma client in your node_modules folder
+$ npx prisma generate
+
+# Run any migrations
+$ npx prisma migrate resolve
+
+# Seed the database
+$ npm run seed
+```
+> ⚠️ Note that every time you make a change to the database schema, you will need to re-generate the Prisma client
+
+
+Alternatively, if you need to drop and re-build your database based on the new schema instead, use:
+
+```bash
+$ npx prisma db push
+```
+> 🚨 This is a destructive operation that will prompt you to confirm that you wish to delete all database data. DO NOT run this on staging/production.
+
+### 3. ChargeBee
+
+Next, you will need to sync the data from ChargeBee for subscription plans, coupons etc. For this, 
+- Ensure you have the relevant environment variables setup (`CHARGEBEE_SITE` and `CHARGEBEE_API_KEY`)
+- Then run the server with `npm run start`
+- Finally, visit the URL `http://localhost:3000/chargebee/sync`
+
+### 4. Authentication
+
+Finally, add some `string` value to your `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` environment variables to allow for authentication.
 
 ## Running the app
 
@@ -57,17 +117,3 @@ $ npm run test:e2e
 # test coverage
 $ npm run test:cov
 ```
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://kamilmysliwiec.com)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](LICENSE).
