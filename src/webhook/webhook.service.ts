@@ -18,10 +18,6 @@ export class WebhookService {
       const cardData = data.card;
       const invoiceData = data.invoice;
 
-      const originalUser = await this.prismaService.user.findUnique({
-        where: { chargebee_id: customerData.id },
-      });
-
       const subscriptionItems = subscriptionData.subscription_items;
       const priceIds: string[] = [];
 
@@ -32,6 +28,8 @@ export class WebhookService {
       let subscription: any = await this.prismaService.subscription.findUnique({
         where: { chargebee_id: subscriptionData.id },
       });
+
+      const originalStatus = subscription.status;
 
       subscription = await this.prismaService.subscription.update({
         where: { chargebee_id: subscriptionData.id },
@@ -90,8 +88,7 @@ export class WebhookService {
           member: user.email,
           products: priceIds,
           // If user was originally canceled and renewed to active, membership is new.
-          is_new_membership:
-            originalUser.status === SubscriptionStatus.CANCELED,
+          is_new_membership: originalStatus === SubscriptionStatus.CANCELED,
         },
       );
 
@@ -99,6 +96,10 @@ export class WebhookService {
       await this.analyticsService.identify(user.id, {
         membership_status: SubscriptionStatus.ACTIVE,
         plan: subscription.chargebee.name,
+        // Handle all-access downgrade
+        all_access: !!subscription.price_ids.find((item: string) =>
+          item.includes('Roaming'),
+        ),
       });
 
       return await this.prismaService.invoice.upsert({

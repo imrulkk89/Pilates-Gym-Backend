@@ -386,8 +386,7 @@ export class SubscriptionsService {
 
       // Update user-level home studio in Segment identify
       await this.analyticsService.identify(userId, {
-        studio_id: updatedSubscription.studio_id,
-        studio: updatedSubscription.studio.name,
+        home_studio: updatedSubscription.studio.name,
       });
     }
 
@@ -466,6 +465,7 @@ export class SubscriptionsService {
         // Update user-level membership plan in Segment identify immediately
         await this.analyticsService.identify(userId, {
           plan: userSubscription.chargebee.name,
+          all_access: true,
         });
       }
 
