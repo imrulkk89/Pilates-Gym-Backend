@@ -2,13 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ChargebeeInfo, User } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
-
-enum SubscriptionStatus {
-  ACTIVE = 'active',
-  SCHEDULED_CANCEL = 'scheduled_cancel',
-  CANCELED = 'canceled',
-  PAUSED = 'paused',
-}
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 @Injectable()
 export class WebhookService {
@@ -89,6 +83,11 @@ export class WebhookService {
           country: subscription.user.country.name,
         },
       );
+
+      // Update user-level membership status in Segment identify
+      await this.analyticsService.identify(user.id, {
+        membership_status: SubscriptionStatus.ACTIVE,
+      });
 
       return await this.prismaService.invoice.upsert({
         where: { chargebee_id: invoiceData.id },
@@ -172,6 +171,11 @@ export class WebhookService {
           country: subscription.user.country.name,
         },
       );
+
+      // Update user-level membership status in Segment identify
+      await this.analyticsService.identify(user.id, {
+        membership_status: SubscriptionStatus.CANCELED,
+      });
 
       return;
     } catch (error) {

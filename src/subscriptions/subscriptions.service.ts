@@ -7,13 +7,7 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import * as moment from 'moment';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
-
-enum SubscriptionStatus {
-  ACTIVE = 'active',
-  SCHEDULED_CANCEL = 'scheduled_cancel',
-  CANCELED = 'canceled',
-  PAUSED = 'paused',
-}
+import { SubscriptionStatus } from './types/subscriptionStatus';
 
 @Injectable()
 export class SubscriptionsService {
@@ -53,6 +47,7 @@ export class SubscriptionsService {
       subscription?.price_ids.includes('Roaming-AUD-Monthly') ||
       subscription?.price_ids.includes('Roaming-AUD-Yearly');
 
+    // Track subscription creation event
     await this.analyticsService.track(
       'CREATE_SUB',
       { userId: userData.id },
@@ -68,6 +63,11 @@ export class SubscriptionsService {
         country: subscription.user.country.name,
       },
     );
+
+    // Update user-level membership status in Segment identify
+    await this.analyticsService.identify(userData.id, {
+      membership_status: SubscriptionStatus.ACTIVE,
+    });
 
     return subscription;
   }
@@ -149,6 +149,11 @@ export class SubscriptionsService {
           country: updatedSubscription.user.country.name,
         },
       );
+
+      // Update user-level membership status in Segment identify
+      await this.analyticsService.identify(userId, {
+        membership_status: SubscriptionStatus.NON_RENEWING,
+      });
     }
 
     return updatedSubscription;
@@ -211,6 +216,11 @@ export class SubscriptionsService {
           country: userSubscription.user.country.name,
         },
       );
+
+      // Update user-level membership status in Segment identify
+      await this.analyticsService.identify(userId, {
+        membership_status: SubscriptionStatus.PAUSED,
+      });
     }
 
     return userSubscription;
@@ -261,6 +271,11 @@ export class SubscriptionsService {
           country: userSubscription.user.country.name,
         },
       );
+
+      // Update user-level membership status in Segment identify
+      await this.analyticsService.identify(userId, {
+        membership_status: SubscriptionStatus.ACTIVE,
+      });
     } else {
       userSubscription = await this.prismaService.subscription.findUnique({
         where: { user_id: userId },
@@ -315,6 +330,11 @@ export class SubscriptionsService {
           country: userSubscription.user.country.name,
         },
       );
+
+      // Update user-level membership status in Segment identify
+      await this.analyticsService.identify(userId, {
+        membership_status: SubscriptionStatus.ACTIVE,
+      });
     } else {
       userSubscription = await this.prismaService.subscription.findUnique({
         where: { user_id: userId },
