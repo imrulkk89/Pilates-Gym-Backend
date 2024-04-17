@@ -64,11 +64,6 @@ export class SubscriptionsService {
       },
     );
 
-    // Update user-level membership status in Segment identify
-    await this.analyticsService.identify(userData.id, {
-      membership_status: SubscriptionStatus.ACTIVE,
-    });
-
     return subscription;
   }
 
@@ -111,7 +106,7 @@ export class SubscriptionsService {
       include: {
         studio: true,
         user: { include: { country: true } },
-        chargebee: true,
+        chargebee: { include: { item_details: true } },
       },
     });
 
@@ -126,7 +121,7 @@ export class SubscriptionsService {
         include: {
           studio: true,
           user: { include: { country: true } },
-          chargebee: true,
+          chargebee: { include: { item_details: true } },
         },
       });
     } else {
@@ -168,7 +163,7 @@ export class SubscriptionsService {
       include: {
         studio: true,
         user: { include: { country: true } },
-        chargebee: true,
+        chargebee: { include: { item_details: true } },
       },
     });
 
@@ -192,7 +187,7 @@ export class SubscriptionsService {
         include: {
           studio: true,
           user: { include: { country: true } },
-          chargebee: true,
+          chargebee: { include: { item_details: true } },
         },
       });
 
@@ -245,7 +240,7 @@ export class SubscriptionsService {
         },
         include: {
           studio: true,
-          chargebee: true,
+          chargebee: { include: { item_details: true } },
           user: { include: { country: true } },
         },
       });
@@ -304,7 +299,7 @@ export class SubscriptionsService {
         },
         include: {
           studio: true,
-          chargebee: true,
+          chargebee: { include: { item_details: true } },
           user: { include: { country: true } },
         },
       });
@@ -361,7 +356,7 @@ export class SubscriptionsService {
       include: {
         studio: true,
         user: { include: { country: true } },
-        chargebee: true,
+        chargebee: { include: { item_details: true } },
       },
     });
 
@@ -460,7 +455,7 @@ export class SubscriptionsService {
       };
 
       if (eventName === 'ADD_ALL_ACCESS') {
-        properties.pro_rata_fee = invoice.sub_total;
+        properties.pro_rata_fee = invoice.amount_paid;
 
         // Update user-level membership plan in Segment identify immediately
         await this.analyticsService.identify(userId, {
@@ -568,7 +563,7 @@ export class SubscriptionsService {
           renewal_date: userSubscription.end_date,
           membership_start_date: userSubscription.start_date,
           country: userSubscription.user.country.name,
-          pro_rata_fee: invoice.sub_total,
+          pro_rata_fee: invoice.amount_paid,
         },
       );
 
