@@ -56,9 +56,9 @@ export class SubscriptionsService {
         studio: subscription.studio.name,
         plan: subscription.chargebee.name,
         plan_cadence: subscription.billing_period,
-        roaming: isRoaming,
+        all_access: isRoaming,
         create_date: subscription.created_at,
-        membership_end_date: subscription.end_date,
+        renewal_date: subscription.end_date,
         membership_start_date: subscription.start_date,
         country: subscription.user.country.name,
       },
@@ -142,7 +142,7 @@ export class SubscriptionsService {
           studio: updatedSubscription.studio.name,
           plan: updatedSubscription.chargebee.name,
           plan_cadence: updatedSubscription.billing_period,
-          roaming: isRoaming,
+          all_access: isRoaming,
           scheduled_cancel_date: updatedSubscription.end_date,
           membership_end_date: updatedSubscription.end_date,
           membership_start_date: updatedSubscription.start_date,
@@ -208,7 +208,7 @@ export class SubscriptionsService {
           studio: userSubscription.studio.name,
           plan: userSubscription.chargebee.name,
           plan_cadence: userSubscription.billing_period,
-          roaming: isRoaming,
+          all_access: isRoaming,
           pause_date: userSubscription.pause_date,
           resume_date: userSubscription.resume_date,
           membership_end_date: userSubscription.end_date,
@@ -262,7 +262,7 @@ export class SubscriptionsService {
           studio: userSubscription.studio.name,
           plan: userSubscription.chargebee.name,
           plan_cadence: userSubscription.billing_period,
-          roaming: isRoaming,
+          all_access: isRoaming,
           // TODO: Track cancel date on Subscription
           // cancel_date: userSubscription.cancel_date,
           activated_date: userSubscription.activated_date,
@@ -321,7 +321,7 @@ export class SubscriptionsService {
           studio: userSubscription.studio.name,
           plan: userSubscription.chargebee.name,
           plan_cadence: userSubscription.billing_period,
-          roaming: isRoaming,
+          all_access: isRoaming,
           pause_date: userSubscription.pause_date,
           resume_date: userSubscription.resume_date,
           activated_date: userSubscription.activated_date,
@@ -372,10 +372,10 @@ export class SubscriptionsService {
       studio: updatedSubscription.studio.name,
       plan: updatedSubscription.chargebee.name,
       plan_cadence: updatedSubscription.billing_period,
-      roaming: !!updatedSubscription.price_ids.find((item) =>
+      all_access: !!updatedSubscription.price_ids.find((item) =>
         item.includes('Roaming'),
       ),
-      membership_end_date: updatedSubscription.end_date,
+      renewal_date: updatedSubscription.end_date,
       membership_start_date: updatedSubscription.start_date,
       country: updatedSubscription.user.country.name,
     };
@@ -383,6 +383,12 @@ export class SubscriptionsService {
     if (subscriptionData.studio_id) {
       eventName = 'CHANGE_HOME_STUDIO';
       properties.old_studio = originalsubscription.studio.name;
+
+      // Update user-level home studio in Segment identify
+      await this.analyticsService.identify(userId, {
+        studio_id: updatedSubscription.studio_id,
+        studio: updatedSubscription.studio.name,
+      });
     }
 
     await this.analyticsService.track(eventName, { userId }, properties);
@@ -440,30 +446,31 @@ export class SubscriptionsService {
 
       let eventName = 'CHANGE_SUB';
 
-      if (!oldIsRoaming && newIsRoaming) eventName = 'ADD_ROAMING';
-      if (oldIsRoaming && !newIsRoaming) eventName = 'REMOVE_ROAMING';
+      if (!oldIsRoaming && newIsRoaming) eventName = 'ADD_ALL_ACCESS';
+      if (oldIsRoaming && !newIsRoaming) eventName = 'REMOVE_ALL_ACCESS';
 
-      await this.analyticsService.track(
-        eventName,
-        { userId },
-        {
-          studio_id: userSubscription.studio_id,
-          studio: userSubscription.studio.name,
-          plan: userSubscription.chargebee.name,
-          plan_cadence: userSubscription.billing_period,
-          roaming: newIsRoaming,
-          membership_end_date: userSubscription.end_date,
-          membership_start_date: userSubscription.start_date,
-          country: userSubscription.user.country.name,
-        },
-      );
+      const properties: any = {
+        studio_id: userSubscription.studio_id,
+        studio: userSubscription.studio.name,
+        plan: userSubscription.chargebee.name,
+        plan_cadence: userSubscription.billing_period,
+        all_access: newIsRoaming,
+        renewal_date: userSubscription.end_date,
+        membership_start_date: userSubscription.start_date,
+        country: userSubscription.user.country.name,
+      };
 
-      if (eventName === 'ADD_ROAMING') {
+      if (eventName === 'ADD_ALL_ACCESS') {
+        properties.pro_rata_fee = invoice.sub_total;
+
         // Update user-level membership plan in Segment identify immediately
         await this.analyticsService.identify(userId, {
           plan: userSubscription.chargebee.name,
         });
       }
+
+      // Track event
+      await this.analyticsService.track(eventName, { userId }, properties);
 
       if (invoice.line_items) {
         const priceIds: string[] = [];
@@ -557,10 +564,11 @@ export class SubscriptionsService {
           studio: userSubscription.studio.name,
           plan: userSubscription.chargebee.name,
           plan_cadence: userSubscription.billing_period,
-          roaming: !!newPriceIds.find((item) => item.includes('Roaming')),
-          membership_end_date: userSubscription.end_date,
+          all_access: !!newPriceIds.find((item) => item.includes('Roaming')),
+          renewal_date: userSubscription.end_date,
           membership_start_date: userSubscription.start_date,
           country: userSubscription.user.country.name,
+          pro_rata_fee: invoice.sub_total,
         },
       );
 
@@ -665,10 +673,10 @@ export class SubscriptionsService {
           studio: userSubscription.studio.name,
           plan: userSubscription.chargebee.name,
           plan_cadence: userSubscription.billing_period,
-          roaming: !!userSubscription.price_ids.find((item) =>
+          all_access: !!userSubscription.price_ids.find((item) =>
             item.includes('Roaming'),
           ),
-          membership_end_date: userSubscription.end_date,
+          scheduled_downgrade_date: userSubscription.end_date,
           membership_start_date: userSubscription.start_date,
           country: userSubscription.user.country.name,
         },

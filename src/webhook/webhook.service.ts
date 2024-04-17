@@ -18,6 +18,10 @@ export class WebhookService {
       const cardData = data.card;
       const invoiceData = data.invoice;
 
+      const originalUser = await this.prismaService.user.findUnique({
+        where: { chargebee_id: customerData.id },
+      });
+
       const subscriptionItems = subscriptionData.subscription_items;
       const priceIds: string[] = [];
 
@@ -74,13 +78,20 @@ export class WebhookService {
           studio: subscription.studio.name,
           plan: subscription.chargebee.name,
           plan_cadence: subscription.billing_period,
-          roaming: !!subscription.price_ids.find((item: string) =>
+          all_access: !!subscription.price_ids.find((item: string) =>
             item.includes('Roaming'),
           ),
           activated_date: subscription.activated_date,
           membership_end_date: subscription.end_date,
           membership_start_date: subscription.start_date,
           country: subscription.user.country.name,
+          amount: invoiceData.sub_total,
+          invoice_number: invoiceData.id,
+          member: user.email,
+          products: priceIds,
+          // If user was originally canceled and renewed to active, membership is new.
+          is_new_membership:
+            originalUser.status === SubscriptionStatus.CANCELED,
         },
       );
 
@@ -165,7 +176,7 @@ export class WebhookService {
           studio: subscription.studio.name,
           plan: subscription.chargebee.name,
           plan_cadence: subscription.billing_period,
-          roaming: isRoaming,
+          all_access: isRoaming,
           cancel_date: new Date(),
           membership_end_date: subscription.end_date,
           membership_start_date: subscription.start_date,
