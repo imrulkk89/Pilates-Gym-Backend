@@ -84,9 +84,10 @@ export class WebhookService {
         },
       );
 
-      // Update user-level membership status in Segment identify
+      // Update user-level membership status and plan in Segment identify
       await this.analyticsService.identify(user.id, {
         membership_status: SubscriptionStatus.ACTIVE,
+        plan: subscription.chargebee.name,
       });
 
       return await this.prismaService.invoice.upsert({

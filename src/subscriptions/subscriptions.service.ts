@@ -458,6 +458,13 @@ export class SubscriptionsService {
         },
       );
 
+      if (eventName === 'ADD_ROAMING') {
+        // Update user-level membership plan in Segment identify immediately
+        await this.analyticsService.identify(userId, {
+          plan: userSubscription.chargebee.name,
+        });
+      }
+
       if (invoice.line_items) {
         const priceIds: string[] = [];
 
@@ -556,6 +563,11 @@ export class SubscriptionsService {
           country: userSubscription.user.country.name,
         },
       );
+
+      // Update user-level membership plan in Segment identify
+      await this.analyticsService.identify(userId, {
+        plan: userSubscription.chargebee.name,
+      });
 
       const priceIds: string[] = [];
 
