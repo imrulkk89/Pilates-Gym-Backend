@@ -11,6 +11,7 @@ import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { UsersService } from 'src/users/users.service';
 import { AuthDto } from './dto/auth.dto';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
+import { AnalyticsService } from 'src/segment/analytics.service';
 
 type Token = {
   accessToken: string;
@@ -23,7 +24,8 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
-    private readonly subscriptionService: SubscriptionsService
+    private readonly subscriptionService: SubscriptionsService,
+    private readonly analyticsService: AnalyticsService,
   ) {}
 
   async register(createUserDto: CreateUserDto) {
@@ -46,18 +48,24 @@ export class AuthService {
         password: hashedPassword,
       });
 
-      const token: Token = await this.getTokens(
-        newUser.id,
-        newUser.email,
-      );
+      // Re-identify user to add to Klaviyo default email list via Segment
+      await this.analyticsService.identify(newUser.id, {
+        email: newUser.email,
+        firstName: newUser.first_name,
+        lastName: newUser.last_name,
+      });
+
+      const token: Token = await this.getTokens(newUser.id, newUser.email);
       await this.updateRefreshToken(newUser.id, token.refreshToken);
 
-      const subscription = await this.subscriptionService.findByUserId(newUser.id);
+      const subscription = await this.subscriptionService.findByUserId(
+        newUser.id,
+      );
 
       return {
         ...token,
-        subscription
-      }
+        subscription,
+      };
     } catch (error) {
       return error;
     }
@@ -73,12 +81,13 @@ export class AuthService {
 
     const token: Token = await this.getTokens(user.id, user.email);
     await this.updateRefreshToken(user.id, token.refreshToken);
-    const subscription: Subscription = await this.subscriptionService.findByUserId(user.id);
-    
+    const subscription: Subscription =
+      await this.subscriptionService.findByUserId(user.id);
+
     return {
       ...token,
-      subscription
-    }
+      subscription,
+    };
     return token;
   }
 
