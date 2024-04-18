@@ -45,6 +45,7 @@ model HomeStudio {
   country           Country?          @relation(references: [id], fields: [country_id])
   waitlist          StudioWaitlist[]
   postal_code       String?
+  schedules         Schedule[]
   created_at        DateTime          @default(now())
   updated_at        DateTime          @updatedAt
 }
@@ -305,4 +306,16 @@ model Session {
   created_at DateTime  @default(now())
   updated_at DateTime  @updatedAt
   deleted_at DateTime?
+}
+
+model Schedule {
+  id         String     @id @default(uuid())
+  studio_id  String     
+  name       String 
+  timezone   String
+  start_date DateTime   @db.Date  
+  end_date   DateTime   @db.Date
+  created_at DateTime   @default(now())
+  updated_at DateTime   @updatedAt
+  studio     HomeStudio @relation(fields: [studio_id], references: [id])
 }
