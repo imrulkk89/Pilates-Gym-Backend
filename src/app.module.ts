@@ -12,6 +12,7 @@ import { StateModule } from './state/state.module';
 import { InvoiceModule } from './invoice/invoice.module';
 import { WebhookModule } from './webhook/webhook.module';
 import { CouponModule } from './coupon/coupon.module';
+import { SocketlabsModule } from './socketlabs/socketlabs.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { CouponModule } from './coupon/coupon.module';
     InvoiceModule,
     WebhookModule,
     CouponModule,
+    SocketlabsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

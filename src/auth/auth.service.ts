@@ -11,6 +11,7 @@ import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { UsersService } from 'src/users/users.service';
 import { AuthDto } from './dto/auth.dto';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 
 type Token = {
@@ -25,6 +26,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly subscriptionService: SubscriptionsService,
+    private readonly socketlabsService: SocketlabsService,
     private readonly analyticsService: AnalyticsService,
   ) {}
 
@@ -61,6 +63,14 @@ export class AuthService {
       const subscription = await this.subscriptionService.findByUserId(
         newUser.id,
       );
+
+      // Send welcome email
+      await this.socketlabsService.sendWelcomeEmail(newUser.email, {
+        mergeData: {
+          studio: subscription.studio.name,
+          firstName: newUser.first_name,
+        },
+      });
 
       return {
         ...token,

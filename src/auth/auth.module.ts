@@ -6,6 +6,7 @@ import { AccessTokenStrategy } from './strategies/accessToken.strategy';
 import { RefreshTokenStrategy } from './strategies/refreshToken.strategy';
 import { UsersModule } from 'src/users/users.module';
 import { SubscriptionsModule } from 'src/subscriptions/subscriptions.module';
+import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 import { AnalyticsModule } from 'src/segment/analytics.module';
 
 @Module({
@@ -13,6 +14,7 @@ import { AnalyticsModule } from 'src/segment/analytics.module';
     JwtModule.register({}),
     UsersModule,
     SubscriptionsModule,
+    SocketlabsModule,
     AnalyticsModule,
   ],
   controllers: [AuthController],

@@ -1,0 +1,104 @@
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { SocketLabsClient, MergeData } from '@socketlabs/email';
+
+@Injectable()
+export class SocketlabsService {
+  private socketlabs: SocketLabsClient;
+  private testRecipientEmail: string;
+
+  constructor(configService: ConfigService) {
+    this.socketlabs = new SocketLabsClient(
+      parseInt(configService.get('SOCKETLABS_SERVER_ID')),
+      configService.get('SOCKETLABS_INJECTION_API_KEY'),
+    );
+
+    if (configService.get('STAGING_RECIPIENT_EMAIL')) {
+      this.testRecipientEmail = configService.get('STAGING_RECIPIENT_EMAIL');
+    } else {
+      this.testRecipientEmail = '';
+    }
+  }
+
+  async sendEmail(
+    recipientEmail: string,
+    { subject = 'Sending A Test Message', mergeData = {} } = {},
+  ): Promise<any> {
+    try {
+      const globalMergeData = [];
+
+      Object.keys(mergeData).forEach((key) => {
+        globalMergeData.push(new MergeData(key, mergeData[key]));
+      });
+
+      // Override recipient during testing
+      let recipient = recipientEmail;
+      if (this.testRecipientEmail) {
+        recipient = this.testRecipientEmail;
+      }
+
+      const message = {
+        to: recipient,
+        from: {
+          emailAddress: 'support@notifications.prontopilates.com',
+          friendlyName: 'Pronto Pilates Support',
+        },
+        subject,
+        apiTemplate: 1,
+        messageType: 'bulk', // Merge Data only works on "bulk" email type
+        globalMergeData,
+      };
+
+      const res = await this.socketlabs.send(message);
+
+      // EXAMPLE RESPONSE:
+      // SendResponse {
+      //   transactionReceipt: null,
+      //   addressResults: null,
+      //   result: { name: 'Success', value: 2, message: 'Successful send of message' },
+      //   responseMessage: 'Successful send of message'
+      // }
+
+      return res.result;
+    } catch (error) {
+      console.log('ERROR:', error);
+    }
+  }
+
+  async sendWelcomeEmail(
+    recipientEmail: string,
+    { subject = 'Welcome to Pronto Pilates!', mergeData = {} } = {},
+  ): Promise<any> {
+    try {
+      const globalMergeData = [];
+
+      Object.keys(mergeData).forEach((key) => {
+        globalMergeData.push(new MergeData(key, mergeData[key]));
+      });
+
+      // Override recipient during testing
+      let recipient = recipientEmail;
+      if (this.testRecipientEmail) {
+        recipient = this.testRecipientEmail;
+      }
+
+      const message = {
+        to: recipient,
+        from: {
+          emailAddress: 'support@notifications.prontopilates.com',
+          friendlyName: 'Pronto Pilates Support',
+        },
+        subject,
+        apiTemplate: 1, // Welcome email template on SocketLabs designer
+        messageType: 'bulk',
+        globalMergeData,
+      };
+
+      const res = await this.socketlabs.send(message);
+
+      return res.result;
+    } catch (error) {
+      console.log('ERROR:', error);
+    }
+  }
+}
