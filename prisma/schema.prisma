@@ -315,7 +315,26 @@ model Schedule {
   timezone   String
   start_date DateTime   @db.Date  
   end_date   DateTime   @db.Date
+  classes    ClassOffer[]
   created_at DateTime   @default(now())
   updated_at DateTime   @updatedAt
   studio     HomeStudio @relation(fields: [studio_id], references: [id])
+}
+
+enum ClassOfferType {
+  FOUNDATION
+  OPEN
+}
+
+model ClassOffer {
+  id            String         @id @default(uuid())
+  schedule_id   String    
+  date          DateTime       @db.Date
+  start_time    String
+  end_time      String
+  class_type    ClassOfferType 
+  is_peak_class Boolean        @default(false)
+  created_at    DateTime       @default(now())
+  updated_at    DateTime       @updatedAt
+  schedule      Schedule       @relation(fields: [schedule_id], references: [id])
 }
