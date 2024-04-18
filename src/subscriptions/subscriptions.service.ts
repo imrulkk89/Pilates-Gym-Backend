@@ -455,7 +455,7 @@ export class SubscriptionsService {
       };
 
       if (eventName === 'ADD_ALL_ACCESS') {
-        properties.pro_rata_fee = invoice.amount_paid;
+        properties.pro_rata_fee = invoice.amount_paid / 100;
 
         // Update user-level membership plan in Segment identify immediately
         await this.analyticsService.identify(userId, {
@@ -563,7 +563,7 @@ export class SubscriptionsService {
           renewal_date: userSubscription.end_date,
           membership_start_date: userSubscription.start_date,
           country: userSubscription.user.country.name,
-          pro_rata_fee: invoice.amount_paid,
+          pro_rata_fee: invoice.amount_paid / 100,
         },
       );
 
