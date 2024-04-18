@@ -49,7 +49,7 @@ export class AuthService {
         ...createUserDto,
         password: hashedPassword,
       });
-      
+
       // Re-identify user to add to Klaviyo default email list via Segment
       await this.analyticsService.identify(newUser.id, {
         email: newUser.email,
@@ -63,7 +63,7 @@ export class AuthService {
       const subscription = await this.subscriptionService.findByUserId(
         newUser.id,
       );
-      
+
       // Send welcome email
       await this.socketlabsService.sendWelcomeEmail(newUser.email, {
         mergeData: {
