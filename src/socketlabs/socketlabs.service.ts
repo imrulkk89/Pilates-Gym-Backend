@@ -5,11 +5,19 @@ import { SocketLabsClient, MergeData } from '@socketlabs/email';
 @Injectable()
 export class SocketlabsService {
   private socketlabs: SocketLabsClient;
+  private testRecipientEmail: string;
+
   constructor(configService: ConfigService) {
     this.socketlabs = new SocketLabsClient(
       parseInt(configService.get('SOCKETLABS_SERVER_ID')),
       configService.get('SOCKETLABS_INJECTION_API_KEY'),
     );
+
+    if (configService.get('STAGING_RECIPIENT_EMAIL')) {
+      this.testRecipientEmail = configService.get('STAGING_RECIPIENT_EMAIL');
+    } else {
+      this.testRecipientEmail = '';
+    }
   }
 
   async sendEmail(
@@ -23,8 +31,14 @@ export class SocketlabsService {
         globalMergeData.push(new MergeData(key, mergeData[key]));
       });
 
+      // Override recipient during testing
+      let recipient = recipientEmail;
+      if (this.testRecipientEmail) {
+        recipient = this.testRecipientEmail;
+      }
+
       const message = {
-        to: recipientEmail,
+        to: recipient,
         from: {
           emailAddress: 'support@notifications.prontopilates.com',
           friendlyName: 'Pronto Pilates Support',
@@ -62,8 +76,14 @@ export class SocketlabsService {
         globalMergeData.push(new MergeData(key, mergeData[key]));
       });
 
+      // Override recipient during testing
+      let recipient = recipientEmail;
+      if (this.testRecipientEmail) {
+        recipient = this.testRecipientEmail;
+      }
+
       const message = {
-        to: recipientEmail,
+        to: recipient,
         from: {
           emailAddress: 'support@notifications.prontopilates.com',
           friendlyName: 'Pronto Pilates Support',
