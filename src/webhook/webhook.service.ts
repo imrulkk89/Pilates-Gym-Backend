@@ -29,8 +29,6 @@ export class WebhookService {
         where: { chargebee_id: subscriptionData.id },
       });
 
-      const originalStatus = subscription.status;
-
       subscription = await this.prismaService.subscription.update({
         where: { chargebee_id: subscriptionData.id },
         data: {
@@ -87,8 +85,6 @@ export class WebhookService {
           invoice_number: invoiceData.id,
           member: user.email,
           products: priceIds,
-          // If user was originally canceled and renewed to active, membership is new.
-          is_new_membership: originalStatus === SubscriptionStatus.CANCELED,
         },
       );
 
