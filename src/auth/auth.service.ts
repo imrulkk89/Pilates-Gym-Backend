@@ -12,6 +12,7 @@ import { UsersService } from 'src/users/users.service';
 import { AuthDto } from './dto/auth.dto';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { AnalyticsService } from 'src/segment/analytics.service';
 
 type Token = {
   accessToken: string;
@@ -26,6 +27,7 @@ export class AuthService {
     private readonly configService: ConfigService,
     private readonly subscriptionService: SubscriptionsService,
     private readonly socketlabsService: SocketlabsService,
+    private readonly analyticsService: AnalyticsService,
   ) {}
 
   async register(createUserDto: CreateUserDto) {
@@ -47,6 +49,13 @@ export class AuthService {
         ...createUserDto,
         password: hashedPassword,
       });
+      
+      // Re-identify user to add to Klaviyo default email list via Segment
+      await this.analyticsService.identify(newUser.id, {
+        email: newUser.email,
+        firstName: newUser.first_name,
+        lastName: newUser.last_name,
+      });
 
       const token: Token = await this.getTokens(newUser.id, newUser.email);
       await this.updateRefreshToken(newUser.id, token.refreshToken);
@@ -54,7 +63,7 @@ export class AuthService {
       const subscription = await this.subscriptionService.findByUserId(
         newUser.id,
       );
-
+      
       // Send welcome email
       await this.socketlabsService.sendWelcomeEmail(newUser.email, {
         mergeData: {
