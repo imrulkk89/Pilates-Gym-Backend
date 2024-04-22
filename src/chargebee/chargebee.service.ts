@@ -45,6 +45,7 @@ export class ChargebeeService {
           family_id: item.item_family_id,
           type: item.type,
           status: item.status,
+          meta_data: item?.metadata || null
         });
       });
 
