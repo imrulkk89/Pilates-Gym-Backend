@@ -323,6 +323,8 @@ model Schedule {
 
 enum ClassOfferType {
   FOUNDATION
+  STRETCH
+  ORIENTATION
   OPEN
 }
 
