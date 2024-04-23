@@ -59,7 +59,7 @@ model OpeningHours {
   studio     HomeStudio @relation(fields: [studio_id], references: [id])
 }
 
-enum WaitListStragety {
+enum WaitListStrategy {
   FIRST_PERSON
   FIRST_OFF_PEAK
 }
@@ -71,13 +71,13 @@ model CapacitySettings {
   is_off_peak_registration_enabled Boolean          @default(false)
   peak_member_limit                Int?
   off_peak_member_limit            Int?
-  wait_list_strategy               WaitListStragety @default(FIRST_PERSON)
+  wait_list_strategy               WaitListStrategy @default(FIRST_PERSON)
   created_at                       DateTime         @default(now())
   updated_at                       DateTime         @updatedAt
   studio                           HomeStudio       @relation(fields: [studio_id], references: [id])
 }
 
-enum FillStragety {
+enum FillStrategy {
   NOTIFY_EVERYONE
   FILL_AUTOMATICALLY
 }
@@ -91,7 +91,7 @@ model BookingSettings {
   is_no_show_charged           Boolean      @default(true)
   is_wait_list_enabled         Boolean      @default(true)
   wait_list_spaces             Int?   
-  fill_strategy                FillStragety @default(NOTIFY_EVERYONE)
+  fill_strategy                FillStrategy @default(NOTIFY_EVERYONE)
   created_at                   DateTime     @default(now())
   updated_at                   DateTime     @updatedAt
   studio                       HomeStudio   @relation(fields: [studio_id], references: [id])
@@ -309,16 +309,26 @@ model Session {
 }
 
 model Schedule {
-  id         String     @id @default(uuid())
+  id         String       @id @default(uuid())
   studio_id  String     
   name       String 
   timezone   String
-  start_date DateTime   @db.Date  
-  end_date   DateTime   @db.Date
+  start_date DateTime     @db.Date  
+  end_date   DateTime?    @db.Date
   classes    ClassOffer[]
-  created_at DateTime   @default(now())
-  updated_at DateTime   @updatedAt
-  studio     HomeStudio @relation(fields: [studio_id], references: [id])
+  created_at DateTime     @default(now())
+  updated_at DateTime     @updatedAt
+  studio     HomeStudio   @relation(fields: [studio_id], references: [id])
+}
+
+enum WeekDay {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
 }
 
 enum ClassOfferType {
@@ -331,7 +341,7 @@ enum ClassOfferType {
 model ClassOffer {
   id            String         @id @default(uuid())
   schedule_id   String    
-  date          DateTime       @db.Date
+  week_day      WeekDay    
   start_time    String
   end_time      String
   class_type    ClassOfferType 
