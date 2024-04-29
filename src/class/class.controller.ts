@@ -1,4 +1,4 @@
-import { Controller, UseGuards, Get, Body } from '@nestjs/common';
+import { Controller, UseGuards, Get, Body, Param } from '@nestjs/common';
 import { ClassService } from './class.service';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { OfferClassDto } from './dto/class.dto';
@@ -9,11 +9,12 @@ export class ClassController {
   constructor(private readonly classService: ClassService) {}
 
   @UseGuards(AccessTokenGuard)
-  @Get('/offer')
-  async findOfferedClass(@Body() body: OfferClassDto){
-    const { studio_id, weekday } = body;
-
-    const weekdayEnum: WeekDay = WeekDay[weekday as keyof typeof WeekDay];    
-    return  this.classService.getOfferedClass(body.studio_id, weekdayEnum);
+  @Get('/offer/:studio_id/:weekday')
+  async findOfferedClass(
+    @Param('studio_id') studio_id: string,
+    @Param('weekday') weekday: string,
+  ) {
+    const weekdayEnum: WeekDay = WeekDay[weekday as keyof typeof WeekDay];
+    return this.classService.getOfferedClass(studio_id, weekdayEnum);
   }
 }
