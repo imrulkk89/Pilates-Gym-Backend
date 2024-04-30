@@ -17,7 +17,7 @@ model Survey {
 }
 
 model HomeStudio {
-  id                String             @id @default(uuid())
+  id                String            @id @default(uuid())
   name              String
   email             String
   phone_number      String
@@ -33,27 +33,27 @@ model HomeStudio {
   long              Float?
   isLaunched        Boolean           @default(false)
   isWaitlisted      Boolean           @default(false)
-  subscriptions     Subscription[]
-  opening_hours     OpeningHours?
-  capacity_settings CapacitySettings? 
-  booking_settings  BookingSettings?
   town_id           String?
-  town              Town?             @relation(references: [id], fields: [town_id])
   state_id          String?
-  state             State?            @relation(references: [id], fields: [state_id])
   country_id        String?
-  country           Country?          @relation(references: [id], fields: [country_id])
-  waitlist          StudioWaitlist[]
   postal_code       String?
-  schedules         Schedule[]
   created_at        DateTime          @default(now())
   updated_at        DateTime          @updatedAt
+  booking_settings  BookingSettings?
+  capacity_settings CapacitySettings?
+  country           Country?          @relation(fields: [country_id], references: [id])
+  state             State?            @relation(fields: [state_id], references: [id])
+  town              Town?             @relation(fields: [town_id], references: [id])
+  opening_hours     OpeningHours?
+  schedules         Schedule[]
+  waitlist          StudioWaitlist[]
+  subscriptions     Subscription[]
 }
 
 model OpeningHours {
   id         String     @id @default(uuid())
   studio_id  String     @unique
-  info       Json        
+  info       Json
   created_at DateTime   @default(now())
   updated_at DateTime   @updatedAt
   studio     HomeStudio @relation(fields: [studio_id], references: [id])
@@ -71,9 +71,9 @@ model CapacitySettings {
   is_off_peak_registration_enabled Boolean          @default(false)
   peak_member_limit                Int?
   off_peak_member_limit            Int?
-  wait_list_strategy               WaitListStrategy @default(FIRST_PERSON)
   created_at                       DateTime         @default(now())
   updated_at                       DateTime         @updatedAt
+  wait_list_strategy               WaitListStrategy @default(FIRST_PERSON)
   studio                           HomeStudio       @relation(fields: [studio_id], references: [id])
 }
 
@@ -85,15 +85,15 @@ enum FillStrategy {
 model BookingSettings {
   id                           String       @id @default(uuid())
   studio_id                    String       @unique
-  time_table_weeks             Int         
-  cancel_limit                 Int         
+  time_table_weeks             Int
+  cancel_limit                 Int
   is_late_cancellation_charged Boolean      @default(true)
   is_no_show_charged           Boolean      @default(true)
   is_wait_list_enabled         Boolean      @default(true)
   wait_list_spaces             Int?   
-  fill_strategy                FillStrategy @default(NOTIFY_EVERYONE)
   created_at                   DateTime     @default(now())
   updated_at                   DateTime     @updatedAt
+  fill_strategy                FillStrategy @default(NOTIFY_EVERYONE)
   studio                       HomeStudio   @relation(fields: [studio_id], references: [id])
 }
 
@@ -273,9 +273,8 @@ model Invoice {
 model Coupon {
   id               String    @id @default(uuid())
   chargebee_id     String    @unique
-  invoice_name     String? 
   discount_type    String
-  discount_value   Float        
+  discount_value   Float
   duration_type    String
   valid_till       DateTime?
   redemptions      Int       @default(0)
@@ -283,7 +282,8 @@ model Coupon {
   applicable_items String[]
   status           String
   created_at       DateTime  @default(now())
-  updated_at       DateTime  @updatedAt 
+  updated_at       DateTime  @updatedAt
+  invoice_name     String?
 }
 
 model AdminUser {
@@ -292,20 +292,20 @@ model AdminUser {
   password   String
   first_name String
   last_name  String
-  session    Session[]
   created_at DateTime  @default(now())
   updated_at DateTime  @updatedAt
   deleted_at DateTime?
+  session    Session[]
 }
 
 model Session {
   id         String    @id @default(uuid())
   hash       String
   user_id    String
-  user       AdminUser @relation(references: [id], fields: [user_id])
   created_at DateTime  @default(now())
   updated_at DateTime  @updatedAt
   deleted_at DateTime?
+  user       AdminUser @relation(fields: [user_id], references: [id])
 }
 
 model Schedule {

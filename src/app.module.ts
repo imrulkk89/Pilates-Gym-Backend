@@ -13,6 +13,8 @@ import { InvoiceModule } from './invoice/invoice.module';
 import { WebhookModule } from './webhook/webhook.module';
 import { CouponModule } from './coupon/coupon.module';
 import { SocketlabsModule } from './socketlabs/socketlabs.module';
+import { BookingModule } from './booking/booking.module';
+import { ClassModule } from './class/class.module';
 
 @Module({
   imports: [
@@ -28,6 +30,8 @@ import { SocketlabsModule } from './socketlabs/socketlabs.module';
     WebhookModule,
     CouponModule,
     SocketlabsModule,
+    BookingModule,
+    ClassModule,
   ],
   controllers: [AppController],
   providers: [AppService],
