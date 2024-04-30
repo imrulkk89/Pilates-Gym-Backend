@@ -35,6 +35,10 @@ export class BookingService {
       where: {
         user_id: userId,
       },
+      include: {
+        studio: true,
+        class: true,
+      },
     });
 
     return bookings;
