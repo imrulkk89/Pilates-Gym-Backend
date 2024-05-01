@@ -27,6 +27,16 @@ export class BookingService {
       },
     });
 
+    // Increment credits used
+    await this.prismaService.subscription.update({
+      where: { user_id: userId },
+      data: {
+        credits_used: {
+          increment: 1,
+        },
+      },
+    });
+
     return booking;
   }
 

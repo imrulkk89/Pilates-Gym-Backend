@@ -190,6 +190,7 @@ model Subscription {
   pause_date        DateTime?
   resume_date       DateTime?
   next_billing_date DateTime?
+  credits_used      Int          @default(0)
   meta_data         Json?
   status            String        @default("active")
   created_at        DateTime      @default(now())
