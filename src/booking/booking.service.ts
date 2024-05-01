@@ -1,15 +1,47 @@
 import { Injectable } from '@nestjs/common';
+import { Booking } from '@prisma/client';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { UpdateBookingDto } from './dto/update-booking.dto';
 
 @Injectable()
 export class BookingService {
-  create(createBookingDto: CreateBookingDto) {
-    return 'This action adds a new booking';
+  constructor(private readonly prismaService: PrismaService) {}
+
+  async create(
+    userId: string,
+    createBookingDto: CreateBookingDto,
+  ): Promise<Booking> {
+    const booking = await this.prismaService.booking.create({
+      data: {
+        class_offer_id: createBookingDto.class_offer_id,
+        studio_id: createBookingDto.studio_id,
+        user_id: userId,
+        date: createBookingDto.date,
+        is_waitlist: createBookingDto.is_waitlist,
+        waitlist_position: createBookingDto.waitlist_position,
+      },
+      include: {
+        studio: true,
+        class: true,
+      },
+    });
+
+    return booking;
   }
 
-  findAll() {
-    return `This action returns all booking`;
+  async findAll(userId: string): Promise<Booking[]> {
+    const bookings = await this.prismaService.booking.findMany({
+      where: {
+        user_id: userId,
+      },
+      include: {
+        studio: true,
+        class: true,
+      },
+    });
+
+    return bookings;
   }
 
   findOne(id: number) {

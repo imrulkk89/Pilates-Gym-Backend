@@ -1,1 +1,35 @@
-export class CreateBookingDto {}
+import { Prisma } from '@prisma/client';
+import {
+  IsBoolean,
+  IsDate,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+} from 'class-validator';
+
+export class CreateBookingDto implements Prisma.BookingUncheckedCreateInput {
+  @IsNotEmpty()
+  @IsString()
+  class_offer_id: string;
+
+  @IsNotEmpty()
+  @IsString()
+  studio_id: string;
+
+  @IsNotEmpty()
+  @IsString()
+  user_id: string;
+
+  @IsNotEmpty()
+  @IsDate()
+  date: Date;
+
+  @IsOptional()
+  @IsBoolean()
+  is_waitlist?: boolean;
+
+  @IsOptional()
+  @IsNumber()
+  waitlist_position?: number;
+}

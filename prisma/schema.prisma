@@ -48,6 +48,7 @@ model HomeStudio {
   schedules         Schedule[]
   waitlist          StudioWaitlist[]
   subscriptions     Subscription[]
+  bookings          Booking[]
 }
 
 model OpeningHours {
@@ -90,7 +91,7 @@ model BookingSettings {
   is_late_cancellation_charged Boolean      @default(true)
   is_no_show_charged           Boolean      @default(true)
   is_wait_list_enabled         Boolean      @default(true)
-  wait_list_spaces             Int?   
+  wait_list_spaces             Int?
   created_at                   DateTime     @default(now())
   updated_at                   DateTime     @updatedAt
   fill_strategy                FillStrategy @default(NOTIFY_EVERYONE)
@@ -170,6 +171,7 @@ model User {
   waitlist           StudioWaitlist?
   subscription       Subscription?
   country            Country?        @relation(fields: [country_id], references: [id])
+  Booking            Booking[]
 }
 
 model Subscription {
@@ -310,10 +312,10 @@ model Session {
 
 model Schedule {
   id         String       @id @default(uuid())
-  studio_id  String     
-  name       String 
+  studio_id  String
+  name       String
   timezone   String
-  start_date DateTime     @db.Date  
+  start_date DateTime     @db.Date
   end_date   DateTime?    @db.Date
   classes    ClassOffer[]
   created_at DateTime     @default(now())
@@ -340,13 +342,27 @@ enum ClassOfferType {
 
 model ClassOffer {
   id            String         @id @default(uuid())
-  schedule_id   String    
-  week_day      WeekDay    
+  schedule_id   String
+  week_day      WeekDay
   start_time    String
   end_time      String
-  class_type    ClassOfferType 
+  class_type    ClassOfferType
   is_peak_class Boolean        @default(false)
   created_at    DateTime       @default(now())
   updated_at    DateTime       @updatedAt
   schedule      Schedule       @relation(fields: [schedule_id], references: [id])
+  bookings      Booking[]
+}
+
+model Booking {
+  id                String     @id @default(uuid())
+  class_offer_id    String
+  studio_id         String
+  user_id           String
+  date              DateTime
+  is_waitlist       Boolean?   @default(false)
+  waitlist_position Int?
+  class             ClassOffer @relation(fields: [class_offer_id], references: [id])
+  studio            HomeStudio @relation(fields: [studio_id], references: [id])
+  user              User       @relation(fields: [user_id], references: [id])
 }

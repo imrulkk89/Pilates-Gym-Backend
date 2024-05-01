@@ -1,7 +1,6 @@
-import { Controller, UseGuards, Get, Body, Param } from '@nestjs/common';
+import { Controller, UseGuards, Get, Param } from '@nestjs/common';
 import { ClassService } from './class.service';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
-import { OfferClassDto } from './dto/class.dto';
 import { WeekDay } from '@prisma/client';
 
 @Controller('class')
