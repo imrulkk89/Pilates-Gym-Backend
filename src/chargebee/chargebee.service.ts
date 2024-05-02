@@ -3,8 +3,10 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
 import { ChargeBee } from 'chargebee-typescript';
 import { ConfigService } from '@nestjs/config';
-import { BillingAddressDto, CreateUserDto } from 'src/users/dto/create-user.dto';
-import { ChargebeeInfo } from '@prisma/client';
+import {
+  BillingAddressDto,
+  CreateUserDto,
+} from 'src/users/dto/create-user.dto';
 import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
 
 @Injectable()
@@ -26,14 +28,19 @@ export class ChargebeeService {
       const itemResult = await this.chargebee.item.list({}).request();
       const items = itemResult.list.map((element: any) => element.item);
 
-      const priceResult = await this.chargebee.item_price.list({}).request();
+      // Default limit is 10 - increased to 20 to capture all chargebee products
+      const priceResult = await this.chargebee.item_price
+        .list({ limit: 20 })
+        .request();
       const prices = priceResult.list.map((element: any) => element.item_price);
 
       const couponResult = await this.chargebee.coupon.list({}).request();
-      const couponList = couponResult.list.map((element: any) => element.coupon);
+      const couponList = couponResult.list.map(
+        (element: any) => element.coupon,
+      );
 
       const country = await this.prismaService.country.findUnique({
-        where: { name: 'Australia'}
+        where: { name: 'Australia' },
       });
 
       const chargebeeInfos = [];
@@ -45,11 +52,11 @@ export class ChargebeeService {
           family_id: item.item_family_id,
           type: item.type,
           status: item.status,
-          meta_data: item?.metadata || null
+          meta_data: item?.metadata || null,
         });
       });
 
-      for(const chargebeeInfo of chargebeeInfos){
+      for (const chargebeeInfo of chargebeeInfos) {
         await this.prismaService.chargebeeInfo.upsert({
           where: { item_id: chargebeeInfo.item_id },
           update: chargebeeInfo,
@@ -67,15 +74,15 @@ export class ChargebeeService {
           country_id: country.id,
           currency: element.currency_code,
           period: element?.period || null,
-          period_unit: element?.period_unit || null
+          period_unit: element?.period_unit || null,
         });
       });
 
-      for(const chargebeeItem of chargebeeItems){
+      for (const chargebeeItem of chargebeeItems) {
         await this.prismaService.chargebeeItem.upsert({
           where: { price_id: chargebeeItem.price_id },
           update: chargebeeItem,
-          create: chargebeeItem
+          create: chargebeeItem,
         });
       }
 
@@ -83,11 +90,12 @@ export class ChargebeeService {
       couponList.forEach((coupon: any) => {
         const applicableItems = [];
 
-        if(coupon.apply_on === 'each_specified_item'){
+        if (coupon.apply_on === 'each_specified_item') {
           coupon.item_constraints.forEach((element: any) => {
-            element.item_price_ids && element.item_price_ids.forEach((item: any) => {
-              applicableItems.push(item);
-            }); 
+            element.item_price_ids &&
+              element.item_price_ids.forEach((item: any) => {
+                applicableItems.push(item);
+              });
           });
         }
 
@@ -97,33 +105,34 @@ export class ChargebeeService {
           discount_type: coupon.discount_type,
           discount_value: coupon.discount_percentage,
           duration_type: coupon.duration_type,
-          valid_till: coupon.valid_till ? new Date(coupon.valid_till * 1000) : null,
+          valid_till: coupon.valid_till
+            ? new Date(coupon.valid_till * 1000)
+            : null,
           redemptions: coupon.redemptions,
           apply_on: coupon.apply_on,
           applicable_items: applicableItems,
-          status: coupon.status
+          status: coupon.status,
         });
       });
 
-      for(const coupon of coupons){
+      for (const coupon of coupons) {
         await this.prismaService.coupon.upsert({
-          where: {chargebee_id: coupon.chargebee_id},
+          where: { chargebee_id: coupon.chargebee_id },
           update: coupon,
-          create: coupon
+          create: coupon,
         });
       }
 
-      return { message: 'succesfully sync with chargebee.'}
-
+      return { message: 'succesfully sync with chargebee.' };
     } catch (error) {
       console.log(error);
     }
   }
 
   async createCustomer(createCustomerDto: CreateUserDto): Promise<any> {
+    const billingAddress =
+      createCustomerDto.billing_address as BillingAddressDto;
 
-    const billingAddress = createCustomerDto.billing_address as BillingAddressDto;
-    
     const result = await this.chargebee.customer
       .create({
         first_name: createCustomerDto.first_name,
@@ -135,7 +144,7 @@ export class ChargebeeService {
           expiry_year: createCustomerDto.card_exp_year,
           cvv: createCustomerDto.card_cvv,
         },
-        billing_address: billingAddress
+        billing_address: billingAddress,
       })
       .request();
 
@@ -150,7 +159,7 @@ export class ChargebeeService {
     const result = await this.chargebee.subscription
       .create_with_items(chargebee_customer_id, {
         subscription_items: subscriptionItems,
-        coupon_ids: couponIds
+        coupon_ids: couponIds,
       })
       .request();
 
@@ -326,12 +335,12 @@ export class ChargebeeService {
     return result;
   }
 
-  async findByItemId(itemId: string){
+  async findByItemId(itemId: string) {
     return this.prismaService.chargebeeInfo.findUnique({
       where: { item_id: itemId },
       include: {
-        item_details: true
-      }
+        item_details: true,
+      },
     });
   }
 }
