@@ -432,7 +432,7 @@ export class SubscriptionsService {
         include: {
           studio: true,
           user: { include: { country: true } },
-          chargebee: true,
+          chargebee: { include: { item_details: true } },
         },
       });
 
@@ -502,8 +502,65 @@ export class SubscriptionsService {
     } else {
       userSubscription = await this.prismaService.subscription.findUnique({
         where: { user_id: userId },
+        include: {
+          studio: true,
+          user: { include: { country: true } },
+          chargebee: { include: { item_details: true } },
+        },
       });
     }
+
+    return userSubscription;
+  }
+
+  async removeRoaming(
+    userId: string,
+    subscriptionData: UpdateSubscriptionDto,
+  ): Promise<Subscription> {
+    const userSubscription: any =
+      await this.prismaService.subscription.findUnique({
+        where: { user_id: userId },
+        include: {
+          studio: true,
+          user: { include: { country: true } },
+          chargebee: { include: { item_details: true } },
+        },
+      });
+
+    const priceIds = subscriptionData.price_ids;
+    const subscriptionItems = priceIds.map((priceId) => ({
+      item_price_id: priceId,
+    }));
+
+    try {
+      await this.chargebeeService.updateSubscription(
+        subscriptionData.chargebee_id,
+        subscriptionItems,
+        { applyAtTermEnd: true },
+      );
+    } catch (error) {
+      const newError: any = new Error('ChargeBee: Failed to remove roaming.');
+
+      newError.original = error;
+
+      throw newError;
+    }
+
+    // Track event
+    await this.analyticsService.track(
+      'REMOVE_ALL_ACCESS',
+      { userId },
+      {
+        studio_id: userSubscription.studio_id,
+        studio: userSubscription.studio.name,
+        plan: userSubscription.chargebee.name,
+        plan_cadence: userSubscription.billing_period,
+        all_access: false,
+        renewal_date: userSubscription.end_date,
+        membership_start_date: userSubscription.start_date,
+        country: userSubscription.user.country.name,
+      },
+    );
 
     return userSubscription;
   }
