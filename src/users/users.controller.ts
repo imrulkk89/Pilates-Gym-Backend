@@ -38,7 +38,7 @@ export class UsersController {
     @Req() req: Request,
     @Body() body: UpdateUserDTO,
   ): Promise<User> {
-    const userEmail = req.user['sub'];
-    return await this.usersService.updateUserCard(userEmail, body);
+    const userId = req.user['sub'];
+    return await this.usersService.updateUserCard(userId, body);
   }
 }

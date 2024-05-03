@@ -144,7 +144,7 @@ export class UsersService {
     });
   }
 
-  async updateUserCard(email: string, newCard: UpdateUserDTO): Promise<User> {
+  async updateUserCard(userId: string, newCard: UpdateUserDTO): Promise<User> {
     try {
       const chargebeeCustomerId = newCard.chargebee_id;
 
@@ -158,7 +158,7 @@ export class UsersService {
 
       if (customer && updatedCard) {
         return await this.prismaService.user.update({
-          where: { email: email },
+          where: { id: userId },
           data: {
             card_type: updatedCard.brand,
             masked_card_number: updatedCard.masked_number,
@@ -168,7 +168,7 @@ export class UsersService {
         });
       } else {
         return await this.prismaService.user.findUnique({
-          where: { email: email },
+          where: { id: userId },
         });
       }
     } catch (error) {
