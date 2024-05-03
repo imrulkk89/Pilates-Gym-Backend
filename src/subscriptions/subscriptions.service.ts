@@ -22,6 +22,7 @@ export class SubscriptionsService {
     billingPeriod: string,
     startDate: Date,
     endDate: Date,
+    nextBillingDate: Date,
     userData: CreateUserDto,
   ): Promise<Subscription> {
     const subscription = await this.prismaService.subscription.create({
@@ -34,6 +35,7 @@ export class SubscriptionsService {
         price_ids: userData.price_ids,
         start_date: startDate,
         end_date: endDate,
+        next_billing_date: nextBillingDate,
         billing_period: billingPeriod,
       },
       include: {

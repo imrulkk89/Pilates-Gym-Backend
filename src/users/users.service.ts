@@ -35,7 +35,7 @@ export class UsersService {
     const selectedPlan = chargebeeInfo.find(
       (item) => item.item_id === createUserDto.item,
     );
-    
+
     const user = await this.prismaService.user.create({
       data: {
         first_name: createUserDto.first_name,
@@ -54,32 +54,36 @@ export class UsersService {
         card_exp_year: customerCard.expiry_year,
         regular_credits: selectedPlan.total_class,
         country_id: createUserDto.country_id,
-        billing_address: createUserDto.billing_address
+        billing_address: createUserDto.billing_address,
       },
     });
 
-    
     const priceIds = createUserDto.price_ids;
-    const subscriptionItems = priceIds.map(priceId => ({ item_price_id: priceId }));
-    const couponIds = createUserDto.coupon.length > 0 ? [createUserDto.coupon] : [];
-    
+    const subscriptionItems = priceIds.map((priceId) => ({
+      item_price_id: priceId,
+    }));
+    const couponIds =
+      createUserDto.coupon.length > 0 ? [createUserDto.coupon] : [];
+
     const { subscription, invoice, card } =
       await this.chargebeeService.createSubscription(
         customerId,
         subscriptionItems,
-        couponIds
+        couponIds,
       );
 
     const subscriptionId = subscription.id;
     const billingPeriod = createUserDto.billing_period;
     const startDate = new Date(subscription.current_term_start * 1000);
     const endDate = new Date(subscription.current_term_end * 1000);
+    const nextBillingDate = new Date(subscription.next_billing_at * 1000);
 
     const newSubscription: Subscription = await this.subscriptionService.create(
       subscriptionId,
       billingPeriod,
       startDate,
       endDate,
+      nextBillingDate,
       { ...createUserDto, id: user.id },
     );
 
@@ -98,7 +102,7 @@ export class UsersService {
         paid_date: new Date(invoice.paid_at * 1000),
         status: invoice.status,
         description: selectedPlan.name,
-        tax: invoice.tax
+        tax: invoice.tax,
       },
     });
 
