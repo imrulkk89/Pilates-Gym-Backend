@@ -76,6 +76,7 @@ export class SubscriptionsService {
         studio: true,
         user: true,
         chargebee: { include: { item_details: true } },
+        scheduled_changes: true,
       },
     });
     const sanitizeUser = exclude(result.user, 'password', 'refresh_token');
@@ -517,7 +518,7 @@ export class SubscriptionsService {
     userId: string,
     subscriptionData: UpdateSubscriptionDto,
   ): Promise<Subscription> {
-    const userSubscription: any =
+    let userSubscription: any =
       await this.prismaService.subscription.findUnique({
         where: { user_id: userId },
         include: {
@@ -532,15 +533,35 @@ export class SubscriptionsService {
       item_price_id: priceId,
     }));
 
+    const chargebeeInfo = await this.chargebeeService.findAll();
+
+    const removedPriceId = userSubscription.price_ids.find(
+      (item) => !priceIds.includes(item),
+    );
+
+    const removedData = chargebeeInfo.find(
+      (item) => item.price_id === removedPriceId,
+    );
+
     try {
+      // Update chargebee
       await this.chargebeeService.updateSubscription(
         subscriptionData.chargebee_id,
         subscriptionItems,
         { applyAtTermEnd: true },
       );
-    } catch (error) {
-      const newError: any = new Error('ChargeBee: Failed to remove roaming.');
 
+      // Create subscription change record in DB
+      await this.prismaService.scheduledSubscriptionChange.create({
+        data: {
+          old_item: removedData.item_id,
+          old_price_id: removedPriceId,
+          effective_date: userSubscription.next_billing_date,
+          subscription_id: userSubscription.id,
+        },
+      });
+    } catch (error) {
+      const newError: any = new Error('Failed to remove roaming.');
       newError.original = error;
 
       throw newError;
@@ -561,6 +582,16 @@ export class SubscriptionsService {
         country: userSubscription.user.country.name,
       },
     );
+
+    userSubscription = await this.prismaService.subscription.findUnique({
+      where: { user_id: userId },
+      include: {
+        studio: true,
+        user: { include: { country: true } },
+        chargebee: { include: { item_details: true } },
+        scheduled_changes: true,
+      },
+    });
 
     return userSubscription;
   }
