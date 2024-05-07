@@ -369,16 +369,20 @@ model ClassOffer {
 }
 
 model Booking {
-  id                String     @id @default(uuid())
+  id                String        @id @default(uuid())
   class_offer_id    String
   studio_id         String
   user_id           String
   date              DateTime
-  is_waitlist       Boolean?   @default(false)
+  is_waitlist       Boolean?      @default(false)
   waitlist_position Int?
-  class             ClassOffer @relation(fields: [class_offer_id], references: [id])
-  studio            HomeStudio @relation(fields: [studio_id], references: [id])
-  user              User       @relation(fields: [user_id], references: [id])
+  class             ClassOffer    @relation(fields: [class_offer_id], references: [id])
+  studio            HomeStudio    @relation(fields: [studio_id], references: [id])
+  user              User          @relation(fields: [user_id], references: [id])
+  credit_record     CreditHistory @relation(fields: [credit_history_id], references: [id])
+  credit_history_id String        @unique
+  created_at        DateTime      @default(now())
+  updated_at        DateTime      @updatedAt
 }
 
 enum InteractionType {
@@ -396,4 +400,13 @@ model Interaction {
   user        User            @relation(fields: [user_id], references: [id])
   created_at  DateTime        @default(now())
   updated_at  DateTime        @updatedAt
+}
+
+model CreditHistory {
+  id         String   @id @default(uuid())
+  amount     Int
+  balance    Int
+  booking    Booking?
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
 }
