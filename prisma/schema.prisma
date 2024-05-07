@@ -176,31 +176,43 @@ model User {
 }
 
 model Subscription {
-  id                String        @id @default(uuid())
-  chargebee_id      String        @unique
+  id                String                        @id @default(uuid())
+  chargebee_id      String                        @unique
   survey_id         String
   studio_id         String
-  user_id           String        @unique
+  user_id           String                        @unique
   item              String
   switch_item       String?
   switch_date       DateTime?
   price_ids         String[]
-  start_date        DateTime      @default(now())
-  end_date          DateTime      @default(now())
+  start_date        DateTime                      @default(now())
+  end_date          DateTime                      @default(now())
   activated_date    DateTime?
   pause_date        DateTime?
   resume_date       DateTime?
   next_billing_date DateTime?
-  credits_used      Int           @default(0)
+  credits_used      Int                           @default(0)
   meta_data         Json?
-  status            String        @default("active")
-  created_at        DateTime      @default(now())
-  updated_at        DateTime      @updatedAt
+  status            String                        @default("active")
+  created_at        DateTime                      @default(now())
+  updated_at        DateTime                      @updatedAt
   billing_period    String?
   invoice           Invoice[]
-  chargebee         ChargebeeInfo @relation("ChargebeeSubscription", fields: [item], references: [item_id])
-  studio            HomeStudio    @relation(fields: [studio_id], references: [id])
-  user              User          @relation(fields: [user_id], references: [id])
+  chargebee         ChargebeeInfo                 @relation("ChargebeeSubscription", fields: [item], references: [item_id])
+  studio            HomeStudio                    @relation(fields: [studio_id], references: [id])
+  user              User                          @relation(fields: [user_id], references: [id])
+  scheduled_changes ScheduledSubscriptionChange[]
+}
+
+model ScheduledSubscriptionChange {
+  id              String       @id @default(uuid())
+  old_item        String
+  new_item        String?
+  old_price_id    String
+  new_price_id    String?
+  effective_date  DateTime     @default(now())
+  subscription_id String
+  subscription    Subscription @relation(fields: [subscription_id], references: [id])
 }
 
 model Country {

@@ -27,17 +27,20 @@ export class WebhookService {
 
       let subscription: any = await this.prismaService.subscription.findUnique({
         where: { chargebee_id: subscriptionData.id },
+        include: {
+          scheduled_changes: true,
+        },
       });
 
       subscription = await this.prismaService.subscription.update({
         where: { chargebee_id: subscriptionData.id },
         data: {
-          item: subscription.switch_item
-            ? subscription.switch_item
+          item: subscription.scheduled_changes.length
+            ? subscription.scheduled_changes.find(
+                (change) => change.old_item !== 'Roaming',
+              ).new_item
             : subscription.item,
           price_ids: priceIds,
-          switch_item: null,
-          switch_date: null,
           start_date: new Date(subscriptionData.current_term_start * 1000),
           end_date: new Date(subscriptionData.current_term_end * 1000),
           activated_date: new Date(subscriptionData.activated_at * 1000),

@@ -76,14 +76,18 @@ export class SubscriptionsService {
         studio: true,
         user: true,
         chargebee: { include: { item_details: true } },
+        scheduled_changes: true,
       },
     });
     const sanitizeUser = exclude(result.user, 'password', 'refresh_token');
     result.user = sanitizeUser;
 
-    if (result.switch_item) {
+    if (
+      result.scheduled_changes.find((change) => change.old_item !== 'Roaming')
+    ) {
       const switchPlan = await this.chargebeeService.findByItemId(
-        result.switch_item,
+        result.scheduled_changes.find((change) => change.old_item !== 'Roaming')
+          .new_item,
       );
       result = { ...result, switch_plan: switchPlan };
     }
@@ -432,7 +436,7 @@ export class SubscriptionsService {
         include: {
           studio: true,
           user: { include: { country: true } },
-          chargebee: true,
+          chargebee: { include: { item_details: true } },
         },
       });
 
@@ -502,8 +506,95 @@ export class SubscriptionsService {
     } else {
       userSubscription = await this.prismaService.subscription.findUnique({
         where: { user_id: userId },
+        include: {
+          studio: true,
+          user: { include: { country: true } },
+          chargebee: { include: { item_details: true } },
+        },
       });
     }
+
+    return userSubscription;
+  }
+
+  async removeRoaming(
+    userId: string,
+    subscriptionData: UpdateSubscriptionDto,
+  ): Promise<Subscription> {
+    let userSubscription: any =
+      await this.prismaService.subscription.findUnique({
+        where: { user_id: userId },
+        include: {
+          studio: true,
+          user: { include: { country: true } },
+          chargebee: { include: { item_details: true } },
+        },
+      });
+
+    const priceIds = subscriptionData.price_ids;
+    const subscriptionItems = priceIds.map((priceId) => ({
+      item_price_id: priceId,
+    }));
+
+    const chargebeeInfo = await this.chargebeeService.findAll();
+
+    const removedPriceId = userSubscription.price_ids.find(
+      (item) => !priceIds.includes(item),
+    );
+
+    const removedData = chargebeeInfo.find(
+      (item) => item.price_id === removedPriceId,
+    );
+
+    try {
+      // Update chargebee
+      await this.chargebeeService.updateSubscription(
+        subscriptionData.chargebee_id,
+        subscriptionItems,
+        { applyAtTermEnd: true },
+      );
+
+      // Create subscription change record in DB
+      await this.prismaService.scheduledSubscriptionChange.create({
+        data: {
+          old_item: removedData.item_id,
+          old_price_id: removedPriceId,
+          effective_date: userSubscription.next_billing_date,
+          subscription_id: userSubscription.id,
+        },
+      });
+    } catch (error) {
+      const newError: any = new Error('Failed to remove roaming.');
+      newError.original = error;
+
+      throw newError;
+    }
+
+    // Track event
+    await this.analyticsService.track(
+      'REMOVE_ALL_ACCESS',
+      { userId },
+      {
+        studio_id: userSubscription.studio_id,
+        studio: userSubscription.studio.name,
+        plan: userSubscription.chargebee.name,
+        plan_cadence: userSubscription.billing_period,
+        all_access: false,
+        renewal_date: userSubscription.end_date,
+        membership_start_date: userSubscription.start_date,
+        country: userSubscription.user.country.name,
+      },
+    );
+
+    userSubscription = await this.prismaService.subscription.findUnique({
+      where: { user_id: userId },
+      include: {
+        studio: true,
+        user: { include: { country: true } },
+        chargebee: { include: { item_details: true } },
+        scheduled_changes: true,
+      },
+    });
 
     return userSubscription;
   }
@@ -627,13 +718,18 @@ export class SubscriptionsService {
         where: { user_id: userId },
       });
 
-    const oldPlan = userSubscription.price_ids;
+    const chargebeeInfo = await this.chargebeeService.findAll();
+
+    const oldPriceIds = userSubscription.price_ids;
+    const oldItem = chargebeeInfo.find(
+      (item) =>
+        item.price_id === oldPriceIds.find((item) => !item.includes('Roaming')),
+    );
 
     const priceIds = subscriptionData.price_ids;
     const subscriptionItems = priceIds.map((priceId) => ({
       item_price_id: priceId,
     }));
-    const chargebeeInfo = await this.chargebeeService.findAll();
 
     const chargebeeResult = await this.chargebeeService.downgradeSubscription(
       subscriptionData.chargebee_id,
@@ -641,30 +737,39 @@ export class SubscriptionsService {
     );
 
     if (chargebeeResult && chargebeeResult.has_scheduled_changes) {
-      userSubscription = await this.prismaService.subscription.update({
-        where: { user_id: userId },
-        data: {
-          switch_item: subscriptionData.switch_item,
-          switch_date: new Date(chargebeeResult.next_billing_at * 1000),
-        },
-        include: {
-          studio: true,
-          chargebee: true,
-          user: { include: { country: true } },
-        },
-      });
-
       const switchPlan = chargebeeInfo.find(
         (item) =>
           item.item_id === subscriptionData.switch_item &&
           item.period_unit === userSubscription.billing_period,
       );
 
+      // Create subscription change record
+      await this.prismaService.scheduledSubscriptionChange.create({
+        data: {
+          old_item: oldItem.item_id,
+          old_price_id: oldItem.price_id,
+          new_item: subscriptionData.switch_item,
+          new_price_id: switchPlan.price_id,
+          effective_date: new Date(chargebeeResult.next_billing_at * 1000),
+          subscription_id: userSubscription.id,
+        },
+      });
+
+      userSubscription = await this.prismaService.subscription.findUnique({
+        where: { user_id: userId },
+        include: {
+          studio: true,
+          chargebee: true,
+          user: { include: { country: true } },
+          scheduled_changes: true,
+        },
+      });
+
       await this.analyticsService.track(
         'DOWNGRADE_PLAN',
         { userId },
         {
-          old_plan: oldPlan.find((item) => !item.includes('Roaming')),
+          old_plan: oldPriceIds.find((item) => !item.includes('Roaming')),
           new_plan: switchPlan.price_id,
           studio_id: userSubscription.studio_id,
           studio: userSubscription.studio.name,
@@ -679,10 +784,17 @@ export class SubscriptionsService {
         },
       );
 
+      // Add switch_plan property to get other plan details, like plan name on frontend
       userSubscription = { ...userSubscription, switch_plan: switchPlan };
     } else {
       userSubscription = await this.prismaService.subscription.findUnique({
         where: { user_id: userId },
+        include: {
+          studio: true,
+          chargebee: true,
+          user: { include: { country: true } },
+          scheduled_changes: true,
+        },
       });
     }
 
