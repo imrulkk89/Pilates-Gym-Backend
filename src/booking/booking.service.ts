@@ -12,6 +12,25 @@ export class BookingService {
     userId: string,
     createBookingDto: CreateBookingDto,
   ): Promise<Booking> {
+    // Increment credits used
+    const subscription = await this.prismaService.subscription.update({
+      where: { user_id: userId },
+      data: {
+        credits_used: {
+          increment: 1,
+        },
+      },
+      include: { user: true },
+    });
+
+    // Record credit history record:
+    const creditTransaction = await this.prismaService.creditHistory.create({
+      data: {
+        amount: 1,
+        balance: subscription.user.regular_credits - subscription.credits_used,
+      },
+    });
+
     const booking = await this.prismaService.booking.create({
       data: {
         class_offer_id: createBookingDto.class_offer_id,
@@ -20,20 +39,11 @@ export class BookingService {
         date: createBookingDto.date,
         is_waitlist: createBookingDto.is_waitlist,
         waitlist_position: createBookingDto.waitlist_position,
+        credit_history_id: creditTransaction.id,
       },
       include: {
         studio: true,
         class: true,
-      },
-    });
-
-    // Increment credits used
-    await this.prismaService.subscription.update({
-      where: { user_id: userId },
-      data: {
-        credits_used: {
-          increment: 1,
-        },
       },
     });
 
@@ -62,7 +72,34 @@ export class BookingService {
     return `This action updates a #${id} booking`;
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} booking`;
+  async remove(id: string) {
+    try {
+      const removedBooking = await this.prismaService.booking.delete({
+        where: { id },
+        include: { credit_record: true },
+      });
+
+      // Remove credit record
+      await this.prismaService.creditHistory.delete({
+        where: { id: removedBooking.credit_record.id },
+      });
+
+      // Increment available credits
+      await this.prismaService.subscription.update({
+        where: { user_id: removedBooking.user_id },
+        data: {
+          credits_used: {
+            decrement: 1,
+          },
+        },
+      });
+
+      return removedBooking;
+    } catch (error) {
+      const newError: any = new Error('Failed to remove booking');
+      newError.original = error;
+
+      throw newError;
+    }
   }
 }
