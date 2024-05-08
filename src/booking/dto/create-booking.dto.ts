@@ -22,10 +22,6 @@ export class CreateBookingDto implements Prisma.BookingUncheckedCreateInput {
   user_id: string;
 
   @IsNotEmpty()
-  @IsString()
-  credit_history_id: string;
-
-  @IsNotEmpty()
   @IsDate()
   date: Date;
 
