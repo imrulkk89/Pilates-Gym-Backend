@@ -411,6 +411,7 @@ model CreditHistory {
   id         String   @id @default(uuid())
   amount     Int
   balance    Int
+  reason     String?
   user_id    String
   user       User     @relation(fields: [user_id], references: [id])
   booking    Booking?
