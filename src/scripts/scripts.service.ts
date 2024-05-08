@@ -7,7 +7,7 @@ let scriptData = null;
 
 const readScriptFile = async () => {
   scriptData = await fs.readFile(
-    join(__dirname, '../../src/scripts/scripts/pricingWidget.ts'),
+    join(__dirname, '../../../src/scripts/scripts/pricingWidget.ts'),
   );
   return scriptData;
 };
