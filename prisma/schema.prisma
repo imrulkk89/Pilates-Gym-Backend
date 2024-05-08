@@ -304,15 +304,16 @@ model Coupon {
 }
 
 model AdminUser {
-  id         String    @id @default(uuid())
-  email      String    @unique
-  password   String
-  first_name String
-  last_name  String
-  created_at DateTime  @default(now())
-  updated_at DateTime  @updatedAt
-  deleted_at DateTime?
-  session    Session[]
+  id           String        @id @default(uuid())
+  email        String        @unique
+  password     String
+  first_name   String
+  last_name    String
+  created_at   DateTime      @default(now())
+  updated_at   DateTime      @updatedAt
+  deleted_at   DateTime?
+  session      Session[]
+  interactions Interaction[]
 }
 
 model Session {
@@ -394,13 +395,15 @@ enum InteractionType {
 }
 
 model Interaction {
-  id          String          @id @default(uuid())
-  user_id     String
-  type        InteractionType
-  description String
-  user        User            @relation(fields: [user_id], references: [id])
-  created_at  DateTime        @default(now())
-  updated_at  DateTime        @updatedAt
+  id            String          @id @default(uuid())
+  user_id       String
+  created_by_id String
+  type          InteractionType 
+  description   String
+  user          User            @relation(fields: [user_id], references: [id])
+  created_by    AdminUser       @relation(fields: [created_by_id], references: [id])
+  created_at    DateTime        @default(now())
+  updated_at    DateTime        @updatedAt
 }
 
 model CreditHistory {
