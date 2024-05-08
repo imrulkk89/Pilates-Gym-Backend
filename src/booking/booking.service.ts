@@ -28,6 +28,7 @@ export class BookingService {
       data: {
         amount: 1,
         balance: subscription.user.regular_credits - subscription.credits_used,
+        user_id: userId,
       },
     });
 
@@ -76,12 +77,11 @@ export class BookingService {
     try {
       const removedBooking = await this.prismaService.booking.delete({
         where: { id },
-        include: { credit_record: true },
       });
 
       // Remove credit record
       await this.prismaService.creditHistory.delete({
-        where: { id: removedBooking.credit_record.id },
+        where: { id: removedBooking.credit_history_id },
       });
 
       // Increment available credits
