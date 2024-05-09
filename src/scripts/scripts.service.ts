@@ -6,9 +6,8 @@ import { promises as fs } from 'fs';
 let scriptData = null;
 
 const readScriptFile = async () => {
-  scriptData = await fs.readFile(
-    join(__dirname, '../../../src/scripts/scripts/pricingWidget.ts'),
-  );
+  // We use the .js file, since after TypeScript is compiled, we need the JavaScript file
+  scriptData = await fs.readFile(join(__dirname, './scripts/pricingWidget.js'));
   return scriptData;
 };
 
