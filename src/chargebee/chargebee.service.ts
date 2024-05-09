@@ -345,4 +345,20 @@ export class ChargebeeService {
       },
     });
   }
+
+  async createLateFeeCharge(customerId: string) {
+    const result = await this.chargebee.invoice
+      .create_for_charge_items_and_charges({
+        customer_id: customerId,
+        item_prices: [
+          {
+            item_price_id: 'Late-Cancellation-Fee-AUD',
+          },
+        ],
+        auto_collection: 'on',
+      })
+      .request();
+
+    return result;
+  }
 }

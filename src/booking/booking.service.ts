@@ -3,6 +3,7 @@ import { Booking } from '@prisma/client';
 import * as moment from 'moment';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreditHistoryService } from 'src/credit-history/credit-history.service';
+import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 
 @Injectable()
@@ -10,6 +11,7 @@ export class BookingService {
   constructor(
     private readonly prismaService: PrismaService,
     private readonly creditHistoryService: CreditHistoryService,
+    private readonly chargebeeService: ChargebeeService,
   ) {}
 
   async create(
@@ -46,7 +48,9 @@ export class BookingService {
         credit_history_id: creditTransaction.id,
       },
       include: {
-        studio: true,
+        studio: {
+          include: { booking_settings: true },
+        },
         class: true,
       },
     });
@@ -60,7 +64,9 @@ export class BookingService {
         user_id: userId,
       },
       include: {
-        studio: true,
+        studio: {
+          include: { booking_settings: true },
+        },
         class: true,
       },
     });
@@ -76,6 +82,11 @@ export class BookingService {
     try {
       const removedBooking = await this.prismaService.booking.delete({
         where: { id },
+        include: {
+          user: {
+            include: { subscription: true },
+          },
+        },
       });
 
       const cancelTime = moment(removedBooking.date).diff(new Date(), 'hours');
@@ -126,6 +137,28 @@ export class BookingService {
 
         if (studioBookingSettings.is_late_cancellation_charged) {
           // IF so, charge fee
+          const { invoice } = await this.chargebeeService.createLateFeeCharge(
+            removedBooking.user.chargebee_id,
+          );
+
+          //create invoice
+          await this.prismaService.invoice.create({
+            data: {
+              chargebee_id: invoice.id,
+              user_id: removedBooking.user.id,
+              subscription_id: removedBooking.user.subscription.chargebee_id,
+              price_ids: ['Late-Cancellation-Fee-AUD'],
+              sub_total: invoice.sub_total,
+              masked_card_number: removedBooking.user.masked_card_number,
+              currency_code: invoice.currency_code,
+              date_from: new Date(invoice.line_items[0].date_from * 1000),
+              date_to: new Date(invoice.line_items[0].date_to * 1000),
+              paid_date: new Date(invoice.paid_at * 1000),
+              status: invoice.status,
+              description: 'Late Cancellation Fee',
+              tax: invoice.tax,
+            },
+          });
         }
       }
 
