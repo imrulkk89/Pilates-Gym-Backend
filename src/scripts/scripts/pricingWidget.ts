@@ -2,86 +2,169 @@
   if (!scriptSrc) return;
 
   const baseUrl = new URL(scriptSrc).origin;
-  const div = document.getElementById('pronto-pricing-widget-target');
 
-  if (!div) return;
+  const categorizePlans = (allPlans) => {
+    const categorizedPlans = {
+      monthly: { plans: [], addons: [] },
+      annual: { plans: [], addons: [] },
+    };
 
-  const allPlans = await fetch(`${baseUrl}/chargebee/plan-list`).then((res) =>
-    res.json(),
-  );
+    allPlans.map((plan) => {
+      if (plan.period_unit === 'month') {
+        if (plan.name === 'Roaming')
+          return categorizedPlans.monthly.addons.push(plan);
 
-  const categorizedPlans = {
-    monthly: { plans: [], addons: [] },
-    annual: { plans: [], addons: [] },
+        return categorizedPlans.monthly.plans.push(plan);
+      } else {
+        if (plan.name === 'Roaming')
+          return categorizedPlans.annual.addons.push(plan);
+
+        return categorizedPlans.annual.plans.push(plan);
+      }
+    });
+
+    return categorizedPlans;
   };
 
-  allPlans.map((plan) => {
-    if (plan.period_unit === 'month') {
-      if (plan.name === 'Roaming')
-        return categorizedPlans.monthly.addons.push(plan);
+  const renderPlanWidgets = (
+    categorizedPlans,
+    div: HTMLElement,
+    period: string,
+  ) => {
+    const selectedPlan = categorizedPlans[period];
 
-      return categorizedPlans.monthly.plans.push(plan);
-    } else {
-      if (plan.name === 'Roaming')
-        return categorizedPlans.annual.addons.push(plan);
+    const priceElTemplate = document.querySelector('template');
 
-      return categorizedPlans.annual.plans.push(plan);
-    }
-  });
+    selectedPlan.plans.map((plan) => {
+      const roaming = selectedPlan.addons[0];
 
-  const selectedPeriod = div.dataset.period;
+      const planEl = priceElTemplate.content.cloneNode(true);
+      const planHTML = planEl as HTMLElement; // TypeScript requirement
 
-  const selectedPlan = categorizedPlans[selectedPeriod];
+      // Update Plan popular badge
+      if (plan.meta_data.popularity === 'most') {
+        const popularDiv = planHTML.querySelector('[id=price-popular]');
 
-  const priceElTemplate = document.querySelector('template');
+        const popularText = document.createElement('div');
+        Object.assign(popularText.style, {
+          borderBottomRightRadius: '0.5rem',
+          borderBottomLeftRadius: '0.5rem',
+          backgroundColor: '#F04C23',
+          paddingRight: '1.5rem',
+          paddingLeft: '1.5rem',
+          fontSize: '0.875rem',
+          lineHeight: '1.25rem',
+          fontWeight: 700,
+          textTransform: 'uppercase',
+          fontStyle: 'italic',
+          color: 'white',
+        });
 
-  selectedPlan.plans.map((plan) => {
-    const roaming = selectedPlan.addons[0];
+        popularText.textContent = 'most popular';
 
-    const planEl = priceElTemplate.content.cloneNode(true);
-    const planHTML = planEl as HTMLElement; // TypeScript requirement
+        popularDiv.appendChild(popularText);
+      }
 
-    // Update Plan name
-    planHTML.querySelector('[id=price-name]').textContent = plan.name;
+      if (period === 'annual') {
+        const lockInEl = planHTML.querySelector(
+          '[id=price-lock-in]',
+        ) as HTMLElement;
+        lockInEl.style.display = 'none';
+      }
 
-    // Update Plan description
-    planHTML.querySelector('[id=price-description]').textContent =
-      plan.meta_data.message;
+      // Update Plan name
+      planHTML.querySelector('[id=price-name]').textContent = plan.name;
 
-    // Update Plan price
-    planHTML.querySelector('[id=price-amount]').textContent =
-      `$${plan.price / 100}/${plan.period_unit === 'month' ? 'mo.' : 'yr.'}`;
+      // Update Plan description
+      planHTML.querySelector('[id=price-description]').textContent =
+        plan.meta_data.message;
 
-    // Update Plan class total
-    planHTML.querySelector('[id=price-total-class]').textContent =
-      `${plan.total_class} Class Credits`;
+      // Update Plan price
+      planHTML.querySelector('[id=price-amount]').textContent =
+        `$${plan.price / 100}/${plan.period_unit === 'month' ? 'mo.' : 'yr.'}`;
 
-    // Update Plan class price
-    planHTML.querySelector('[id=price-per-class]').textContent =
-      `($${plan.class_price} Per Class)`;
+      // Update Plan class total
+      planHTML.querySelector('[id=price-total-class]').textContent =
+        `${plan.total_class} Class Credits`;
 
-    // Update Plan roaming message
-    planHTML.querySelector('[id=price-roaming]').textContent = plan.meta_data
-      .roaming_included
-      ? 'Roaming Included'
-      : `Add Roaming for $${roaming.price / 100}/${roaming.period_unit === 'month' ? 'mo.' : 'yr.'}`;
+      // Update Plan class price
+      planHTML.querySelector('[id=price-per-class]').textContent =
+        `($${plan.class_price} Per Class)`;
 
-    // Update Plan class price in CTA Button
-    planHTML.querySelector('[id=price-per-class-cta]').textContent =
-      `($${plan.class_price} Per Class)`;
+      // Update Plan roaming message
+      planHTML.querySelector('[id=price-roaming]').textContent = plan.meta_data
+        .roaming_included
+        ? 'Roaming Included'
+        : `Add Roaming for $${roaming.price / 100}/${roaming.period_unit === 'month' ? 'mo.' : 'yr.'}`;
 
-    // Change CTA URL
-    const cta = planHTML.querySelector('[id=price-cta]') as HTMLAnchorElement;
-    cta.href = redirectUrl;
+      // Update Plan class price in CTA Button
+      planHTML.querySelector('[id=price-per-class-cta]').textContent =
+        `($${plan.class_price} Per Class)`;
 
-    div.appendChild(planEl);
-  });
+      // Change CTA URL
+      const cta = planHTML.querySelector('[id=price-cta]') as HTMLAnchorElement;
+      cta.href = `${redirectUrl}?chargebee_id=${plan.price_id}`;
 
-  const style = document.querySelector('style');
-  style.sheet.insertRule(
-    '#price-cta:hover { background-color: #F69174 !important }',
-    style.sheet.cssRules.length,
-  );
+      div.appendChild(planEl);
+    });
+
+    const style = document.querySelector('style');
+    style.sheet.insertRule(
+      '#price-cta:hover { background-color: #F69174 !important }',
+      style.sheet.cssRules.length,
+    );
+  };
+
+  // Find target element
+  const mainContainer = document.getElementById('pronto-pricing-widget-target');
+  if (!mainContainer) return;
+
+  // Main function
+  const run = async () => {
+    const allPlans = await fetch(`${baseUrl}/chargebee/plan-list`).then((res) =>
+      res.json(),
+    );
+
+    const updatedMainContainer = document.getElementById(
+      'pronto-pricing-widget-target',
+    );
+
+    const pricingListContainer = updatedMainContainer.querySelector(
+      '[id=pronto-pricing-list]',
+    ) as HTMLElement;
+
+    pricingListContainer.innerHTML = '';
+
+    const classifiedPlans = categorizePlans(allPlans);
+    renderPlanWidgets(
+      classifiedPlans,
+      pricingListContainer,
+      mainContainer.dataset.period,
+    );
+  };
+
+  // Run main function
+  run();
+
+  // Event listener to listen for montlhy or annual plan toggle
+  document
+    .getElementById('price-period-toggle')
+    .addEventListener('change', function () {
+      if ((this as HTMLInputElement).checked) {
+        mainContainer.dataset.period = 'annual';
+      } else {
+        mainContainer.dataset.period = 'monthly';
+      }
+    });
+
+  // The mutation observer watches for changes in the data- attributes of the manualDiv element
+  // and re-runs the function when that changes.
+  if (mainContainer) {
+    const mutationObserver = new MutationObserver(run);
+    mutationObserver.observe(mainContainer, { attributes: true });
+
+    mainContainer.addEventListener('change', () => run());
+  }
 })({
   scriptSrc: document.currentScript?.getAttribute('src'),
   redirectUrl: document.currentScript?.dataset.redirectUrl,
