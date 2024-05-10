@@ -34,6 +34,9 @@ export class ClassService {
         },
         week_day: weekDay,
       },
+      include: {
+        class_type: true,
+      },
     });
     return classList;
   }
