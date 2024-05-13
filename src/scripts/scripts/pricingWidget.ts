@@ -3,6 +3,51 @@
 
   const baseUrl = new URL(scriptSrc).origin;
 
+  // Function for capturing utm tags and landing page
+  const getTrackingParams = () => {
+    const searchParams = new URLSearchParams(window.location.search);
+    const queryStrings = Object.fromEntries(searchParams.entries());
+
+    const utm_params = {};
+
+    Object.keys(queryStrings).forEach((key) => {
+      if (key.includes('utm')) utm_params[key] = queryStrings[key];
+    });
+
+    if (Object.keys(utm_params).length !== 0) {
+      localStorage.setItem('utm_params', JSON.stringify(utm_params));
+    }
+
+    // Track landing page of user - used in Segment identify during "sign up" only.
+    if (!localStorage.getItem('first_page')) {
+      localStorage.setItem('first_page', window.location.pathname);
+    }
+  };
+
+  // Function to create custom HREF for CTA button
+  const createCtaHref = (plan) => {
+    let href = `${redirectUrl}?chargebee_id=${plan.price_id}`;
+
+    const landing_url = localStorage.getItem('first_page');
+    if (landing_url) href += `&landing_url=${landing_url}`;
+
+    const utmData = localStorage.getItem('utm_params');
+    if (utmData) {
+      const utm_params = JSON.parse(utmData);
+
+      Object.keys(utm_params).forEach(
+        (key) => (href += `&${key}=${utm_params[key]}`),
+      );
+    }
+
+    // Pass Segment anonymous ID to client application
+    const segmentAnonymousId = localStorage.getItem('ajs_anonymous_id');
+    if (segmentAnonymousId) href += `&ajs_anonymous_id=${segmentAnonymousId}`;
+
+    return href;
+  };
+
+  // Function to categorize plans into monthly/annual
   const categorizePlans = (allPlans) => {
     const categorizedPlans = {
       monthly: { plans: [], addons: [] },
@@ -26,6 +71,7 @@
     return categorizedPlans;
   };
 
+  // Function to handle rendering plan cards using HTML template
   const renderPlanWidgets = (
     categorizedPlans,
     div: HTMLElement,
@@ -103,7 +149,7 @@
 
       // Change CTA URL
       const cta = planHTML.querySelector('[id=price-cta]') as HTMLAnchorElement;
-      cta.href = `${redirectUrl}?chargebee_id=${plan.price_id}`;
+      cta.href = createCtaHref(plan);
 
       div.appendChild(planEl);
     });
@@ -143,7 +189,8 @@
     );
   };
 
-  // Run main function
+  // Run main functions
+  getTrackingParams();
   run();
 
   // Event listener to listen for montlhy or annual plan toggle
