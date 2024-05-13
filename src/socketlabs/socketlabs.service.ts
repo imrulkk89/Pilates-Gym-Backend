@@ -22,7 +22,13 @@ export class SocketlabsService {
 
   async sendEmail(
     recipientEmail: string,
-    { subject = 'Sending A Test Message', mergeData = {} } = {},
+    {
+      subject = 'Sending A Test Message',
+      templateId = 2, // 2 === Generic template on SocketLabs
+      mergeData = {},
+      fromEmail = 'support@notifications.prontopilates.com',
+      fromName = 'Pronto Pilates Support',
+    } = {},
   ): Promise<any> {
     try {
       const globalMergeData = [];
@@ -40,11 +46,11 @@ export class SocketlabsService {
       const message = {
         to: recipient,
         from: {
-          emailAddress: 'support@notifications.prontopilates.com',
-          friendlyName: 'Pronto Pilates Support',
+          emailAddress: fromEmail,
+          friendlyName: fromName,
         },
         subject,
-        apiTemplate: 1,
+        apiTemplate: templateId,
         messageType: 'bulk', // Merge Data only works on "bulk" email type
         globalMergeData,
       };

@@ -1,12 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { Booking } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { UpdateBookingDto } from './dto/update-booking.dto';
+import * as moment from 'moment';
 
 @Injectable()
 export class BookingService {
-  constructor(private readonly prismaService: PrismaService) {}
+  constructor(
+    private readonly prismaService: PrismaService,
+    private readonly socketLabsService: SocketlabsService,
+  ) {}
 
   async create(
     userId: string,
@@ -44,9 +49,27 @@ export class BookingService {
       },
       include: {
         studio: true,
-        class: true,
+        class: {
+          include: { class_type: true },
+        },
       },
     });
+
+    // Send booking confirm email
+    const options = {
+      subject: `${booking.class.class_type.name} Class Confirmed!`,
+      templateId: 3,
+      fromEmail: 'team@notifications.prontopilates.com',
+      fromName: 'Pronto Pilates Team',
+      mergeData: {
+        member_first_name: subscription.user.first_name,
+        cta_link: 'http://localhost:3030/my-classes',
+        event_name: `${booking.class.class_type.name} Class`,
+        event_start: `${moment(booking.date).format('Do dddd')} at ${moment(booking.date).format('LT')}`,
+      },
+    };
+
+    await this.socketLabsService.sendEmail(subscription.user.email, options);
 
     return booking;
   }
@@ -59,10 +82,8 @@ export class BookingService {
       include: {
         studio: true,
         class: {
-          include: {
-            class_type: true
-          }
-        }
+          include: { class_type: true },
+        },
       },
     });
 
