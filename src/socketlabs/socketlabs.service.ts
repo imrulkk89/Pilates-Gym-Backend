@@ -28,6 +28,7 @@ export class SocketlabsService {
       mergeData = {},
       fromEmail = 'support@notifications.prontopilates.com',
       fromName = 'Pronto Pilates Support',
+      bcc = null,
     } = {},
   ): Promise<any> {
     try {
@@ -43,7 +44,7 @@ export class SocketlabsService {
         recipient = this.testRecipientEmail;
       }
 
-      const message = {
+      const message: any = {
         to: recipient,
         from: {
           emailAddress: fromEmail,
@@ -54,6 +55,10 @@ export class SocketlabsService {
         messageType: 'bulk', // Merge Data only works on "bulk" email type
         globalMergeData,
       };
+
+      if (bcc) {
+        message.bcc = bcc;
+      }
 
       if (this.isEmailActivated) {
         const res = await this.socketlabs.send(message);

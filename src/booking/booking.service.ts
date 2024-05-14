@@ -28,14 +28,33 @@ export class BookingService {
       include: { user: true },
     });
 
+    const creditBalance =
+      subscription.user.regular_credits - subscription.credits_used;
+
     // Record credit history record:
     const creditTransaction = await this.prismaService.creditHistory.create({
       data: {
         amount: 1,
-        balance: subscription.user.regular_credits - subscription.credits_used,
+        balance: creditBalance,
         user_id: userId,
       },
     });
+
+    // Send email for no credits if needed
+    if (creditBalance === 0) {
+      const options = {
+        subject: 'No Class Credits Remaining',
+        templateId: 4,
+        fromEmail: 'team@notifications.prontopilates.com',
+        fromName: 'Pronto Pilates Team',
+        bcc: 'hello@prontopilates.com',
+        mergeData: {
+          member_first_name: subscription.user.first_name,
+        },
+      };
+
+      await this.socketLabsService.sendEmail(subscription.user.email, options);
+    }
 
     const booking = await this.prismaService.booking.create({
       data: {
