@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Booking } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import {
+  bookingCancelEmail,
+  bookingSuccessEmail,
+  noCreditsEmail,
+} from 'src/common/constants/email';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { UpdateBookingDto } from './dto/update-booking.dto';
 import * as moment from 'moment';
@@ -11,6 +17,7 @@ export class BookingService {
   constructor(
     private readonly prismaService: PrismaService,
     private readonly socketLabsService: SocketlabsService,
+    private readonly configService: ConfigService,
   ) {}
 
   async create(
@@ -43,11 +50,7 @@ export class BookingService {
     // Send email for no credits if needed
     if (creditBalance === 0) {
       const options = {
-        subject: 'No Class Credits Remaining',
-        templateId: 4,
-        fromEmail: 'team@notifications.prontopilates.com',
-        fromName: 'Pronto Pilates Team',
-        bcc: 'hello@prontopilates.com',
+        ...noCreditsEmail,
         mergeData: {
           member_first_name: subscription.user.first_name,
         },
@@ -76,13 +79,11 @@ export class BookingService {
 
     // Send booking confirm email
     const options = {
+      ...bookingSuccessEmail,
       subject: `${booking.class.class_type.name} Class Confirmed!`,
-      templateId: 3,
-      fromEmail: 'team@notifications.prontopilates.com',
-      fromName: 'Pronto Pilates Team',
       mergeData: {
         member_first_name: subscription.user.first_name,
-        cta_link: 'http://localhost:3030/my-classes',
+        cta_link: `${this.configService.get('CLIENT_URL')}/my-classes`,
         event_name: `${booking.class.class_type.name} Class`,
         event_start: `${moment(booking.date).format('Do dddd')} at ${moment(booking.date).format('LT')}`,
       },
@@ -144,10 +145,7 @@ export class BookingService {
 
       // Send booking cancellation email
       const options = {
-        subject: 'You have successfully cancelled your booking',
-        templateId: 5,
-        fromEmail: 'team@notifications.prontopilates.com',
-        fromName: 'Pronto Pilates Team',
+        ...bookingCancelEmail,
         mergeData: {
           member_first_name: removedBooking.user.first_name,
           studio: removedBooking.studio.name,
