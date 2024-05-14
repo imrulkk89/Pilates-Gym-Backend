@@ -6,6 +6,7 @@ import { SocketLabsClient, MergeData } from '@socketlabs/email';
 export class SocketlabsService {
   private socketlabs: SocketLabsClient;
   private testRecipientEmail: string;
+  private isEmailActivated: boolean;
 
   constructor(configService: ConfigService) {
     this.socketlabs = new SocketLabsClient(
@@ -13,16 +14,22 @@ export class SocketlabsService {
       configService.get('SOCKETLABS_INJECTION_API_KEY'),
     );
 
-    if (configService.get('STAGING_RECIPIENT_EMAIL')) {
-      this.testRecipientEmail = configService.get('STAGING_RECIPIENT_EMAIL');
-    } else {
-      this.testRecipientEmail = '';
-    }
+    this.testRecipientEmail =
+      configService.get('STAGING_RECIPIENT_EMAIL') ?? '';
+
+    this.isEmailActivated = configService.get('SEND_EMAILS') === 'true';
   }
 
   async sendEmail(
     recipientEmail: string,
-    { subject = 'Sending A Test Message', mergeData = {} } = {},
+    {
+      subject = 'Sending A Test Message',
+      templateId = 2, // 2 === Generic template on SocketLabs
+      mergeData = {},
+      fromEmail = 'support@notifications.prontopilates.com',
+      fromName = 'Pronto Pilates Support',
+      bcc = null,
+    } = {},
   ): Promise<any> {
     try {
       const globalMergeData = [];
@@ -37,29 +44,38 @@ export class SocketlabsService {
         recipient = this.testRecipientEmail;
       }
 
-      const message = {
+      const message: any = {
         to: recipient,
         from: {
-          emailAddress: 'support@notifications.prontopilates.com',
-          friendlyName: 'Pronto Pilates Support',
+          emailAddress: fromEmail,
+          friendlyName: fromName,
         },
         subject,
-        apiTemplate: 1,
+        apiTemplate: templateId,
         messageType: 'bulk', // Merge Data only works on "bulk" email type
         globalMergeData,
       };
 
-      const res = await this.socketlabs.send(message);
+      if (bcc) {
+        message.bcc = bcc;
+      }
 
-      // EXAMPLE RESPONSE:
-      // SendResponse {
-      //   transactionReceipt: null,
-      //   addressResults: null,
-      //   result: { name: 'Success', value: 2, message: 'Successful send of message' },
-      //   responseMessage: 'Successful send of message'
-      // }
+      if (this.isEmailActivated) {
+        const res = await this.socketlabs.send(message);
 
-      return res.result;
+        // EXAMPLE RESPONSE:
+        // SendResponse {
+        //   transactionReceipt: null,
+        //   addressResults: null,
+        //   result: { name: 'Success', value: 2, message: 'Successful send of message' },
+        //   responseMessage: 'Successful send of message'
+        // }
+
+        return res.result;
+      } else {
+        console.log('Simulating Email: ', message);
+        return message;
+      }
     } catch (error) {
       console.log('ERROR:', error);
     }
@@ -94,9 +110,14 @@ export class SocketlabsService {
         globalMergeData,
       };
 
-      const res = await this.socketlabs.send(message);
+      if (this.isEmailActivated) {
+        const res = await this.socketlabs.send(message);
 
-      return res.result;
+        return res.result;
+      } else {
+        console.log('Simulating Email: ', message);
+        return message;
+      }
     } catch (error) {
       console.log('ERROR:', error);
     }

@@ -1,15 +1,24 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Booking } from '@prisma/client';
 import * as moment from 'moment';
 import { PrismaService } from 'src/prisma/prisma.service';
+import {
+  bookingCancelEmail,
+  bookingSuccessEmail,
+  noCreditsEmail,
+} from 'src/common/constants/email';
 import { CreditHistoryService } from 'src/credit-history/credit-history.service';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 
 @Injectable()
 export class BookingService {
   constructor(
     private readonly prismaService: PrismaService,
+    private readonly socketLabsService: SocketlabsService,
+    private readonly configService: ConfigService,
     private readonly creditHistoryService: CreditHistoryService,
     private readonly chargebeeService: ChargebeeService,
   ) {}
@@ -29,13 +38,28 @@ export class BookingService {
       include: { user: true },
     });
 
+    const creditBalance =
+      subscription.user.regular_credits - subscription.credits_used;
+
     // Record credit history record:
     const creditTransaction = await this.creditHistoryService.create({
       amount: -1,
-      balance: subscription.user.regular_credits - subscription.credits_used,
+      balance: creditBalance,
       user_id: userId,
       reason: 'booking',
     });
+
+    // Send email for no credits if needed
+    if (creditBalance === 0) {
+      const options = {
+        ...noCreditsEmail,
+        mergeData: {
+          member_first_name: subscription.user.first_name,
+        },
+      };
+
+      await this.socketLabsService.sendEmail(subscription.user.email, options);
+    }
 
     const booking = await this.prismaService.booking.create({
       data: {
@@ -48,12 +72,28 @@ export class BookingService {
         credit_history_id: creditTransaction.id,
       },
       include: {
+        class: {
+          include: { class_type: true },
+        },
         studio: {
           include: { booking_settings: true },
         },
-        class: true,
       },
     });
+
+    // Send booking confirm email
+    const options = {
+      ...bookingSuccessEmail,
+      subject: `${booking.class.class_type.name} Class Confirmed!`,
+      mergeData: {
+        member_first_name: subscription.user.first_name,
+        cta_link: `${this.configService.get('CLIENT_URL')}/my-classes`,
+        event_name: `${booking.class.class_type.name} Class`,
+        event_start: `${moment(booking.date).format('Do dddd')} at ${moment(booking.date).format('LT')}`,
+      },
+    };
+
+    await this.socketLabsService.sendEmail(subscription.user.email, options);
 
     return booking;
   }
@@ -68,10 +108,8 @@ export class BookingService {
           include: { booking_settings: true },
         },
         class: {
-          include: {
-            class_type: true
-          }
-        }
+          include: { class_type: true },
+        },
       },
     });
 
@@ -87,6 +125,7 @@ export class BookingService {
       const removedBooking = await this.prismaService.booking.delete({
         where: { id },
         include: {
+          studio: true,
           user: {
             include: { subscription: true },
           },
@@ -165,6 +204,21 @@ export class BookingService {
           });
         }
       }
+
+      // Send booking cancellation email
+      const options = {
+        ...bookingCancelEmail,
+        mergeData: {
+          member_first_name: removedBooking.user.first_name,
+          studio: removedBooking.studio.name,
+          date_time: moment(removedBooking.date).format('LT Do dddd'),
+        },
+      };
+
+      await this.socketLabsService.sendEmail(
+        removedBooking.user.email,
+        options,
+      );
 
       return removedBooking;
     } catch (error) {
