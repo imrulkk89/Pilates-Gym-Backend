@@ -132,7 +132,11 @@ export class BookingService {
         },
       });
 
-      const cancelTime = moment(removedBooking.date).diff(new Date(), 'hours');
+      const cancelTime = moment(removedBooking.date).diff(
+        new Date(),
+        'hours',
+        true,
+      );
 
       if (cancelTime > 2) {
         // Return credits used
