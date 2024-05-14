@@ -6,6 +6,7 @@ import { SocketLabsClient, MergeData } from '@socketlabs/email';
 export class SocketlabsService {
   private socketlabs: SocketLabsClient;
   private testRecipientEmail: string;
+  private isEmailActivated: boolean;
 
   constructor(configService: ConfigService) {
     this.socketlabs = new SocketLabsClient(
@@ -13,11 +14,10 @@ export class SocketlabsService {
       configService.get('SOCKETLABS_INJECTION_API_KEY'),
     );
 
-    if (configService.get('STAGING_RECIPIENT_EMAIL')) {
-      this.testRecipientEmail = configService.get('STAGING_RECIPIENT_EMAIL');
-    } else {
-      this.testRecipientEmail = '';
-    }
+    this.testRecipientEmail =
+      configService.get('STAGING_RECIPIENT_EMAIL') ?? '';
+
+    this.isEmailActivated = configService.get('SEND_EMAILS') === 'true';
   }
 
   async sendEmail(
@@ -55,17 +55,22 @@ export class SocketlabsService {
         globalMergeData,
       };
 
-      const res = await this.socketlabs.send(message);
+      if (this.isEmailActivated) {
+        const res = await this.socketlabs.send(message);
 
-      // EXAMPLE RESPONSE:
-      // SendResponse {
-      //   transactionReceipt: null,
-      //   addressResults: null,
-      //   result: { name: 'Success', value: 2, message: 'Successful send of message' },
-      //   responseMessage: 'Successful send of message'
-      // }
+        // EXAMPLE RESPONSE:
+        // SendResponse {
+        //   transactionReceipt: null,
+        //   addressResults: null,
+        //   result: { name: 'Success', value: 2, message: 'Successful send of message' },
+        //   responseMessage: 'Successful send of message'
+        // }
 
-      return res.result;
+        return res.result;
+      } else {
+        console.log('Simulating Email: ', message);
+        return message;
+      }
     } catch (error) {
       console.log('ERROR:', error);
     }
@@ -100,9 +105,14 @@ export class SocketlabsService {
         globalMergeData,
       };
 
-      const res = await this.socketlabs.send(message);
+      if (this.isEmailActivated) {
+        const res = await this.socketlabs.send(message);
 
-      return res.result;
+        return res.result;
+      } else {
+        console.log('Simulating Email: ', message);
+        return message;
+      }
     } catch (error) {
       console.log('ERROR:', error);
     }
