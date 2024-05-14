@@ -67,7 +67,11 @@ export class BookingService {
         studio: {
           include: { booking_settings: true },
         },
-        class: true,
+        class: {
+          include: {
+            class_type: true
+          }
+        }
       },
     });
 
