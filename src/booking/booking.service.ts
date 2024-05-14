@@ -121,6 +121,10 @@ export class BookingService {
     try {
       const removedBooking = await this.prismaService.booking.delete({
         where: { id },
+        include: {
+          studio: true,
+          user: true,
+        },
       });
 
       // Remove credit record
@@ -137,6 +141,24 @@ export class BookingService {
           },
         },
       });
+
+      // Send booking cancellation email
+      const options = {
+        subject: 'You have successfully cancelled your booking',
+        templateId: 5,
+        fromEmail: 'team@notifications.prontopilates.com',
+        fromName: 'Pronto Pilates Team',
+        mergeData: {
+          member_first_name: removedBooking.user.first_name,
+          studio: removedBooking.studio.name,
+          date_time: moment(removedBooking.date).format('LT Do dddd'),
+        },
+      };
+
+      await this.socketLabsService.sendEmail(
+        removedBooking.user.email,
+        options,
+      );
 
       return removedBooking;
     } catch (error) {
