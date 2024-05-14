@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap"
+      rel="stylesheet"
+    />
+    <title>Pricing Widget Sample</title>
+    <style>
+      .pricing-widget-toggle {
+        -webkit-appearance: none;
+        -moz-appearance: none;
+        appearance: none;
+        width: 2.75rem;
+        height: 1rem;
+        display: inline-block;
+        position: relative;
+        border-radius: 50px;
+        overflow: visible;
+        outline: none;
+        border: none;
+        cursor: pointer;
+        background-color: #707070;
+        transition: background-color ease 0.3s;
+      }
+
+      .pricing-widget-toggle:before {
+        content: '';
+        display: block;
+        position: absolute;
+        z-index: 2;
+        width: 1.5rem;
+        height: 1.5rem;
+        background: #f04c23;
+        left: 0px;
+        top: -4px;
+        border-radius: 50%;
+        font: 10px/28px Helvetica;
+        text-transform: uppercase;
+        font-weight: bold;
+        text-indent: -22px;
+        word-spacing: 37px;
+        color: #fff;
+        text-shadow: -1px -1px rgba(0, 0, 0, 0.15);
+        white-space: nowrap;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+        transition: all cubic-bezier(0.3, 1.5, 0.7, 1) 0.3s;
+      }
+
+      .pricing-widget-toggle:checked {
+        background-color: #9ca3af;
+      }
+
+      .pricing-widget-toggle:checked:before {
+        left: 20px;
+      }
+    </style>
+    <script
+      async
+      src="http://localhost:3000/scripts/widgets/pricing"
+      data-redirect-url="http://localhost:3030/signup"
+    ></script>
+  </head>
+  <body style="font-family: 'Montserrat', sans-serif">
+    <div
+      id="pronto-pricing-widget-target"
+      data-period="monthly"
+      style="
+        display: flex;
+        flex-direction: column;
+        justify-content: space-evenly;
+        gap: 10px;
+      "
+    >
+      <div
+        style="
+          margin-left: auto;
+          margin-right: auto;
+          margin-top: 2.5rem;
+          margin-bottom: 2.5rem;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+        "
+      >
+        <div
+          style="
+            margin-top: 1.25rem;
+            margin-bottom: 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+          "
+        >
+          <div>Monthly</div>
+          <label>
+            <input
+              type="checkbox"
+              class="pricing-widget-toggle"
+              id="price-period-toggle"
+            />
+          </label>
+          <div>Annual</div>
+        </div>
+        <div
+          style="
+            background-color: #f04c23;
+            padding-left: 0.5rem;
+            padding-right: 0.5rem;
+            padding-top: 0.25rem;
+            padding-bottom: 0.25rem;
+            color: white;
+          "
+        >
+          <span>Get 3 months free with annual pricing!</span>
+        </div>
+      </div>
+
+      <div
+        id="pronto-pricing-list"
+        style="display: flex; justify-content: space-evenly; gap: 10px"
+      ></div>
+    </div>
+
+    <template>
+      <div
+        id="price-item"
+        style="
+          margin: 1rem;
+          position: relative;
+          border-radius: 0.75rem;
+          border: 1px solid #aaaaaa;
+          color: #333333;
+          max-width: 30%;
+        "
+      >
+        <div
+          id="price-popular"
+          style="
+            position: absolute;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+          "
+        ></div>
+        <div
+          style="
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2.5rem 0.75rem 0.75rem;
+          "
+        >
+          <div
+            id="price-name"
+            style="
+              margin-top: 1.25rem;
+              font-size: 1.5rem;
+              line-height: 28.8px;
+              font-weight: 700;
+              color: #656565;
+            "
+          >
+            Enthusiast Plan
+          </div>
+          <div
+            style="
+              margin-top: 1.25rem;
+              display: flex;
+              width: 100%;
+              flex-direction: column;
+              align-items: center;
+              justify-content: center;
+            "
+          >
+            <div
+              id="price-description"
+              style="
+                margin-top: 0.75rem;
+                text-align: center;
+                font-size: 1.125rem;
+                line-height: 27px;
+                color: #333333;
+              "
+            >
+              Perfect for enthusiast members booking three or more classes/wk.
+            </div>
+            <div
+              style="
+                width: 100%;
+                padding-left: 0.5rem;
+                padding-right: 0.5rem;
+                margin-top: 0.75rem;
+              "
+            >
+              <div
+                style="
+                  width: 100%;
+                  border-top: 1px dashed #aaaaaa;
+                  border-bottom: 1px dashed #aaaaaa;
+                "
+              >
+                <div
+                  id="price-amount"
+                  style="
+                    margin-top: 0.75rem;
+                    margin-bottom: 0.75rem;
+                    padding: 1rem;
+                    text-align: center;
+                    font-weight: 700;
+                    background-color: #f4f4f4;
+                    font-size: 23px;
+                    line-height: 27.6px;
+                    color: #ce5d3a;
+                  "
+                >
+                  $99/mo.
+                </div>
+              </div>
+            </div>
+            <div
+              style="
+                margin-top: 0.75rem;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+              "
+            >
+              <span
+                id="price-total-class"
+                style="font-size: 1.125rem; line-height: 27px"
+              >
+                30 Class Credits
+              </span>
+              <span
+                id="price-per-class"
+                style="
+                  font-size: 1.125rem;
+                  line-height: 27px;
+                  font-weight: 700;
+                  color: #ce5d3a;
+                "
+              >
+                ($5 Per Class)
+              </span>
+            </div>
+            <div
+              style="
+                margin-top: 0.75rem;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+              "
+            >
+              <span
+                id="price-roaming"
+                style="
+                  font-size: 1.125rem;
+                  line-height: 27px;
+                  text-align: center;
+                "
+              >
+                Roaming Included
+              </span>
+              <span style="font-size: 15px; line-height: 22.5px"
+                >(access to all studios)</span
+              >
+            </div>
+            <div
+              id="price-lock-in"
+              style="
+                margin-top: 0.75rem;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+              "
+            >
+              <span style="font-size: 1.125rem; line-height: 27px">
+                No Lock-In
+              </span>
+              <span style="font-size: 15px; line-height: 22.5px"
+                >(cancel with no fees)</span
+              >
+            </div>
+            <a
+              href="#"
+              id="price-cta"
+              style="
+                color: inherit;
+                text-decoration: inherit;
+                margin-top: 1.25rem;
+                border-radius: 0.75rem;
+                text-align: center;
+                background-color: #5b6391;
+                padding: 10px 1.25rem;
+              "
+            >
+              <div
+                style="
+                  font-size: 1.125rem;
+                  line-height: 27px;
+                  font-weight: 700;
+                  text-transform: uppercase;
+                  color: white;
+                "
+              >
+                JOIN TODAY
+              </div>
+              <div id="price-per-class-cta" style="color: white">
+                $5 Per Class
+              </div>
+            </a>
+          </div>
+        </div>
+      </div>
+    </template>
+  </body>
+</html>

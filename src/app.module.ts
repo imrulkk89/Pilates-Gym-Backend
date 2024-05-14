@@ -16,6 +16,7 @@ import { SocketlabsModule } from './socketlabs/socketlabs.module';
 import { BookingModule } from './booking/booking.module';
 import { ClassModule } from './class/class.module';
 import { CreditHistoryModule } from './credit-history/credit-history.module';
+import { ScriptsModule } from './scripts/scripts.module';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { CreditHistoryModule } from './credit-history/credit-history.module';
     BookingModule,
     ClassModule,
     CreditHistoryModule,
+    ScriptsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
