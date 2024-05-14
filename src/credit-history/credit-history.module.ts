@@ -7,5 +7,6 @@ import { PrismaModule } from 'src/prisma/prisma.module';
   imports: [PrismaModule],
   controllers: [CreditHistoryController],
   providers: [CreditHistoryService],
+  exports: [CreditHistoryService],
 })
 export class CreditHistoryModule {}
