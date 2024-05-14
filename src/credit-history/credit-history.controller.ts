@@ -33,7 +33,7 @@ export class CreditHistoryController {
 
   @Get(':id')
   findOne(@Param('id') id: string) {
-    return this.creditHistoryService.findOne(+id);
+    return this.creditHistoryService.findOne(id);
   }
 
   @Patch(':id')
@@ -41,11 +41,11 @@ export class CreditHistoryController {
     @Param('id') id: string,
     @Body() updateCreditHistoryDto: UpdateCreditHistoryDto,
   ) {
-    return this.creditHistoryService.update(+id, updateCreditHistoryDto);
+    return this.creditHistoryService.update(id, updateCreditHistoryDto);
   }
 
   @Delete(':id')
   remove(@Param('id') id: string) {
-    return this.creditHistoryService.remove(+id);
+    return this.creditHistoryService.remove(id);
   }
 }
