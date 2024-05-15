@@ -56,8 +56,6 @@ export class BookingService {
       } else {
         createBookingDto.waitlist_position = waitingInfo.waitlist_position + 1;
       }
-
-      createBookingDto.is_waitlist = true;
     }
 
     // Increment credits used
