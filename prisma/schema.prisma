@@ -274,6 +274,7 @@ model Invoice {
   subscription_id    String
   price_ids          String[]
   sub_total          Int
+  refunded_amount    Int          @default(0)
   description        String?
   masked_card_number String
   currency_code      String
@@ -281,9 +282,9 @@ model Invoice {
   date_to            DateTime
   paid_date          DateTime
   status             String
+  tax                Int
   created_at         DateTime     @default(now())
   updated_at         DateTime     @updatedAt
-  tax                Int
   subscription       Subscription @relation(fields: [subscription_id], references: [chargebee_id])
   user               User         @relation(fields: [user_id], references: [id])
 }
