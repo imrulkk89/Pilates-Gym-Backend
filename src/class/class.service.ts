@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { WeekDay } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { formatDateToStr } from 'src/helpers/datetime';
 
 @Injectable()
 export class ClassService {
@@ -11,33 +12,48 @@ export class ClassService {
     weekDay: WeekDay,
     selected_date: Date,
   ) {
-    const classList = await this.prismaService.classOffer.findMany({
-      where: {
-        schedule: {
-          studio_id: studioId,
-          start_date: {
-            lte: selected_date,
-          },
-          OR: [
-            {
-              end_date: {
-                gte: selected_date,
-              },
-            },
-            {
-              // Captures schedules with no end date
-              end_date: {
-                equals: null,
-              },
-            },
-          ],
-        },
-        week_day: weekDay,
-      },
-      include: {
-        class_type: true,
-      },
-    });
+    const formattedDate = formatDateToStr(selected_date);
+    const classList = await this.prismaService.$queryRaw`
+    SELECT
+        BS.class_size AS seats,         
+        CO.id AS class_offer_id,
+        CO.schedule_id AS schedule_id,
+        CO.week_day AS week_day,
+        CO.start_time AS start_time,
+        CO.end_time AS end_time,
+        CO.is_peak_class AS is_peak_class,
+        CT.id AS class_type_id,
+        CT.name AS name,
+        CT.description AS description,
+        CT.image_url AS image_url,
+        CASE
+          WHEN COALESCE(
+              (
+                  SELECT COUNT(*)
+                  FROM public."Booking" AS BK
+                  WHERE BK.class_offer_id = CO.id 
+                      AND BK.studio_id = ${studioId}
+                      AND CAST(BK.date AS DATE) = ${formattedDate}::DATE
+              ),
+              0
+          ) >= BS.class_size THEN true
+          ELSE false
+        END AS join_waitlist
+        FROM
+            public."ClassOffer" AS CO
+        JOIN
+            public."Schedule" AS SCH ON CO.schedule_id = SCH.id
+        JOIN
+            public."ClassType" AS CT ON CO.class_type_id = CT.id
+        JOIN
+            public."BookingSettings" AS BS ON BS.studio_id = SCH.studio_id
+        WHERE
+            SCH.studio_id = ${studioId}
+            AND SCH.start_date <= ${selected_date}
+            AND (SCH.end_date >= ${selected_date} OR SCH.end_date IS NULL)
+            AND CO.week_day = ${weekDay}::public."WeekDay"
+        ORDER BY
+            SCH.start_date, CO.start_time;`;
     return classList;
   }
 }
