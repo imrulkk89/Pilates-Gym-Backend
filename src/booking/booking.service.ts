@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Booking } from '@prisma/client';
 import * as moment from 'moment';
@@ -12,6 +12,8 @@ import { CreditHistoryService } from 'src/credit-history/credit-history.service'
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
+import { UpdateBookingDto } from './dto/update-booking.dto';
+import { formatDateToStr } from 'src/helpers/datetime';
 
 @Injectable()
 export class BookingService {
@@ -27,6 +29,35 @@ export class BookingService {
     userId: string,
     createBookingDto: CreateBookingDto,
   ): Promise<Booking> {
+    if (createBookingDto.is_waitlist) {
+      const waitingInfo: any = await this.waitListDetails(
+        createBookingDto.class_offer_id,
+        createBookingDto.studio_id,
+        createBookingDto.date,
+      );
+
+      if (!waitingInfo.is_wait_list_enabled)
+        throw new HttpException(
+          'Waitlist is not enabled!',
+          HttpStatus.UNPROCESSABLE_ENTITY,
+        );
+
+      if (
+        waitingInfo.waitlist_position &&
+        waitingInfo.wait_list_spaces === waitingInfo.waitlist_position
+      )
+        throw new HttpException(
+          'Waitlist is full!',
+          HttpStatus.EXPECTATION_FAILED,
+        );
+
+      if (!waitingInfo.waitlist_position) {
+        createBookingDto.waitlist_position = 1;
+      } else {
+        createBookingDto.waitlist_position = waitingInfo.waitlist_position + 1;
+      }
+    }
+
     // Increment credits used
     const subscription = await this.prismaService.subscription.update({
       where: { user_id: userId },
@@ -108,7 +139,9 @@ export class BookingService {
           include: { booking_settings: true },
         },
         class: {
-          include: { class_type: true },
+          include: {
+            class_type: true,
+          },
         },
       },
     });
@@ -231,5 +264,40 @@ export class BookingService {
 
       throw newError;
     }
+  }
+
+  private async waitListDetails(
+    classOfferId: string,
+    studioId: string,
+    bookingDate: Date,
+  ) {
+    const formattedDate = formatDateToStr(new Date(bookingDate));
+    const result = await this.prismaService.$queryRaw`
+      SELECT 
+        BK.id as booking_id,
+        BK.class_offer_id,
+        BK.studio_id,
+        BK.user_id,
+        BS.is_wait_list_enabled,
+        BS.wait_list_spaces,
+        BK.is_waitlist,
+        BK.waitlist_position,
+        BK.date
+      FROM 
+        public."Booking" AS BK
+      JOIN
+        public."BookingSettings" AS BS
+      ON 
+        BS.studio_id = BK.studio_id
+      WHERE
+        BK.class_offer_id = ${classOfferId} AND
+        BK.studio_id = ${studioId} AND
+        CAST(BK.date AS DATE) = ${formattedDate}::DATE
+      ORDER BY 
+        BK.waitlist_position DESC
+      LIMIT 1;
+      `;
+
+    return result[0];
   }
 }
