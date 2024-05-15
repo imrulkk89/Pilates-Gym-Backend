@@ -26,6 +26,18 @@ export class InvoiceService {
     });
   }
 
+  findAllPendingTransactions(userId: string) {
+    return this.prismaService.invoice.findMany({
+      where: { user_id: userId, status: 'payment_due' },
+      include: {
+        user: true,
+      },
+      orderBy: {
+        created_at: 'desc',
+      },
+    });
+  }
+
   async getInvoicePdf(invoice_id: string) {
     const { download } = await this.chargebeeService.getInvoicePdf(invoice_id);
     return download;
