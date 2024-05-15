@@ -19,6 +19,18 @@ export class SocketlabsController {
       options.mergeData = body.mergeData;
     }
 
+    if (body.templateId) {
+      options.templateId = body.templateId;
+    }
+
+    if (body.fromEmail) {
+      options.fromEmail = body.fromEmail;
+    }
+
+    if (body.fromName) {
+      options.fromName = body.fromName;
+    }
+
     return await this.socketlabsService.sendEmail(recipientEmail, options);
   }
 }

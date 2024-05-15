@@ -1,13 +1,29 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Booking } from '@prisma/client';
+import * as moment from 'moment';
 import { PrismaService } from 'src/prisma/prisma.service';
+import {
+  bookingCancelEmail,
+  bookingSuccessEmail,
+  noCreditsEmail,
+} from 'src/common/constants/email';
+import { CreditHistoryService } from 'src/credit-history/credit-history.service';
+import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { UpdateBookingDto } from './dto/update-booking.dto';
 import { formatDateToStr } from 'src/helpers/datetime';
 
 @Injectable()
 export class BookingService {
-  constructor(private readonly prismaService: PrismaService) {}
+  constructor(
+    private readonly prismaService: PrismaService,
+    private readonly socketLabsService: SocketlabsService,
+    private readonly configService: ConfigService,
+    private readonly creditHistoryService: CreditHistoryService,
+    private readonly chargebeeService: ChargebeeService,
+  ) {}
 
   async create(
     userId: string,
@@ -55,14 +71,28 @@ export class BookingService {
       include: { user: true },
     });
 
+    const creditBalance =
+      subscription.user.regular_credits - subscription.credits_used;
+
     // Record credit history record:
-    const creditTransaction = await this.prismaService.creditHistory.create({
-      data: {
-        amount: 1,
-        balance: subscription.user.regular_credits - subscription.credits_used,
-        user_id: userId,
-      },
+    const creditTransaction = await this.creditHistoryService.create({
+      amount: -1,
+      balance: creditBalance,
+      user_id: userId,
+      reason: 'booking',
     });
+
+    // Send email for no credits if needed
+    if (creditBalance === 0) {
+      const options = {
+        ...noCreditsEmail,
+        mergeData: {
+          member_first_name: subscription.user.first_name,
+        },
+      };
+
+      await this.socketLabsService.sendEmail(subscription.user.email, options);
+    }
 
     const booking = await this.prismaService.booking.create({
       data: {
@@ -75,10 +105,28 @@ export class BookingService {
         credit_history_id: creditTransaction.id,
       },
       include: {
-        studio: true,
-        class: true,
+        class: {
+          include: { class_type: true },
+        },
+        studio: {
+          include: { booking_settings: true },
+        },
       },
     });
+
+    // Send booking confirm email
+    const options = {
+      ...bookingSuccessEmail,
+      subject: `${booking.class.class_type.name} Class Confirmed!`,
+      mergeData: {
+        member_first_name: subscription.user.first_name,
+        cta_link: `${this.configService.get('CLIENT_URL')}/my-classes`,
+        event_name: `${booking.class.class_type.name} Class`,
+        event_start: `${moment(booking.date).format('Do dddd')} at ${moment(booking.date).format('LT')}`,
+      },
+    };
+
+    await this.socketLabsService.sendEmail(subscription.user.email, options);
 
     return booking;
   }
@@ -89,7 +137,9 @@ export class BookingService {
         user_id: userId,
       },
       include: {
-        studio: true,
+        studio: {
+          include: { booking_settings: true },
+        },
         class: {
           include: {
             class_type: true,
@@ -105,30 +155,109 @@ export class BookingService {
     return `This action returns a #${id} booking`;
   }
 
-  update(id: number, updateBookingDto: UpdateBookingDto) {
-    return `This action updates a #${id} booking`;
-  }
-
   async remove(id: string) {
     try {
       const removedBooking = await this.prismaService.booking.delete({
         where: { id },
-      });
-
-      // Remove credit record
-      await this.prismaService.creditHistory.delete({
-        where: { id: removedBooking.credit_history_id },
-      });
-
-      // Increment available credits
-      await this.prismaService.subscription.update({
-        where: { user_id: removedBooking.user_id },
-        data: {
-          credits_used: {
-            decrement: 1,
+        include: {
+          studio: true,
+          user: {
+            include: { subscription: true },
           },
         },
       });
+
+      const cancelTime = moment(removedBooking.date).diff(
+        new Date(),
+        'hours',
+        true,
+      );
+
+      if (cancelTime > 2) {
+        // Return credits used
+        const subscription = await this.prismaService.subscription.update({
+          where: { user_id: removedBooking.user_id },
+          data: {
+            credits_used: {
+              decrement: 1,
+            },
+          },
+          include: { user: true },
+        });
+
+        // Update credit record to note booking was cancelled
+        await this.creditHistoryService.update(
+          removedBooking.credit_history_id,
+          {
+            reason: 'booking_cancelled',
+          },
+        );
+
+        // Create new transaction for return
+        await this.creditHistoryService.create({
+          amount: 1,
+          balance:
+            subscription.user.regular_credits - subscription.credits_used,
+          user_id: removedBooking.user_id,
+          reason: 'return',
+        });
+      } else {
+        // Update credit record to note booking was cancelled late
+        // Credit is not returned to member
+        await this.creditHistoryService.update(
+          removedBooking.credit_history_id,
+          {
+            reason: 'late_cancellation',
+          },
+        );
+
+        // Check if late fees is enabled for studio
+        const studioBookingSettings =
+          await this.prismaService.bookingSettings.findUnique({
+            where: { studio_id: removedBooking.studio_id },
+          });
+
+        if (studioBookingSettings.is_late_cancellation_charged) {
+          // IF so, charge fee
+          const { invoice } = await this.chargebeeService.createLateFeeCharge(
+            removedBooking.user.chargebee_id,
+          );
+
+          //create invoice
+          await this.prismaService.invoice.create({
+            data: {
+              chargebee_id: invoice.id,
+              user_id: removedBooking.user.id,
+              subscription_id: removedBooking.user.subscription.chargebee_id,
+              price_ids: ['Late-Cancellation-Fee-AUD'],
+              sub_total: invoice.sub_total,
+              masked_card_number: removedBooking.user.masked_card_number,
+              currency_code: invoice.currency_code,
+              date_from: new Date(invoice.line_items[0].date_from * 1000),
+              date_to: new Date(invoice.line_items[0].date_to * 1000),
+              paid_date: new Date(invoice.paid_at * 1000),
+              status: invoice.status,
+              description: 'Late Cancellation Fee',
+              tax: invoice.tax,
+            },
+          });
+        }
+      }
+
+      // Send booking cancellation email
+      const options = {
+        ...bookingCancelEmail,
+        mergeData: {
+          member_first_name: removedBooking.user.first_name,
+          studio: removedBooking.studio.name,
+          date_time: moment(removedBooking.date).format('LT Do dddd'),
+        },
+      };
+
+      await this.socketLabsService.sendEmail(
+        removedBooking.user.email,
+        options,
+      );
 
       return removedBooking;
     } catch (error) {

@@ -11,6 +11,7 @@ export class ClassService {
     studioId: string,
     weekDay: WeekDay,
     selected_date: Date,
+    filters: string[],
   ) {
     const formattedDate = formatDateToStr(selected_date);
     const classList = await this.prismaService.$queryRaw`
@@ -55,5 +56,11 @@ export class ClassService {
         ORDER BY
             SCH.start_date, CO.start_time;`;
     return classList;
+  }
+
+  async getClassTypes() {
+    const classTypes = await this.prismaService.classType.findMany();
+
+    return classTypes;
   }
 }
