@@ -13,11 +13,13 @@ export class ClassService {
     selected_date: Date,
     filters: string[],
   ) {
-      const formattedDate = formatDateToStr(selected_date);
+    const formattedDate = formatDateToStr(selected_date);
 
-      const queryString: Prisma.Sql = Prisma.sql`
+    const queryString: Prisma.Sql = Prisma.sql`
               SELECT
                 BS.class_size AS seats,
+                BS.wait_list_spaces AS waitlist_seats,
+                BS.is_wait_list_enabled,
                 CO.id AS class_offer_id,
                 CO.schedule_id AS schedule_id,
                 CO.week_day AS week_day,
@@ -28,8 +30,8 @@ export class ClassService {
                 CT.name AS name,
                 CT.description AS description,
                 CT.image_url AS image_url,
-                CASE
-                  WHEN COALESCE(
+                CAST (
+                  COALESCE(
                     (
                       SELECT COUNT(*)
                       FROM public."Booking" AS BK
@@ -38,9 +40,8 @@ export class ClassService {
                         AND CAST(BK.date AS DATE) = ${formattedDate}::DATE
                     ),
                     0
-                  ) >= BS.class_size THEN true
-                  ELSE false
-                END AS join_waitlist
+                  ) AS INTEGER
+                ) AS booked_slots
               FROM
                 public."ClassOffer" AS CO
               JOIN
@@ -57,11 +58,21 @@ export class ClassService {
                 ${filters.length > 0 ? Prisma.sql`AND CO.class_type_id IN (${Prisma.join(filters, ',')})` : Prisma.empty}
               ORDER BY
                 SCH.start_date, CO.start_time;
-            `;      
-    
-    const classList = await this.prismaService.$queryRaw(queryString);            
+            `;
 
-    return classList;
+    const classList: any[] = await this.prismaService.$queryRaw(queryString);
+
+    const classListWithCapacity = classList.map((classItem) => {
+      const capacityOptions = {
+        is_class_full: classItem.booked_slots >= classItem.seats,
+        is_waitlist_full:
+          classItem.booked_slots >= classItem.seats + classItem.waitlist_seats,
+      };
+
+      return { ...classItem, ...capacityOptions };
+    });
+
+    return classListWithCapacity;
   }
 
   async getClassTypes() {
