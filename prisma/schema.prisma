@@ -138,42 +138,43 @@ model ChargebeeItem {
 }
 
 model User {
-  id                 String          @id @default(uuid())
-  first_name         String
-  last_name          String?
-  email              String          @unique
-  chargebee_id       String          @unique
-  phone              String?
-  password           String
-  refresh_token      String?
-  birth_date         DateTime        @default(now())
-  card_type          String?
-  masked_card_number String?
-  card_exp_month     Int?
-  card_exp_year      Int?
-  address_line_1     String?
-  address_line_2     String?
-  town_suburb        String?
-  state              String?
-  postcode           String?
-  emergency_name     String?
-  emergency_phone    String?
-  marketing_email    Boolean         @default(false)
-  marketing_sms      Boolean         @default(false)
-  status             String          @default("active")
-  regular_credits    Int             @default(0)
-  special_credits    Int             @default(0)
-  created_at         DateTime        @default(now())
-  updated_at         DateTime        @updatedAt
-  billing_address    Json?
-  country_id         String?
-  invoice            Invoice[]
-  waitlist           StudioWaitlist?
-  subscription       Subscription?
-  country            Country?        @relation(fields: [country_id], references: [id])
-  Booking            Booking[]
-  interactions       Interaction[]
-  credit_history      CreditHistory[]
+  id                    String          @id @default(uuid())
+  first_name            String
+  last_name             String?
+  email                 String          @unique
+  chargebee_id          String          @unique
+  phone                 String?
+  password              String
+  refresh_token         String?
+  birth_date            DateTime        @default(now())
+  card_type             String?
+  masked_card_number    String?
+  card_exp_month        Int?
+  card_exp_year         Int?
+  address_line_1        String?
+  address_line_2        String?
+  town_suburb           String?
+  state                 String?
+  postcode              String?
+  emergency_name        String?
+  emergency_phone       String?
+  marketing_email       Boolean         @default(false)
+  marketing_sms         Boolean         @default(false)
+  status                String          @default("active")
+  regular_credits       Int             @default(0)
+  special_credits       Int             @default(0)
+  has_late_cancellation Boolean         @default(false)
+  created_at            DateTime        @default(now())
+  updated_at            DateTime        @updatedAt
+  billing_address       Json?
+  country_id            String?
+  invoice               Invoice[]
+  waitlist              StudioWaitlist?
+  subscription          Subscription?
+  country               Country?        @relation(fields: [country_id], references: [id])
+  Booking               Booking[]
+  interactions          Interaction[]
+  credit_history        CreditHistory[]
 }
 
 model Subscription {
@@ -402,7 +403,7 @@ model Interaction {
   id            String          @id @default(uuid())
   user_id       String
   created_by_id String
-  type          InteractionType 
+  type          InteractionType
   description   String
   user          User            @relation(fields: [user_id], references: [id])
   created_by    AdminUser       @relation(fields: [created_by_id], references: [id])
