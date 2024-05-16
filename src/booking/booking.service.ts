@@ -12,8 +12,6 @@ import { CreditHistoryService } from 'src/credit-history/credit-history.service'
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
-import { UpdateBookingDto } from './dto/update-booking.dto';
-import { formatDateToStr } from 'src/helpers/datetime';
 
 @Injectable()
 export class BookingService {
@@ -199,6 +197,34 @@ export class BookingService {
           user_id: removedBooking.user_id,
           reason: 'return',
         });
+
+        const formattedDate = moment(removedBooking.date).format('YYYY-MM-DD');
+
+        const deqeueWaitList: Booking[] = await this.prismaService.$queryRaw`
+          SELECT 
+            id
+          FROM 
+            public."Booking"
+          WHERE
+            is_waitlist = true 
+            AND class_offer_id = ${removedBooking.class_offer_id} 
+            AND studio_id = ${removedBooking.studio_id} 
+            AND CAST(date AS DATE) = ${formattedDate}::DATE
+          ORDER BY 
+            waitlist_position ASC;
+        `;
+  
+        // remove from waitlist and assigned in that class
+        if(deqeueWaitList.length){
+          await this.prismaService.booking.update({
+            where: { id: deqeueWaitList[0].id },
+            data: {
+              is_waitlist: false,
+              waitlist_position: null
+            }
+          });      
+        }
+
       } else {
         // Update credit record to note booking was cancelled late
         // Credit is not returned to member
@@ -242,6 +268,8 @@ export class BookingService {
         }
       }
 
+     
+
       // Send booking cancellation email
       const options = {
         ...bookingCancelEmail,
@@ -256,7 +284,7 @@ export class BookingService {
         removedBooking.user.email,
         options,
       );
-
+    
       return removedBooking;
     } catch (error) {
       const newError: any = new Error('Failed to remove booking');
@@ -271,7 +299,8 @@ export class BookingService {
     studioId: string,
     bookingDate: Date,
   ) {
-    const formattedDate = formatDateToStr(new Date(bookingDate));
+
+    const formattedDate = moment(bookingDate).format('YYYY-MM-DD');
     const result = await this.prismaService.$queryRaw`
       SELECT 
         BK.id as booking_id,

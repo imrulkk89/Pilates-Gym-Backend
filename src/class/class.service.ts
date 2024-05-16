@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, WeekDay } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { formatDateToStr } from 'src/helpers/datetime';
+import * as moment from 'moment';
 
 @Injectable()
 export class ClassService {
@@ -13,8 +13,7 @@ export class ClassService {
     selected_date: Date,
     filters: string[],
   ) {
-      const formattedDate = formatDateToStr(selected_date);
-
+      const formattedDate = moment(selected_date).format('YYYY-MM-DD');
       const queryString: Prisma.Sql = Prisma.sql`
               SELECT
                 BS.class_size AS seats,
@@ -39,7 +38,7 @@ export class ClassService {
                     ),
                     0
                   ) >= BS.class_size THEN true
-                  ELSE false
+                  ELSE false 
                 END AS join_waitlist
               FROM
                 public."ClassOffer" AS CO
