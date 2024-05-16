@@ -28,13 +28,13 @@ export class BookingService {
     userId: string,
     createBookingDto: CreateBookingDto,
   ): Promise<Booking> {
-    if (createBookingDto.is_waitlist) {
-      const waitingInfo: any = await this.waitListDetails(
-        createBookingDto.class_offer_id,
-        createBookingDto.studio_id,
-        createBookingDto.date,
-      );
+    const waitingInfo: any = await this.waitListDetails(
+      createBookingDto.class_offer_id,
+      createBookingDto.studio_id,
+      createBookingDto.date,
+    );
 
+    if (createBookingDto.is_waitlist) {
       if (!waitingInfo.is_wait_list_enabled)
         throw new HttpException(
           'Waitlist is not enabled!',
@@ -54,6 +54,16 @@ export class BookingService {
         createBookingDto.waitlist_position = 1;
       } else {
         createBookingDto.waitlist_position = waitingInfo.waitlist_position + 1;
+      }
+    } else {
+      // Handles edge case where 2 users book a class at the same time
+      // and it changes to waitlist for the second user.
+      // i.e. If createBookingDto.is_waitlist === false, check if we exceed class size
+      if (waitingInfo && waitingInfo.booked_slots >= waitingInfo.class_size) {
+        throw new HttpException(
+          'Class no longer has any open slots',
+          HttpStatus.EXPECTATION_FAILED,
+        );
       }
     }
 
@@ -291,9 +301,22 @@ export class BookingService {
         BK.user_id,
         BS.is_wait_list_enabled,
         BS.wait_list_spaces,
+        BS.class_size,
         BK.is_waitlist,
         BK.waitlist_position,
-        BK.date
+        BK.date,
+        CAST(
+          COALESCE(
+            (
+              SELECT COUNT(*)
+              FROM public."Booking" AS BKT
+              WHERE BKT.class_offer_id = ${classOfferId}
+                AND BKT.studio_id = ${studioId}
+                AND CAST(BKT.date AS DATE) = ${formattedDate}::DATE
+            ),
+            0
+          ) AS INTEGER
+        ) AS booked_slots
       FROM 
         public."Booking" AS BK
       JOIN

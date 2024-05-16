@@ -19,6 +19,7 @@ export class ClassService {
               SELECT
                 BS.class_size AS seats,
                 BS.wait_list_spaces AS waitlist_seats,
+                BS.is_wait_list_enabled,
                 CO.id AS class_offer_id,
                 CO.schedule_id AS schedule_id,
                 CO.week_day AS week_day,
