@@ -12,7 +12,6 @@ import { CreditHistoryService } from 'src/credit-history/credit-history.service'
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
-import { UpdateBookingDto } from './dto/update-booking.dto';
 import { formatDateToStr } from 'src/helpers/datetime';
 
 @Injectable()
@@ -215,28 +214,40 @@ export class BookingService {
             where: { studio_id: removedBooking.studio_id },
           });
 
-        if (studioBookingSettings.is_late_cancellation_charged) {
-          // IF so, charge fee
-          const { invoice } = await this.chargebeeService.createLateFeeCharge(
-            removedBooking.user.chargebee_id,
-          );
+        // Only charge user if:
+        // 1. Studio charges late fee
+        // 2. User has a previous late cancellation
+        if (removedBooking.user.has_late_cancellation) {
+          if (studioBookingSettings.is_late_cancellation_charged) {
+            // IF so, charge fee
+            const { invoice } = await this.chargebeeService.createLateFeeCharge(
+              removedBooking.user.chargebee_id,
+            );
 
-          //create invoice
-          await this.prismaService.invoice.create({
+            //create invoice
+            await this.prismaService.invoice.create({
+              data: {
+                chargebee_id: invoice.id,
+                user_id: removedBooking.user.id,
+                subscription_id: removedBooking.user.subscription.chargebee_id,
+                price_ids: ['Late-Cancellation-Fee-AUD'],
+                sub_total: invoice.sub_total,
+                masked_card_number: removedBooking.user.masked_card_number,
+                currency_code: invoice.currency_code,
+                date_from: new Date(invoice.line_items[0].date_from * 1000),
+                date_to: new Date(invoice.line_items[0].date_to * 1000),
+                paid_date: new Date(invoice.paid_at * 1000),
+                status: invoice.status,
+                description: 'Late Cancellation Fee',
+                tax: invoice.tax,
+              },
+            });
+          }
+        } else {
+          await this.prismaService.user.update({
+            where: { id: removedBooking.user_id },
             data: {
-              chargebee_id: invoice.id,
-              user_id: removedBooking.user.id,
-              subscription_id: removedBooking.user.subscription.chargebee_id,
-              price_ids: ['Late-Cancellation-Fee-AUD'],
-              sub_total: invoice.sub_total,
-              masked_card_number: removedBooking.user.masked_card_number,
-              currency_code: invoice.currency_code,
-              date_from: new Date(invoice.line_items[0].date_from * 1000),
-              date_to: new Date(invoice.line_items[0].date_to * 1000),
-              paid_date: new Date(invoice.paid_at * 1000),
-              status: invoice.status,
-              description: 'Late Cancellation Fee',
-              tax: invoice.tax,
+              has_late_cancellation: true,
             },
           });
         }
