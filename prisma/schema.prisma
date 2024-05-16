@@ -37,6 +37,7 @@ model HomeStudio {
   state_id          String?
   country_id        String?
   postal_code       String?
+  timezone          String?
   created_at        DateTime          @default(now())
   updated_at        DateTime          @updatedAt
   booking_settings  BookingSettings?
@@ -331,7 +332,6 @@ model Schedule {
   id         String       @id @default(uuid())
   studio_id  String
   name       String
-  timezone   String
   start_date DateTime     @db.Date
   end_date   DateTime?    @db.Date
   classes    ClassOffer[]
