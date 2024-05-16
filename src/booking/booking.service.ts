@@ -7,6 +7,7 @@ import {
   bookingCancelEmail,
   bookingSuccessEmail,
   noCreditsEmail,
+  watilistSuccessEmail,
 } from 'src/common/constants/email';
 import { CreditHistoryService } from 'src/credit-history/credit-history.service';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
@@ -111,17 +112,33 @@ export class BookingService {
       },
     });
 
-    // Send booking confirm email
-    const options = {
-      ...bookingSuccessEmail,
-      subject: `${booking.class.class_type.name} Class Confirmed!`,
-      mergeData: {
-        member_first_name: subscription.user.first_name,
-        cta_link: `${this.configService.get('CLIENT_URL')}/my-classes`,
-        event_name: `${booking.class.class_type.name} Class`,
-        event_start: `${moment(booking.date).format('Do dddd')} at ${moment(booking.date).format('LT')}`,
-      },
-    };
+    // Send email
+    let options = {};
+
+    if (booking.is_waitlist) {
+      // Send waitlist confirm email
+      options = {
+        ...watilistSuccessEmail,
+        subject: 'Wait List Confirmation',
+        mergeData: {
+          member_first_name: subscription.user.first_name,
+          event_name: `${booking.class.class_type.name} Class`,
+          event_start: `${moment(booking.date).format('Do dddd')} at ${moment(booking.date).format('LT')}`,
+        },
+      };
+    } else {
+      // Send booking confirm email
+      options = {
+        ...bookingSuccessEmail,
+        subject: `${booking.class.class_type.name} Class Confirmed!`,
+        mergeData: {
+          member_first_name: subscription.user.first_name,
+          cta_link: `${this.configService.get('CLIENT_URL')}/my-classes`,
+          event_name: `${booking.class.class_type.name} Class`,
+          event_start: `${moment(booking.date).format('Do dddd')} at ${moment(booking.date).format('LT')}`,
+        },
+      };
+    }
 
     await this.socketLabsService.sendEmail(subscription.user.email, options);
 
