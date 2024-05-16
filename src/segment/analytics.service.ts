@@ -50,4 +50,18 @@ export class AnalyticsService {
       console.log(error);
     }
   }
+
+  async alias(userId: string, previousId: string): Promise<any> {
+    try {
+      this.analytics.alias({
+        userId,
+        previousId,
+      });
+
+      return { message: 'Segment: User ID Alias successful.' };
+    } catch (error) {
+      // Log error
+      console.log(error);
+    }
+  }
 }
