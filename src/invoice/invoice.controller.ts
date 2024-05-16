@@ -19,6 +19,13 @@ export class InvoiceController {
   }
 
   @UseGuards(AccessTokenGuard)
+  @Get('/transactions/pending')
+  findAllPendingTransactions(@Req() req: Request) {
+    const userId = req.user['sub'];
+    return this.invoiceService.findAllPendingTransactions(userId);
+  }
+
+  @UseGuards(AccessTokenGuard)
   @Get('/pdf/:invoice_id')
   getInvoicePdf(@Param('invoice_id') invoice_id: string) {
     return this.invoiceService.getInvoicePdf(invoice_id);
