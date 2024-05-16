@@ -24,6 +24,7 @@ model HomeStudio {
   facebook          String?
   instagram         String?
   website_url       String?
+  city              String?
   address_1         String?
   address_2         String?
   seat              Int?
@@ -33,17 +34,16 @@ model HomeStudio {
   long              Float?
   isLaunched        Boolean           @default(false)
   isWaitlisted      Boolean           @default(false)
-  town_id           String?
   state_id          String?
   country_id        String?
   postal_code       String?
+  timezone          String?
   created_at        DateTime          @default(now())
   updated_at        DateTime          @updatedAt
   booking_settings  BookingSettings?
   capacity_settings CapacitySettings?
   country           Country?          @relation(fields: [country_id], references: [id])
   state             State?            @relation(fields: [state_id], references: [id])
-  town              Town?             @relation(fields: [town_id], references: [id])
   opening_hours     OpeningHours?
   schedules         Schedule[]
   waitlist          StudioWaitlist[]
@@ -86,7 +86,7 @@ enum FillStrategy {
 model BookingSettings {
   id                           String       @id @default(uuid())
   studio_id                    String       @unique
-  class_size                   Int          @default(0)
+  class_size                   Int          @default(0) 
   time_table_weeks             Int
   cancel_limit                 Int
   is_late_cancellation_charged Boolean      @default(true)
@@ -139,42 +139,43 @@ model ChargebeeItem {
 }
 
 model User {
-  id                 String          @id @default(uuid())
-  first_name         String
-  last_name          String?
-  email              String          @unique
-  chargebee_id       String          @unique
-  phone              String?
-  password           String
-  refresh_token      String?
-  birth_date         DateTime        @default(now())
-  card_type          String?
-  masked_card_number String?
-  card_exp_month     Int?
-  card_exp_year      Int?
-  address_line_1     String?
-  address_line_2     String?
-  town_suburb        String?
-  state              String?
-  postcode           String?
-  emergency_name     String?
-  emergency_phone    String?
-  marketing_email    Boolean         @default(false)
-  marketing_sms      Boolean         @default(false)
-  status             String          @default("active")
-  regular_credits    Int             @default(0)
-  special_credits    Int             @default(0)
-  created_at         DateTime        @default(now())
-  updated_at         DateTime        @updatedAt
-  billing_address    Json?
-  country_id         String?
-  invoice            Invoice[]
-  waitlist           StudioWaitlist?
-  subscription       Subscription?
-  country            Country?        @relation(fields: [country_id], references: [id])
-  Booking            Booking[]
-  interactions       Interaction[]
-  credit_history      CreditHistory[]
+  id                    String          @id @default(uuid())
+  first_name            String
+  last_name             String?
+  email                 String          @unique
+  chargebee_id          String          @unique
+  phone                 String?
+  password              String
+  refresh_token         String?
+  birth_date            DateTime        @default(now())
+  card_type             String?
+  masked_card_number    String?
+  card_exp_month        Int?
+  card_exp_year         Int?
+  address_line_1        String?
+  address_line_2        String?
+  town_suburb           String?
+  state                 String?
+  postcode              String?
+  emergency_name        String?
+  emergency_phone       String?
+  marketing_email       Boolean         @default(false)
+  marketing_sms         Boolean         @default(false)
+  status                String          @default("active")
+  regular_credits       Int             @default(0)
+  special_credits       Int             @default(0)
+  has_late_cancellation Boolean         @default(false)
+  created_at            DateTime        @default(now())
+  updated_at            DateTime        @updatedAt
+  billing_address       Json?
+  country_id            String?
+  invoice               Invoice[]
+  waitlist              StudioWaitlist?
+  subscription          Subscription?
+  country               Country?        @relation(fields: [country_id], references: [id])
+  Booking               Booking[]
+  interactions          Interaction[]
+  credit_history        CreditHistory[]
 }
 
 model Subscription {
@@ -252,7 +253,6 @@ model Town {
   created_at     DateTime        @default(now())
   updated_at     DateTime        @updatedAt
   chargebee_item ChargebeeItem[]
-  studio         HomeStudio[]
   country        Country         @relation(fields: [country_id], references: [id])
   state          State           @relation(fields: [state_id], references: [id])
 }
@@ -274,6 +274,7 @@ model Invoice {
   subscription_id    String
   price_ids          String[]
   sub_total          Int
+  refunded_amount    Int          @default(0)
   description        String?
   masked_card_number String
   currency_code      String
@@ -281,9 +282,9 @@ model Invoice {
   date_to            DateTime
   paid_date          DateTime
   status             String
+  tax                Int
   created_at         DateTime     @default(now())
   updated_at         DateTime     @updatedAt
-  tax                Int
   subscription       Subscription @relation(fields: [subscription_id], references: [chargebee_id])
   user               User         @relation(fields: [user_id], references: [id])
 }
@@ -331,7 +332,6 @@ model Schedule {
   id         String       @id @default(uuid())
   studio_id  String
   name       String
-  timezone   String
   start_date DateTime     @db.Date
   end_date   DateTime?    @db.Date
   classes    ClassOffer[]
@@ -403,7 +403,7 @@ model Interaction {
   id            String          @id @default(uuid())
   user_id       String
   created_by_id String
-  type          InteractionType 
+  type          InteractionType
   description   String
   user          User            @relation(fields: [user_id], references: [id])
   created_by    AdminUser       @relation(fields: [created_by_id], references: [id])

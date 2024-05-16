@@ -17,7 +17,6 @@ export class StudioService {
       include: {
         country: true,
         state: true,
-        town: true,
       },
     });
   }

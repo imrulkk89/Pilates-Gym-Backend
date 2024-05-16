@@ -12,6 +12,12 @@ export const bookingSuccessEmail = {
   fromName: 'Pronto Pilates Team',
 };
 
+export const watilistSuccessEmail = {
+  templateId: 6,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+};
+
 export const bookingCancelEmail = {
   subject: 'You have successfully cancelled your booking',
   templateId: 5,

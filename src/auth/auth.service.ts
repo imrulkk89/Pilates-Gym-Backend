@@ -50,6 +50,12 @@ export class AuthService {
         password: hashedPassword,
       });
 
+      // Alias (i.e. merge) Segment IDs from CMS site
+      // Alias MUST be called before Identify
+      if (createUserDto.segment_id) {
+        await this.analyticsService.alias(newUser.id, createUserDto.segment_id);
+      }
+
       // Re-identify user to add to Klaviyo default email list via Segment
       await this.analyticsService.identify(newUser.id, {
         email: newUser.email,
