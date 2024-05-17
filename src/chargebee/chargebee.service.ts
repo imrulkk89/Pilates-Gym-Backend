@@ -45,7 +45,7 @@ export class ChargebeeService {
 
       const chargebeeInfos = [];
       items.forEach((item: any) => {
-        chargebeeInfos.push({
+        const data: any = {
           item_id: item.id,
           name: item.name,
           description: item?.description || null,
@@ -53,7 +53,15 @@ export class ChargebeeService {
           type: item.type,
           status: item.status,
           meta_data: item?.metadata || null,
-        });
+        };
+
+        if (item?.metadata?.total_class)
+          data.total_class = item.metadata.total_class;
+
+        if (item?.metadata?.class_price)
+          data.class_price = item.metadata.class_price;
+
+        chargebeeInfos.push(data);
       });
 
       for (const chargebeeInfo of chargebeeInfos) {
