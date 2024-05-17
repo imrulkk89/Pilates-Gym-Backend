@@ -13,7 +13,15 @@ export const bookingSuccessEmail = {
 };
 
 export const watilistSuccessEmail = {
+  subject: 'Wait List Confirmation',
   templateId: 6,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+};
+
+export const watilistPromotionEmail = {
+  subject: 'You have been promoted from the waitlist',
+  templateId: 7,
   fromEmail: 'team@notifications.prontopilates.com',
   fromName: 'Pronto Pilates Team',
 };

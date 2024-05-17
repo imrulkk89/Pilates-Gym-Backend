@@ -7,6 +7,7 @@ import {
   bookingCancelEmail,
   bookingSuccessEmail,
   noCreditsEmail,
+  watilistPromotionEmail,
   watilistSuccessEmail,
 } from 'src/common/constants/email';
 import { CreditHistoryService } from 'src/credit-history/credit-history.service';
@@ -128,7 +129,6 @@ export class BookingService {
       // Send waitlist confirm email
       options = {
         ...watilistSuccessEmail,
-        subject: 'Wait List Confirmation',
         mergeData: {
           member_first_name: subscription.user.first_name,
           event_name: `${booking.class.class_type.name} Class`,
@@ -240,18 +240,38 @@ export class BookingService {
           ORDER BY 
             waitlist_position ASC;
         `;
-  
+
         // remove from waitlist and assigned in that class
-        if(deqeueWaitList.length){
-          await this.prismaService.booking.update({
+        if (deqeueWaitList.length) {
+          const promotedBooking = await this.prismaService.booking.update({
             where: { id: deqeueWaitList[0].id },
             data: {
               is_waitlist: false,
-              waitlist_position: null
-            }
-          });      
-        }
+              waitlist_position: null,
+            },
+            include: {
+              user: true,
+              class: {
+                include: { class_type: true },
+              },
+            },
+          });
 
+          // Send waitlist promotion email
+          const options = {
+            ...watilistPromotionEmail,
+            mergeData: {
+              member_first_name: promotedBooking.user.first_name,
+              event_name: `${promotedBooking.class.class_type.name} Class`,
+              event_start: `${moment(promotedBooking.date).format('Do dddd')} at ${moment(promotedBooking.date).format('LT')}`,
+            },
+          };
+
+          await this.socketLabsService.sendEmail(
+            removedBooking.user.email,
+            options,
+          );
+        }
       } else {
         // Update credit record to note booking was cancelled late
         // Credit is not returned to member
@@ -307,8 +327,6 @@ export class BookingService {
         }
       }
 
-     
-
       // Send booking cancellation email
       const options = {
         ...bookingCancelEmail,
@@ -323,7 +341,7 @@ export class BookingService {
         removedBooking.user.email,
         options,
       );
-    
+
       return removedBooking;
     } catch (error) {
       const newError: any = new Error('Failed to remove booking');
@@ -338,7 +356,6 @@ export class BookingService {
     studioId: string,
     bookingDate: Date,
   ) {
-
     const formattedDate = moment(bookingDate).format('YYYY-MM-DD');
     const result = await this.prismaService.$queryRaw`
       SELECT 
