@@ -828,6 +828,9 @@ export class SubscriptionsService {
     let userSubscription: any =
       await this.prismaService.subscription.findUnique({
         where: { user_id: userId },
+        include: {
+          scheduled_changes: true,
+        },
       });
 
     const chargebeeInfo = await this.chargebeeService.findAll();
@@ -853,17 +856,33 @@ export class SubscriptionsService {
           item.period_unit === userSubscription.billing_period,
       );
 
-      // Create subscription change record
-      await this.prismaService.scheduledSubscriptionChange.create({
-        data: {
-          old_item: oldItem.item_id,
-          old_price_id: oldItem.price_id,
-          new_item: subscriptionData.switch_item,
-          new_price_id: switchPlan.price_id,
-          effective_date: new Date(chargebeeResult.next_billing_at * 1000),
-          subscription_id: userSubscription.id,
-        },
-      });
+      // If a downgrade on this plan already exists, update it
+      const existingChange = userSubscription.scheduled_changes.find(
+        (change) => change.old_item === oldItem.item_id,
+      );
+
+      if (existingChange) {
+        await this.prismaService.scheduledSubscriptionChange.update({
+          where: { id: existingChange.id },
+          data: {
+            new_item: subscriptionData.switch_item,
+            new_price_id: switchPlan.price_id,
+            effective_date: new Date(chargebeeResult.next_billing_at * 1000),
+          },
+        });
+      } else {
+        // Otherwise, create a new subscription change record
+        await this.prismaService.scheduledSubscriptionChange.create({
+          data: {
+            old_item: oldItem.item_id,
+            old_price_id: oldItem.price_id,
+            new_item: subscriptionData.switch_item,
+            new_price_id: switchPlan.price_id,
+            effective_date: new Date(chargebeeResult.next_billing_at * 1000),
+            subscription_id: userSubscription.id,
+          },
+        });
+      }
 
       userSubscription = await this.prismaService.subscription.findUnique({
         where: { user_id: userId },
