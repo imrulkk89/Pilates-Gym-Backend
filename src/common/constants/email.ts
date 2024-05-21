@@ -32,3 +32,8 @@ export const bookingCancelEmail = {
   fromEmail: 'team@notifications.prontopilates.com',
   fromName: 'Pronto Pilates Team',
 };
+
+export const resetPasswordEmail = {
+  subject: 'Reset your password',
+  templateId: 8,
+};
