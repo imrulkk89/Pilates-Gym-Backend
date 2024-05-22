@@ -85,7 +85,13 @@ export class SubscriptionsController {
     return await this.subscriptionsService.updateItems(userId, body);
   }
 
-  // TODO: Add endpoint for subscription with scheduled changes for frontend comparisons
+  @UseGuards(AccessTokenGuard)
+  @Patch('roaming/add')
+  async addRoaming(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
+    const userId = req.user['sub'];
+    return await this.subscriptionsService.addRoaming(userId, body);
+  }
+
   @UseGuards(AccessTokenGuard)
   @Patch('roaming/remove')
   async removeRoaming(

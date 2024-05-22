@@ -100,42 +100,44 @@ model BookingSettings {
 }
 
 model ChargebeeInfo {
-  id            String          @id @default(uuid())
-  order         Int             @default(autoincrement())
-  item_id       String          @unique
-  name          String
-  description   String?
-  family_id     String
-  type          String
-  total_class   Int?
-  class_price   Int?
-  status        String
-  created_at    DateTime        @default(now())
-  updated_at    DateTime        @updatedAt
-  meta_data     Json?
-  item_details  ChargebeeItem[]
-  subscriptions Subscription[]  @relation("ChargebeeSubscription")
+  id                          String                        @id @default(uuid())
+  order                       Int                           @default(autoincrement())
+  item_id                     String                        @unique
+  name                        String
+  description                 String?
+  family_id                   String
+  type                        String
+  total_class                 Int?
+  class_price                 Int?
+  status                      String
+  created_at                  DateTime                      @default(now())
+  updated_at                  DateTime                      @updatedAt
+  meta_data                   Json?
+  item_details                ChargebeeItem[]
+  subscriptions               Subscription[]                @relation("ChargebeeSubscription")
+  ScheduledSubscriptionChange ScheduledSubscriptionChange[]
 }
 
 model ChargebeeItem {
-  id            String        @id @default(uuid())
-  item          String
-  price_id      String        @unique
-  price         Int
-  pricing_model String
-  country_id    String
-  state_id      String?
-  town_id       String?
-  tax           Int           @default(0)
-  currency      String
-  period        Int?
-  period_unit   String?
-  created_at    DateTime      @default(now())
-  updated_at    DateTime      @updatedAt
-  country       Country       @relation(fields: [country_id], references: [id])
-  chargebee     ChargebeeInfo @relation(fields: [item], references: [item_id])
-  state         State?        @relation(fields: [state_id], references: [id])
-  town          Town?         @relation(fields: [town_id], references: [id])
+  id                          String                        @id @default(uuid())
+  item                        String
+  price_id                    String                        @unique
+  price                       Int
+  pricing_model               String
+  country_id                  String
+  state_id                    String?
+  town_id                     String?
+  tax                         Int                           @default(0)
+  currency                    String
+  period                      Int?
+  period_unit                 String?
+  created_at                  DateTime                      @default(now())
+  updated_at                  DateTime                      @updatedAt
+  country                     Country                       @relation(fields: [country_id], references: [id])
+  chargebee                   ChargebeeInfo                 @relation(fields: [item], references: [item_id])
+  state                       State?                        @relation(fields: [state_id], references: [id])
+  town                        Town?                         @relation(fields: [town_id], references: [id])
+  ScheduledSubscriptionChange ScheduledSubscriptionChange[]
 }
 
 model User {
@@ -209,14 +211,16 @@ model Subscription {
 }
 
 model ScheduledSubscriptionChange {
-  id              String       @id @default(uuid())
+  id              String         @id @default(uuid())
   old_item        String
   new_item        String?
   old_price_id    String
   new_price_id    String?
-  effective_date  DateTime     @default(now())
+  effective_date  DateTime       @default(now())
   subscription_id String
-  subscription    Subscription @relation(fields: [subscription_id], references: [id])
+  subscription    Subscription   @relation(fields: [subscription_id], references: [id])
+  chargebee_item  ChargebeeInfo? @relation(fields: [new_item], references: [item_id])
+  chargebee_price ChargebeeItem? @relation(fields: [new_price_id], references: [price_id])
 }
 
 model Country {

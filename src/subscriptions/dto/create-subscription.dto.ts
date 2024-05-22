@@ -4,7 +4,6 @@ import {
   IsDate,
   IsJSON,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
   IsString,
 } from 'class-validator';
@@ -39,10 +38,6 @@ export class CreateSubscriptionDto
   @IsOptional()
   @IsString()
   switch_item?: string;
-
-  @IsOptional()
-  @IsDate()
-  switch_date?: string | Date;
 
   @IsNotEmpty()
   @IsString()
