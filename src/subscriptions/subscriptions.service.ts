@@ -5,7 +5,7 @@ import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
-import * as moment from 'moment';
+import { getUnixTime } from 'date-fns';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { SubscriptionStatus } from './types/subscriptionStatus';
 
@@ -173,7 +173,7 @@ export class SubscriptionsService {
       },
     });
 
-    const subResumesAt: number = moment(resumeDate).utc().unix();
+    const subResumesAt: number = getUnixTime(resumeDate);
 
     const chargebeeResult = await this.chargebeeService.pauseSubscription(
       userSubscription.chargebee_id,

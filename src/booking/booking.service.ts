@@ -1,7 +1,8 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Booking } from '@prisma/client';
-import * as moment from 'moment';
+import { format, differenceInMinutes } from 'date-fns';
+import { toZonedTime } from 'date-fns-tz';
 import { PrismaService } from 'src/prisma/prisma.service';
 import {
   bookingCancelEmail,
@@ -124,6 +125,7 @@ export class BookingService {
 
     // Send email
     let options = {};
+    const zonedTime = toZonedTime(booking.date, booking.studio.timezone);
 
     if (booking.is_waitlist) {
       // Send waitlist confirm email
@@ -132,7 +134,7 @@ export class BookingService {
         mergeData: {
           member_first_name: subscription.user.first_name,
           event_name: `${booking.class.class_type.name} Class`,
-          event_start: `${moment(booking.date).format('Do dddd')} at ${moment(booking.date).format('LT')}`,
+          event_start: `${format(zonedTime, 'do iiii')} at ${format(zonedTime, 'p')}`,
         },
       };
     } else {
@@ -144,7 +146,7 @@ export class BookingService {
           member_first_name: subscription.user.first_name,
           cta_link: `${this.configService.get('CLIENT_URL')}/my-classes`,
           event_name: `${booking.class.class_type.name} Class`,
-          event_start: `${moment(booking.date).format('Do dddd')} at ${moment(booking.date).format('LT')}`,
+          event_start: `${format(zonedTime, 'do iiii')} at ${format(zonedTime, 'p')}`,
         },
       };
     }
@@ -183,20 +185,18 @@ export class BookingService {
       const removedBooking = await this.prismaService.booking.delete({
         where: { id },
         include: {
-          studio: true,
+          studio: { include: { booking_settings: true } },
           user: {
             include: { subscription: true },
           },
         },
       });
 
-      const cancelTime = moment(removedBooking.date).diff(
-        new Date(),
-        'hours',
-        true,
-      );
+      const cancelTime = differenceInMinutes(removedBooking.date, new Date());
+      const cancelLimitInMinutes =
+        removedBooking.studio.booking_settings.cancel_limit * 60;
 
-      if (cancelTime > 2) {
+      if (cancelTime > cancelLimitInMinutes) {
         // Return credits used
         const subscription = await this.prismaService.subscription.update({
           where: { user_id: removedBooking.user_id },
@@ -225,7 +225,7 @@ export class BookingService {
           reason: 'return',
         });
 
-        const formattedDate = moment(removedBooking.date).format('YYYY-MM-DD');
+        const formattedDate = format(removedBooking.date, 'yyyy-MM-dd');
 
         const deqeueWaitList: Booking[] = await this.prismaService.$queryRaw`
           SELECT 
@@ -250,6 +250,7 @@ export class BookingService {
               waitlist_position: null,
             },
             include: {
+              studio: true,
               user: true,
               class: {
                 include: { class_type: true },
@@ -258,12 +259,17 @@ export class BookingService {
           });
 
           // Send waitlist promotion email
+          const promotedBookingZonedDate = toZonedTime(
+            promotedBooking.date,
+            promotedBooking.studio.timezone,
+          );
+
           const options = {
             ...watilistPromotionEmail,
             mergeData: {
               member_first_name: promotedBooking.user.first_name,
               event_name: `${promotedBooking.class.class_type.name} Class`,
-              event_start: `${moment(promotedBooking.date).format('Do dddd')} at ${moment(promotedBooking.date).format('LT')}`,
+              event_start: `${format(promotedBookingZonedDate, 'do iiii')} at ${format(promotedBookingZonedDate, 'p')}`,
             },
           };
 
@@ -328,12 +334,17 @@ export class BookingService {
       }
 
       // Send booking cancellation email
+      const removedBookingZonedDate = toZonedTime(
+        removedBooking.date,
+        removedBooking.studio.timezone,
+      );
+
       const options = {
         ...bookingCancelEmail,
         mergeData: {
           member_first_name: removedBooking.user.first_name,
           studio: removedBooking.studio.name,
-          date_time: moment(removedBooking.date).format('LT Do dddd'),
+          date_time: format(removedBookingZonedDate, 'p do iiii'),
         },
       };
 
@@ -356,7 +367,7 @@ export class BookingService {
     studioId: string,
     bookingDate: Date,
   ) {
-    const formattedDate = moment(bookingDate).format('YYYY-MM-DD');
+    const formattedDate = format(bookingDate, 'yyyy-MM-dd');
     const result = await this.prismaService.$queryRaw`
       SELECT 
         BK.id as booking_id,
