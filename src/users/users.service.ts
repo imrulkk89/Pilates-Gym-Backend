@@ -121,6 +121,12 @@ export class UsersService {
     });
   }
 
+  async findUserByResetToken(token: string): Promise<User | null> {
+    return this.prismaService.user.findFirst({
+      where: { reset_token: token },
+    });
+  }
+
   async validateUser(email: string, password: string): Promise<User | null> {
     const user = await this.findUserByEmail(email);
 

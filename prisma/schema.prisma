@@ -86,7 +86,7 @@ enum FillStrategy {
 model BookingSettings {
   id                           String       @id @default(uuid())
   studio_id                    String       @unique
-  class_size                   Int          @default(0) 
+  class_size                   Int          @default(0)
   time_table_weeks             Int
   cancel_limit                 Int
   is_late_cancellation_charged Boolean      @default(true)
@@ -147,6 +147,7 @@ model User {
   phone                 String?
   password              String
   refresh_token         String?
+  reset_token           String?
   birth_date            DateTime        @default(now())
   card_type             String?
   masked_card_number    String?

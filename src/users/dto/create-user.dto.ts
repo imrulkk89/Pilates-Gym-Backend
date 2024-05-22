@@ -80,6 +80,10 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
 
   @IsOptional()
   @IsString()
+  reset_token?: string;
+
+  @IsOptional()
+  @IsString()
   status?: string = 'active';
 
   @IsNotEmpty()
