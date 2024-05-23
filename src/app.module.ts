@@ -17,6 +17,7 @@ import { BookingModule } from './booking/booking.module';
 import { ClassModule } from './class/class.module';
 import { CreditHistoryModule } from './credit-history/credit-history.module';
 import { ScriptsModule } from './scripts/scripts.module';
+import { KisiModule } from './kisi/kisi.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { ScriptsModule } from './scripts/scripts.module';
     ClassModule,
     CreditHistoryModule,
     ScriptsModule,
+    KisiModule,
   ],
   controllers: [AppController],
   providers: [AppService],
