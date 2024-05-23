@@ -73,7 +73,7 @@ export class SubscriptionsService {
     let result: any = await this.prismaService.subscription.findUnique({
       where: { user_id: userId },
       include: {
-        studio: true,
+        studio: { include: { booking_settings: true } },
         user: true,
         chargebee: { include: { item_details: true } },
         scheduled_changes: true,
