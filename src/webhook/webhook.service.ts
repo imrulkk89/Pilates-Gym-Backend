@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ChargebeeInfo, User } from '@prisma/client';
+import { link } from 'fs';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
@@ -32,12 +33,15 @@ export class WebhookService {
         },
       });
 
+      if(!subscription)
+        return;
+
       subscription = await this.prismaService.subscription.update({
         where: { chargebee_id: subscriptionData.id },
         data: {
           item: subscription.scheduled_changes.length
             ? subscription.scheduled_changes.find(
-                (change) => change.old_item !== 'Roaming',
+                (change: any) => change.old_item !== 'Roaming',
               ).new_item
             : subscription.item,
           price_ids: priceIds,
@@ -101,8 +105,8 @@ export class WebhookService {
           item.includes('Roaming'),
         ),
       });
-
-      return await this.prismaService.invoice.upsert({
+    
+      await this.prismaService.invoice.upsert({
         where: { chargebee_id: invoiceData.id },
         update: {
           user_id: user.id,
@@ -113,7 +117,7 @@ export class WebhookService {
           currency_code: invoiceData.currency_code,
           date_from: new Date(invoiceData.line_items[0].date_from * 1000),
           date_to: new Date(invoiceData.line_items[0].date_to * 1000),
-          paid_date: new Date(invoiceData.paid_at * 1000),
+          paid_date: invoiceData?.paid_at ? new Date(invoiceData.paid_at * 1000) : null,
           status: invoiceData.status,
           description: currentPlan.name,
           tax: invoiceData.tax,
@@ -128,12 +132,59 @@ export class WebhookService {
           currency_code: invoiceData.currency_code,
           date_from: new Date(invoiceData.line_items[0].date_from * 1000),
           date_to: new Date(invoiceData.line_items[0].date_to * 1000),
-          paid_date: new Date(invoiceData.paid_at * 1000),
+          paid_date: invoiceData?.paid_at ? new Date(invoiceData.paid_at * 1000) : null,
           status: invoiceData.status,
           description: currentPlan.name,
           tax: invoiceData.tax,
         },
       });
+
+
+      if(invoiceData.status !== 'paid'){
+
+        const transactionData = [];
+        const dunningAttempts = invoiceData.dunning_attempts;
+
+        dunningAttempts.forEach( (item: any) => {
+          transactionData.push({
+            invoice_no: invoiceData.id,            
+            chargebee_id: item.transaction_id,
+            status: item.txn_status,
+            amount_due: invoiceData.amount_due,
+            tax: invoiceData?.tax || null,
+            due_date: new Date(invoiceData.due_date * 1000),
+            retry_date: new Date(item.created_at * 1000),
+            next_retry_date: invoiceData?.next_retry_at ? new Date(invoiceData.next_retry_at * 1000) : null,
+          });
+        });
+
+        transactionData.forEach(async (item: any) => {
+          await this.prismaService.transaction.upsert({
+            where: { chargebee_id: item.chargebee_id },
+            update: {
+              invoice_no: item.invoice_no,
+              status: item.status,
+              amount_due: item.amount_due,
+              tax: item.tax,
+              due_date: item.due_date,
+              next_retry_date: item.next_retry_date
+            },
+            create: {
+              chargebee_id: item.chargebee_id,
+              invoice_no: item.invoice_no,
+              status: item.status,
+              amount_due: item.amount_due,
+              tax: item.tax,
+              due_date: item.due_date,
+              next_retry_date: item.next_retry_date
+            }
+          });
+        });  
+
+      }
+
+      return;
+
     } catch (error) {
       console.log(error);
       return;
