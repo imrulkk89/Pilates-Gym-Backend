@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, WeekDay } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
-import * as moment from 'moment';
+import { format } from 'date-fns';
 
 @Injectable()
 export class ClassService {
@@ -13,8 +13,7 @@ export class ClassService {
     selected_date: Date,
     filters: string[],
   ) {
-
-    const formattedDate = moment(selected_date).format('YYYY-MM-DD');
+    const formattedDate = format(selected_date, 'yyyy-MM-dd');
 
     const queryString: Prisma.Sql = Prisma.sql`
               SELECT
