@@ -276,7 +276,7 @@ model Invoice {
   id                 String       @id @default(uuid())
   chargebee_id       String       @unique
   user_id            String
-  subscription_id    String
+  subscription_id    String       
   price_ids          String[]
   sub_total          Int
   refunded_amount    Int          @default(0)
@@ -285,13 +285,14 @@ model Invoice {
   currency_code      String
   date_from          DateTime
   date_to            DateTime
-  paid_date          DateTime
+  paid_date          DateTime?
   status             String
   tax                Int
   created_at         DateTime     @default(now())
   updated_at         DateTime     @updatedAt
   subscription       Subscription @relation(fields: [subscription_id], references: [chargebee_id])
   user               User         @relation(fields: [user_id], references: [id])
+  transaction        Transaction[] 
 }
 
 model Coupon {
@@ -427,3 +428,19 @@ model CreditHistory {
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 }
+
+model Transaction {
+  id                  String      @id @default(uuid())
+  invoice_no          String    
+  invoice             Invoice     @relation(fields: [invoice_no], references: [chargebee_id])
+  chargebee_id        String      @unique
+  status              String
+  amount_due          Int         @default(0)
+  due_date            DateTime
+  retry_date          DateTime?
+  next_retry_date     DateTime?
+  created_at          DateTime     @default(now())
+  updated_at          DateTime     @updatedAt
+}
+
+

@@ -19,6 +19,7 @@ export class InvoiceService {
       where: { user_id: userId },
       include: {
         user: true,
+        transaction: true,
       },
       orderBy: {
         created_at: 'desc',
