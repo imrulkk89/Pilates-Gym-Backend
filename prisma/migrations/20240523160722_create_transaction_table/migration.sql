@@ -1,9 +1,6 @@
-/*
-  Warnings:
+-- AlterTable
+ALTER TABLE "Invoice" ALTER COLUMN "paid_date" DROP NOT NULL;
 
-  - A unique constraint covering the columns `[subscription_id]` on the table `Invoice` will be added. If there are existing duplicate values, this will fail.
-
-*/
 -- CreateTable
 CREATE TABLE "Transaction" (
     "id" TEXT NOT NULL,
@@ -11,8 +8,8 @@ CREATE TABLE "Transaction" (
     "chargebee_id" TEXT NOT NULL,
     "status" TEXT NOT NULL,
     "amount_due" INTEGER NOT NULL DEFAULT 0,
-    "tax" INTEGER,
     "due_date" TIMESTAMP(3) NOT NULL,
+    "retry_date" TIMESTAMP(3),
     "next_retry_date" TIMESTAMP(3),
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,

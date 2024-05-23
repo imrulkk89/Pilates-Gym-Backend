@@ -139,51 +139,28 @@ export class WebhookService {
         },
       });
 
-
-      if(invoiceData.status !== 'paid'){
-
-        const transactionData = [];
-        const dunningAttempts = invoiceData.dunning_attempts;
-
-        dunningAttempts.forEach( (item: any) => {
-          transactionData.push({
-            invoice_no: invoiceData.id,            
-            chargebee_id: item.transaction_id,
+      return invoiceData.linked_payments.forEach( async (item: any) => {
+        await this.prismaService.transaction.upsert({
+          where: { chargebee_id: item.txn_id },
+          update: {
+            invoice_no: invoiceData.id,
             status: item.txn_status,
-            amount_due: invoiceData.amount_due,
-            tax: invoiceData?.tax || null,
+            amount_due: item.txn_amount,
             due_date: new Date(invoiceData.due_date * 1000),
-            retry_date: new Date(item.created_at * 1000),
-            next_retry_date: invoiceData?.next_retry_at ? new Date(invoiceData.next_retry_at * 1000) : null,
-          });
+            retry_date: new Date(invoiceData.date * 1000),
+            next_retry_date: invoiceData.next_retry_at ? new Date(invoiceData.next_retry_at * 1000) : null
+          },
+          create: {
+            chargebee_id: item.txn_id,
+            invoice_no: invoiceData.id,
+            status: item.txn_status,
+            amount_due: item.txn_amount,
+            due_date: new Date(invoiceData.due_date * 1000),
+            retry_date: new Date(invoiceData.date * 1000),
+            next_retry_date: invoiceData.next_retry_at ? new Date(invoiceData.next_retry_at * 1000) : null
+          }
         });
-
-        transactionData.forEach(async (item: any) => {
-          await this.prismaService.transaction.upsert({
-            where: { chargebee_id: item.chargebee_id },
-            update: {
-              invoice_no: item.invoice_no,
-              status: item.status,
-              amount_due: item.amount_due,
-              tax: item.tax,
-              due_date: item.due_date,
-              next_retry_date: item.next_retry_date
-            },
-            create: {
-              chargebee_id: item.chargebee_id,
-              invoice_no: item.invoice_no,
-              status: item.status,
-              amount_due: item.amount_due,
-              tax: item.tax,
-              due_date: item.due_date,
-              next_retry_date: item.next_retry_date
-            }
-          });
-        });  
-
-      }
-
-      return;
+      });
 
     } catch (error) {
       console.log(error);
@@ -195,7 +172,6 @@ export class WebhookService {
     try {
       const subscriptionData = data.subscription;
       const customerData = data.customer;
-      /*const cardData = data.card; */
 
       const subscription = await this.prismaService.subscription.update({
         where: { chargebee_id: subscriptionData.id },

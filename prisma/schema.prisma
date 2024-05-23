@@ -429,7 +429,6 @@ model CreditHistory {
   updated_at DateTime @updatedAt
 }
 
-
 model Transaction {
   id                  String      @id @default(uuid())
   invoice_no          String    
@@ -437,11 +436,11 @@ model Transaction {
   chargebee_id        String      @unique
   status              String
   amount_due          Int         @default(0)
-  tax                 Int?
   due_date            DateTime
   retry_date          DateTime?
   next_retry_date     DateTime?
   created_at          DateTime     @default(now())
   updated_at          DateTime     @updatedAt
 }
+
 
