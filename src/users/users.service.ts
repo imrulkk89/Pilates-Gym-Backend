@@ -12,6 +12,7 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDTO } from './dto/update-user.dto';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
+import { KisiService } from 'src/kisi/kisi.service';
 
 @Injectable()
 export class UsersService {
@@ -19,6 +20,7 @@ export class UsersService {
     private prismaService: PrismaService,
     private readonly chargebeeService: ChargebeeService,
     private readonly subscriptionService: SubscriptionsService,
+    private readonly kisiService: KisiService,
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
@@ -36,12 +38,19 @@ export class UsersService {
       (item) => item.item_id === createUserDto.item,
     );
 
+    // Create Kisi Member account
+    const kisiMember = await this.kisiService.createMember(
+      createUserDto.email,
+      `${createUserDto.first_name} ${createUserDto.last_name}`,
+    );
+
     const user = await this.prismaService.user.create({
       data: {
         first_name: createUserDto.first_name,
         last_name: createUserDto.last_name,
         email: createUserDto.email,
         chargebee_id: customerId,
+        kisi_id: kisiMember.id,
         phone: createUserDto.phone,
         password: createUserDto.password,
         status: createUserDto.status,

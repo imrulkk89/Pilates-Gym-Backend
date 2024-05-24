@@ -18,32 +18,43 @@ export class KisiService {
 
   async request(
     endpoint: string = '',
-    { method = 'GET' }: { method?: string } = {},
+    { method = 'GET', body = null }: { method?: string; body?: any } = {},
   ): Promise<any> {
+    const options: any = {
+      method,
+      url: `${this.kisiEndpoint}/${endpoint}`,
+      headers: {
+        Authorization: `KISI-LOGIN ${this.apiKey}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+    };
+
+    if (body) options.body = body;
+
     try {
       const { data } = await firstValueFrom(
-        this.httpService
-          .request({
-            method,
-            url: `${this.kisiEndpoint}/${endpoint}`,
-            headers: {
-              Authorization: `KISI-LOGIN ${this.apiKey}`,
-              'Content-Type': 'application/json',
-              Accept: 'application/json',
-            },
-          })
-          .pipe(
-            catchError((error: AxiosError) => {
-              const fullError: any = new Error('Request to Kisi Failed.');
+        this.httpService.request(options).pipe(
+          catchError((error: AxiosError) => {
+            const fullError: any = new Error('Request to Kisi Failed.');
 
-              fullError.original = error;
-              throw fullError;
-            }),
-          ),
+            fullError.original = error;
+            throw fullError;
+          }),
+        ),
       );
       return data;
     } catch (e) {
       return e;
     }
+  }
+
+  async createMember(email: string, name: string): Promise<any> {
+    const kisiMember = await this.request('members', {
+      method: 'POST',
+      body: { email, name },
+    });
+
+    return kisiMember;
   }
 }

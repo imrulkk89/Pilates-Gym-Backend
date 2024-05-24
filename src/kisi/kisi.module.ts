@@ -7,5 +7,6 @@ import { KisiService } from './kisi.service';
   imports: [HttpModule],
   controllers: [KisiController],
   providers: [KisiService],
+  exports: [KisiService],
 })
 export class KisiModule {}
