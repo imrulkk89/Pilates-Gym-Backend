@@ -403,7 +403,7 @@ export class BookingService {
         BK.studio_id = ${studioId} AND
         CAST(BK.date AS DATE) = ${formattedDate}::DATE
       ORDER BY 
-        BK.waitlist_position DESC
+        BK.waitlist_position DESC NULLS LAST
       LIMIT 1;
       `;
 
