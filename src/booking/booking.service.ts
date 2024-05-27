@@ -15,6 +15,8 @@ import { CreditHistoryService } from 'src/credit-history/credit-history.service'
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
+import { WaitlistService } from './waitlist.service';
+import { WaitlistInfo } from './types';
 
 @Injectable()
 export class BookingService {
@@ -24,6 +26,7 @@ export class BookingService {
     private readonly configService: ConfigService,
     private readonly creditHistoryService: CreditHistoryService,
     private readonly chargebeeService: ChargebeeService,
+    private readonly waitlistService: WaitlistService
   ) {}
 
   async create(
@@ -191,6 +194,10 @@ export class BookingService {
           },
         },
       });
+
+      if(removedBooking.is_waitlist){
+        return this.removeFromWaitlist(removedBooking);
+      }
 
       const cancelTime = differenceInMinutes(removedBooking.date, new Date());
       const cancelLimitInMinutes =
@@ -403,10 +410,37 @@ export class BookingService {
         BK.studio_id = ${studioId} AND
         CAST(BK.date AS DATE) = ${formattedDate}::DATE
       ORDER BY 
-        BK.waitlist_position DESC
+        BK.waitlist_position DESC NULLS LAST
       LIMIT 1;
       `;
 
     return result[0];
+  }
+  
+
+  private async removeFromWaitlist(removedBooking: Booking){
+
+    const existingWaitlist: WaitlistInfo[] = await this.waitlistService.getCurrentWaitlist(
+      removedBooking.class_offer_id,
+      removedBooking.studio_id,
+      removedBooking.date
+    );
+
+    existingWaitlist.forEach((item: WaitlistInfo) => {
+      this.waitlistService.addWaitlistBooking(item.booking_id, item.waitlist_position);
+    });
+
+    const orderedWaitlst: WaitlistInfo[] = this.waitlistService.getInOrderedWaitlist();
+    
+    orderedWaitlst.forEach( async (item: WaitlistInfo) => {
+      await this.prismaService.booking.update({
+        where: { id: item.booking_id},
+        data: {
+          waitlist_position: item.waitlist_position
+        }
+      });
+    });
+
+    return removedBooking;
   }
 }

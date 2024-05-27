@@ -5,10 +5,11 @@ import { CreditHistoryModule } from 'src/credit-history/credit-history.module';
 import { ChargebeeModule } from 'src/chargebee/chargebee.module';
 import { BookingService } from './booking.service';
 import { BookingController } from './booking.controller';
+import { WaitlistService } from './waitlist.service';
 
 @Module({
   imports: [PrismaModule, CreditHistoryModule, ChargebeeModule, SocketlabsModule],
   controllers: [BookingController],
-  providers: [BookingService],
+  providers: [BookingService, WaitlistService],
 })
 export class BookingModule {}
