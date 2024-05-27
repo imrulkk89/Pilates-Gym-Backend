@@ -12,6 +12,7 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDTO } from './dto/update-user.dto';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
+import { KisiService } from 'src/kisi/kisi.service';
 
 @Injectable()
 export class UsersService {
@@ -19,94 +20,107 @@ export class UsersService {
     private prismaService: PrismaService,
     private readonly chargebeeService: ChargebeeService,
     private readonly subscriptionService: SubscriptionsService,
+    private readonly kisiService: KisiService,
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
-    const { customer, card: customerCard } =
-      await this.chargebeeService.createCustomer(createUserDto);
-    if (!customer)
-      throw new BadGatewayException(
-        'Can not create Customer in ChargeBee Account',
+    try {
+      const { customer, card: customerCard } =
+        await this.chargebeeService.createCustomer(createUserDto);
+      if (!customer)
+        throw new BadGatewayException(
+          'Can not create Customer in ChargeBee Account',
+        );
+
+      const customerId = customer.id;
+      const chargebeeInfo = await this.chargebeeService.findAll();
+
+      const selectedPlan = chargebeeInfo.find(
+        (item) => item.item_id === createUserDto.item,
       );
 
-    const customerId = customer.id;
-    const chargebeeInfo = await this.chargebeeService.findAll();
-
-    const selectedPlan = chargebeeInfo.find(
-      (item) => item.item_id === createUserDto.item,
-    );
-
-    const user = await this.prismaService.user.create({
-      data: {
-        first_name: createUserDto.first_name,
-        last_name: createUserDto.last_name,
-        email: createUserDto.email,
-        chargebee_id: customerId,
-        phone: createUserDto.phone,
-        password: createUserDto.password,
-        status: createUserDto.status,
-        birth_date: new Date(createUserDto.birth_date),
-        marketing_email: createUserDto.marketing_email,
-        marketing_sms: createUserDto.marketing_sms,
-        card_type: customerCard.card_type,
-        masked_card_number: customerCard.masked_number,
-        card_exp_month: customerCard.expiry_month,
-        card_exp_year: customerCard.expiry_year,
-        regular_credits: selectedPlan.total_class,
-        country_id: createUserDto.country_id,
-        billing_address: createUserDto.billing_address,
-      },
-    });
-
-    const priceIds = createUserDto.price_ids;
-    const subscriptionItems = priceIds.map((priceId) => ({
-      item_price_id: priceId,
-    }));
-    const couponIds =
-      createUserDto.coupon.length > 0 ? [createUserDto.coupon] : [];
-
-    const { subscription, invoice, card } =
-      await this.chargebeeService.createSubscription(
-        customerId,
-        subscriptionItems,
-        couponIds,
+      // Create Kisi Member account
+      const kisiMember = await this.kisiService.createMember(
+        createUserDto.email,
+        `${createUserDto.first_name} ${createUserDto.last_name}`,
       );
 
-    const subscriptionId = subscription.id;
-    const billingPeriod = createUserDto.billing_period;
-    const startDate = new Date(subscription.current_term_start * 1000);
-    const endDate = new Date(subscription.current_term_end * 1000);
-    const nextBillingDate = new Date(subscription.next_billing_at * 1000);
+      const user = await this.prismaService.user.create({
+        data: {
+          first_name: createUserDto.first_name,
+          last_name: createUserDto.last_name,
+          email: createUserDto.email,
+          chargebee_id: customerId,
+          kisi_id: kisiMember.id,
+          phone: createUserDto.phone,
+          password: createUserDto.password,
+          status: createUserDto.status,
+          birth_date: new Date(createUserDto.birth_date),
+          marketing_email: createUserDto.marketing_email,
+          marketing_sms: createUserDto.marketing_sms,
+          card_type: customerCard.card_type,
+          masked_card_number: customerCard.masked_number,
+          card_exp_month: customerCard.expiry_month,
+          card_exp_year: customerCard.expiry_year,
+          regular_credits: selectedPlan.total_class,
+          country_id: createUserDto.country_id,
+          billing_address: createUserDto.billing_address,
+        },
+      });
 
-    const newSubscription: Subscription = await this.subscriptionService.create(
-      subscriptionId,
-      billingPeriod,
-      startDate,
-      endDate,
-      nextBillingDate,
-      { ...createUserDto, id: user.id },
-    );
+      const priceIds = createUserDto.price_ids;
+      const subscriptionItems = priceIds.map((priceId) => ({
+        item_price_id: priceId,
+      }));
+      const couponIds =
+        createUserDto.coupon.length > 0 ? [createUserDto.coupon] : [];
 
-    //create invoice
-    await this.prismaService.invoice.create({
-      data: {
-        chargebee_id: invoice.id,
-        user_id: user.id,
-        subscription_id: newSubscription.chargebee_id,
-        price_ids: priceIds,
-        sub_total: invoice.sub_total,
-        masked_card_number: card.masked_number,
-        currency_code: invoice.currency_code,
-        date_from: new Date(invoice.line_items[0].date_from * 1000),
-        date_to: new Date(invoice.line_items[0].date_to * 1000),
-        paid_date: new Date(invoice.paid_at * 1000),
-        status: invoice.status,
-        description: selectedPlan.name,
-        tax: invoice.tax,
-      },
-    });
+      const { subscription, invoice, card } =
+        await this.chargebeeService.createSubscription(
+          customerId,
+          subscriptionItems,
+          couponIds,
+        );
 
-    return user;
+      const subscriptionId = subscription.id;
+      const billingPeriod = createUserDto.billing_period;
+      const startDate = new Date(subscription.current_term_start * 1000);
+      const endDate = new Date(subscription.current_term_end * 1000);
+      const nextBillingDate = new Date(subscription.next_billing_at * 1000);
+
+      const newSubscription: Subscription =
+        await this.subscriptionService.create(
+          subscriptionId,
+          billingPeriod,
+          startDate,
+          endDate,
+          nextBillingDate,
+          { ...createUserDto, id: user.id },
+        );
+
+      //create invoice
+      await this.prismaService.invoice.create({
+        data: {
+          chargebee_id: invoice.id,
+          user_id: user.id,
+          subscription_id: newSubscription.chargebee_id,
+          price_ids: priceIds,
+          sub_total: invoice.sub_total,
+          masked_card_number: card.masked_number,
+          currency_code: invoice.currency_code,
+          date_from: new Date(invoice.line_items[0].date_from * 1000),
+          date_to: new Date(invoice.line_items[0].date_to * 1000),
+          paid_date: new Date(invoice.paid_at * 1000),
+          status: invoice.status,
+          description: selectedPlan.name,
+          tax: invoice.tax,
+        },
+      });
+
+      return user;
+    } catch (error) {
+      console.log(error);
+    }
   }
 
   async findUserById(id: string): Promise<User | null> {
