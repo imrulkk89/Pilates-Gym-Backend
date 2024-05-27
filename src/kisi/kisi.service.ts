@@ -30,29 +30,28 @@ export class KisiService {
       },
     };
 
-    if (body) options.body = body;
+    if (body) options.data = body;
 
-    try {
-      const { data } = await firstValueFrom(
-        this.httpService.request(options).pipe(
-          catchError((error: AxiosError) => {
-            const fullError: any = new Error('Request to Kisi Failed.');
+    const { data } = await firstValueFrom(
+      this.httpService.request(options).pipe(
+        catchError((error: AxiosError) => {
+          const fullError: any = new Error('Request to Kisi Failed.');
 
-            fullError.original = error;
-            throw fullError;
-          }),
-        ),
-      );
-      return data;
-    } catch (e) {
-      return e;
-    }
+          fullError.original = error;
+          fullError.data = error.response.data;
+          throw fullError;
+        }),
+      ),
+    );
+    return data;
   }
 
   async createMember(email: string, name: string): Promise<any> {
     const kisiMember = await this.request('members', {
       method: 'POST',
-      body: { email, name },
+      body: {
+        member: { email, name },
+      },
     });
 
     return kisiMember;

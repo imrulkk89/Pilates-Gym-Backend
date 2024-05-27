@@ -6,7 +6,7 @@
 
 */
 -- AlterTable
-ALTER TABLE "User" ADD COLUMN     "kisi_id" TEXT NOT NULL;
+ALTER TABLE "User" ADD COLUMN     "kisi_id" INTEGER NOT NULL;
 
 -- CreateIndex
 CREATE UNIQUE INDEX "User_kisi_id_key" ON "User"("kisi_id");
