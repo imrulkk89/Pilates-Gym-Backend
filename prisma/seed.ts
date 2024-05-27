@@ -65,11 +65,14 @@ const main = async () => {
 
   const states: State[] = await prisma.state.findMany();
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const NSW = states.find((state: State) => state.postal === 'NSW');
   const VIC = states.find((state: State) => state.postal === 'VIC');
   const QLD = states.find((state: State) => state.postal === 'QLD');
   const WA = states.find((state: State) => state.postal === 'WA');
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const SA = states.find((state: State) => state.postal === 'SA');
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const TAS = states.find((state: State) => state.postal === 'TAS');
 
   await prisma.town.createMany({
@@ -149,6 +152,8 @@ const main = async () => {
         city: applecross.name,
         state_id: WA.id,
         country_id: country.id,
+        kisi_group_id: '380263',
+        cms_page_slug: 'wa/applecross/',
       },
       {
         name: 'Cottesloe',
@@ -166,6 +171,8 @@ const main = async () => {
         city: cottesloe.name,
         state_id: WA.id,
         country_id: country.id,
+        kisi_group_id: '380263',
+        cms_page_slug: 'wa/cottesloe/',
       },
       {
         name: 'Claremont',
@@ -183,6 +190,8 @@ const main = async () => {
         city: claremont.name,
         state_id: WA.id,
         country_id: country.id,
+        kisi_group_id: '380263',
+        cms_page_slug: 'wa/claremont/',
       },
       {
         name: 'Mount Lawley',
@@ -200,6 +209,8 @@ const main = async () => {
         city: mountLawley.name,
         state_id: WA.id,
         country_id: country.id,
+        kisi_group_id: '380263',
+        cms_page_slug: 'wa/mount-lawley/',
       },
       {
         name: 'Mount Gravatt',
@@ -217,6 +228,8 @@ const main = async () => {
         city: mountGravatt.name,
         state_id: QLD.id,
         country_id: country.id,
+        kisi_group_id: '380371',
+        cms_page_slug: 'qld/mt-gravatt/',
       },
       {
         name: 'North Lakes',
@@ -234,6 +247,8 @@ const main = async () => {
         city: northLakes.name,
         state_id: QLD.id,
         country_id: country.id,
+        kisi_group_id: '380371',
+        cms_page_slug: 'qld/northlakes/',
       },
       {
         name: 'Richmond',
@@ -251,6 +266,8 @@ const main = async () => {
         city: richmond.name,
         state_id: VIC.id,
         country_id: country.id,
+        kisi_group_id: '380263',
+        cms_page_slug: 'vic/richmond/',
       },
     ],
   });
