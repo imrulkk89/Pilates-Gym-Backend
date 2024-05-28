@@ -39,11 +39,31 @@ export class UsersService {
         (item) => item.item_id === createUserDto.item,
       );
 
+      const isRoaming =
+        createUserDto?.price_ids.includes('Roaming-AUD-Monthly') ||
+        createUserDto?.price_ids.includes('Roaming-AUD-Yearly');
+
       // Create Kisi Member account
       const kisiMember = await this.kisiService.createMember(
         createUserDto.email,
         `${createUserDto.first_name} ${createUserDto.last_name}`,
       );
+
+      // Assign Kisi Roles
+      if (isRoaming) {
+        await this.kisiService.assignRoles(kisiMember.id, {
+          allAccess: true,
+        });
+      } else {
+        const studio = await this.prismaService.homeStudio.findUnique({
+          where: { id: createUserDto.studio_id },
+        });
+
+        await this.kisiService.assignRoles(kisiMember.id, {
+          allAccess: false,
+          group_id: parseInt(studio.kisi_group_id),
+        });
+      }
 
       const user = await this.prismaService.user.create({
         data: {

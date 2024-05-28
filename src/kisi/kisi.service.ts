@@ -8,12 +8,19 @@ import { AxiosError } from 'axios';
 export class KisiService {
   private kisiEndpoint: string;
   private apiKey: string;
+  private kisiAllAccessGroupId: number;
+  private disableKisi: boolean;
+
   constructor(
     configService: ConfigService,
     private readonly httpService: HttpService,
   ) {
     this.kisiEndpoint = configService.get<string>('KISI_API_ENDPOINT');
     this.apiKey = configService.get<string>('KISI_API_KEY');
+    this.kisiAllAccessGroupId = parseInt(
+      configService.get<string>('KISI_ALL_ACCESS_GROUP_ID'),
+    );
+    this.disableKisi = configService.get<string>('KISI_DISABLE') === 'true';
   }
 
   async request(
@@ -47,13 +54,47 @@ export class KisiService {
   }
 
   async createMember(email: string, name: string): Promise<any> {
-    const kisiMember = await this.request('members', {
+    if (this.disableKisi)
+      return {
+        // Create unique id from email for DB unique constraint
+        id: email.split('').reduce((t, l) => (t += l.charCodeAt(0)), 0),
+      }; // Fake Kisi Member ID (for testing only, when Kisi disabled)
+
+    // Kisi '/members' endpoints are deprecated
+    const kisiMember = await this.request('users', {
       method: 'POST',
       body: {
-        member: { email, name },
+        user: { email, name },
       },
     });
 
     return kisiMember;
+  }
+
+  async assignRoles(
+    kisi_user_id: number,
+    {
+      allAccess = false,
+      group_id = null,
+    }: { allAccess?: boolean; group_id?: number } = {},
+  ): Promise<any> {
+    if (this.disableKisi) return { id: 0 }; // Fake Kisi role assignment ID (for testing only, when Kisi disabled)
+
+    const options: any = {
+      user_id: kisi_user_id,
+      role_id: 'group_basic',
+      group_id,
+    };
+
+    if (allAccess) options.group_id = this.kisiAllAccessGroupId;
+
+    const kisiRolesAssigned = await this.request('role_assignments', {
+      method: 'POST',
+      body: {
+        role_assignment: options,
+      },
+    });
+
+    return kisiRolesAssigned;
   }
 }
