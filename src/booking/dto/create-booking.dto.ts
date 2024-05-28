@@ -11,7 +11,7 @@ import {
 export class CreateBookingDto implements Prisma.BookingUncheckedCreateInput {
   @IsNotEmpty()
   @IsString()
-  class_offer_id: string;
+  class_id: string;
 
   @IsNotEmpty()
   @IsString()
