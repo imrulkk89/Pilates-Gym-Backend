@@ -54,7 +54,11 @@ export class KisiService {
   }
 
   async createMember(email: string, name: string): Promise<any> {
-    if (this.disableKisi) return { id: 0 }; // Fake Kisi Member ID (for testing only, when Kisi disabled)
+    if (this.disableKisi)
+      return {
+        // Create unique id from email for DB unique constraint
+        id: email.split('').reduce((t, l) => (t += l.charCodeAt(0)), 0),
+      }; // Fake Kisi Member ID (for testing only, when Kisi disabled)
 
     // Kisi '/members' endpoints are deprecated
     const kisiMember = await this.request('users', {
@@ -74,7 +78,7 @@ export class KisiService {
       group_id = null,
     }: { allAccess?: boolean; group_id?: number } = {},
   ): Promise<any> {
-    if (this.disableKisi) return { id: 0 }; // Fake Kisi Member ID (for testing only, when Kisi disabled)
+    if (this.disableKisi) return { id: 0 }; // Fake Kisi role assignment ID (for testing only, when Kisi disabled)
 
     const options: any = {
       user_id: kisi_user_id,
