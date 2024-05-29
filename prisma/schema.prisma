@@ -338,15 +338,15 @@ model Session {
 }
 
 model Schedule {
-  id         String       @id @default(uuid())
+  id         String          @id @default(uuid())
   studio_id  String
   name       String
-  start_date DateTime     @db.Date
-  end_date   DateTime?    @db.Date
-  classes    ClassOffer[]
-  created_at DateTime     @default(now())
-  updated_at DateTime     @updatedAt
-  studio     HomeStudio   @relation(fields: [studio_id], references: [id])
+  start_date DateTime        @db.Date
+  end_date   DateTime?       @db.Date
+  classes    ClassTemplate[] 
+  created_at DateTime        @default(now())
+  updated_at DateTime        @updatedAt
+  studio     HomeStudio      @relation(fields: [studio_id], references: [id])
 }
 
 enum WeekDay {
@@ -360,39 +360,56 @@ enum WeekDay {
 }
 
 model ClassType {
-  id           String       @id @default(uuid())
-  name         String
-  description  String
-  image_url    String
-  created_at   DateTime     @default(now())
-  updated_at   DateTime     @updatedAt
-  class_offers ClassOffer[]
+  id              String          @id @default(uuid())
+  name            String
+  description     String
+  image_url       String
+  created_at      DateTime        @default(now())
+  updated_at      DateTime        @updatedAt
+  class_templates ClassTemplate[]
+  class_instances ClassInstance[]
 }
 
-model ClassOffer {
-  id            String    @id @default(uuid())
-  class_type_id String
-  schedule_id   String
-  week_day      WeekDay
-  start_time    String
-  end_time      String
-  is_peak_class Boolean   @default(false)
-  created_at    DateTime  @default(now())
-  updated_at    DateTime  @updatedAt
-  class_type    ClassType @relation(fields: [class_type_id], references: [id])
-  schedule      Schedule  @relation(fields: [schedule_id], references: [id])
-  bookings      Booking[]
+model ClassTemplate {
+  id              String          @id @default(uuid())
+  class_type_id   String
+  schedule_id     String
+  week_day        WeekDay
+  start_time      String
+  end_time        String
+  is_peak_class   Boolean         @default(false)
+  created_at      DateTime        @default(now())
+  updated_at      DateTime        @updatedAt
+  class_type      ClassType       @relation(fields: [class_type_id], references: [id])
+  class_instances ClassInstance[]
+  schedule        Schedule        @relation(fields: [schedule_id], references: [id])
+}
+
+model ClassInstance {
+  id                String        @id @default(uuid())
+  class_template_id String
+  class_type_id     String
+  date              String
+  start_time        String
+  end_time          String
+  class_size        Int
+  is_deleted        Boolean       @default(false)
+  created_at        DateTime      @default(now())
+  updated_at        DateTime      @updatedAt
+  class_template    ClassTemplate @relation(fields: [class_template_id], references: [id])
+  class_type        ClassType     @relation(fields: [class_type_id], references: [id])
+  bookings          Booking[]
 }
 
 model Booking {
   id                String        @id @default(uuid())
-  class_offer_id    String
+  class_id          String
   studio_id         String
   user_id           String
   date              DateTime
   is_waitlist       Boolean?      @default(false)
   waitlist_position Int?
-  class             ClassOffer    @relation(fields: [class_offer_id], references: [id])
+  class             ClassInstance @relation(fields: [class_id], references: [id])
   studio            HomeStudio    @relation(fields: [studio_id], references: [id])
   user              User          @relation(fields: [user_id], references: [id])
   credit_record     CreditHistory @relation(fields: [credit_history_id], references: [id])
