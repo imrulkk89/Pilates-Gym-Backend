@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, WeekDay } from '@prisma/client';
+import { ClassTemplate, Prisma, WeekDay } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { format } from 'date-fns';
 
@@ -60,19 +60,80 @@ export class ClassService {
                 SCH.start_date, CTE.start_time;
             `;
 
-    const classList: any[] = await this.prismaService.$queryRaw(queryString);
+    const classTemplateList: any[] =
+      await this.prismaService.$queryRaw(queryString);
 
-    const classListWithCapacity = classList.map((classItem) => {
-      const capacityOptions = {
-        is_class_full: classItem.booked_slots >= classItem.seats,
-        is_waitlist_full:
-          classItem.booked_slots >= classItem.seats + classItem.waitlist_seats,
-      };
+    const classListWithCapacity = await Promise.all(
+      classTemplateList.map(async (classTemplate) => {
+        const classInstance = await this.getClassInstance(
+          classTemplate,
+          formattedDate,
+        );
 
-      return { ...classItem, ...capacityOptions };
-    });
+        let capacityOptions = {};
+
+        if (classInstance) {
+          capacityOptions = {
+            is_class_full:
+              classInstance.booked_slots >= classInstance.class_size,
+            is_waitlist_full:
+              classInstance.booked_slots >=
+              classInstance.class_size + classTemplate.waitlist_seats,
+          };
+        } else {
+          capacityOptions = {
+            is_class_full: classTemplate.booked_slots >= classTemplate.seats,
+            is_waitlist_full:
+              classTemplate.booked_slots >=
+              classTemplate.seats + classTemplate.waitlist_seats,
+          };
+        }
+
+        if (classInstance) {
+          return { ...classTemplate, ...classInstance, ...capacityOptions };
+        }
+
+        return { ...classTemplate, ...capacityOptions };
+      }),
+    );
 
     return classListWithCapacity;
+  }
+
+  async getClassInstance(classTemplate: any, date: string) {
+    const queryString: Prisma.Sql = Prisma.sql`
+              SELECT
+                CI.id AS class_id,
+                CI.date AS date,
+                CI.start_time AS start_time,
+                CI.end_time AS end_time,
+                CT.id AS class_type_id,
+                CT.name AS name,
+                CT.description AS description,
+                CT.image_url AS image_url,
+                CAST (
+                  COALESCE(
+                    (
+                      SELECT COUNT(*)
+                      FROM public."Booking" AS BK
+                      WHERE BK.class_id = CI.id 
+                    ),
+                    0
+                  ) AS INTEGER
+                ) AS booked_slots
+              FROM
+                public."ClassInstance" AS CI
+              JOIN
+                public."ClassType" AS CT ON CI.class_type_id = CT.id
+              WHERE
+                CI.class_template_id = ${classTemplate.class_id}
+                AND CI.date = ${date}
+              LIMIT 1
+            `;
+
+    const classInstances: any = await this.prismaService.$queryRaw(queryString);
+
+    return classInstances.length ? classInstances[0] : null;
   }
 
   async getClassTypes() {
