@@ -279,8 +279,9 @@ export class WebhookService {
 
     // Find booking based on class time window
     // start_time - 60mins < now < end_time
-    const booking_start_time = addHours(new Date(), 60);
-    const booking_end_time = addHours(new Date(), 105); // 60 mins + 45 mins for class
+    // Current: now <= booking date < now + 60
+    const booking_start_time = new Date();
+    const booking_end_time = addHours(new Date(), 60); // 60 mins
 
     const booking = await this.bookingService.findByDate(
       user.id,
