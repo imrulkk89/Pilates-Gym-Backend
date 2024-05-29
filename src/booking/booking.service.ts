@@ -26,7 +26,7 @@ export class BookingService {
     private readonly configService: ConfigService,
     private readonly creditHistoryService: CreditHistoryService,
     private readonly chargebeeService: ChargebeeService,
-    private readonly waitlistService: WaitlistService
+    private readonly waitlistService: WaitlistService,
   ) {}
 
   async create(
@@ -179,6 +179,24 @@ export class BookingService {
     return bookings;
   }
 
+  async findByDate(userId: string, startDate, endDate) {
+    try {
+      const booking = await this.prismaService.booking.findFirst({
+        where: {
+          user_id: userId,
+          date: {
+            gt: startDate,
+            lt: endDate,
+          },
+        },
+      });
+
+      return booking;
+    } catch (error) {
+      console.log(error);
+    }
+  }
+
   findOne(id: number) {
     return `This action returns a #${id} booking`;
   }
@@ -195,7 +213,7 @@ export class BookingService {
         },
       });
 
-      if(removedBooking.is_waitlist){
+      if (removedBooking.is_waitlist) {
         return this.removeFromWaitlist(removedBooking);
       }
 
@@ -416,28 +434,31 @@ export class BookingService {
 
     return result[0];
   }
-  
 
-  private async removeFromWaitlist(removedBooking: Booking){
-
-    const existingWaitlist: WaitlistInfo[] = await this.waitlistService.getCurrentWaitlist(
-      removedBooking.class_offer_id,
-      removedBooking.studio_id,
-      removedBooking.date
-    );
+  private async removeFromWaitlist(removedBooking: Booking) {
+    const existingWaitlist: WaitlistInfo[] =
+      await this.waitlistService.getCurrentWaitlist(
+        removedBooking.class_offer_id,
+        removedBooking.studio_id,
+        removedBooking.date,
+      );
 
     existingWaitlist.forEach((item: WaitlistInfo) => {
-      this.waitlistService.addWaitlistBooking(item.booking_id, item.waitlist_position);
+      this.waitlistService.addWaitlistBooking(
+        item.booking_id,
+        item.waitlist_position,
+      );
     });
 
-    const orderedWaitlst: WaitlistInfo[] = this.waitlistService.getInOrderedWaitlist();
-    
-    orderedWaitlst.forEach( async (item: WaitlistInfo) => {
+    const orderedWaitlst: WaitlistInfo[] =
+      this.waitlistService.getInOrderedWaitlist();
+
+    orderedWaitlst.forEach(async (item: WaitlistInfo) => {
       await this.prismaService.booking.update({
-        where: { id: item.booking_id},
+        where: { id: item.booking_id },
         data: {
-          waitlist_position: item.waitlist_position
-        }
+          waitlist_position: item.waitlist_position,
+        },
       });
     });
 

@@ -20,4 +20,14 @@ export class WebhookController {
     }
     return;
   }
+
+  @Post('/kisi')
+  @HttpCode(HttpStatus.ACCEPTED)
+  async kisiWebhook(@Body() body: any): Promise<any> {
+    try {
+      await this.webhookService.recordKisiActivity(body);
+    } catch (error) {
+      console.log('Failed to save Kisi Event', error);
+    }
+  }
 }

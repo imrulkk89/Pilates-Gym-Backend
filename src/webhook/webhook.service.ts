@@ -1,15 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import { ChargebeeInfo, User } from '@prisma/client';
-import { link } from 'fs';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
+import { ActivityService } from 'src/activity/activity.service';
+import { UsersService } from 'src/users/users.service';
+import { BookingService } from 'src/booking/booking.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { ActivityTypes } from 'src/activity/types/activityTypes';
+import { addHours } from 'date-fns';
 
 @Injectable()
 export class WebhookService {
   constructor(
     private readonly prismaService: PrismaService,
     private readonly analyticsService: AnalyticsService,
+    private readonly activityService: ActivityService,
+    private readonly userService: UsersService,
+    private readonly bookingService: BookingService,
   ) {}
 
   async subscriptionRenewal(data: any) {
@@ -33,8 +40,7 @@ export class WebhookService {
         },
       });
 
-      if(!subscription)
-        return;
+      if (!subscription) return;
 
       subscription = await this.prismaService.subscription.update({
         where: { chargebee_id: subscriptionData.id },
@@ -105,7 +111,7 @@ export class WebhookService {
           item.includes('Roaming'),
         ),
       });
-    
+
       await this.prismaService.invoice.upsert({
         where: { chargebee_id: invoiceData.id },
         update: {
@@ -117,7 +123,9 @@ export class WebhookService {
           currency_code: invoiceData.currency_code,
           date_from: new Date(invoiceData.line_items[0].date_from * 1000),
           date_to: new Date(invoiceData.line_items[0].date_to * 1000),
-          paid_date: invoiceData.paid_at ? new Date(invoiceData.paid_at * 1000) : null,
+          paid_date: invoiceData.paid_at
+            ? new Date(invoiceData.paid_at * 1000)
+            : null,
           status: invoiceData.status,
           description: currentPlan.name,
           tax: invoiceData.tax,
@@ -132,14 +140,16 @@ export class WebhookService {
           currency_code: invoiceData.currency_code,
           date_from: new Date(invoiceData.line_items[0].date_from * 1000),
           date_to: new Date(invoiceData.line_items[0].date_to * 1000),
-          paid_date: invoiceData.paid_at ? new Date(invoiceData.paid_at * 1000) : null,
+          paid_date: invoiceData.paid_at
+            ? new Date(invoiceData.paid_at * 1000)
+            : null,
           status: invoiceData.status,
           description: currentPlan.name,
           tax: invoiceData.tax,
         },
       });
 
-      return invoiceData.linked_payments.forEach( async (item: any) => {
+      return invoiceData.linked_payments.forEach(async (item: any) => {
         await this.prismaService.transaction.upsert({
           where: { chargebee_id: item.txn_id },
           update: {
@@ -148,7 +158,9 @@ export class WebhookService {
             amount_due: item.txn_amount,
             due_date: new Date(invoiceData.due_date * 1000),
             retry_date: new Date(invoiceData.date * 1000),
-            next_retry_date: invoiceData.next_retry_at ? new Date(invoiceData.next_retry_at * 1000) : null
+            next_retry_date: invoiceData.next_retry_at
+              ? new Date(invoiceData.next_retry_at * 1000)
+              : null,
           },
           create: {
             chargebee_id: item.txn_id,
@@ -157,11 +169,12 @@ export class WebhookService {
             amount_due: item.txn_amount,
             due_date: new Date(invoiceData.due_date * 1000),
             retry_date: new Date(invoiceData.date * 1000),
-            next_retry_date: invoiceData.next_retry_at ? new Date(invoiceData.next_retry_at * 1000) : null
-          }
+            next_retry_date: invoiceData.next_retry_at
+              ? new Date(invoiceData.next_retry_at * 1000)
+              : null,
+          },
         });
       });
-
     } catch (error) {
       console.log(error);
       return;
@@ -222,5 +235,60 @@ export class WebhookService {
       console.log(error);
       return;
     }
+  }
+
+  async recordKisiActivity(data: any) {
+    // SAMPLE WEBHOOK EVENT:
+    // {
+    //   uuid: '2eb2f53f-9e05-41a5-850b-3e0e9c5ec922',
+    //   id: 1878071577,
+    //   type: 'lock.unlock',
+    //   actor_type: 'User',
+    //   actor_id: 72684162,
+    //   actor_name: 'patrick.omalley@prontopilates.com',
+    //   actor_email: 'patrick.omalley@prontopilates.com',
+    //   action: 'unlocked',
+    //   object_type: 'Lock',
+    //   object_id: 40331,
+    //   object_name: 'Front Door Sandbox',
+    //   organization_id: 7873,
+    //   place_id: 19760,
+    //   success: false,
+    //   error_code: 'fac003',
+    //   error_message: 'patrick.omalley@prontopilates.com (patrick.omalley@prontopilates.com) failed to unlock lock Front Door Sandbox because the Kisi controller was unavailable.',
+    //   code: 'fac003',
+    //   message: 'patrick.omalley@prontopilates.com (patrick.omalley@prontopilates.com) failed to unlock lock Front Door Sandbox because the Kisi controller was unavailable.',
+    //   created_at: '2024-05-29T04:53:25Z',
+    //   references: []
+    // }
+    const user = await this.userService.findUserByEmail(data.actor_email);
+    if (!user) throw new Error('No user found');
+
+    const existingEvent = await this.activityService.findByEventId(data.uuid);
+    if (existingEvent) throw new Error('Event already exists');
+
+    const activity: any = {
+      user_id: user.id,
+      type: 'kisi',
+      status: data.success ? 'success' : 'failed',
+      event_name: ActivityTypes[data.type],
+      created_at: data.created_at,
+      event_id: data.uuid,
+      event_data: data,
+    };
+
+    // Find booking based on class time window
+    // start_time - 60mins < now < end_time
+    const booking_start_time = addHours(new Date(), 60);
+    const booking_end_time = addHours(new Date(), 105); // 60 mins + 45 mins for class
+
+    const booking = await this.bookingService.findByDate(
+      user.id,
+      booking_start_time,
+      booking_end_time,
+    );
+    if (booking) activity.booking_id = booking.id;
+
+    await this.activityService.create(activity);
   }
 }
