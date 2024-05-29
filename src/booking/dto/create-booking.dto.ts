@@ -36,4 +36,8 @@ export class CreateBookingDto implements Prisma.BookingUncheckedCreateInput {
   @IsOptional()
   @IsNumber()
   waitlist_position?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  instance?: boolean;
 }

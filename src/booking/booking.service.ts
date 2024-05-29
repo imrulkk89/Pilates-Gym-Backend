@@ -33,8 +33,23 @@ export class BookingService {
     userId: string,
     createBookingDto: CreateBookingDto,
   ): Promise<Booking> {
+    let classId = createBookingDto.class_id;
+
+    if (!createBookingDto.instance) {
+      const classInstance = await this.createClassInstance(createBookingDto);
+
+      if (!classInstance) {
+        throw new HttpException(
+          'Unable to create class instance!',
+          HttpStatus.UNPROCESSABLE_ENTITY,
+        );
+      }
+
+      classId = classInstance.id;
+    }
+
     const waitingInfo: any = await this.waitListDetails(
-      createBookingDto.class_id,
+      classId,
       createBookingDto.studio_id,
       createBookingDto.date,
     );
@@ -108,7 +123,7 @@ export class BookingService {
 
     const booking = await this.prismaService.booking.create({
       data: {
-        class_id: createBookingDto.class_id,
+        class_id: classId,
         studio_id: createBookingDto.studio_id,
         user_id: userId,
         date: createBookingDto.date,
@@ -445,5 +460,30 @@ export class BookingService {
     });
 
     return removedBooking;
+  }
+
+  private async createClassInstance(createBookingDto: CreateBookingDto) {
+    const classTemplate = await this.prismaService.classTemplate.findUnique({
+      where: { id: createBookingDto.class_id },
+    });
+
+    const bookingSettings = await this.prismaService.bookingSettings.findUnique(
+      {
+        where: { studio_id: createBookingDto.studio_id },
+      },
+    );
+
+    const formattedDate = format(createBookingDto.date, 'yyyy-MM-dd');
+
+    return await this.prismaService.classInstance.create({
+      data: {
+        class_template_id: classTemplate.id,
+        class_type_id: classTemplate.class_type_id,
+        date: formattedDate,
+        start_time: classTemplate.start_time,
+        end_time: classTemplate.end_time,
+        class_size: bookingSettings.class_size,
+      },
+    });
   }
 }

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ClassTemplate, Prisma, WeekDay } from '@prisma/client';
+import { Prisma, WeekDay } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { format } from 'date-fns';
 
@@ -29,19 +29,7 @@ export class ClassService {
                 CT.id AS class_type_id,
                 CT.name AS name,
                 CT.description AS description,
-                CT.image_url AS image_url,
-                CAST (
-                  COALESCE(
-                    (
-                      SELECT COUNT(*)
-                      FROM public."Booking" AS BK
-                      WHERE BK.class_id = CTE.id 
-                        AND BK.studio_id = ${studioId}
-                        AND CAST(BK.date AS DATE) = ${formattedDate}::DATE
-                    ),
-                    0
-                  ) AS INTEGER
-                ) AS booked_slots
+                CT.image_url AS image_url
               FROM
                 public."ClassTemplate" AS CTE
               JOIN
@@ -70,22 +58,35 @@ export class ClassService {
           formattedDate,
         );
 
-        const capacityOptions = {
-          is_class_full: classInstance.booked_slots >= classInstance.class_size,
-          is_waitlist_full:
-            classInstance.booked_slots >=
-            classInstance.class_size + classTemplate.waitlist_seats,
-        };
+        let capacityOptions = {};
+
+        if (classInstance) {
+          capacityOptions = {
+            is_class_full:
+              classInstance.booked_slots >= classInstance.class_size,
+            is_waitlist_full:
+              classInstance.booked_slots >=
+              classInstance.class_size + classTemplate.waitlist_seats,
+          };
+        } else {
+          capacityOptions = {
+            is_class_full: classTemplate.booked_slots >= classTemplate.seats,
+            is_waitlist_full:
+              classTemplate.booked_slots >=
+              classTemplate.seats + classTemplate.waitlist_seats,
+          };
+        }
 
         if (classInstance) {
           return {
             ...classTemplate,
             ...classInstance,
             ...capacityOptions,
+            instance: true,
           };
         }
 
-        return { ...classTemplate, ...capacityOptions };
+        return { ...classTemplate, ...capacityOptions, instance: false };
       }),
     );
 
@@ -129,18 +130,7 @@ export class ClassService {
       return classInstances[0];
     }
 
-    await this.prismaService.classInstance.create({
-      data: {
-        class_template_id: classTemplate.class_id,
-        class_type_id: classTemplate.class_type_id,
-        date: date,
-        start_time: classTemplate.start_time,
-        end_time: classTemplate.end_time,
-        class_size: classTemplate.seats,
-      },
-    });
-
-    return this.getClassInstance(classTemplate, date);
+    return null;
   }
 
   async getClassTypes() {
