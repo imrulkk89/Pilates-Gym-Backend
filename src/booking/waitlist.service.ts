@@ -27,7 +27,7 @@ export class WaitlistService {
     }
 
     async getCurrentWaitlist(
-        classOfferId: string, 
+        classId: string, 
         studioId: string, 
         bookingDate: Date): 
     Promise<WaitlistInfo[]> 
@@ -44,7 +44,7 @@ export class WaitlistService {
             ON 
                 BS.studio_id = BK.studio_id
             WHERE
-                BK.class_offer_id = ${classOfferId}
+                BK.class_id = ${classId}
                 AND BK.studio_id = ${studioId} 
                 AND CAST(BK.date AS DATE) = ${formattedDate}::DATE
                 AND BK.is_waitlist = true

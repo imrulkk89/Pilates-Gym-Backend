@@ -33,8 +33,23 @@ export class BookingService {
     userId: string,
     createBookingDto: CreateBookingDto,
   ): Promise<Booking> {
+    let classId = createBookingDto.class_id;
+
+    if (!createBookingDto.instance) {
+      const classInstance = await this.createClassInstance(createBookingDto);
+
+      if (!classInstance) {
+        throw new HttpException(
+          'Unable to create class instance!',
+          HttpStatus.UNPROCESSABLE_ENTITY,
+        );
+      }
+
+      classId = classInstance.id;
+    }
+
     const waitingInfo: any = await this.waitListDetails(
-      createBookingDto.class_offer_id,
+      classId,
       createBookingDto.studio_id,
       createBookingDto.date,
     );
@@ -108,7 +123,7 @@ export class BookingService {
 
     const booking = await this.prismaService.booking.create({
       data: {
-        class_offer_id: createBookingDto.class_offer_id,
+        class_id: classId,
         studio_id: createBookingDto.studio_id,
         user_id: userId,
         date: createBookingDto.date,
@@ -259,7 +274,7 @@ export class BookingService {
             public."Booking"
           WHERE
             is_waitlist = true 
-            AND class_offer_id = ${removedBooking.class_offer_id} 
+            AND class_id = ${removedBooking.class_id} 
             AND studio_id = ${removedBooking.studio_id} 
             AND CAST(date AS DATE) = ${formattedDate}::DATE
           ORDER BY 
@@ -388,7 +403,7 @@ export class BookingService {
   }
 
   private async waitListDetails(
-    classOfferId: string,
+    classId: string,
     studioId: string,
     bookingDate: Date,
   ) {
@@ -396,7 +411,7 @@ export class BookingService {
     const result = await this.prismaService.$queryRaw`
       SELECT 
         BK.id as booking_id,
-        BK.class_offer_id,
+        BK.class_id,
         BK.studio_id,
         BK.user_id,
         BS.is_wait_list_enabled,
@@ -410,7 +425,7 @@ export class BookingService {
             (
               SELECT COUNT(*)
               FROM public."Booking" AS BKT
-              WHERE BKT.class_offer_id = ${classOfferId}
+              WHERE BKT.class_id = ${classId}
                 AND BKT.studio_id = ${studioId}
                 AND CAST(BKT.date AS DATE) = ${formattedDate}::DATE
             ),
@@ -424,7 +439,7 @@ export class BookingService {
       ON 
         BS.studio_id = BK.studio_id
       WHERE
-        BK.class_offer_id = ${classOfferId} AND
+        BK.class_id = ${classId} AND
         BK.studio_id = ${studioId} AND
         CAST(BK.date AS DATE) = ${formattedDate}::DATE
       ORDER BY 
@@ -438,7 +453,7 @@ export class BookingService {
   private async removeFromWaitlist(removedBooking: Booking) {
     const existingWaitlist: WaitlistInfo[] =
       await this.waitlistService.getCurrentWaitlist(
-        removedBooking.class_offer_id,
+        removedBooking.class_id,
         removedBooking.studio_id,
         removedBooking.date,
       );
@@ -463,5 +478,30 @@ export class BookingService {
     });
 
     return removedBooking;
+  }
+
+  private async createClassInstance(createBookingDto: CreateBookingDto) {
+    const classTemplate = await this.prismaService.classTemplate.findUnique({
+      where: { id: createBookingDto.class_id },
+    });
+
+    const bookingSettings = await this.prismaService.bookingSettings.findUnique(
+      {
+        where: { studio_id: createBookingDto.studio_id },
+      },
+    );
+
+    const formattedDate = format(createBookingDto.date, 'yyyy-MM-dd');
+
+    return await this.prismaService.classInstance.create({
+      data: {
+        class_template_id: classTemplate.id,
+        class_type_id: classTemplate.class_type_id,
+        date: formattedDate,
+        start_time: classTemplate.start_time,
+        end_time: classTemplate.end_time,
+        class_size: bookingSettings.class_size,
+      },
+    });
   }
 }

@@ -11,7 +11,7 @@ import {
 export class CreateBookingDto implements Prisma.BookingUncheckedCreateInput {
   @IsNotEmpty()
   @IsString()
-  class_offer_id: string;
+  class_id: string;
 
   @IsNotEmpty()
   @IsString()
@@ -36,4 +36,8 @@ export class CreateBookingDto implements Prisma.BookingUncheckedCreateInput {
   @IsOptional()
   @IsNumber()
   waitlist_position?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  instance?: boolean;
 }

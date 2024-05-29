@@ -20,12 +20,86 @@ export class ClassService {
                 BS.class_size AS seats,
                 BS.wait_list_spaces AS waitlist_seats,
                 BS.is_wait_list_enabled,
-                CO.id AS class_offer_id,
-                CO.schedule_id AS schedule_id,
-                CO.week_day AS week_day,
-                CO.start_time AS start_time,
-                CO.end_time AS end_time,
-                CO.is_peak_class AS is_peak_class,
+                CTE.id AS class_id,
+                CTE.schedule_id AS schedule_id,
+                CTE.week_day AS week_day,
+                CTE.start_time AS start_time,
+                CTE.end_time AS end_time,
+                CTE.is_peak_class AS is_peak_class,
+                CT.id AS class_type_id,
+                CT.name AS name,
+                CT.description AS description,
+                CT.image_url AS image_url
+              FROM
+                public."ClassTemplate" AS CTE
+              JOIN
+                public."Schedule" AS SCH ON CTE.schedule_id = SCH.id
+              JOIN
+                public."ClassType" AS CT ON CTE.class_type_id = CT.id
+              JOIN
+                public."BookingSettings" AS BS ON BS.studio_id = SCH.studio_id
+              WHERE
+                SCH.studio_id = ${studioId}
+                AND SCH.start_date <= ${selected_date}
+                AND (SCH.end_date >= ${selected_date} OR SCH.end_date IS NULL)
+                AND CTE.week_day = ${weekDay}::public."WeekDay"
+                ${filters.length > 0 ? Prisma.sql`AND CTE.class_type_id IN (${Prisma.join(filters, ',')})` : Prisma.empty}
+              ORDER BY
+                SCH.start_date, CTE.start_time;
+            `;
+
+    const classTemplateList: any[] =
+      await this.prismaService.$queryRaw(queryString);
+
+    const classListWithCapacity = await Promise.all(
+      classTemplateList.map(async (classTemplate) => {
+        const classInstance = await this.getClassInstance(
+          classTemplate,
+          formattedDate,
+        );
+
+        let capacityOptions = {};
+
+        if (classInstance) {
+          capacityOptions = {
+            is_class_full:
+              classInstance.booked_slots >= classInstance.class_size,
+            is_waitlist_full:
+              classInstance.booked_slots >=
+              classInstance.class_size + classTemplate.waitlist_seats,
+          };
+        } else {
+          capacityOptions = {
+            is_class_full: classTemplate.booked_slots >= classTemplate.seats,
+            is_waitlist_full:
+              classTemplate.booked_slots >=
+              classTemplate.seats + classTemplate.waitlist_seats,
+          };
+        }
+
+        if (classInstance) {
+          return {
+            ...classTemplate,
+            ...classInstance,
+            ...capacityOptions,
+            instance: true,
+          };
+        }
+
+        return { ...classTemplate, ...capacityOptions, instance: false };
+      }),
+    );
+
+    return classListWithCapacity;
+  }
+
+  async getClassInstance(classTemplate: any, date: string) {
+    const queryString: Prisma.Sql = Prisma.sql`
+              SELECT
+                CI.id AS class_id,
+                CI.date AS date,
+                CI.start_time AS start_time,
+                CI.end_time AS end_time,
                 CT.id AS class_type_id,
                 CT.name AS name,
                 CT.description AS description,
@@ -35,44 +109,28 @@ export class ClassService {
                     (
                       SELECT COUNT(*)
                       FROM public."Booking" AS BK
-                      WHERE BK.class_offer_id = CO.id 
-                        AND BK.studio_id = ${studioId}
-                        AND CAST(BK.date AS DATE) = ${formattedDate}::DATE
+                      WHERE BK.class_id = CI.id 
                     ),
                     0
                   ) AS INTEGER
                 ) AS booked_slots
               FROM
-                public."ClassOffer" AS CO
+                public."ClassInstance" AS CI
               JOIN
-                public."Schedule" AS SCH ON CO.schedule_id = SCH.id
-              JOIN
-                public."ClassType" AS CT ON CO.class_type_id = CT.id
-              JOIN
-                public."BookingSettings" AS BS ON BS.studio_id = SCH.studio_id
+                public."ClassType" AS CT ON CI.class_type_id = CT.id
               WHERE
-                SCH.studio_id = ${studioId}
-                AND SCH.start_date <= ${selected_date}
-                AND (SCH.end_date >= ${selected_date} OR SCH.end_date IS NULL)
-                AND CO.week_day = ${weekDay}::public."WeekDay"
-                ${filters.length > 0 ? Prisma.sql`AND CO.class_type_id IN (${Prisma.join(filters, ',')})` : Prisma.empty}
-              ORDER BY
-                SCH.start_date, CO.start_time;
+                CI.class_template_id = ${classTemplate.class_id}
+                AND CI.date = ${date}
+              LIMIT 1
             `;
 
-    const classList: any[] = await this.prismaService.$queryRaw(queryString);
+    const classInstances: any = await this.prismaService.$queryRaw(queryString);
 
-    const classListWithCapacity = classList.map((classItem) => {
-      const capacityOptions = {
-        is_class_full: classItem.booked_slots >= classItem.seats,
-        is_waitlist_full:
-          classItem.booked_slots >= classItem.seats + classItem.waitlist_seats,
-      };
+    if (classInstances.length) {
+      return classInstances[0];
+    }
 
-      return { ...classItem, ...capacityOptions };
-    });
-
-    return classListWithCapacity;
+    return null;
   }
 
   async getClassTypes() {
