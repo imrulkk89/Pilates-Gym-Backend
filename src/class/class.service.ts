@@ -70,27 +70,19 @@ export class ClassService {
           formattedDate,
         );
 
-        let capacityOptions = {};
+        const capacityOptions = {
+          is_class_full: classInstance.booked_slots >= classInstance.class_size,
+          is_waitlist_full:
+            classInstance.booked_slots >=
+            classInstance.class_size + classTemplate.waitlist_seats,
+        };
 
         if (classInstance) {
-          capacityOptions = {
-            is_class_full:
-              classInstance.booked_slots >= classInstance.class_size,
-            is_waitlist_full:
-              classInstance.booked_slots >=
-              classInstance.class_size + classTemplate.waitlist_seats,
+          return {
+            ...classTemplate,
+            ...classInstance,
+            ...capacityOptions,
           };
-        } else {
-          capacityOptions = {
-            is_class_full: classTemplate.booked_slots >= classTemplate.seats,
-            is_waitlist_full:
-              classTemplate.booked_slots >=
-              classTemplate.seats + classTemplate.waitlist_seats,
-          };
-        }
-
-        if (classInstance) {
-          return { ...classTemplate, ...classInstance, ...capacityOptions };
         }
 
         return { ...classTemplate, ...capacityOptions };
@@ -133,7 +125,22 @@ export class ClassService {
 
     const classInstances: any = await this.prismaService.$queryRaw(queryString);
 
-    return classInstances.length ? classInstances[0] : null;
+    if (classInstances.length) {
+      return classInstances[0];
+    }
+
+    await this.prismaService.classInstance.create({
+      data: {
+        class_template_id: classTemplate.class_id,
+        class_type_id: classTemplate.class_type_id,
+        date: date,
+        start_time: classTemplate.start_time,
+        end_time: classTemplate.end_time,
+        class_size: classTemplate.seats,
+      },
+    });
+
+    return this.getClassInstance(classTemplate, date);
   }
 
   async getClassTypes() {
