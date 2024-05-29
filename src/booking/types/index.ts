@@ -1,7 +1,7 @@
 export type WaitlistInfo = {
     booking_id: string;
     waitlist_position: number;
-    class_offer_id?: string;
+    class_id?: string;
     studio_id?: string;
     user_id?: string;
     is_wait_list_enabled?: boolean;

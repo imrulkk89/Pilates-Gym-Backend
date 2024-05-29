@@ -370,7 +370,7 @@ export class BookingService {
   }
 
   private async waitListDetails(
-    classOfferId: string,
+    classId: string,
     studioId: string,
     bookingDate: Date,
   ) {
@@ -378,7 +378,7 @@ export class BookingService {
     const result = await this.prismaService.$queryRaw`
       SELECT 
         BK.id as booking_id,
-        BK.class_offer_id,
+        BK.class_id,
         BK.studio_id,
         BK.user_id,
         BS.is_wait_list_enabled,
@@ -392,7 +392,7 @@ export class BookingService {
             (
               SELECT COUNT(*)
               FROM public."Booking" AS BKT
-              WHERE BKT.class_offer_id = ${classOfferId}
+              WHERE BKT.class_id = ${classId}
                 AND BKT.studio_id = ${studioId}
                 AND CAST(BKT.date AS DATE) = ${formattedDate}::DATE
             ),
@@ -406,7 +406,7 @@ export class BookingService {
       ON 
         BS.studio_id = BK.studio_id
       WHERE
-        BK.class_offer_id = ${classOfferId} AND
+        BK.class_id = ${classId} AND
         BK.studio_id = ${studioId} AND
         CAST(BK.date AS DATE) = ${formattedDate}::DATE
       ORDER BY 
