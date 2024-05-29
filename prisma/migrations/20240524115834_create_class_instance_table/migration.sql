@@ -40,6 +40,7 @@ CREATE TABLE "ClassTemplate" (
 -- CreateTable
 CREATE TABLE "ClassInstance" (
     "id" TEXT NOT NULL,
+    "class_template_id" TEXT NOT NULL,
     "class_type_id" TEXT NOT NULL,
     "date" TEXT NOT NULL,
     "start_time" TEXT NOT NULL,
@@ -57,6 +58,9 @@ ALTER TABLE "ClassTemplate" ADD CONSTRAINT "ClassTemplate_class_type_id_fkey" FO
 
 -- AddForeignKey
 ALTER TABLE "ClassTemplate" ADD CONSTRAINT "ClassTemplate_schedule_id_fkey" FOREIGN KEY ("schedule_id") REFERENCES "Schedule"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ClassInstance" ADD CONSTRAINT "ClassInstance_class_template_id_fkey" FOREIGN KEY ("class_template_id") REFERENCES "ClassTemplate"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "ClassInstance" ADD CONSTRAINT "ClassInstance_class_type_id_fkey" FOREIGN KEY ("class_type_id") REFERENCES "ClassType"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
