@@ -7,7 +7,7 @@ import { UsersService } from 'src/users/users.service';
 import { BookingService } from 'src/booking/booking.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { ActivityTypes } from 'src/activity/types/activityTypes';
-import { addHours } from 'date-fns';
+import { addMinutes, isBefore, subMinutes } from 'date-fns';
 
 @Injectable()
 export class WebhookService {
@@ -277,18 +277,30 @@ export class WebhookService {
       event_data: data,
     };
 
-    // Find booking based on class time window
-    // start_time - 60mins < now < end_time
-    // Current: now <= booking date < now + 60
-    const booking_start_time = new Date();
-    const booking_end_time = addHours(new Date(), 60); // 60 mins
-
-    const booking = await this.bookingService.findByDate(
+    // Find bookings by day
+    const bookingsForDay = await this.bookingService.findByDay(
       user.id,
-      booking_start_time,
-      booking_end_time,
+      data.created_at,
     );
-    if (booking) activity.booking_id = booking.id;
+
+    // Filter by class time window
+    // start_time - 60mins < now < end_time
+    const filteredBookings = bookingsForDay.filter((booking) => {
+      // booking.date is already at class start_time
+      const booking_end_time = addMinutes(booking.date, 45);
+
+      if (
+        isBefore(subMinutes(booking.date, 60), data.created_at) &&
+        isBefore(data.created_at, booking_end_time)
+      ) {
+        return true;
+      }
+
+      return false;
+    });
+
+    // Take the first booking that matches
+    if (filteredBookings.length) activity.booking_id = filteredBookings[0].id;
 
     await this.activityService.create(activity);
   }
