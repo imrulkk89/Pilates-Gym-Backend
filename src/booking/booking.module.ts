@@ -3,6 +3,7 @@ import { PrismaModule } from 'src/prisma/prisma.module';
 import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 import { CreditHistoryModule } from 'src/credit-history/credit-history.module';
 import { ChargebeeModule } from 'src/chargebee/chargebee.module';
+import { ActivityModule } from 'src/activity/activity.module';
 import { BookingService } from './booking.service';
 import { BookingController } from './booking.controller';
 import { WaitlistService } from './waitlist.service';
@@ -13,6 +14,7 @@ import { WaitlistService } from './waitlist.service';
     CreditHistoryModule,
     ChargebeeModule,
     SocketlabsModule,
+    ActivityModule,
   ],
   controllers: [BookingController],
   providers: [BookingService, WaitlistService],

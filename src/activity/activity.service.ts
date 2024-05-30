@@ -24,4 +24,15 @@ export class ActivityService {
       console.log('Failed to find activity: ', error);
     }
   }
+
+  async update(id: string, update: any): Promise<any> {
+    try {
+      await this.prismaService.activity.update({
+        where: { id },
+        data: update,
+      });
+    } catch (error) {
+      console.log('Failed to update activity: ', error);
+    }
+  }
 }

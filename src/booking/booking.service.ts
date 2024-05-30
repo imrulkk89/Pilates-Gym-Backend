@@ -14,6 +14,8 @@ import {
 import { CreditHistoryService } from 'src/credit-history/credit-history.service';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { ActivityService } from 'src/activity/activity.service';
+import { ActivityTypes } from 'src/activity/types/activityTypes';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { WaitlistService } from './waitlist.service';
 import { WaitlistInfo } from './types';
@@ -27,6 +29,7 @@ export class BookingService {
     private readonly creditHistoryService: CreditHistoryService,
     private readonly chargebeeService: ChargebeeService,
     private readonly waitlistService: WaitlistService,
+    private readonly activityService: ActivityService,
   ) {}
 
   async create(
@@ -141,6 +144,17 @@ export class BookingService {
       },
     });
 
+    // Create activity for booking
+    const activity: any = {
+      user_id: userId,
+      booking_id: booking.id,
+      type: 'booking.created',
+      event_name: ActivityTypes['booking.created'],
+      created_at: booking.created_at,
+    };
+
+    await this.activityService.create(activity);
+
     // Send email
     let options = {};
     const zonedTime = toZonedTime(booking.date, booking.studio.timezone);
@@ -209,6 +223,7 @@ export class BookingService {
         },
         include: {
           class: true,
+          activity: true,
         },
         orderBy: {
           date: 'asc',
@@ -234,7 +249,27 @@ export class BookingService {
           user: {
             include: { subscription: true },
           },
+          // Included for Admin dashboard activity tab
+          class: { include: { class_type: true } },
+          activity: true,
         },
+      });
+
+      // Update activity for booking cancellation
+      const bookingActivity = removedBooking.activity.find(
+        (item) => item.type === 'booking.created',
+      );
+      const activity: any = {
+        user_id: removedBooking.user_id,
+        type: 'booking.cancelled',
+        event_name: ActivityTypes['booking.cancelled'],
+        created_at: new Date(),
+        event_data: removedBooking,
+      };
+
+      await this.activityService.update(bookingActivity.id, {
+        ...activity,
+        booking_id: null, // remove association, since booking is deleted
       });
 
       if (removedBooking.is_waitlist) {
