@@ -38,30 +38,40 @@ export class CreditHistoryService {
           balance: currentCreditDetails.regular_credits - index - 1
     }));
 
+    let nextMonthData = {
+        detail: {},
+        history: []
+    }
+
     const nextMonthCreditDetails = await this.creditStatus(userId, 'next');
 
-    const nextMonthCreditHistory: CreditHistory[] = await this.creditHistory(userId, 'next', nextMonthCreditDetails.end_date);
+    if(nextMonthCreditDetails && nextMonthCreditDetails?.end_date){
+        const nextMonthCreditHistory: CreditHistory[] = await this.creditHistory(userId, 'next', nextMonthCreditDetails.end_date);
+    
+        const nextMonthHistory = nextMonthCreditHistory.slice(0, nextMonthCreditDetails.used_credits).map((item, index) => ({
+          ...item,
+          amount: bookingReasonPoint(item.reason),
+          balance: nextMonthCreditDetails.regular_credits - index - 1
+        }));
 
-    const nextMonthHistory = nextMonthCreditHistory.slice(0, nextMonthCreditDetails.used_credits).map((item, index) => ({
-      ...item,
-      amount: bookingReasonPoint(item.reason),
-      balance: nextMonthCreditDetails.regular_credits - index - 1
-    }));
+        nextMonthData = {
+            detail: {
+                ...nextMonthCreditDetails,
+                start_date: addDays(addMonths(nextMonthCreditDetails.start_date, 1), 1),
+                end_date: addDays(addMonths(nextMonthCreditDetails.end_date, 1), 1),  
+                inactive_until: currentCreditDetails.end_date
+              },
+            history: nextMonthHistory
+          }
+    }
+
                                                                                                                   
     const allCreditHistory = {
       current_month: {
         detail: currentCreditDetails,
         history: currentMonthHistory
       },
-      next_month: {
-        detail: {
-            ...nextMonthCreditDetails,
-            start_date: addDays(addMonths(nextMonthCreditDetails.start_date, 1), 1),
-            end_date: addDays(addMonths(nextMonthCreditDetails.end_date, 1), 1),  
-            inactive_until: currentCreditDetails.end_date
-          },
-        history: nextMonthHistory
-      }
+      next_month: nextMonthData
     }
 
     return allCreditHistory;
