@@ -149,7 +149,6 @@ export class BookingService {
       user_id: userId,
       booking_id: booking.id,
       type: 'booking.created',
-      status: 'success',
       event_name: ActivityTypes['booking.created'],
       created_at: booking.created_at,
     };
@@ -250,7 +249,27 @@ export class BookingService {
           user: {
             include: { subscription: true },
           },
+          // Included for Admin dashboard activity tab
+          class: { include: { class_type: true } },
+          activity: true,
         },
+      });
+
+      // Update activity for booking cancellation
+      const bookingActivity = removedBooking.activity.find(
+        (item) => item.type === 'booking.created',
+      );
+      const activity: any = {
+        user_id: removedBooking.user_id,
+        type: 'booking.cancelled',
+        event_name: ActivityTypes['booking.cancelled'],
+        created_at: new Date(),
+        event_data: removedBooking,
+      };
+
+      await this.activityService.update(bookingActivity.id, {
+        ...activity,
+        booking_id: null, // remove association, since booking is deleted
       });
 
       if (removedBooking.is_waitlist) {

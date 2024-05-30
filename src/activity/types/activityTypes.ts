@@ -3,4 +3,5 @@ export const ActivityTypes = {
   'lock.unlock.failed': 'Kisi Unlock Failed',
   'booking.created': 'Booked',
   'booking.attended': 'Booked & Attended',
+  'booking.cancelled': 'Booking Cancelled',
 };
