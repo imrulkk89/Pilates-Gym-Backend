@@ -417,7 +417,7 @@ model Booking {
   credit_history_id String        @unique
   created_at        DateTime      @default(now())
   updated_at        DateTime      @updatedAt
-  Activity          Activity[]
+  activity          Activity[]
 }
 
 enum InteractionType {
