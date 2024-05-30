@@ -1,6 +1,6 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Booking } from '@prisma/client';
+import { Booking, User } from '@prisma/client';
 import { format, differenceInMinutes, startOfDay, endOfDay } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -91,6 +91,9 @@ export class BookingService {
     }
 
     const presentCreditStatus: any = await this.creditHistoryService.creditStatus(userId, "current");
+    const userInfo: User = await this.prismaService.user.findUnique({
+      where: {id: userId}
+    });
 
     // Record credit history record:
     const creditTransaction = await this.creditHistoryService.create({
@@ -100,7 +103,10 @@ export class BookingService {
 
     
     // Send email for no credits if needed
-    if (presentCreditStatus.remaining_credits === 0) {
+    if (
+        presentCreditStatus?.remaining_credits 
+        && presentCreditStatus.remaining_credits === 0
+      ) {
       const options = {
         ...noCreditsEmail,
         mergeData: {
@@ -151,7 +157,7 @@ export class BookingService {
       options = {
         ...watilistSuccessEmail,
         mergeData: {
-          member_first_name: presentCreditStatus.first_name,
+          member_first_name: userInfo.first_name,
           event_name: `${booking.class.class_type.name} Class`,
           event_start: `${format(zonedTime, 'do iiii')} at ${format(zonedTime, 'p')}`,
         },
@@ -162,7 +168,7 @@ export class BookingService {
         ...bookingSuccessEmail,
         subject: `${booking.class.class_type.name} Class Confirmed!`,
         mergeData: {
-          member_first_name: presentCreditStatus.first_name,
+          member_first_name: userInfo.first_name,
           cta_link: `${this.configService.get('CLIENT_URL')}/my-classes`,
           event_name: `${booking.class.class_type.name} Class`,
           event_start: `${format(zonedTime, 'do iiii')} at ${format(zonedTime, 'p')}`,
@@ -170,7 +176,7 @@ export class BookingService {
       };
     }
 
-    await this.socketLabsService.sendEmail(presentCreditStatus.email, options);
+    await this.socketLabsService.sendEmail(userInfo.email, options);
 
     return booking;
   }
