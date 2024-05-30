@@ -289,14 +289,10 @@ export class WebhookService {
       // booking.date is already at class start_time
       const booking_end_time = addMinutes(booking.date, 45);
 
-      if (
+      return (
         isBefore(subMinutes(booking.date, 60), data.created_at) &&
         isBefore(data.created_at, booking_end_time)
-      ) {
-        return true;
-      }
-
-      return false;
+      );
     });
 
     // Take the first booking that matches
