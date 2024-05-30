@@ -182,7 +182,7 @@ model User {
   Booking               Booking[]
   interactions          Interaction[]
   credit_history        CreditHistory[]
-  Activity              Activity[]
+  activity              Activity[]
 }
 
 model Subscription {
