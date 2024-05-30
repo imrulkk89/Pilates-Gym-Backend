@@ -148,7 +148,7 @@ export class BookingService {
     const activity: any = {
       user_id: userId,
       booking_id: booking.id,
-      type: 'booking',
+      type: 'booking.created',
       status: 'success',
       event_name: ActivityTypes['booking.created'],
       created_at: booking.created_at,

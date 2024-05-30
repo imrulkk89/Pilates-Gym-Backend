@@ -271,7 +271,7 @@ export class WebhookService {
 
     const activity: any = {
       user_id: user.id,
-      type: 'kisi',
+      type: `${data.type}.${status}`,
       status,
       event_name: ActivityTypes[`${data.type}.${status}`],
       created_at: data.created_at,
@@ -302,16 +302,16 @@ export class WebhookService {
     if (filteredBookings.length) {
       const booking = filteredBookings[0];
       // Only update successful unlock events
-      if (activity.status === 'success' && data.type === 'lock.unlock') {
+      if (data.type === 'lock.unlock.success') {
         // Update booking activity to booked and attended
         const bookingActivity = booking.activity.find(
-          (item) => item.type === 'booking' && item.status === 'success',
+          (item) => item.type === 'booking.created',
         );
 
         await this.activityService.update(bookingActivity.id, {
           ...activity,
           event_name: ActivityTypes['booking.attended'],
-          type: 'booking',
+          type: 'booking.attended',
         });
       } else {
         // Create new activity with unlock failed event
