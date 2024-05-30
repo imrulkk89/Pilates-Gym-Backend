@@ -1,7 +1,7 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Booking } from '@prisma/client';
-import { format, differenceInMinutes } from 'date-fns';
+import { format, differenceInMinutes, startOfDay, endOfDay } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import { PrismaService } from 'src/prisma/prisma.service';
 import {
@@ -195,13 +195,17 @@ export class BookingService {
   }
 
   async findByDay(userId: string, date) {
-    const formattedDate = format(date, 'yyyy-MM-dd');
+    const dayStart = startOfDay(date);
+    const dayEnd = endOfDay(date);
 
     try {
       const bookingsForDay = await this.prismaService.booking.findMany({
         where: {
           user_id: userId,
-          date: formattedDate,
+          date: {
+            gt: dayStart,
+            lt: dayEnd,
+          },
         },
         include: {
           class: true,
