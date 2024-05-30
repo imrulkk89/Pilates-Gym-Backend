@@ -90,38 +90,25 @@ export class BookingService {
       }
     }
 
-    // Increment credits used
-    const subscription = await this.prismaService.subscription.update({
-      where: { user_id: userId },
-      data: {
-        credits_used: {
-          increment: 1,
-        },
-      },
-      include: { user: true },
-    });
-
-    const creditBalance =
-      subscription.user.regular_credits - subscription.credits_used;
+    const presentCreditStatus: any = await this.creditHistoryService.creditStatus(userId, "current");
 
     // Record credit history record:
     const creditTransaction = await this.creditHistoryService.create({
-      amount: -1,
-      balance: creditBalance,
       user_id: userId,
       reason: 'booking',
     });
 
+    
     // Send email for no credits if needed
-    if (creditBalance === 0) {
+    if (presentCreditStatus.remaining_credits === 0) {
       const options = {
         ...noCreditsEmail,
         mergeData: {
-          member_first_name: subscription.user.first_name,
+          member_first_name: presentCreditStatus.first_name,
         },
       };
 
-      await this.socketLabsService.sendEmail(subscription.user.email, options);
+      await this.socketLabsService.sendEmail(presentCreditStatus.email, options);
     }
 
     const booking = await this.prismaService.booking.create({
@@ -164,7 +151,7 @@ export class BookingService {
       options = {
         ...watilistSuccessEmail,
         mergeData: {
-          member_first_name: subscription.user.first_name,
+          member_first_name: presentCreditStatus.first_name,
           event_name: `${booking.class.class_type.name} Class`,
           event_start: `${format(zonedTime, 'do iiii')} at ${format(zonedTime, 'p')}`,
         },
@@ -175,7 +162,7 @@ export class BookingService {
         ...bookingSuccessEmail,
         subject: `${booking.class.class_type.name} Class Confirmed!`,
         mergeData: {
-          member_first_name: subscription.user.first_name,
+          member_first_name: presentCreditStatus.first_name,
           cta_link: `${this.configService.get('CLIENT_URL')}/my-classes`,
           event_name: `${booking.class.class_type.name} Class`,
           event_start: `${format(zonedTime, 'do iiii')} at ${format(zonedTime, 'p')}`,
@@ -183,7 +170,7 @@ export class BookingService {
       };
     }
 
-    await this.socketLabsService.sendEmail(subscription.user.email, options);
+    await this.socketLabsService.sendEmail(presentCreditStatus.email, options);
 
     return booking;
   }
@@ -281,17 +268,7 @@ export class BookingService {
         removedBooking.studio.booking_settings.cancel_limit * 60;
 
       if (cancelTime > cancelLimitInMinutes) {
-        // Return credits used
-        const subscription = await this.prismaService.subscription.update({
-          where: { user_id: removedBooking.user_id },
-          data: {
-            credits_used: {
-              decrement: 1,
-            },
-          },
-          include: { user: true },
-        });
-
+        // Return credits used        
         // Update credit record to note booking was cancelled
         await this.creditHistoryService.update(
           removedBooking.credit_history_id,
@@ -301,10 +278,7 @@ export class BookingService {
         );
 
         // Create new transaction for return
-        await this.creditHistoryService.create({
-          amount: 1,
-          balance:
-            subscription.user.regular_credits - subscription.credits_used,
+        await this.creditHistoryService.create({                    
           user_id: removedBooking.user_id,
           reason: 'return',
         });
