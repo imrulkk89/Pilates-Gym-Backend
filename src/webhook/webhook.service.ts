@@ -302,7 +302,7 @@ export class WebhookService {
     if (filteredBookings.length) {
       const booking = filteredBookings[0];
       // Only update successful unlock events
-      if (data.type === 'lock.unlock.success') {
+      if (activity.type === 'lock.unlock.success') {
         // Update booking activity to booked and attended
         const bookingActivity = booking.activity.find(
           (item) => item.type === 'booking.created',
