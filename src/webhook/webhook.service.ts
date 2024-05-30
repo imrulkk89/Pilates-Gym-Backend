@@ -54,8 +54,7 @@ export class WebhookService {
           start_date: new Date(subscriptionData.current_term_start * 1000),
           end_date: new Date(subscriptionData.current_term_end * 1000),
           activated_date: new Date(subscriptionData.activated_at * 1000),
-          next_billing_date: new Date(subscriptionData.next_billing_at * 1000),
-          credits_used: 0, // reset credits used on renewal
+          next_billing_date: new Date(subscriptionData.next_billing_at * 1000)
         },
         include: {
           studio: true,

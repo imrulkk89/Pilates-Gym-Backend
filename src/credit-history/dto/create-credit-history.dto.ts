@@ -5,14 +5,6 @@ export class CreateCreditHistoryDto
   implements Prisma.CreditHistoryUncheckedCreateInput
 {
   @IsNotEmpty()
-  @IsNumber()
-  amount: number;
-
-  @IsNotEmpty()
-  @IsNumber()
-  balance: number;
-
-  @IsNotEmpty()
   @IsString()
   user_id: string;
 

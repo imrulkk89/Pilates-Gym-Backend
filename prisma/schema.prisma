@@ -201,7 +201,6 @@ model Subscription {
   pause_date        DateTime?
   resume_date       DateTime?
   next_billing_date DateTime?
-  credits_used      Int                           @default(0)
   meta_data         Json?
   status            String                        @default("active")
   created_at        DateTime                      @default(now())
@@ -441,8 +440,6 @@ model Interaction {
 
 model CreditHistory {
   id         String   @id @default(uuid())
-  amount     Int
-  balance    Int
   reason     String?
   user_id    String
   user       User     @relation(fields: [user_id], references: [id])

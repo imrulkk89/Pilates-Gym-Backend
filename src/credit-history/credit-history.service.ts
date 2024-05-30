@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { CreateCreditHistoryDto } from './dto/create-credit-history.dto';
 import { UpdateCreditHistoryDto } from './dto/update-credit-history.dto';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { format } from 'date-fns';
+import { format, addDays, addMonths } from 'date-fns';
+import { Prisma } from '@prisma/client';
+import { CreditHistory } from './types';
+import { bookingReasonPoint } from 'src/helpers/index';
 
 @Injectable()
 export class CreditHistoryService {
@@ -10,8 +13,6 @@ export class CreditHistoryService {
   async create(createCreditHistoryDto: CreateCreditHistoryDto) {
     const creditTransaction = await this.prismaService.creditHistory.create({
       data: {
-        amount: createCreditHistoryDto.amount,
-        balance: createCreditHistoryDto.balance,
         user_id: createCreditHistoryDto.user_id,
         reason: createCreditHistoryDto.reason,
       },
@@ -22,54 +23,44 @@ export class CreditHistoryService {
 
   async findAll(userId: string): Promise<any> {
         
-    const currentCreditDetails = await this.prismaService.$queryRaw`
-      SELECT
-        U.regular_credits,
-        U.special_credits,
-        SUB.credits_used,
-        SUB.start_date,
-        SUB.end_date
-      FROM
-        public."User" AS U
-      JOIN
-        public."Subscription" AS SUB ON U.id = SUB.user_id
-      WHERE
-        U.id = ${userId};
-    `;
+    const currentCreditDetails = await this.creditStatus(userId, 'current');
 
-    const currentCreditHistory = await this.prismaService.$queryRaw`
-      SELECT 
-        CH.id,
-        CH.amount,
-        CH.balance,
-        CH.reason,
-        CT.name,
-        BK.date,
-        CI.start_time,
-        CI.end_time,
-        CI.updated_at
-      FROM
-        public."CreditHistory" AS CH
-      JOIN 
-        public."User" AS U ON U.id = CH.user_id
-      JOIN
-        public."Booking" AS BK ON BK.credit_history_id = CH.id
-      JOIN
-        public."ClassInstance" AS CI ON CI.id = BK.class_id
-      JOIN
-        public."ClassType" AS CT ON CT.id = CI.class_type_id
-      WHERE
-        CH.user_id = ${userId}
-        AND BK.date >= ${format(currentCreditDetails[0].start_date, 'yyyy-MM-dd')}::DATE
-	      AND BK.date <= ${format(currentCreditDetails[0].end_date, 'yyyy-MM-dd')}::DATE
-      ORDER BY 
-        CH.updated_at DESC;
-    `;
+    const currentCreditHistory: CreditHistory[] = await this.creditHistory( 
+                                                            userId, 
+                                                            'current', 
+                                                            currentCreditDetails.end_date, 
+                                                            currentCreditDetails.start_date
+                                                          );
+    
+    const currentMonthHistory = currentCreditHistory.slice(0, currentCreditDetails.used_credits).map((item, index) => ({
+          ...item,
+          amount: bookingReasonPoint(item.reason),
+          balance: currentCreditDetails.regular_credits - index - 1
+    }));
 
+    const nextMonthCreditDetails = await this.creditStatus(userId, 'next');
+
+    const nextMonthCreditHistory: CreditHistory[] = await this.creditHistory(userId, 'next', nextMonthCreditDetails.end_date);
+
+    const nextMonthHistory = nextMonthCreditHistory.slice(0, nextMonthCreditDetails.used_credits).map((item, index) => ({
+      ...item,
+      amount: bookingReasonPoint(item.reason),
+      balance: nextMonthCreditDetails.regular_credits - index - 1
+    }));
+                                                                                                                  
     const allCreditHistory = {
       current_month: {
-        detail: currentCreditDetails[0],
-        history: currentCreditHistory
+        detail: currentCreditDetails,
+        history: currentMonthHistory
+      },
+      next_month: {
+        detail: {
+            ...nextMonthCreditDetails,
+            start_date: addDays(addMonths(nextMonthCreditDetails.start_date, 1), 1),
+            end_date: addDays(addMonths(nextMonthCreditDetails.end_date, 1), 1),  
+            inactive_until: currentCreditDetails.end_date
+          },
+        history: nextMonthHistory
       }
     }
 
@@ -97,4 +88,142 @@ export class CreditHistoryService {
 
     return removedCreditTransaction;
   }
+
+
+  async creditStatus(userId: string, period: 'current' | 'next') {
+      try {
+          let dateCondition: Prisma.Sql;
+
+          if (period === 'current') {
+              dateCondition = Prisma.sql`
+                  AND BK.date >= SUB.start_date
+                  AND BK.date <= SUB.end_date
+              `;
+          } else if (period === 'next') {
+              dateCondition = Prisma.sql`
+                  AND BK.date > SUB.end_date
+              `;
+          }
+  
+          const queryString: Prisma.Sql = Prisma.sql`
+              SELECT
+                  U.first_name,
+                  U.last_name,
+                  U.email,
+                  CH.reason,
+                  SUB.billing_period,
+                  U.regular_credits,
+                  U.special_credits,
+                  CAST(
+                      COALESCE(
+                          ABS(SUM(
+                              CASE
+                                  WHEN CH.reason = 'booking' THEN -1
+                                  WHEN CH.reason = 'return'  THEN  1
+                                  ELSE 0
+                              END
+                          )), 0 
+                      ) AS INTEGER
+                  ) AS used_credits,
+                  U.regular_credits - CAST(
+                      COALESCE(
+                          ABS(SUM(
+                              CASE
+                                  WHEN CH.reason = 'booking' THEN -1
+                                  WHEN CH.reason = 'return'  THEN  1
+                                  ELSE 0
+                              END
+                          )), 0 
+                      ) AS INTEGER
+                  ) AS remaining_credits,
+                  SUB.start_date,
+                  SUB.end_date
+              FROM
+                  public."CreditHistory" AS CH
+              JOIN
+                  public."Subscription" AS SUB ON SUB.user_id = CH.user_id
+              JOIN
+                  public."Booking" AS BK ON BK.credit_history_id = CH.id
+              JOIN 
+                  public."User" AS U ON U.id = CH.user_id
+              WHERE
+                  CH.user_id = ${userId}
+                  ${dateCondition}
+              GROUP BY
+                  U.first_name,
+                  U.last_name,
+                  U.email,
+                  U.regular_credits,
+                  U.special_credits,
+                  CH.reason,
+                  SUB.billing_period,
+                  SUB.start_date,
+                  SUB.end_date;
+          `;
+  
+          const result = await this.prismaService.$queryRaw(queryString);
+  
+          return result[0];
+  
+      } catch (error) {
+          console.error(error);
+      }
+  }
+  
+
+async creditHistory(userId: string, period: 'current' | 'next', endDate: string, startDate?: string): Promise<CreditHistory[]> {
+    try {
+        let dateCondition: Prisma.Sql;
+        let queryParams: (string | undefined)[] = [userId, endDate];
+        
+        if (period === 'current') {
+            if (!startDate) {
+                throw new Error("startDate is required for the current period");
+            }
+            dateCondition = Prisma.sql`
+                AND BK.date >= ${Prisma.sql`${startDate}`}
+                AND BK.date <= ${Prisma.sql`${endDate}`}
+            `;
+            queryParams.push(startDate);
+        } else if (period === 'next') {
+            dateCondition = Prisma.sql`
+                AND BK.date > ${Prisma.sql`${endDate}`}
+            `;
+        }
+
+        const queryString: Prisma.Sql = Prisma.sql`
+            SELECT 
+                CH.id,
+                CH.reason,
+                CT.name,
+                BK.date,
+                CI.start_time,
+                CI.end_time,
+                CI.updated_at
+            FROM
+                public."CreditHistory" AS CH
+            JOIN 
+                public."User" AS U ON U.id = CH.user_id
+            JOIN
+                public."Booking" AS BK ON BK.credit_history_id = CH.id
+            JOIN
+                public."ClassInstance" AS CI ON CI.id = BK.class_id
+            JOIN
+                public."ClassType" AS CT ON CT.id = CI.class_type_id
+            WHERE
+                CH.user_id = ${Prisma.sql`${userId}`}
+                ${dateCondition}
+            ORDER BY 
+                CH.updated_at ASC;
+        `;
+
+        const result: CreditHistory[] = await this.prismaService.$queryRaw(queryString, ...queryParams);
+
+        return result;
+
+    } catch (error) {
+        console.error(error);
+    }
+}
+
 }
