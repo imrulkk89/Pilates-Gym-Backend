@@ -8,8 +8,14 @@ import { BookingController } from './booking.controller';
 import { WaitlistService } from './waitlist.service';
 
 @Module({
-  imports: [PrismaModule, CreditHistoryModule, ChargebeeModule, SocketlabsModule],
+  imports: [
+    PrismaModule,
+    CreditHistoryModule,
+    ChargebeeModule,
+    SocketlabsModule,
+  ],
   controllers: [BookingController],
   providers: [BookingService, WaitlistService],
+  exports: [BookingService],
 })
 export class BookingModule {}

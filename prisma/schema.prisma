@@ -182,6 +182,7 @@ model User {
   Booking               Booking[]
   interactions          Interaction[]
   credit_history        CreditHistory[]
+  Activity              Activity[]
 }
 
 model Subscription {
@@ -276,13 +277,13 @@ model StudioWaitlist {
 }
 
 model Invoice {
-  id                 String       @id @default(uuid())
-  chargebee_id       String       @unique
+  id                 String        @id @default(uuid())
+  chargebee_id       String        @unique
   user_id            String
-  subscription_id    String       
+  subscription_id    String
   price_ids          String[]
   sub_total          Int
-  refunded_amount    Int          @default(0)
+  refunded_amount    Int           @default(0)
   description        String?
   masked_card_number String
   currency_code      String
@@ -291,11 +292,11 @@ model Invoice {
   paid_date          DateTime?
   status             String
   tax                Int
-  created_at         DateTime     @default(now())
-  updated_at         DateTime     @updatedAt
-  subscription       Subscription @relation(fields: [subscription_id], references: [chargebee_id])
-  user               User         @relation(fields: [user_id], references: [id])
-  transaction        Transaction[] 
+  created_at         DateTime      @default(now())
+  updated_at         DateTime      @updatedAt
+  subscription       Subscription  @relation(fields: [subscription_id], references: [chargebee_id])
+  user               User          @relation(fields: [user_id], references: [id])
+  transaction        Transaction[]
 }
 
 model Coupon {
@@ -416,6 +417,7 @@ model Booking {
   credit_history_id String        @unique
   created_at        DateTime      @default(now())
   updated_at        DateTime      @updatedAt
+  Activity          Activity[]
 }
 
 enum InteractionType {
@@ -450,17 +452,29 @@ model CreditHistory {
 }
 
 model Transaction {
-  id                  String      @id @default(uuid())
-  invoice_no          String    
-  invoice             Invoice     @relation(fields: [invoice_no], references: [chargebee_id])
-  chargebee_id        String      @unique
-  status              String
-  amount_due          Int         @default(0)
-  due_date            DateTime
-  retry_date          DateTime?
-  next_retry_date     DateTime?
-  created_at          DateTime     @default(now())
-  updated_at          DateTime     @updatedAt
+  id              String    @id @default(uuid())
+  invoice_no      String
+  invoice         Invoice   @relation(fields: [invoice_no], references: [chargebee_id])
+  chargebee_id    String    @unique
+  status          String
+  amount_due      Int       @default(0)
+  due_date        DateTime
+  retry_date      DateTime?
+  next_retry_date DateTime?
+  created_at      DateTime  @default(now())
+  updated_at      DateTime  @updatedAt
 }
 
-
+model Activity {
+  id         String   @id @default(uuid())
+  user_id    String
+  booking_id String?
+  booking    Booking? @relation(fields: [booking_id], references: [id])
+  type       String
+  event_name String
+  created_at DateTime @default(now())
+  event_data Json?
+  event_id   String?
+  status     String?
+  user       User     @relation(fields: [user_id], references: [id])
+}

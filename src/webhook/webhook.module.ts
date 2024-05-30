@@ -3,10 +3,19 @@ import { WebhookService } from './webhook.service';
 import { WebhookController } from './webhook.controller';
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { AnalyticsModule } from 'src/segment/analytics.module';
+import { ActivityModule } from 'src/activity/activity.module';
+import { UsersModule } from 'src/users/users.module';
+import { BookingModule } from 'src/booking/booking.module';
 
 @Module({
   controllers: [WebhookController],
   providers: [WebhookService],
-  imports: [PrismaModule, AnalyticsModule],
+  imports: [
+    PrismaModule,
+    AnalyticsModule,
+    ActivityModule,
+    UsersModule,
+    BookingModule,
+  ],
 })
 export class WebhookModule {}
