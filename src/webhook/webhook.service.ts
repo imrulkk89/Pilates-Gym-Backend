@@ -303,7 +303,6 @@ export class WebhookService {
       data.created_at,
     );
 
-    // TODO: Filter for studio matching Kisi place
     // Filter by class time window
     // start_time - 60mins < now < end_time
     const filteredBookings = bookingsForDay.filter((booking) => {
@@ -311,6 +310,7 @@ export class WebhookService {
       const booking_end_time = addMinutes(booking.date, 45);
 
       return (
+        booking.studio_id === studio.id &&
         isBefore(subMinutes(booking.date, 60), data.created_at) &&
         isBefore(data.created_at, booking_end_time)
       );
