@@ -54,7 +54,7 @@ export class WebhookService {
           start_date: new Date(subscriptionData.current_term_start * 1000),
           end_date: new Date(subscriptionData.current_term_end * 1000),
           activated_date: new Date(subscriptionData.activated_at * 1000),
-          next_billing_date: new Date(subscriptionData.next_billing_at * 1000)
+          next_billing_date: new Date(subscriptionData.next_billing_at * 1000),
         },
         include: {
           studio: true,
@@ -284,6 +284,7 @@ export class WebhookService {
       data.created_at,
     );
 
+    // TODO: Filter for studio matching Kisi place
     // Filter by class time window
     // start_time - 60mins < now < end_time
     const filteredBookings = bookingsForDay.filter((booking) => {
