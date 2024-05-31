@@ -277,14 +277,6 @@ export class WebhookService {
       String(kisiGroup.id),
     );
 
-    const userIsRoaming = !!user.subscription.price_ids.find((item: string) =>
-      item.includes('Roaming'),
-    );
-
-    // TODO: Remove error and save failed unlock after testing with real kisi reader
-    if (!(user.subscription.studio_id === studio.id) && !userIsRoaming)
-      throw new Error('User does not have access to this studio');
-
     const status = data.success ? 'success' : 'failed';
 
     const activity: any = {
@@ -296,6 +288,11 @@ export class WebhookService {
       event_id: data.uuid,
       event_data: data,
     };
+
+    if (studio) {
+      activity.event_data.studio = studio.name;
+      activity.event_data.studio_id = studio.id;
+    }
 
     // Find bookings by day
     const bookingsForDay = await this.bookingService.findByDay(
