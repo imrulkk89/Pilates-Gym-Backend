@@ -152,7 +152,7 @@ const main = async () => {
         city: applecross.name,
         state_id: WA.id,
         country_id: country.id,
-        kisi_group_id: '380263',
+        kisi_group_id: '380366', // All-access group on Kisi Staging
         cms_page_slug: 'wa/applecross/',
       },
       {
@@ -171,7 +171,7 @@ const main = async () => {
         city: cottesloe.name,
         state_id: WA.id,
         country_id: country.id,
-        kisi_group_id: '380263',
+        kisi_group_id: '380263', // Cottesloe group on Kisi Staging
         cms_page_slug: 'wa/cottesloe/',
       },
       {
@@ -190,7 +190,7 @@ const main = async () => {
         city: claremont.name,
         state_id: WA.id,
         country_id: country.id,
-        kisi_group_id: '380263',
+        kisi_group_id: '380371', // Claremont group on Kisi Staging
         cms_page_slug: 'wa/claremont/',
       },
       {
@@ -209,7 +209,7 @@ const main = async () => {
         city: mountLawley.name,
         state_id: WA.id,
         country_id: country.id,
-        kisi_group_id: '380263',
+        kisi_group_id: '380366', // All-access group on Kisi Staging
         cms_page_slug: 'wa/mount-lawley/',
       },
       {
@@ -228,7 +228,7 @@ const main = async () => {
         city: mountGravatt.name,
         state_id: QLD.id,
         country_id: country.id,
-        kisi_group_id: '380371',
+        kisi_group_id: '380366', // All-access group on Kisi Staging
         cms_page_slug: 'qld/mt-gravatt/',
       },
       {
@@ -247,7 +247,7 @@ const main = async () => {
         city: northLakes.name,
         state_id: QLD.id,
         country_id: country.id,
-        kisi_group_id: '380371',
+        kisi_group_id: '380366', // All-access group on Kisi Staging
         cms_page_slug: 'qld/northlakes/',
       },
       {
@@ -266,7 +266,7 @@ const main = async () => {
         city: richmond.name,
         state_id: VIC.id,
         country_id: country.id,
-        kisi_group_id: '380263',
+        kisi_group_id: '380366', // All-access group on Kisi Staging
         cms_page_slug: 'vic/richmond/',
       },
     ],

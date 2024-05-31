@@ -22,6 +22,12 @@ export class StudioService {
     });
   }
 
+  findByKisiGroupId(kisiGroupId: string) {
+    return this.prismaService.homeStudio.findFirst({
+      where: { kisi_group_id: kisiGroupId },
+    });
+  }
+
   /*
   findOne(id: number) {
     return `This action returns a #${id} studio`;

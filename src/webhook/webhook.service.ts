@@ -5,6 +5,8 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import { ActivityService } from 'src/activity/activity.service';
 import { UsersService } from 'src/users/users.service';
 import { BookingService } from 'src/booking/booking.service';
+import { KisiService } from 'src/kisi/kisi.service';
+import { StudioService } from 'src/studio/studio.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { ActivityTypes } from 'src/activity/types/activityTypes';
 import { addMinutes, isBefore, subMinutes } from 'date-fns';
@@ -17,6 +19,8 @@ export class WebhookService {
     private readonly activityService: ActivityService,
     private readonly userService: UsersService,
     private readonly bookingService: BookingService,
+    private readonly kisiService: KisiService,
+    private readonly studioService: StudioService,
   ) {}
 
   async subscriptionRenewal(data: any) {
@@ -260,11 +264,26 @@ export class WebhookService {
     //   created_at: '2024-05-29T04:53:25Z',
     //   references: []
     // }
-    const user = await this.userService.findUserByEmail(data.actor_email);
+    const user = (await this.userService.findUserByEmail(
+      data.actor_email,
+    )) as any;
     if (!user) throw new Error('No user found');
 
     const existingEvent = await this.activityService.findByEventId(data.uuid);
     if (existingEvent) throw new Error('Event already exists');
+
+    const kisiGroup = await this.kisiService.getPlaceGroup(data.place_id);
+    const studio = await this.studioService.findByKisiGroupId(
+      String(kisiGroup.id),
+    );
+
+    const userIsRoaming = !!user.subscription.price_ids.find((item: string) =>
+      item.includes('Roaming'),
+    );
+
+    // TODO: Remove error and save failed unlock after testing with real kisi reader
+    if (!(user.subscription.studio_id === studio.id) && !userIsRoaming)
+      throw new Error('User does not have access to this studio');
 
     const status = data.success ? 'success' : 'failed';
 

@@ -97,4 +97,17 @@ export class KisiService {
 
     return kisiRolesAssigned;
   }
+
+  async getPlaceGroup(placeId: number): Promise<any> {
+    if (this.disableKisi)
+      return {
+        id: 123,
+      }; // Fake Kisi Group ID (for testing only, when Kisi disabled)
+
+    // Kisi '/members' endpoints are deprecated
+    const kisiGroups = await this.request(`groups?place_id=${placeId}`);
+
+    // Return first group
+    return kisiGroups[0];
+  }
 }
