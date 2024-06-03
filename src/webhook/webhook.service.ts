@@ -5,6 +5,7 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import { ActivityService } from 'src/activity/activity.service';
 import { UsersService } from 'src/users/users.service';
 import { BookingService } from 'src/booking/booking.service';
+import { KisiService } from 'src/kisi/kisi.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { ActivityTypes } from 'src/activity/types/activityTypes';
 import { addMinutes, isBefore, subMinutes } from 'date-fns';
@@ -17,6 +18,7 @@ export class WebhookService {
     private readonly activityService: ActivityService,
     private readonly userService: UsersService,
     private readonly bookingService: BookingService,
+    private readonly kisiService: KisiService,
   ) {}
 
   async subscriptionRenewal(data: any) {
@@ -54,13 +56,19 @@ export class WebhookService {
           start_date: new Date(subscriptionData.current_term_start * 1000),
           end_date: new Date(subscriptionData.current_term_end * 1000),
           activated_date: new Date(subscriptionData.activated_at * 1000),
-          next_billing_date: new Date(subscriptionData.next_billing_at * 1000)
+          next_billing_date: new Date(subscriptionData.next_billing_at * 1000),
         },
         include: {
           studio: true,
           chargebee: { include: { item_details: true } },
           user: { include: { country: true } },
         },
+      });
+
+      // Update Kisi access groups on remove Roaming
+      await this.kisiService.updateRoles(subscription.user.kisi_id, {
+        allAccess: false,
+        group_id: parseInt(subscription.studio.kisi_group_id),
       });
 
       const currentPlan: ChargebeeInfo =

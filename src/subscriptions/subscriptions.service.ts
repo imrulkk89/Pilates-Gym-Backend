@@ -4,6 +4,7 @@ import { exclude } from 'src/helpers/sanitize';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
+import { KisiService } from 'src/kisi/kisi.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { getUnixTime } from 'date-fns';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
@@ -15,6 +16,7 @@ export class SubscriptionsService {
     private readonly prismaService: PrismaService,
     private readonly chargebeeService: ChargebeeService,
     private readonly analyticsService: AnalyticsService,
+    private readonly kisiService: KisiService,
   ) {}
 
   async create(
@@ -540,6 +542,11 @@ export class SubscriptionsService {
           user: { include: { country: true } },
           chargebee: { include: { item_details: true } },
         },
+      });
+
+      // Update Kisi access groups to all-access
+      await this.kisiService.updateRoles(userSubscription.user.kisi_id, {
+        allAccess: true,
       });
 
       // Track event

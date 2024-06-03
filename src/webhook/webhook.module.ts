@@ -6,6 +6,7 @@ import { AnalyticsModule } from 'src/segment/analytics.module';
 import { ActivityModule } from 'src/activity/activity.module';
 import { UsersModule } from 'src/users/users.module';
 import { BookingModule } from 'src/booking/booking.module';
+import { KisiModule } from 'src/kisi/kisi.module';
 
 @Module({
   controllers: [WebhookController],
@@ -16,6 +17,7 @@ import { BookingModule } from 'src/booking/booking.module';
     ActivityModule,
     UsersModule,
     BookingModule,
+    KisiModule,
   ],
 })
 export class WebhookModule {}
