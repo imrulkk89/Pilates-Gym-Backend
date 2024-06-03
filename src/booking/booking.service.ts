@@ -90,7 +90,7 @@ export class BookingService {
       }
     }
 
-    const presentCreditStatus: any = await this.creditHistoryService.creditStatus(userId, "current");
+    const userWithCreditStatus: any = await this.creditHistoryService.creditStatus(userId, "current");
     const userInfo: User = await this.prismaService.user.findUnique({
       where: {id: userId}
     });
@@ -103,18 +103,15 @@ export class BookingService {
 
     
     // Send email for no credits if needed
-    if (
-        presentCreditStatus?.remaining_credits 
-        && presentCreditStatus.remaining_credits === 0
-      ) {
+    if ( userWithCreditStatus?.remaining_credits === 0) {
       const options = {
         ...noCreditsEmail,
         mergeData: {
-          member_first_name: presentCreditStatus.first_name,
+          member_first_name: userWithCreditStatus.first_name,
         },
       };
 
-      await this.socketLabsService.sendEmail(presentCreditStatus.email, options);
+      await this.socketLabsService.sendEmail(userWithCreditStatus.email, options);
     }
 
     const booking = await this.prismaService.booking.create({

@@ -191,13 +191,13 @@ async creditHistory(userId: string, period: 'current' | 'next', endDate: string,
                 throw new Error("startDate is required for the current period");
             }
             dateCondition = Prisma.sql`
-                AND BK.date >= ${Prisma.sql`${startDate}`}
-                AND BK.date <= ${Prisma.sql`${endDate}`}
+                AND BK.date >= ${Prisma.sql`${format(startDate, 'yyyy-MM-dd')}::DATE`}
+                AND BK.date <= ${Prisma.sql`${format(endDate, 'yyyy-MM-dd')}::DATE`}
             `;
             queryParams.push(startDate);
         } else if (period === 'next') {
             dateCondition = Prisma.sql`
-                AND BK.date > ${Prisma.sql`${endDate}`}
+                AND BK.date > ${Prisma.sql`${format(endDate, 'yyyy-MM-dd')}::DATE`}
             `;
         }
 
@@ -209,7 +209,7 @@ async creditHistory(userId: string, period: 'current' | 'next', endDate: string,
                 BK.date,
                 CI.start_time,
                 CI.end_time,
-                CI.updated_at
+                CH.updated_at
             FROM
                 public."CreditHistory" AS CH
             JOIN 
