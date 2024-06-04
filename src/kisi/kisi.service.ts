@@ -3,6 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { HttpService } from '@nestjs/axios';
 import { catchError, firstValueFrom } from 'rxjs';
 import { AxiosError } from 'axios';
+import { AnalyticsService } from 'src/segment/analytics.service';
+import { kisiCommonMetrics } from 'src/segment/common/metrics';
 
 @Injectable()
 export class KisiService {
@@ -14,6 +16,7 @@ export class KisiService {
   constructor(
     configService: ConfigService,
     private readonly httpService: HttpService,
+    private readonly analyticsService: AnalyticsService,
   ) {
     this.kisiEndpoint = configService.get<string>('KISI_API_ENDPOINT');
     this.apiKey = configService.get<string>('KISI_API_KEY');
@@ -68,6 +71,21 @@ export class KisiService {
       },
     });
 
+    // Segment call
+    const { user, metrics } = await kisiCommonMetrics(email);
+
+    await this.analyticsService.track(
+      'CREATE_KISI_USER',
+      { userId: user.id },
+      {
+        ...metrics,
+        send_emails: false,
+        confirm: true,
+        access_enabled: true,
+        password_flow_enabled: true,
+      },
+    );
+
     return kisiMember;
   }
 
@@ -95,6 +113,23 @@ export class KisiService {
       },
     });
 
+    // Segment call
+    const { user, metrics } = await kisiCommonMetrics(
+      kisiRolesAssigned.user.email,
+    );
+
+    await this.analyticsService.track(
+      'USER_ADDED_TO_GROUP',
+      { userId: user.id },
+      {
+        ...metrics,
+        group_id,
+        group_name: kisiRolesAssigned.group.name,
+        timestamp: new Date(),
+        access_enabled: true,
+      },
+    );
+
     return kisiRolesAssigned;
   }
 
@@ -108,7 +143,7 @@ export class KisiService {
     if (this.disableKisi) return { id: 0 }; // Fake Kisi role assignment ID (for testing only, when Kisi disabled)
 
     // Get existing role_assignments
-    const currentAssignments = await this.request(
+    const currentAssignments: any[] = await this.request(
       `role_assignments?user_id=${kisi_user_id}`,
     );
     // Delete them
@@ -119,6 +154,23 @@ export class KisiService {
             method: 'DELETE',
           }),
       ),
+    );
+
+    // Segment call
+    const { user, metrics } = await kisiCommonMetrics(
+      currentAssignments[0].user.email,
+    );
+
+    await this.analyticsService.track(
+      'USER_REMOVED_FROM_GROUP',
+      { userId: user.id },
+      {
+        ...metrics,
+        group_id: currentAssignments[0].group_id,
+        group_name: currentAssignments[0].group.name,
+        timestamp: new Date(),
+        access_enabled: true,
+      },
     );
 
     // Update with new role assignment
