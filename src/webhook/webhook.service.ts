@@ -67,6 +67,12 @@ export class WebhookService {
         },
       });
 
+      // Update Kisi access groups on remove Roaming
+      await this.kisiService.updateRoles(subscription.user.kisi_id, {
+        allAccess: false,
+        group_id: parseInt(subscription.studio.kisi_group_id),
+      });
+
       const currentPlan: ChargebeeInfo =
         await this.prismaService.chargebeeInfo.findUnique({
           where: { item_id: subscription.item },

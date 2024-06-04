@@ -98,6 +98,38 @@ export class KisiService {
     return kisiRolesAssigned;
   }
 
+  async updateRoles(
+    kisi_user_id: number,
+    {
+      allAccess = false,
+      group_id = null,
+    }: { allAccess?: boolean; group_id?: number } = {},
+  ): Promise<any> {
+    if (this.disableKisi) return { id: 0 }; // Fake Kisi role assignment ID (for testing only, when Kisi disabled)
+
+    // Get existing role_assignments
+    const currentAssignments = await this.request(
+      `role_assignments?user_id=${kisi_user_id}`,
+    );
+    // Delete them
+    await Promise.all(
+      currentAssignments.map(
+        async (role) =>
+          await this.request(`role_assignments/${role.id}`, {
+            method: 'DELETE',
+          }),
+      ),
+    );
+
+    // Update with new role assignment
+    const kisiRolesAssigned = await this.assignRoles(kisi_user_id, {
+      allAccess,
+      group_id,
+    });
+
+    return kisiRolesAssigned;
+  }
+  
   async getPlaceGroup(placeId: number): Promise<any> {
     if (this.disableKisi)
       return {

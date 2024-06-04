@@ -4,6 +4,7 @@ import { exclude } from 'src/helpers/sanitize';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
+import { KisiService } from 'src/kisi/kisi.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { getUnixTime } from 'date-fns';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
@@ -15,6 +16,7 @@ export class SubscriptionsService {
     private readonly prismaService: PrismaService,
     private readonly chargebeeService: ChargebeeService,
     private readonly analyticsService: AnalyticsService,
+    private readonly kisiService: KisiService,
   ) {}
 
   async create(
@@ -363,14 +365,16 @@ export class SubscriptionsService {
 
     let eventName = 'CHANGE_SUB';
 
+    const isRoaming = !!updatedSubscription.price_ids.find((item) =>
+      item.includes('Roaming'),
+    );
+
     const properties: any = {
       studio_id: updatedSubscription.studio_id,
       studio: updatedSubscription.studio.name,
       plan: updatedSubscription.chargebee.name,
       plan_cadence: updatedSubscription.billing_period,
-      all_access: !!updatedSubscription.price_ids.find((item) =>
-        item.includes('Roaming'),
-      ),
+      all_access: isRoaming,
       renewal_date: updatedSubscription.end_date,
       membership_start_date: updatedSubscription.start_date,
       country: updatedSubscription.user.country.name,
@@ -384,6 +388,14 @@ export class SubscriptionsService {
       await this.analyticsService.identify(userId, {
         home_studio: updatedSubscription.studio.name,
       });
+
+      // Update Kisi Group access (for non-all-access members)
+      if (!isRoaming) {
+        await this.kisiService.updateRoles(updatedSubscription.user.kisi_id, {
+          allAccess: false,
+          group_id: parseInt(updatedSubscription.studio.kisi_group_id),
+        });
+      }
     }
 
     await this.analyticsService.track(eventName, { userId }, properties);
@@ -540,6 +552,11 @@ export class SubscriptionsService {
           user: { include: { country: true } },
           chargebee: { include: { item_details: true } },
         },
+      });
+
+      // Update Kisi access groups to all-access
+      await this.kisiService.updateRoles(userSubscription.user.kisi_id, {
+        allAccess: true,
       });
 
       // Track event

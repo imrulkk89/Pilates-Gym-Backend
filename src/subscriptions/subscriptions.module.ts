@@ -3,11 +3,12 @@ import { SubscriptionsService } from './subscriptions.service';
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { ChargebeeModule } from 'src/chargebee/chargebee.module';
 import { AnalyticsModule } from 'src/segment/analytics.module';
+import { KisiModule } from 'src/kisi/kisi.module';
 import { SubscriptionsController } from './subscriptions.controller';
 
 @Module({
   providers: [SubscriptionsService],
-  imports: [PrismaModule, ChargebeeModule, AnalyticsModule],
+  imports: [PrismaModule, ChargebeeModule, AnalyticsModule, KisiModule],
   exports: [SubscriptionsService],
   controllers: [SubscriptionsController],
 })
