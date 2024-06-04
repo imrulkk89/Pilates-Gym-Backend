@@ -13,6 +13,7 @@ import { UpdateUserDTO } from './dto/update-user.dto';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { KisiService } from 'src/kisi/kisi.service';
+import { AnalyticsService } from 'src/segment/analytics.service';
 
 @Injectable()
 export class UsersService {
@@ -21,6 +22,7 @@ export class UsersService {
     private readonly chargebeeService: ChargebeeService,
     private readonly subscriptionService: SubscriptionsService,
     private readonly kisiService: KisiService,
+    private readonly analyticsService: AnalyticsService,
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
@@ -136,6 +138,24 @@ export class UsersService {
           tax: invoice.tax,
         },
       });
+
+      // Send Segment data
+      await this.analyticsService.track(
+        'CREATE_KISI_USER',
+        { userId: user.id },
+        {
+          member_email: user.email,
+          plan: selectedPlan.name,
+          plan_cadence: newSubscription.billing_period,
+          all_access: isRoaming,
+          renewal_date: newSubscription.end_date,
+          member_name: `${user.first_name} ${user.last_name}`,
+          send_emails: false,
+          confirm: true,
+          access_enabled: true,
+          password_flow_enabled: true,
+        },
+      );
 
       return user;
     } catch (error) {

@@ -3,6 +3,7 @@ import { UsersService } from './users.service';
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { ChargebeeModule } from 'src/chargebee/chargebee.module';
 import { SubscriptionsModule } from 'src/subscriptions/subscriptions.module';
+import { AnalyticsModule } from 'src/segment/analytics.module';
 import { UsersController } from './users.controller';
 import { DnsModule } from 'src/dns/dns.module';
 import { EmailDomainValidator } from 'src/common/validators/email-domain-validator';
@@ -15,6 +16,7 @@ import { KisiModule } from 'src/kisi/kisi.module';
     SubscriptionsModule,
     DnsModule,
     KisiModule,
+    AnalyticsModule,
   ],
   providers: [UsersService, EmailDomainValidator],
   exports: [UsersService],

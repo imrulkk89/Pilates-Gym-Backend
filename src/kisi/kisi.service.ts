@@ -129,7 +129,7 @@ export class KisiService {
 
     return kisiRolesAssigned;
   }
-  
+
   async getPlaceGroup(placeId: number): Promise<any> {
     if (this.disableKisi)
       return {
