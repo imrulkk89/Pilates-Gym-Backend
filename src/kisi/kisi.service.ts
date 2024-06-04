@@ -64,7 +64,12 @@ export class KisiService {
     const kisiMember = await this.request('users', {
       method: 'POST',
       body: {
-        user: { email, name },
+        user: {
+          email,
+          name,
+          send_emails: false,
+          confirm: true,
+        },
       },
     });
 
@@ -129,7 +134,7 @@ export class KisiService {
 
     return kisiRolesAssigned;
   }
-  
+
   async getPlaceGroup(placeId: number): Promise<any> {
     if (this.disableKisi)
       return {
