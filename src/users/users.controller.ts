@@ -25,10 +25,12 @@ export class UsersController {
     @Req() req: Request,
     @Body() body: UpdateUserDTO,
   ): Promise<User> {
-    const userEmail = req.user['sub'];
+    const userId: string = req.user['sub'];
     body.birth_date = new Date(body.birth_date);
-    const result: User = await this.usersService.update(userEmail, body);
+
+    const result: User = await this.usersService.update(userId, body);
     const sanitizeUser: User = exclude(result, 'password', 'refresh_token');
+
     return sanitizeUser;
   }
 

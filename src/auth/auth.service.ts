@@ -106,7 +106,6 @@ export class AuthService {
       ...token,
       subscription,
     };
-    return token;
   }
 
   async logout(userId: string) {

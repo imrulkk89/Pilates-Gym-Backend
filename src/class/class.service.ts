@@ -82,6 +82,7 @@ export class ClassService {
             ...classTemplate,
             ...classInstance,
             ...capacityOptions,
+            class_template_id: classTemplate.class_id,
             instance: true,
           };
         }

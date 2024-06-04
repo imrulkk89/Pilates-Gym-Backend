@@ -152,6 +152,7 @@ export class UsersService {
   async findUserByEmail(email: string): Promise<User | null> {
     return this.prismaService.user.findUnique({
       where: { email },
+      include: { subscription: true },
     });
   }
 
@@ -178,10 +179,26 @@ export class UsersService {
   }
 
   async update(userId: string, updateUserDto: UpdateUserDTO): Promise<User> {
-    return this.prismaService.user.update({
+    const originalUser = await this.findUserById(userId);
+
+    let kisi_id = originalUser.kisi_id;
+
+    // If email has changed, create new Kisi account
+    if (updateUserDto.email && originalUser.email !== updateUserDto.email) {
+      const kisiMember = await this.kisiService.createMember(
+        updateUserDto.email,
+        `${updateUserDto.first_name} ${updateUserDto.last_name}`,
+      );
+
+      kisi_id = kisiMember.id;
+    }
+
+    const updatedUser = await this.prismaService.user.update({
       where: { id: userId },
-      data: { ...updateUserDto },
+      data: { ...updateUserDto, kisi_id },
     });
+
+    return updatedUser;
   }
 
   async updateUserCard(userId: string, newCard: UpdateUserDTO): Promise<User> {

@@ -6,6 +6,7 @@ import { ActivityService } from 'src/activity/activity.service';
 import { UsersService } from 'src/users/users.service';
 import { BookingService } from 'src/booking/booking.service';
 import { KisiService } from 'src/kisi/kisi.service';
+import { StudioService } from 'src/studio/studio.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { ActivityTypes } from 'src/activity/types/activityTypes';
 import { addMinutes, isBefore, subMinutes } from 'date-fns';
@@ -19,6 +20,7 @@ export class WebhookService {
     private readonly userService: UsersService,
     private readonly bookingService: BookingService,
     private readonly kisiService: KisiService,
+    private readonly studioService: StudioService,
   ) {}
 
   async subscriptionRenewal(data: any) {
@@ -268,11 +270,18 @@ export class WebhookService {
     //   created_at: '2024-05-29T04:53:25Z',
     //   references: []
     // }
-    const user = await this.userService.findUserByEmail(data.actor_email);
+    const user = (await this.userService.findUserByEmail(
+      data.actor_email,
+    )) as any;
     if (!user) throw new Error('No user found');
 
     const existingEvent = await this.activityService.findByEventId(data.uuid);
     if (existingEvent) throw new Error('Event already exists');
+
+    const kisiGroup = await this.kisiService.getPlaceGroup(data.place_id);
+    const studio = await this.studioService.findByKisiGroupId(
+      String(kisiGroup.id),
+    );
 
     const status = data.success ? 'success' : 'failed';
 
@@ -285,6 +294,11 @@ export class WebhookService {
       event_id: data.uuid,
       event_data: data,
     };
+
+    if (studio) {
+      activity.event_data.studio = studio.name;
+      activity.event_data.studio_id = studio.id;
+    }
 
     // Find bookings by day
     const bookingsForDay = await this.bookingService.findByDay(
@@ -299,6 +313,7 @@ export class WebhookService {
       const booking_end_time = addMinutes(booking.date, 45);
 
       return (
+        booking.studio_id === studio.id &&
         isBefore(subMinutes(booking.date, 60), data.created_at) &&
         isBefore(data.created_at, booking_end_time)
       );
