@@ -122,11 +122,16 @@ export class CreditHistoryService {
                   AND BK.date > SUB.end_date
               `;
               joinCondition = Prisma.sql`
-                JOIN 
-	                public."ScheduledSubscriptionChange" AS SSC ON SSC.subscription_id = SUB.id
+                JOIN
+                    public."ChargebeeInfo" AS CB ON CB.item_id = SUB.item
+                LEFT JOIN 
+                    public."ScheduledSubscriptionChange" AS SSC ON SSC.subscription_id = SUB.id
               `;
               planName = Prisma.sql`
-                (SELECT name FROM public."ChargebeeInfo" WHERE item_id = SSC.new_item) AS plan_name
+                ( CASE
+                    WHEN SSC.new_item IS NOT NULL THEN (SELECT name FROM public."ChargebeeInfo" WHERE item_id = SSC.new_item) 
+                    ELSE CB.name
+                END ) AS plan_name
               `;
           }
   
