@@ -103,73 +103,96 @@ export class CreditHistoryService {
   async creditStatus(userId: string, period: 'current' | 'next') {
       try {
           let dateCondition: Prisma.Sql;
+          let planName: Prisma.Sql;
+          let joinCondition: Prisma.Sql;
 
           if (period === 'current') {
               dateCondition = Prisma.sql`
                   AND BK.date >= SUB.start_date
                   AND BK.date <= SUB.end_date
               `;
+              joinCondition = Prisma.sql`
+                JOIN
+                    public."ChargebeeInfo" AS CB ON CB.item_id = SUB.item`;
+              planName = Prisma.sql`
+                CB.name AS plan_name`;
+
           } else if (period === 'next') {
               dateCondition = Prisma.sql`
                   AND BK.date > SUB.end_date
               `;
+              joinCondition = Prisma.sql`
+                JOIN
+                    public."ChargebeeInfo" AS CB ON CB.item_id = SUB.item
+                LEFT JOIN 
+                    public."ScheduledSubscriptionChange" AS SSC ON SSC.subscription_id = SUB.id
+              `;
+              planName = Prisma.sql`
+                ( CASE
+                    WHEN SSC.new_item IS NOT NULL THEN (SELECT name FROM public."ChargebeeInfo" WHERE item_id = SSC.new_item) 
+                    ELSE CB.name
+                END ) AS plan_name
+              `;
           }
   
           const queryString: Prisma.Sql = Prisma.sql`
-              SELECT
-                  U.first_name,
-                  U.last_name,
-                  U.email,
-                  CH.reason,
-                  SUB.billing_period,
-                  U.regular_credits,
-                  U.special_credits,
-                  CAST(
-                      COALESCE(
-                          ABS(SUM(
-                              CASE
-                                  WHEN CH.reason = 'booking' THEN -1
-                                  WHEN CH.reason = 'return'  THEN  1
-                                  ELSE 0
-                              END
-                          )), 0 
-                      ) AS INTEGER
-                  ) AS used_credits,
-                  U.regular_credits - CAST(
-                      COALESCE(
-                          ABS(SUM(
-                              CASE
-                                  WHEN CH.reason = 'booking' THEN -1
-                                  WHEN CH.reason = 'return'  THEN  1
-                                  ELSE 0
-                              END
-                          )), 0 
-                      ) AS INTEGER
-                  ) AS remaining_credits,
-                  SUB.start_date,
-                  SUB.end_date
-              FROM
-                  public."CreditHistory" AS CH
-              JOIN
-                  public."Subscription" AS SUB ON SUB.user_id = CH.user_id
-              JOIN
-                  public."Booking" AS BK ON BK.credit_history_id = CH.id
-              JOIN 
-                  public."User" AS U ON U.id = CH.user_id
-              WHERE
-                  CH.user_id = ${userId}
-                  ${dateCondition}
-              GROUP BY
-                  U.first_name,
-                  U.last_name,
-                  U.email,
-                  U.regular_credits,
-                  U.special_credits,
-                  CH.reason,
-                  SUB.billing_period,
-                  SUB.start_date,
-                  SUB.end_date;
-          `;
+                SELECT
+                    U.first_name,
+                    U.last_name,
+                    U.email,
+	                ${planName},
+                    CH.reason,
+                    SUB.billing_period,
+                    U.regular_credits,
+                    U.special_credits,
+                    CAST(
+                        COALESCE(
+                            ABS(SUM(
+                                CASE
+                                    WHEN CH.reason = 'booking' THEN -1
+                                    WHEN CH.reason = 'return'  THEN  1
+                                    ELSE 0
+                                END
+                            )), 0 
+                        ) AS INTEGER
+                    ) AS used_credits,
+                    U.regular_credits - CAST(
+                        COALESCE(
+                            ABS(SUM(
+                                CASE
+                                    WHEN CH.reason = 'booking' THEN -1
+                                    WHEN CH.reason = 'return'  THEN  1
+                                    ELSE 0
+                                END
+                            )), 0 
+                        ) AS INTEGER
+                    ) AS remaining_credits,
+                    SUB.start_date,
+                    SUB.end_date
+                FROM
+                    public."CreditHistory" AS CH
+                JOIN
+                    public."Subscription" AS SUB ON SUB.user_id = CH.user_id
+                ${joinCondition}  
+                JOIN
+                    public."Booking" AS BK ON BK.credit_history_id = CH.id
+                JOIN 
+                    public."User" AS U ON U.id = CH.user_id
+                WHERE
+                    CH.user_id = ${userId}
+                    ${dateCondition}
+                GROUP BY
+                    U.first_name,
+                    U.last_name,
+                    U.email,
+                    plan_name,
+                    U.regular_credits,
+                    U.special_credits,
+                    CH.reason,
+                    SUB.billing_period,
+                    SUB.start_date,
+                    SUB.end_date;
+                `;
   
           const result = await this.prismaService.$queryRaw(queryString);
   
