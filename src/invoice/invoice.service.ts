@@ -57,47 +57,36 @@ export class InvoiceService {
       where: { chargebee_id: chargebeeCustomer.id },
     });
 
-    const priceIds: string[] = [];
-
-    subscription.subscription_items.forEach((item: any) => {
-      priceIds.push(item.item_price_id);
-    });
+    const priceIds: string[] = subscription.subscription_items.map(
+      (item: any) => item.item_price_id,
+    );
 
     const currentPlan: ChargebeeInfo =
       await this.prismaService.chargebeeInfo.findUnique({
         where: { item_id: subscription.item },
       });
 
+    const commonData = {
+      user_id: user.id,
+      subscription_id: subscription.chargebee_id,
+      price_ids: priceIds,
+      sub_total: invoice.sub_total,
+      masked_card_number: card.masked_number,
+      currency_code: invoice.currency_code,
+      date_from: new Date(invoice.line_items[0].date_from * 1000),
+      date_to: new Date(invoice.line_items[0].date_to * 1000),
+      paid_date: invoice.paid_at ? new Date(invoice.paid_at * 1000) : null,
+      status: invoice.status,
+      description: currentPlan.name,
+      tax: invoice.tax,
+    };
+
     await this.prismaService.invoice.upsert({
       where: { chargebee_id: invoice.id },
-      update: {
-        user_id: user.id,
-        subscription_id: subscription.chargebee_id,
-        price_ids: priceIds,
-        sub_total: invoice.sub_total,
-        masked_card_number: card.masked_number,
-        currency_code: invoice.currency_code,
-        date_from: new Date(invoice.line_items[0].date_from * 1000),
-        date_to: new Date(invoice.line_items[0].date_to * 1000),
-        paid_date: invoice.paid_at ? new Date(invoice.paid_at * 1000) : null,
-        status: invoice.status,
-        description: currentPlan.name,
-        tax: invoice.tax,
-      },
+      update: commonData,
       create: {
         chargebee_id: invoice.id,
-        user_id: user.id,
-        subscription_id: subscription.chargebee_id,
-        price_ids: priceIds,
-        sub_total: invoice.sub_total,
-        masked_card_number: card.masked_number,
-        currency_code: invoice.currency_code,
-        date_from: new Date(invoice.line_items[0].date_from * 1000),
-        date_to: new Date(invoice.line_items[0].date_to * 1000),
-        paid_date: invoice.paid_at ? new Date(invoice.paid_at * 1000) : null,
-        status: invoice.status,
-        description: currentPlan.name,
-        tax: invoice.tax,
+        ...commonData,
       },
     });
   }
@@ -108,28 +97,23 @@ export class InvoiceService {
    * @param {any} transactionItem - the linked_payment object from Chargebee
    */
   async createOrUpdateTransaction(invoice, transactionItem) {
+    const commonData = {
+      invoice_no: invoice.id,
+      status: transactionItem.txn_status,
+      amount_due: transactionItem.txn_amount,
+      due_date: new Date(invoice.due_date * 1000),
+      retry_date: new Date(invoice.date * 1000),
+      next_retry_date: invoice.next_retry_at
+        ? new Date(invoice.next_retry_at * 1000)
+        : null,
+    };
+
     await this.prismaService.transaction.upsert({
       where: { chargebee_id: transactionItem.txn_id },
-      update: {
-        invoice_no: invoice.id,
-        status: transactionItem.txn_status,
-        amount_due: transactionItem.txn_amount,
-        due_date: new Date(invoice.due_date * 1000),
-        retry_date: new Date(invoice.date * 1000),
-        next_retry_date: invoice.next_retry_at
-          ? new Date(invoice.next_retry_at * 1000)
-          : null,
-      },
+      update: commonData,
       create: {
         chargebee_id: transactionItem.txn_id,
-        invoice_no: invoice.id,
-        status: transactionItem.txn_status,
-        amount_due: transactionItem.txn_amount,
-        due_date: new Date(invoice.due_date * 1000),
-        retry_date: new Date(invoice.date * 1000),
-        next_retry_date: invoice.next_retry_at
-          ? new Date(invoice.next_retry_at * 1000)
-          : null,
+        ...commonData,
       },
     });
   }
