@@ -101,6 +101,7 @@ export class ClassService {
                 CI.date AS date,
                 CI.start_time AS start_time,
                 CI.end_time AS end_time,
+                CI.class_size AS class_size,
                 CT.id AS class_type_id,
                 CT.name AS name,
                 CT.description AS description,
