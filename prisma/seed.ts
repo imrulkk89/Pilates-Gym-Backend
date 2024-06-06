@@ -1,5 +1,26 @@
-import { Country, PrismaClient, State } from '@prisma/client';
-import { surveyOptions, states, towns, studios } from './seeds';
+import {
+  Country,
+  HomeStudio,
+  PrismaClient,
+  State,
+  Survey,
+} from '@prisma/client';
+import {
+  surveyOptions,
+  states,
+  towns,
+  studios,
+  makeUser,
+  makeSubscription,
+  makeInvoice,
+} from './seeds';
+import { ChargeBee } from 'chargebee-typescript';
+
+const chargebee = new ChargeBee();
+chargebee.configure({
+  site: process.env.CHARGEBEE_SITE,
+  api_key: process.env.CHARGEBEE_API_KEY,
+});
 
 const prisma = new PrismaClient();
 
@@ -39,8 +60,71 @@ const main = async () => {
       });
     }),
   );
+  const createdStudio: HomeStudio = await prisma.homeStudio.findFirst();
 
   await prisma.survey.createMany({ data: surveyOptions });
+  const createdSurvey: Survey = await prisma.survey.findFirst();
+
+  // Create chargebee customer
+  const { customer, card } = await chargebee.customer
+    .create({
+      first_name: 'John',
+      last_name: 'Smith',
+      email: 'johnsmith@gmail.com',
+      card: {
+        number: '4242424242424242',
+        expiry_month: 10,
+        expiry_year: 29,
+        cvv: '123',
+      },
+      billing_address: {
+        first_name: 'John',
+        last_name: 'Smith',
+        line1: '123, Test Street, Test City, Testopia',
+      },
+    })
+    .request();
+
+  const user = await makeUser(country.id, customer, card);
+
+  const createdUser = await prisma.user.create({
+    data: user,
+  });
+
+  // Create subscription
+  const price_ids = ['Casual-Plan-AUD-Monthly'];
+  const chargebeeItem = 'Casual-Plan';
+
+  const { subscription, invoice } = await chargebee.subscription
+    .create_with_items(user.chargebee_id, {
+      subscription_items: [{ item_price_id: price_ids[0] }],
+      coupon_ids: [],
+    })
+    .request();
+
+  const createdSubscription = await makeSubscription(
+    createdUser,
+    subscription,
+    chargebeeItem,
+    price_ids,
+    createdStudio.id,
+    createdSurvey.id,
+  );
+
+  await prisma.subscription.create({
+    data: createdSubscription,
+  });
+
+  // Create invoice
+  const createdInvoice = await makeInvoice(
+    createdUser,
+    invoice,
+    createdSubscription,
+    price_ids,
+    card,
+  );
+
+  await prisma.invoice.create({ data: createdInvoice });
 
   console.log('Seeding done!');
 };
