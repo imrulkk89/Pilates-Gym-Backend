@@ -417,6 +417,7 @@ model Booking {
   created_at        DateTime      @default(now())
   updated_at        DateTime      @updatedAt
   activity          Activity[]
+  deleted_at        DateTime?     
 }
 
 enum InteractionType {
