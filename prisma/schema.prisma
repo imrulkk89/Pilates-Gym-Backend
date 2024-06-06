@@ -148,7 +148,7 @@ model User {
   last_name             String?
   email                 String          @unique
   chargebee_id          String          @unique
-  kisi_id               Int             @unique
+  kisi_id               Int?             @unique
   phone                 String?
   password              String
   refresh_token         String?

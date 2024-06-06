@@ -89,6 +89,17 @@ export class KisiService {
     return kisiMember;
   }
 
+  async updateUserAccess(kisi_user_id: number, accessEnabled: boolean) {
+    await this.request(`users/${kisi_user_id}`, {
+      method: 'PATCH',
+      body: {
+        user: {
+          access_enabled: accessEnabled,
+        },
+      },
+    });
+  }
+
   async assignRoles(
     kisi_user_id: number,
     {
