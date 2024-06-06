@@ -1,291 +1,130 @@
-import { Country, PrismaClient, State, Town } from '@prisma/client';
+import {
+  Country,
+  HomeStudio,
+  PrismaClient,
+  State,
+  Survey,
+} from '@prisma/client';
+import {
+  surveyOptions,
+  states,
+  towns,
+  studios,
+  makeUser,
+  makeSubscription,
+  makeInvoice,
+} from './seeds';
+import { ChargeBee } from 'chargebee-typescript';
+
+const chargebee = new ChargeBee();
+chargebee.configure({
+  site: process.env.CHARGEBEE_SITE,
+  api_key: process.env.CHARGEBEE_API_KEY,
+});
 
 const prisma = new PrismaClient();
 
 const main = async () => {
-  const isExist = {
-    country: [],
-  };
-
-  isExist.country = await prisma.country.findMany();
-
-  if (isExist.country.length) {
-    return console.log('Country Exists!');
-  }
-
   console.log('Seeding...');
 
-  const country: Country = await prisma.country.create({
-    data: {
-      name: 'Australia',
-    },
+  const australia = { name: 'Australia' };
+
+  const country: Country = await prisma.country.upsert({
+    where: australia,
+    update: australia,
+    create: australia,
   });
 
+  const allStates = states(country.id);
+
   await prisma.state.createMany({
-    data: [
-      {
-        name: 'New South Wales',
-        postal: 'NSW',
-        coordinates: null,
-        country_id: country.id,
-      },
-      {
-        name: 'Victoria',
-        postal: 'VIC',
-        coordinates: null,
-        country_id: country.id,
-      },
-      {
-        name: 'Queensland',
-        postal: 'QLD',
-        coordinates: null,
-        country_id: country.id,
-      },
-      {
-        name: 'Western Australia',
-        postal: 'WA',
-        coordinates: null,
-        country_id: country.id,
-      },
-      {
-        name: 'South Australia',
-        postal: 'SA',
-        coordinates: null,
-        country_id: country.id,
-      },
-      {
-        name: 'Tasmania',
-        postal: 'TAS',
-        coordinates: null,
-        country_id: country.id,
-      },
-    ],
+    data: allStates,
     skipDuplicates: true,
   });
 
-  const states: State[] = await prisma.state.findMany();
+  const createdStates: State[] = await prisma.state.findMany();
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const NSW = states.find((state: State) => state.postal === 'NSW');
-  const VIC = states.find((state: State) => state.postal === 'VIC');
-  const QLD = states.find((state: State) => state.postal === 'QLD');
-  const WA = states.find((state: State) => state.postal === 'WA');
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const SA = states.find((state: State) => state.postal === 'SA');
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const TAS = states.find((state: State) => state.postal === 'TAS');
+  const allTowns = towns(createdStates, country.id);
 
   await prisma.town.createMany({
-    data: [
-      {
-        name: 'Applecross',
-        coordinates: null,
-        state_id: WA.id,
-        country_id: country.id,
-      },
-      {
-        name: 'Cottesloe',
-        coordinates: null,
-        state_id: WA.id,
-        country_id: country.id,
-      },
-      {
-        name: 'Claremont',
-        coordinates: null,
-        state_id: WA.id,
-        country_id: country.id,
-      },
-      {
-        name: 'Mount Lawley',
-        coordinates: null,
-        state_id: WA.id,
-        country_id: country.id,
-      },
-      {
-        name: 'Mount Gravatt',
-        coordinates: null,
-        state_id: QLD.id,
-        country_id: country.id,
-      },
-      {
-        name: 'North Lakes',
-        coordinates: null,
-        state_id: QLD.id,
-        country_id: country.id,
-      },
-      {
-        name: 'Richmond',
-        coordinates: null,
-        state_id: VIC.id,
-        country_id: country.id,
-      },
-    ],
+    data: allTowns,
   });
 
-  const towns: Town[] = await prisma.town.findMany();
+  const allStudios = studios(createdStates, country.id);
 
-  const applecross = towns.find((town: Town) => town.name === 'Applecross');
-  const cottesloe = towns.find((town: Town) => town.name === 'Cottesloe');
-  const claremont = towns.find((town: Town) => town.name === 'Claremont');
-  const mountLawley = towns.find((town: Town) => town.name === 'Mount Lawley');
-  const mountGravatt = towns.find(
-    (town: Town) => town.name === 'Mount Gravatt',
+  // We use create and Promise.all to create nested booking_settings
+  await Promise.all(
+    allStudios.map(async (studio: any) => {
+      await prisma.homeStudio.create({
+        data: studio,
+      });
+    }),
   );
-  const northLakes = towns.find((town: Town) => town.name === 'North Lakes');
-  const richmond = towns.find((town: Town) => town.name === 'Richmond');
+  const createdStudio: HomeStudio = await prisma.homeStudio.findFirst();
 
-  await prisma.homeStudio.createMany({
-    data: [
-      {
-        name: 'Applecross',
-        email: 'admin@prontopilates.com',
-        phone_number: '1300987933',
-        address_1: null,
-        address_2: null,
-        seat: 10,
-        occupied: 7,
-        machine: 10,
-        lat: null,
-        long: null,
-        isLaunched: true,
-        isWaitlisted: false,
-        city: applecross.name,
-        state_id: WA.id,
-        country_id: country.id,
-        kisi_group_id: '380366', // All-access group on Kisi Staging
-        cms_page_slug: 'wa/applecross/',
+  await prisma.survey.createMany({ data: surveyOptions });
+  const createdSurvey: Survey = await prisma.survey.findFirst();
+
+  // Create chargebee customer
+  const { customer, card } = await chargebee.customer
+    .create({
+      first_name: 'John',
+      last_name: 'Smith',
+      email: 'johnsmith@gmail.com',
+      card: {
+        number: '4242424242424242',
+        expiry_month: 10,
+        expiry_year: 29,
+        cvv: '123',
       },
-      {
-        name: 'Cottesloe',
-        email: 'admin@prontopilates.com',
-        phone_number: '1300987933',
-        address_1: null,
-        address_2: null,
-        seat: 15,
-        occupied: 8,
-        machine: 15,
-        lat: null,
-        long: null,
-        isLaunched: true,
-        isWaitlisted: false,
-        city: cottesloe.name,
-        state_id: WA.id,
-        country_id: country.id,
-        kisi_group_id: '380263', // Cottesloe group on Kisi Staging
-        cms_page_slug: 'wa/cottesloe/',
+      billing_address: {
+        first_name: 'John',
+        last_name: 'Smith',
+        line1: '123, Test Street, Test City, Testopia',
       },
-      {
-        name: 'Claremont',
-        email: 'admin@prontopilates.com',
-        phone_number: '1300987933',
-        address_1: null,
-        address_2: null,
-        seat: 20,
-        occupied: 12,
-        machine: 12,
-        lat: null,
-        long: null,
-        isLaunched: true,
-        isWaitlisted: false,
-        city: claremont.name,
-        state_id: WA.id,
-        country_id: country.id,
-        kisi_group_id: '380371', // Claremont group on Kisi Staging
-        cms_page_slug: 'wa/claremont/',
-      },
-      {
-        name: 'Mount Lawley',
-        email: 'admin@prontopilates.com',
-        phone_number: '1300987933',
-        address_1: null,
-        address_2: null,
-        seat: 30,
-        occupied: 25,
-        machine: 30,
-        lat: null,
-        long: null,
-        isLaunched: true,
-        isWaitlisted: false,
-        city: mountLawley.name,
-        state_id: WA.id,
-        country_id: country.id,
-        kisi_group_id: '380366', // All-access group on Kisi Staging
-        cms_page_slug: 'wa/mount-lawley/',
-      },
-      {
-        name: 'Mount Gravatt',
-        email: 'admin@prontopilates.com',
-        phone_number: '1300987933',
-        address_1: null,
-        address_2: null,
-        seat: 20,
-        occupied: 14,
-        machine: 20,
-        lat: null,
-        long: null,
-        isLaunched: true,
-        isWaitlisted: false,
-        city: mountGravatt.name,
-        state_id: QLD.id,
-        country_id: country.id,
-        kisi_group_id: '380366', // All-access group on Kisi Staging
-        cms_page_slug: 'qld/mt-gravatt/',
-      },
-      {
-        name: 'North Lakes',
-        email: 'admin@prontopilates.com',
-        phone_number: '1300987933',
-        address_1: null,
-        address_2: null,
-        seat: 30,
-        occupied: 25,
-        machine: 30,
-        lat: null,
-        long: null,
-        isLaunched: true,
-        isWaitlisted: false,
-        city: northLakes.name,
-        state_id: QLD.id,
-        country_id: country.id,
-        kisi_group_id: '380366', // All-access group on Kisi Staging
-        cms_page_slug: 'qld/northlakes/',
-      },
-      {
-        name: 'Richmond',
-        email: 'admin@prontopilates.com',
-        phone_number: '1300987933',
-        address_1: null,
-        address_2: null,
-        seat: 30,
-        occupied: 25,
-        machine: 30,
-        lat: null,
-        long: null,
-        isLaunched: true,
-        isWaitlisted: false,
-        city: richmond.name,
-        state_id: VIC.id,
-        country_id: country.id,
-        kisi_group_id: '380366', // All-access group on Kisi Staging
-        cms_page_slug: 'vic/richmond/',
-      },
-    ],
+    })
+    .request();
+
+  const user = await makeUser(country.id, customer, card);
+
+  const createdUser = await prisma.user.create({
+    data: user,
   });
 
-  await prisma.survey.createMany({
-    data: [
-      { option: 'social_media', description: 'Social Media', enable: true },
-      { option: 'google_search', description: 'Google Search', enable: true },
-      { option: 'urban_list', description: 'The Urban List', enable: true },
-      {
-        option: 'referral',
-        description: 'Referral (friend or family)',
-        enable: true,
-      },
-      { option: 'studio_signage', description: 'Studio Signage', enable: true },
-      { option: 'other', description: 'Other', enable: true },
-    ],
+  // Create subscription
+  const price_ids = ['Casual-Plan-AUD-Monthly'];
+  const chargebeeItem = 'Casual-Plan';
+
+  const { subscription, invoice } = await chargebee.subscription
+    .create_with_items(user.chargebee_id, {
+      subscription_items: [{ item_price_id: price_ids[0] }],
+      coupon_ids: [],
+    })
+    .request();
+
+  const createdSubscription = await makeSubscription(
+    createdUser,
+    subscription,
+    chargebeeItem,
+    price_ids,
+    createdStudio.id,
+    createdSurvey.id,
+  );
+
+  await prisma.subscription.create({
+    data: createdSubscription,
   });
+
+  // Create invoice
+  const createdInvoice = await makeInvoice(
+    createdUser,
+    invoice,
+    createdSubscription,
+    price_ids,
+    card,
+  );
+
+  await prisma.invoice.create({ data: createdInvoice });
 
   console.log('Seeding done!');
 };
