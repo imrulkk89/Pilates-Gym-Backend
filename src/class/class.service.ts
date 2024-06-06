@@ -90,7 +90,9 @@ export class ClassService {
       }),
     );
 
-    return classListWithCapacity;
+    return classListWithCapacity.filter(
+      (classWithCapacity) => !classWithCapacity.is_deleted,
+    );
   }
 
   async getClassInstance(classTemplate: any, date: string) {
@@ -101,6 +103,7 @@ export class ClassService {
                 CI.start_time AS start_time,
                 CI.end_time AS end_time,
                 CI.class_size AS class_size,
+                CI.is_deleted AS is_deleted,
                 CT.id AS class_type_id,
                 CT.name AS name,
                 CT.description AS description,
