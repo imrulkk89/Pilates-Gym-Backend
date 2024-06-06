@@ -32,7 +32,7 @@ export class CreditHistoryService {
                                                             currentCreditDetails.start_date
                                                           );
     
-    const currentMonthHistory = currentCreditHistory.slice(0, currentCreditDetails.used_credits).map((item, index) => ({
+    const currentMonthHistory = currentCreditHistory.map((item, index) => ({
           ...item,
           amount: bookingReasonPoint(item.reason),
           balance: currentCreditDetails.regular_credits - index - 1
@@ -48,7 +48,7 @@ export class CreditHistoryService {
     if(nextMonthCreditDetails && nextMonthCreditDetails?.end_date){
         const nextMonthCreditHistory: CreditHistory[] = await this.creditHistory(userId, 'next', nextMonthCreditDetails.end_date);
     
-        const nextMonthHistory = nextMonthCreditHistory.slice(0, nextMonthCreditDetails.used_credits).map((item, index) => ({
+        const nextMonthHistory = nextMonthCreditHistory.map((item, index) => ({
           ...item,
           amount: bookingReasonPoint(item.reason),
           balance: nextMonthCreditDetails.regular_credits - index - 1
@@ -105,22 +105,33 @@ export class CreditHistoryService {
           let dateCondition: Prisma.Sql;
           let planName: Prisma.Sql;
           let joinCondition: Prisma.Sql;
+          let planCredits: Prisma.Sql;
+          let groupCondition: Prisma.Sql;
 
           if (period === 'current') {
-              dateCondition = Prisma.sql`
-                  AND BK.date >= SUB.start_date
-                  AND BK.date <= SUB.end_date
+
+              dateCondition = Prisma.sql`                                   
+                    AND BK.date >= SUB.start_date 
+                    AND BK.date <= SUB.end_date
               `;
               joinCondition = Prisma.sql`
                 JOIN
                     public."ChargebeeInfo" AS CB ON CB.item_id = SUB.item`;
               planName = Prisma.sql`
                 CB.name AS plan_name`;
+                
+              planCredits = Prisma.sql`
+                U.regular_credits
+              `;
+
+              groupCondition = Prisma.sql``;
 
           } else if (period === 'next') {
-              dateCondition = Prisma.sql`
-                  AND BK.date > SUB.end_date
+
+              dateCondition = Prisma.sql`            
+                    AND BK.date > SUB.end_date                
               `;
+
               joinCondition = Prisma.sql`
                 JOIN
                     public."ChargebeeInfo" AS CB ON CB.item_id = SUB.item
@@ -133,6 +144,17 @@ export class CreditHistoryService {
                     ELSE CB.name
                 END ) AS plan_name
               `;
+
+              planCredits = Prisma.sql`
+                ( CASE
+                    WHEN SSC.new_item IS NOT NULL THEN (SELECT total_class FROM public."ChargebeeInfo" WHERE item_id = SSC.new_item)
+                    ELSE U.regular_credits
+                END )       
+              `;
+
+              groupCondition = Prisma.sql`
+                SSC.new_item,
+              `;
           }
   
           const queryString: Prisma.Sql = Prisma.sql`
@@ -143,7 +165,7 @@ export class CreditHistoryService {
 	                ${planName},
                     CH.reason,
                     SUB.billing_period,
-                    U.regular_credits,
+                    ${planCredits} AS regular_credits,
                     U.special_credits,
                     CAST(
                         COALESCE(
@@ -156,7 +178,7 @@ export class CreditHistoryService {
                             )), 0 
                         ) AS INTEGER
                     ) AS used_credits,
-                    U.regular_credits - CAST(
+                    ${planCredits} - CAST(
                         COALESCE(
                             ABS(SUM(
                                 CASE
@@ -170,22 +192,23 @@ export class CreditHistoryService {
                     SUB.start_date,
                     SUB.end_date
                 FROM
-                    public."CreditHistory" AS CH
-                JOIN
-                    public."Subscription" AS SUB ON SUB.user_id = CH.user_id
+                    public."Subscription" AS SUB 	
+                LEFT JOIN
+                    public."CreditHistory" AS CH ON CH.user_id = SUB.user_id
                 ${joinCondition}  
-                JOIN
+                LEFT JOIN
                     public."Booking" AS BK ON BK.credit_history_id = CH.id
                 JOIN 
-                    public."User" AS U ON U.id = CH.user_id
+                    public."User" AS U ON U.id = SUB.user_id
                 WHERE
-                    CH.user_id = ${userId}
-                    ${dateCondition}
+                    SUB.user_id = ${userId}                     
+                    ${dateCondition}                 
                 GROUP BY
                     U.first_name,
                     U.last_name,
                     U.email,
                     plan_name,
+                    ${groupCondition}
                     U.regular_credits,
                     U.special_credits,
                     CH.reason,
@@ -214,13 +237,13 @@ async creditHistory(userId: string, period: 'current' | 'next', endDate: string,
                 throw new Error("startDate is required for the current period");
             }
             dateCondition = Prisma.sql`
-                AND BK.date >= ${Prisma.sql`${startDate}`}
-                AND BK.date <= ${Prisma.sql`${endDate}`}
+                AND BK.date >= ${Prisma.sql`${format(startDate, 'yyyy-MM-dd')}`}::DATE
+                AND BK.date <= ${Prisma.sql`${format(endDate, 'yyyy-MM-dd')}`}::DATE
             `;
             queryParams.push(startDate);
         } else if (period === 'next') {
             dateCondition = Prisma.sql`
-                AND BK.date > ${Prisma.sql`${endDate}`}
+                AND BK.date > ${Prisma.sql`${format(endDate, 'yyyy-MM-dd')}`}::DATE
             `;
         }
 
@@ -229,6 +252,7 @@ async creditHistory(userId: string, period: 'current' | 'next', endDate: string,
                 CH.id,
                 CH.reason,
                 CT.name,
+                HS.timezone,
                 BK.date,
                 CI.start_time,
                 CI.end_time,
@@ -241,6 +265,8 @@ async creditHistory(userId: string, period: 'current' | 'next', endDate: string,
                 public."Booking" AS BK ON BK.credit_history_id = CH.id
             JOIN
                 public."ClassInstance" AS CI ON CI.id = BK.class_id
+            JOIN
+		        public."HomeStudio" AS HS ON HS.id = BK.studio_id
             JOIN
                 public."ClassType" AS CT ON CT.id = CI.class_type_id
             WHERE
