@@ -443,12 +443,9 @@ export class WebhookService {
     // Make segment calls
     const { metrics } = await kisiCommonMetrics(user.email);
 
-    const kisiMember = await this.kisiService.getKisiMember(user.kisi_id);
-
     const properties: any = {
       entry_time: data.created_at,
       unlock_status: status,
-      kisi_access_enabled: kisiMember.access_enabled,
     };
 
     if (studio) {
@@ -463,7 +460,13 @@ export class WebhookService {
 
     let eventName = 'DOOR_UNLOCK';
 
-    if (status === 'failed') eventName = 'DOOR_UNLOCK_FAILED';
+    if (status === 'failed') {
+      eventName = 'DOOR_UNLOCK_FAILED';
+
+      // Add Kisi failed unlock properties
+      properties.kisi_error_code = data.error_code;
+      properties.kisi_error_code_text = data.error_message;
+    }
 
     await this.analyticsService.track(
       eventName,
