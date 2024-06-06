@@ -17,6 +17,12 @@ export class WebhookController {
       case 'subscription_cancelled':
         this.webhookService.subscriptionCancelled(body.content);
         return { message: 'accepted' };
+      case 'payment_failed':
+        this.webhookService.paymentFailed(body.content);
+        return { message: 'accepted' };
+      case 'payment_succeeded':
+        this.webhookService.paymentSucceeded(body.content);
+        return { message: 'accepted' };
     }
     return;
   }

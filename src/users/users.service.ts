@@ -43,35 +43,12 @@ export class UsersService {
         createUserDto?.price_ids.includes('Roaming-AUD-Monthly') ||
         createUserDto?.price_ids.includes('Roaming-AUD-Yearly');
 
-      // Create Kisi Member account
-      const kisiMember = await this.kisiService.createMember(
-        createUserDto.email,
-        `${createUserDto.first_name} ${createUserDto.last_name}`,
-      );
-
-      // Assign Kisi Roles
-      if (isRoaming) {
-        await this.kisiService.assignRoles(kisiMember.id, {
-          allAccess: true,
-        });
-      } else {
-        const studio = await this.prismaService.homeStudio.findUnique({
-          where: { id: createUserDto.studio_id },
-        });
-
-        await this.kisiService.assignRoles(kisiMember.id, {
-          allAccess: false,
-          group_id: parseInt(studio.kisi_group_id),
-        });
-      }
-
       const user = await this.prismaService.user.create({
         data: {
           first_name: createUserDto.first_name,
           last_name: createUserDto.last_name,
           email: createUserDto.email,
           chargebee_id: customerId,
-          kisi_id: kisiMember.id,
           phone: createUserDto.phone,
           password: createUserDto.password,
           status: createUserDto.status,
@@ -136,6 +113,35 @@ export class UsersService {
           tax: invoice.tax,
         },
       });
+
+      // Create Kisi Member account after user + subscription are created
+      const kisiMember = await this.kisiService.createMember(
+        createUserDto.email,
+        `${createUserDto.first_name} ${createUserDto.last_name}`,
+      );
+
+      await this.prismaService.user.update({
+        where: { id: user.id },
+        data: {
+          kisi_id: kisiMember.id,
+        },
+      });
+
+      // Assign Kisi Roles after user + subscription are created
+      if (isRoaming) {
+        await this.kisiService.assignRoles(kisiMember.id, {
+          allAccess: true,
+        });
+      } else {
+        const studio = await this.prismaService.homeStudio.findUnique({
+          where: { id: createUserDto.studio_id },
+        });
+
+        await this.kisiService.assignRoles(kisiMember.id, {
+          allAccess: false,
+          group_id: parseInt(studio.kisi_group_id),
+        });
+      }
 
       return user;
     } catch (error) {

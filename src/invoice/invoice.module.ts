@@ -8,5 +8,6 @@ import { ChargebeeModule } from 'src/chargebee/chargebee.module';
   controllers: [InvoiceController],
   providers: [InvoiceService],
   imports: [PrismaModule, ChargebeeModule],
+  exports: [InvoiceService],
 })
 export class InvoiceModule {}
