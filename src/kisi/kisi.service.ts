@@ -89,6 +89,10 @@ export class KisiService {
     return kisiMember;
   }
 
+  async getKisiMember(kisi_member_id: number): Promise<any> {
+    return await this.request(`users/${kisi_member_id}`);
+  }
+
   async updateUserAccess(kisi_user_id: number, accessEnabled: boolean) {
     await this.request(`users/${kisi_user_id}`, {
       method: 'PATCH',

@@ -439,5 +439,39 @@ export class WebhookService {
       // Create new activity, without booking
       await this.activityService.create(activity);
     }
+
+    // Make segment calls
+    const { metrics } = await kisiCommonMetrics(user.email);
+
+    const kisiMember = await this.kisiService.getKisiMember(user.kisi_id);
+
+    const properties: any = {
+      entry_time: data.created_at,
+      unlock_status: status,
+      kisi_access_enabled: kisiMember.access_enabled,
+    };
+
+    if (studio) {
+      properties.studio = studio.name;
+      properties.studio_id = studio.id;
+    }
+
+    if (data.object_type === 'Lock') {
+      properties.door = data.object_name;
+      properties.door_id = data.object_id;
+    }
+
+    let eventName = 'DOOR_UNLOCK';
+
+    if (status === 'failed') eventName = 'DOOR_UNLOCK_FAILED';
+
+    await this.analyticsService.track(
+      eventName,
+      { userId: user.id },
+      {
+        ...metrics,
+        ...properties,
+      },
+    );
   }
 }
