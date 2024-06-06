@@ -64,13 +64,22 @@ export class ChargebeeService {
         chargebeeInfos.push(data);
       });
 
-      for (const chargebeeInfo of chargebeeInfos) {
-        await this.prismaService.chargebeeInfo.upsert({
-          where: { item_id: chargebeeInfo.item_id },
-          update: chargebeeInfo,
-          create: chargebeeInfo,
-        });
-      }
+      chargebeeInfos.sort((a, b) => a.meta_data?.order - b.meta_data?.order);
+
+      await Promise.all(
+        chargebeeInfos.map(async (chargebeeInfo, index) => {
+          const data = {
+            ...chargebeeInfo,
+            order: index + 1,
+          };
+
+          return await this.prismaService.chargebeeInfo.upsert({
+            where: { item_id: chargebeeInfo.item_id },
+            update: data,
+            create: data,
+          });
+        }),
+      );
 
       const chargebeeItems = [];
       prices.forEach((element: any) => {

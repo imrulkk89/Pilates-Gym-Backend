@@ -67,7 +67,7 @@ export class KisiService {
         user: {
           email,
           name,
-          send_emails: false,
+          send_emails: true,
           confirm: true,
         },
       },
@@ -89,6 +89,7 @@ export class KisiService {
       user_id: kisi_user_id,
       role_id: 'group_basic',
       group_id,
+      notify: false,
     };
 
     if (allAccess) options.group_id = this.kisiAllAccessGroupId;
