@@ -24,3 +24,20 @@ export const kisiCommonMetrics = async (email: string) => {
     },
   };
 };
+
+export const bookingCommonMetrics = (user: any, booking: any) => {
+  return {
+    member_id: user.id,
+    member_email: user.email,
+    plan: user.subscription.chargebee.name,
+    plan_cadence: user.subscription.billing_period,
+    all_access: !!user.subscription?.price_ids.find((item: string) =>
+      item.includes('Roaming'),
+    ),
+    studio: booking.studio.name,
+    studio_id: booking.studio_id,
+    class_start_time: booking.class.start_time,
+    class_end_time: booking.class.end_time,
+    class_type: booking.class.class_type.name,
+  };
+};

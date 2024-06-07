@@ -1,7 +1,13 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Booking, User } from '@prisma/client';
-import { format, differenceInMinutes, startOfDay, endOfDay } from 'date-fns';
+import {
+  format,
+  differenceInMinutes,
+  startOfDay,
+  endOfDay,
+  differenceInDays,
+} from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import { PrismaService } from 'src/prisma/prisma.service';
 import {
@@ -14,11 +20,13 @@ import {
 import { CreditHistoryService } from 'src/credit-history/credit-history.service';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { AnalyticsService } from 'src/segment/analytics.service';
 import { ActivityService } from 'src/activity/activity.service';
 import { ActivityTypes } from 'src/activity/types/activityTypes';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { WaitlistService } from './waitlist.service';
 import { WaitlistInfo } from './types';
+import { bookingCommonMetrics } from 'src/segment/common/metrics';
 
 @Injectable()
 export class BookingService {
@@ -30,6 +38,7 @@ export class BookingService {
     private readonly chargebeeService: ChargebeeService,
     private readonly waitlistService: WaitlistService,
     private readonly activityService: ActivityService,
+    private readonly analyticsService: AnalyticsService,
   ) {}
 
   async create(
@@ -90,9 +99,15 @@ export class BookingService {
       }
     }
 
-    const presentCreditStatus: any = await this.creditHistoryService.creditStatus(userId, "current");
+    const presentCreditStatus: any =
+      await this.creditHistoryService.creditStatus(userId, 'current');
     const userInfo: User = await this.prismaService.user.findUnique({
-      where: {id: userId}
+      where: { id: userId },
+      include: {
+        subscription: {
+          include: { chargebee: true },
+        },
+      },
     });
 
     // Record credit history record:
@@ -100,22 +115,6 @@ export class BookingService {
       user_id: userId,
       reason: 'booking',
     });
-
-    
-    // Send email for no credits if needed
-    if (
-        presentCreditStatus?.remaining_credits 
-        && presentCreditStatus.remaining_credits === 0
-      ) {
-      const options = {
-        ...noCreditsEmail,
-        mergeData: {
-          member_first_name: presentCreditStatus.first_name,
-        },
-      };
-
-      await this.socketLabsService.sendEmail(presentCreditStatus.email, options);
-    }
 
     const booking = await this.prismaService.booking.create({
       data: {
@@ -137,6 +136,40 @@ export class BookingService {
       },
     });
 
+    // Send email + call segment for no credits if needed
+    if (
+      presentCreditStatus?.remaining_credits &&
+      presentCreditStatus.remaining_credits === 0
+    ) {
+      // Segment call
+      const metrics = bookingCommonMetrics(userInfo, booking);
+      const renewalDate = (userInfo as any).subscription.end_date;
+
+      await this.analyticsService.track(
+        'USED_ALL_CLASS_CREDITS',
+        { userId },
+        {
+          ...metrics,
+          used_last_credit_date: new Date(),
+          renewal_date: renewalDate,
+          days_left_until_renewal: differenceInDays(new Date(), renewalDate),
+        },
+      );
+
+      // Send no credits email
+      const options = {
+        ...noCreditsEmail,
+        mergeData: {
+          member_first_name: presentCreditStatus.first_name,
+        },
+      };
+
+      await this.socketLabsService.sendEmail(
+        presentCreditStatus.email,
+        options,
+      );
+    }
+
     // Create activity for booking
     const activity: any = {
       user_id: userId,
@@ -147,6 +180,19 @@ export class BookingService {
     };
 
     await this.activityService.create(activity);
+
+    // Segment call
+    const metrics: any = bookingCommonMetrics(userInfo, booking);
+    let eventName = 'BOOK_CLASS';
+
+    if (booking.is_waitlist) {
+      eventName = 'JOIN_CLASS_WAITING_LIST';
+      metrics.join_waitinglist_date = new Date();
+    } else {
+      metrics.booking_date = booking.date;
+    }
+
+    await this.analyticsService.track(eventName, { userId }, { ...metrics });
 
     // Send email
     let options = {};
@@ -242,13 +288,20 @@ export class BookingService {
         include: {
           studio: { include: { booking_settings: true } },
           user: {
-            include: { subscription: true },
+            include: {
+              subscription: { include: { chargebee: true } },
+            },
           },
           // Included for Admin dashboard activity tab
           class: { include: { class_type: true } },
           activity: true,
         },
       });
+
+      // Init segment properties
+      const segmentProps: any = {
+        cancellation_date: new Date(),
+      };
 
       // Update activity for booking cancellation
       const bookingActivity = removedBooking.activity.find(
@@ -268,6 +321,21 @@ export class BookingService {
       });
 
       if (removedBooking.is_waitlist) {
+        // Segment call
+        const metrics = bookingCommonMetrics(
+          removedBooking.user,
+          removedBooking,
+        );
+
+        await this.analyticsService.track(
+          'LEAVE_CLASS_WAITING_LIST',
+          { userId: removedBooking.user_id },
+          {
+            ...metrics,
+            left_waitinglist_date: new Date(),
+          },
+        );
+
         return this.removeFromWaitlist(removedBooking);
       }
 
@@ -276,7 +344,10 @@ export class BookingService {
         removedBooking.studio.booking_settings.cancel_limit * 60;
 
       if (cancelTime > cancelLimitInMinutes) {
-        // Return credits used        
+        // Not a late cancellation
+        segmentProps.late_cancellation = false;
+
+        // Return credits used
         // Update credit record to note booking was cancelled
         await this.creditHistoryService.update(
           removedBooking.credit_history_id,
@@ -286,7 +357,7 @@ export class BookingService {
         );
 
         // Create new transaction for return
-        await this.creditHistoryService.create({                    
+        await this.creditHistoryService.create({
           user_id: removedBooking.user_id,
           reason: 'return',
         });
@@ -317,12 +388,29 @@ export class BookingService {
             },
             include: {
               studio: true,
-              user: true,
+              user: {
+                include: { subscription: true },
+              },
               class: {
                 include: { class_type: true },
               },
             },
           });
+
+          // Segment call
+          const metrics = bookingCommonMetrics(
+            promotedBooking.user,
+            promotedBooking,
+          );
+
+          await this.analyticsService.track(
+            'PROMOTED_FROM_CLASS_WAITLIST',
+            { userId: promotedBooking.user_id },
+            {
+              ...metrics,
+              promoted_from_waitinglist_date: new Date(),
+            },
+          );
 
           // Send waitlist promotion email
           const promotedBookingZonedDate = toZonedTime(
@@ -345,6 +433,9 @@ export class BookingService {
           );
         }
       } else {
+        // Late cancellation
+        segmentProps.late_cancellation = true;
+
         // Update credit record to note booking was cancelled late
         // Credit is not returned to member
         await this.creditHistoryService.update(
@@ -398,6 +489,18 @@ export class BookingService {
           });
         }
       }
+
+      // Segment call
+      const metrics = bookingCommonMetrics(removedBooking.user, removedBooking);
+
+      await this.analyticsService.track(
+        'CANCEL_CLASS',
+        { userId: removedBooking.user_id },
+        {
+          ...metrics,
+          ...segmentProps,
+        },
+      );
 
       // Send booking cancellation email
       const removedBookingZonedDate = toZonedTime(
