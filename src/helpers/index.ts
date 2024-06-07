@@ -3,9 +3,9 @@ export const bookingReasonPoint = (reason: string) => {
         case 'booking':
             return -1;
         case 'return':
-            return 1;
+            return 0;
         case 'booking_cancelled': 
-            return -1;
+            return 1;
         case 'late_cancellation':
             return -1;
     }
