@@ -124,7 +124,7 @@ export class CreditHistoryService {
                 U.regular_credits
               `;
 
-              groupCondition = Prisma.sql``;
+              groupCondition = Prisma.empty;
 
           } else if (period === 'next') {
 
@@ -172,6 +172,7 @@ export class CreditHistoryService {
                             ABS(SUM(
                                 CASE
                                     WHEN CH.reason = 'booking' THEN -1
+                                    WHEN CH.reason = 'late_cancellation' THEN -1
                                     WHEN CH.reason = 'return'  THEN  1
                                     ELSE 0
                                 END
@@ -183,6 +184,7 @@ export class CreditHistoryService {
                             ABS(SUM(
                                 CASE
                                     WHEN CH.reason = 'booking' THEN -1
+                                    WHEN CH.reason = 'late_cancellation' THEN -1
                                     WHEN CH.reason = 'return'  THEN  1
                                     ELSE 0
                                 END
