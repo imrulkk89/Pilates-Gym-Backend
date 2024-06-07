@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, Req, UseGuards, Delete, HttpStatus, HttpCode } from '@nestjs/common';
 import { Request } from 'express';
 import { AuthService } from './auth.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
@@ -43,5 +43,12 @@ export class AuthController {
     const userEmail = req.user['sub'];
     const refreshToken = req.user['refreshToken'];
     return this.authService.refreshTokens(userEmail, refreshToken);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Delete('remove')
+  @HttpCode(HttpStatus.ACCEPTED)
+  async removeUser(@Req() req: Request){
+    return this.authService.removeUser(req.user['sub']);
   }
 }

@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -226,5 +228,16 @@ export class AuthService {
 
       return updatedUser;
     }
+  }
+
+  async removeUser(userId: string) {
+    const removedUser = await this.usersService.removeUser(userId);
+
+    if(!removedUser.deleted_at)
+      throw new HttpException('Could not delete the user', HttpStatus.NOT_MODIFIED);
+    
+    return {
+      message: 'User account deleted successfully!'
+    };
   }
 }

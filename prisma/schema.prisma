@@ -183,6 +183,7 @@ model User {
   interactions          Interaction[]
   credit_history        CreditHistory[]
   activity              Activity[]
+  deleted_at            DateTime?  
 }
 
 model Subscription {
