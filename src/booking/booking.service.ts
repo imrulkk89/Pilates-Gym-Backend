@@ -1,7 +1,13 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Booking, User } from '@prisma/client';
-import { format, differenceInMinutes, startOfDay, endOfDay } from 'date-fns';
+import {
+  format,
+  differenceInMinutes,
+  startOfDay,
+  endOfDay,
+  differenceInDays,
+} from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import { PrismaService } from 'src/prisma/prisma.service';
 import {
@@ -110,24 +116,6 @@ export class BookingService {
       reason: 'booking',
     });
 
-    // Send email for no credits if needed
-    if (
-      presentCreditStatus?.remaining_credits &&
-      presentCreditStatus.remaining_credits === 0
-    ) {
-      const options = {
-        ...noCreditsEmail,
-        mergeData: {
-          member_first_name: presentCreditStatus.first_name,
-        },
-      };
-
-      await this.socketLabsService.sendEmail(
-        presentCreditStatus.email,
-        options,
-      );
-    }
-
     const booking = await this.prismaService.booking.create({
       data: {
         class_id: classId,
@@ -148,6 +136,40 @@ export class BookingService {
       },
     });
 
+    // Send email + call segment for no credits if needed
+    if (
+      presentCreditStatus?.remaining_credits &&
+      presentCreditStatus.remaining_credits === 0
+    ) {
+      // Segment call
+      const metrics = bookingCommonMetrics(userInfo, booking);
+      const renewalDate = (userInfo as any).subscription.end_date;
+
+      await this.analyticsService.track(
+        'USED_ALL_CLASS_CREDITS',
+        { userId },
+        {
+          ...metrics,
+          used_last_credit_date: new Date(),
+          renewal_date: renewalDate,
+          days_left_until_renewal: differenceInDays(new Date(), renewalDate),
+        },
+      );
+
+      // Send no credits email
+      const options = {
+        ...noCreditsEmail,
+        mergeData: {
+          member_first_name: presentCreditStatus.first_name,
+        },
+      };
+
+      await this.socketLabsService.sendEmail(
+        presentCreditStatus.email,
+        options,
+      );
+    }
+
     // Create activity for booking
     const activity: any = {
       user_id: userId,
@@ -160,16 +182,17 @@ export class BookingService {
     await this.activityService.create(activity);
 
     // Segment call
-    const metrics = bookingCommonMetrics(userInfo, booking);
+    const metrics: any = bookingCommonMetrics(userInfo, booking);
+    let eventName = 'BOOK_CLASS';
 
-    await this.analyticsService.track(
-      'BOOK_CLASS',
-      { userId },
-      {
-        ...metrics,
-        booking_date: booking.date,
-      },
-    );
+    if (booking.is_waitlist) {
+      eventName = 'JOIN_CLASS_WAITING_LIST';
+      metrics.join_waitinglist_date = new Date();
+    } else {
+      metrics.booking_date = booking.date;
+    }
+
+    await this.analyticsService.track(eventName, { userId }, { ...metrics });
 
     // Send email
     let options = {};
@@ -296,6 +319,21 @@ export class BookingService {
       });
 
       if (removedBooking.is_waitlist) {
+        // Segment call
+        const metrics = bookingCommonMetrics(
+          removedBooking.user,
+          removedBooking,
+        );
+
+        await this.analyticsService.track(
+          'LEAVE_CLASS_WAITING_LIST',
+          { userId: removedBooking.user_id },
+          {
+            ...metrics,
+            left_waitinglist_date: new Date(),
+          },
+        );
+
         return this.removeFromWaitlist(removedBooking);
       }
 
@@ -348,12 +386,29 @@ export class BookingService {
             },
             include: {
               studio: true,
-              user: true,
+              user: {
+                include: { subscription: true },
+              },
               class: {
                 include: { class_type: true },
               },
             },
           });
+
+          // Segment call
+          const metrics = bookingCommonMetrics(
+            promotedBooking.user,
+            promotedBooking,
+          );
+
+          await this.analyticsService.track(
+            'PROMOTED_FROM_CLASS_WAITLIST',
+            { userId: promotedBooking.user_id },
+            {
+              ...metrics,
+              promoted_from_waitinglist_date: new Date(),
+            },
+          );
 
           // Send waitlist promotion email
           const promotedBookingZonedDate = toZonedTime(
