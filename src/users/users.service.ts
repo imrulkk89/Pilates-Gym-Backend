@@ -151,20 +151,29 @@ export class UsersService {
 
   async findUserById(id: string): Promise<User | null> {
     return this.prismaService.user.findUnique({
-      where: { id },
+      where: { 
+        id: id,
+        deleted_at: null
+       },
     });
   }
 
   async findUserByEmail(email: string): Promise<User | null> {
     return this.prismaService.user.findUnique({
-      where: { email },
+      where: { 
+        email: email,
+        deleted_at: null
+       },
       include: { subscription: true },
     });
   }
 
   async findUserByResetToken(token: string): Promise<User | null> {
     return this.prismaService.user.findFirst({
-      where: { reset_token: token },
+      where: { 
+        reset_token: token,
+        deleted_at: null
+       },
     });
   }
 
@@ -237,5 +246,14 @@ export class UsersService {
     } catch (error) {
       throw new HttpException(error, HttpStatus.NOT_ACCEPTABLE);
     }
+  }
+
+  async removeUser(userId: string): Promise<User> {
+    return this.prismaService.user.update({
+      where: {id: userId},
+      data: {
+        deleted_at: new Date()
+      }
+    })
   }
 }
