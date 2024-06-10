@@ -233,11 +233,14 @@ export class AuthService {
   async removeUser(userId: string) {
     const removedUser = await this.usersService.removeUser(userId);
 
-    if(!removedUser.deleted_at)
-      throw new HttpException('Could not delete the user', HttpStatus.NOT_MODIFIED);
-    
+    if (!removedUser.deleted_at)
+      throw new HttpException(
+        'Could not delete the user',
+        HttpStatus.NOT_MODIFIED,
+      );
+
     return {
-      message: 'User account deleted successfully!'
+      message: 'User account deleted successfully!',
     };
   }
 }
