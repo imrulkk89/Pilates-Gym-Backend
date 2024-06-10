@@ -421,18 +421,11 @@ model Booking {
   deleted_at        DateTime?     
 }
 
-enum InteractionType {
-  EMAIL
-  CALL_ANSWERED
-  CALL_NOT_ANSWERED
-  NOTE
-}
-
 model Interaction {
   id            String          @id @default(uuid())
   user_id       String
   created_by_id String
-  type          InteractionType
+  type          String
   description   String
   user          User            @relation(fields: [user_id], references: [id])
   created_by    AdminUser       @relation(fields: [created_by_id], references: [id])
