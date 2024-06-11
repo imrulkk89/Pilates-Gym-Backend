@@ -162,8 +162,7 @@ export class CreditHistoryService {
                     U.first_name,
                     U.last_name,
                     U.email,
-	                ${planName},
-                    CH.reason,
+	                ${planName},                    
                     SUB.billing_period,
                     ${planCredits} AS regular_credits,
                     U.special_credits,
@@ -203,8 +202,15 @@ export class CreditHistoryService {
                 JOIN 
                     public."User" AS U ON U.id = SUB.user_id
                 WHERE
-                    SUB.user_id = ${userId}                     
-                    ${dateCondition}                 
+                    CASE
+                        WHEN BK.date IS NOT NULL
+                        THEN (
+                          SUB.user_id = ${userId}                     
+                          ${dateCondition} 
+                        )
+                        ELSE
+                        SUB.user_id = ${userId}
+                    END                                        
                 GROUP BY
                     U.first_name,
                     U.last_name,
@@ -212,8 +218,7 @@ export class CreditHistoryService {
                     plan_name,
                     ${groupCondition}
                     U.regular_credits,
-                    U.special_credits,
-                    CH.reason,
+                    U.special_credits,                    
                     SUB.billing_period,
                     SUB.start_date,
                     SUB.end_date;
