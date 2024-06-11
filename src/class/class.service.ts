@@ -132,7 +132,7 @@ export class ClassService {
                     (
                       SELECT COUNT(*)
                       FROM public."Booking" AS BK
-                      WHERE BK.class_id = CI.id 
+                      WHERE BK.class_id = CI.id AND BK.deleted_at IS NULL
                     ),
                     0
                   ) AS INTEGER
