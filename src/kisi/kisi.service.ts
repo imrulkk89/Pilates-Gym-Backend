@@ -63,16 +63,18 @@ export class KisiService {
         id: email.split('').reduce((t, l) => (t += l.charCodeAt(0)), 0),
       }; // Fake Kisi Member ID (for testing only, when Kisi disabled)
 
+    const options = {
+      email,
+      name,
+      send_emails: true,
+      confirm: true,
+    };
+
     // Kisi '/members' endpoints are deprecated
     const kisiMember = await this.request('users', {
       method: 'POST',
       body: {
-        user: {
-          email,
-          name,
-          send_emails: true,
-          confirm: true,
-        },
+        user: options,
       },
     });
 
@@ -84,8 +86,8 @@ export class KisiService {
       { userId: user.id },
       {
         ...metrics,
-        send_emails: false,
-        confirm: true,
+        send_emails: options.send_emails,
+        confirm: options.confirm,
         access_enabled: true,
         password_flow_enabled: true,
       },
@@ -144,7 +146,7 @@ export class KisiService {
       { userId: user.id },
       {
         ...metrics,
-        group_id,
+        group_id: options.group_id,
         group_name: kisiRolesAssigned.group.name,
         timestamp: new Date(),
         access_enabled: true,

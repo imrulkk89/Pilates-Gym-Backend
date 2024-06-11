@@ -47,7 +47,7 @@ export class UsersService {
         data: {
           first_name: createUserDto.first_name,
           last_name: createUserDto.last_name,
-          email: createUserDto.email,
+          email: createUserDto.email.toLowerCase(),
           chargebee_id: customerId,
           phone: createUserDto.phone,
           password: createUserDto.password,
@@ -116,7 +116,7 @@ export class UsersService {
 
       // Create Kisi Member account after user + subscription are created
       const kisiMember = await this.kisiService.createMember(
-        createUserDto.email,
+        createUserDto.email.toLowerCase(),
         `${createUserDto.first_name} ${createUserDto.last_name}`,
       );
 
@@ -128,7 +128,7 @@ export class UsersService {
       });
 
       // Assign Kisi Roles after user + subscription are created
-      if (isRoaming) {
+      if (isRoaming || selectedPlan.item_id === 'Enthusiast-Plan') {
         await this.kisiService.assignRoles(kisiMember.id, {
           allAccess: true,
         });
@@ -151,29 +151,29 @@ export class UsersService {
 
   async findUserById(id: string): Promise<User | null> {
     return this.prismaService.user.findUnique({
-      where: { 
+      where: {
         id: id,
-        deleted_at: null
-       },
+        deleted_at: null,
+      },
     });
   }
 
   async findUserByEmail(email: string): Promise<User | null> {
     return this.prismaService.user.findUnique({
-      where: { 
-        email: email,
-        deleted_at: null
-       },
+      where: {
+        email: email.toLowerCase(),
+        deleted_at: null,
+      },
       include: { subscription: true },
     });
   }
 
   async findUserByResetToken(token: string): Promise<User | null> {
     return this.prismaService.user.findFirst({
-      where: { 
+      where: {
         reset_token: token,
-        deleted_at: null
-       },
+        deleted_at: null,
+      },
     });
   }
 
@@ -250,10 +250,10 @@ export class UsersService {
 
   async removeUser(userId: string): Promise<User> {
     return this.prismaService.user.update({
-      where: {id: userId},
+      where: { id: userId },
       data: {
-        deleted_at: new Date()
-      }
-    })
+        deleted_at: new Date(),
+      },
+    });
   }
 }

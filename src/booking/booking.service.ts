@@ -231,7 +231,7 @@ export class BookingService {
     const bookings = await this.prismaService.booking.findMany({
       where: {
         user_id: userId,
-        deleted_at: null
+        deleted_at: null,
       },
       include: {
         studio: {
@@ -284,7 +284,7 @@ export class BookingService {
     try {
       const removedBooking = await this.prismaService.booking.update({
         where: { id },
-        data: {deleted_at: new Date()},
+        data: { deleted_at: new Date() },
         include: {
           studio: { include: { booking_settings: true } },
           user: {
