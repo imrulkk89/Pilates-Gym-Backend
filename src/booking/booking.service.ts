@@ -7,6 +7,7 @@ import {
   startOfDay,
   endOfDay,
   differenceInDays,
+  addMinutes,
 } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -622,6 +623,11 @@ export class BookingService {
 
     const formattedDate = format(createBookingDto.date, 'yyyy-MM-dd');
 
+    // startDate === createBookingDto.date, as booking date is already in UTC
+    const startDate = createBookingDto.date;
+    // endDate === startDate + 45 minutes
+    const endDate = addMinutes(startDate, 45);
+
     return await this.prismaService.classInstance.create({
       data: {
         class_template_id: classTemplate.id,
@@ -629,6 +635,8 @@ export class BookingService {
         date: formattedDate,
         start_time: classTemplate.start_time,
         end_time: classTemplate.end_time,
+        start_date: startDate,
+        end_date: endDate,
         class_size: bookingSettings.class_size,
       },
     });
