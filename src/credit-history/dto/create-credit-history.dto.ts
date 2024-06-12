@@ -1,5 +1,5 @@
-import { Prisma } from '@prisma/client';
-import { IsNotEmpty, IsNumber, IsString, IsOptional } from 'class-validator';
+import { Prisma, CreditType } from '@prisma/client';
+import { IsNotEmpty, IsString, IsOptional, IsEnum } from 'class-validator';
 
 export class CreateCreditHistoryDto
   implements Prisma.CreditHistoryUncheckedCreateInput
@@ -11,4 +11,8 @@ export class CreateCreditHistoryDto
   @IsOptional()
   @IsString()
   reason: string;
+
+  @IsNotEmpty()
+  @IsEnum(CreditType)
+  credit_type: CreditType;
 }
