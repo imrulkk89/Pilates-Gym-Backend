@@ -209,7 +209,7 @@ export class CreditHistoryRepository {
     try {
       const queryString: Prisma.Sql = Prisma.sql`
         SELECT             
-            U.non_expiring_credits,
+            U.non_expiring_credits AS allotted_credits,
             CAST( COALESCE(SUM(
                 CASE
                     WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason IN ('booking', 'late_cancellation') THEN -1
