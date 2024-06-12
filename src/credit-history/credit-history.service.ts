@@ -121,4 +121,17 @@ export class CreditHistoryService {
 
     return removedCreditTransaction;
   }
+
+  async getAllCreditStatus(userId: string): Promise<any>{
+
+    const currentMonthCreditStatus = await this.creditHistoryRepository.creditStatus(userId, 'current');
+    const nextMonthCreditStatus    = await this.creditHistoryRepository.creditStatus(userId, 'next');
+    const nonExipiringCreditStatus = await this.creditHistoryRepository.nonExipiringCreditStatus(userId);
+
+    return {
+      current_month: currentMonthCreditStatus,
+      next_month: nextMonthCreditStatus,
+      non_expire: nonExipiringCreditStatus
+    }
+  }
 }

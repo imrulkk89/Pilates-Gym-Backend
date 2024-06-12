@@ -71,7 +71,7 @@ export class CreditHistoryRepository {
                       U.email,
                       ${planName},                    
                       SUB.billing_period,
-                      ${planCredits} AS regular_credits,                    
+                      ${planCredits} AS allotted_credits,                    
                       CAST(
                           COALESCE(
                               ABS(SUM(
@@ -201,6 +201,47 @@ export class CreditHistoryRepository {
       return result;
     } catch (error) {
       console.error(error);
+    }
+  }
+
+  async nonExipiringCreditStatus(userId: string){
+
+    try {
+      const queryString: Prisma.Sql = Prisma.sql`
+        SELECT             
+            U.non_expiring_credits,
+            CAST( COALESCE(SUM(
+                CASE
+                    WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason IN ('booking', 'late_cancellation') THEN -1
+                    WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason = 'return' THEN 1
+                    ELSE 0
+                END
+            ), 0) AS INTEGER
+            ) AS used_credits,
+            U.non_expiring_credits - CAST(COALESCE(SUM(
+                CASE
+                    WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason IN ('booking', 'late_cancellation') THEN -1
+                    WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason = 'return' THEN 1
+                    ELSE 0
+                END
+            ), 0) AS INTEGER
+            ) AS remaining_credits
+        FROM
+            public."Subscription" AS SUB 
+        LEFT JOIN
+            public."CreditHistory" AS CH ON CH.user_id = SUB.user_id AND CH.credit_type = 'NONEXPIRING'
+        JOIN 
+            public."User" AS U ON U.id = SUB.user_id
+        WHERE
+            SUB.user_id = ${userId}
+        GROUP BY
+            U.non_expiring_credits;
+      `;
+  
+      const result = await this.prismaService.$queryRaw(queryString);
+      return result[0];      
+    } catch (error) {
+      console.log(error);
     }
   }
 }
