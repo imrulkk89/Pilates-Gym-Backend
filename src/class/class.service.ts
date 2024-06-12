@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, WeekDay } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { format } from 'date-fns';
+import { endOfDay, format, startOfDay } from 'date-fns';
+import { fromZonedTime } from 'date-fns-tz';
 
 @Injectable()
 export class ClassService {
@@ -14,6 +15,9 @@ export class ClassService {
     filters: string[],
   ) {
     const formattedDate = format(selected_date, 'yyyy-MM-dd');
+    const studio = await this.prismaService.homeStudio.findUnique({
+      where: { id: studioId },
+    });
 
     const queryString: Prisma.Sql = Prisma.sql`
               SELECT
@@ -51,11 +55,18 @@ export class ClassService {
     const classTemplateList: any[] =
       await this.prismaService.$queryRaw(queryString);
 
+    // startDate === start of selected day converted to UTC
+    const startDate = fromZonedTime(startOfDay(selected_date), studio.timezone);
+    // endDate === end of selected day converted to UTC
+    const endDate = fromZonedTime(endOfDay(selected_date), studio.timezone);
+
     const classListWithCapacity = await Promise.all(
       classTemplateList.map(async (classTemplate) => {
         const classInstance = await this.getClassInstance(
           classTemplate,
           formattedDate,
+          startDate,
+          endDate,
         );
 
         let capacityOptions = {};
@@ -96,13 +107,20 @@ export class ClassService {
     );
   }
 
-  async getClassInstance(classTemplate: any, date: string) {
+  async getClassInstance(
+    classTemplate: any,
+    date: string,
+    startDate?: Date,
+    endDate?: Date,
+  ) {
     const queryString: Prisma.Sql = Prisma.sql`
               SELECT
                 CI.id AS class_id,
                 CI.date AS date,
                 CI.start_time AS start_time,
                 CI.end_time AS end_time,
+                CI.end_date AS end_date,
+                CI.start_date AS start_date,
                 CI.class_size AS class_size,
                 CI.is_deleted AS is_deleted,
                 CT.id AS class_type_id,
@@ -114,7 +132,7 @@ export class ClassService {
                     (
                       SELECT COUNT(*)
                       FROM public."Booking" AS BK
-                      WHERE BK.class_id = CI.id 
+                      WHERE BK.class_id = CI.id AND BK.deleted_at IS NULL
                     ),
                     0
                   ) AS INTEGER
@@ -125,7 +143,16 @@ export class ClassService {
                 public."ClassType" AS CT ON CI.class_type_id = CT.id
               WHERE
                 CI.class_template_id = ${classTemplate.class_id}
-                AND CI.date = ${date}
+                AND 
+                (
+                  CASE
+                    WHEN CI.start_date IS NOT NULL THEN (
+                      CI.start_date >= ${startDate}::DATE
+                      AND CI.end_date <= ${endDate}::DATE
+                    ) 
+                    ELSE CI.date = ${date}
+                  END
+                )
               LIMIT 1
             `;
 

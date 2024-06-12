@@ -148,7 +148,7 @@ model User {
   last_name             String?
   email                 String          @unique
   chargebee_id          String          @unique
-  kisi_id               Int?             @unique
+  kisi_id               Int?            @unique
   phone                 String?
   password              String
   refresh_token         String?
@@ -183,7 +183,7 @@ model User {
   interactions          Interaction[]
   credit_history        CreditHistory[]
   activity              Activity[]
-  deleted_at            DateTime?  
+  deleted_at            DateTime?
 }
 
 model Subscription {
@@ -344,7 +344,7 @@ model Schedule {
   name       String
   start_date DateTime        @db.Date
   end_date   DateTime?       @db.Date
-  classes    ClassTemplate[] 
+  classes    ClassTemplate[]
   created_at DateTime        @default(now())
   updated_at DateTime        @updatedAt
   studio     HomeStudio      @relation(fields: [studio_id], references: [id])
@@ -393,6 +393,8 @@ model ClassInstance {
   date              String
   start_time        String
   end_time          String
+  start_date        DateTime? // Temp. optional while refactoring
+  end_date          DateTime? // Temp. optional while refactoring
   class_size        Int
   is_deleted        Boolean       @default(false)
   created_at        DateTime      @default(now())
@@ -418,19 +420,19 @@ model Booking {
   created_at        DateTime      @default(now())
   updated_at        DateTime      @updatedAt
   activity          Activity[]
-  deleted_at        DateTime?     
+  deleted_at        DateTime?
 }
 
 model Interaction {
-  id            String          @id @default(uuid())
+  id            String    @id @default(uuid())
   user_id       String
   created_by_id String
   type          String
   description   String
-  user          User            @relation(fields: [user_id], references: [id])
-  created_by    AdminUser       @relation(fields: [created_by_id], references: [id])
-  created_at    DateTime        @default(now())
-  updated_at    DateTime        @updatedAt
+  user          User      @relation(fields: [user_id], references: [id])
+  created_by    AdminUser @relation(fields: [created_by_id], references: [id])
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
 }
 
 model CreditHistory {
