@@ -7,7 +7,6 @@ import { format } from 'date-fns';
 @Injectable()
 export class CreditHistoryRepository {
   constructor(private readonly prismaService: PrismaService) {}
-
   async creditStatus(userId: string, period: 'current' | 'next') {
     try {
       let dateCondition: Prisma.Sql;
@@ -17,123 +16,147 @@ export class CreditHistoryRepository {
       let groupCondition: Prisma.Sql;
 
       if (period === 'current') {
-        dateCondition = Prisma.sql`     
-                    AND CH.credit_type = 'REGULAR'
-                    AND BK.date >= SUB.start_date 
-                    AND BK.date <= SUB.end_date
-                `;
+        dateCondition = Prisma.sql`
+          AND BK.date >= SUB.start_date 
+          AND BK.date <= SUB.end_date
+        `;
         joinCondition = Prisma.sql`
-                  JOIN
-                      public."ChargebeeInfo" AS CB ON CB.item_id = SUB.item`;
-        planName = Prisma.sql`
-                  CB.name AS plan_name`;
-
-        planCredits = Prisma.sql`
-                  U.regular_credits
-                `;
-
+          JOIN public."ChargebeeInfo" AS CB ON CB.item_id = SUB.item
+        `;
+        planName = Prisma.sql`CB.name AS plan_name`;
+        planCredits = Prisma.sql`U.regular_credits`;
         groupCondition = Prisma.empty;
       } else if (period === 'next') {
-        dateCondition = Prisma.sql`
-                    AND CH.credit_type = 'REGULAR'
-                    AND BK.date > SUB.end_date                
-                `;
-
+        dateCondition = Prisma.sql`AND BK.date > SUB.end_date`;
         joinCondition = Prisma.sql`
-                  JOIN
-                      public."ChargebeeInfo" AS CB ON CB.item_id = SUB.item
-                  LEFT JOIN 
-                      public."ScheduledSubscriptionChange" AS SSC ON SSC.subscription_id = SUB.id
-                `;
+          JOIN public."ChargebeeInfo" AS CB ON CB.item_id = SUB.item
+          LEFT JOIN public."ScheduledSubscriptionChange" AS SSC ON SSC.subscription_id = SUB.id
+        `;
         planName = Prisma.sql`
-                  ( CASE
-                      WHEN SSC.new_item IS NOT NULL THEN (SELECT name FROM public."ChargebeeInfo" WHERE item_id = SSC.new_item) 
-                      ELSE CB.name
-                  END ) AS plan_name
-                `;
-
+          ( CASE
+              WHEN SSC.new_item IS NOT NULL THEN (SELECT name FROM public."ChargebeeInfo" WHERE item_id = SSC.new_item) 
+              ELSE CB.name
+            END
+          ) AS plan_name
+        `;
         planCredits = Prisma.sql`
-                  ( CASE
-                      WHEN SSC.new_item IS NOT NULL THEN (SELECT total_class FROM public."ChargebeeInfo" WHERE item_id = SSC.new_item)
-                      ELSE U.regular_credits
-                  END )       
-                `;
-
-        groupCondition = Prisma.sql`
-                  SSC.new_item,
-                `;
+          ( CASE
+              WHEN SSC.new_item IS NOT NULL THEN (SELECT total_class FROM public."ChargebeeInfo" WHERE item_id = SSC.new_item)
+              ELSE U.regular_credits
+            END
+          )
+        `;
+        groupCondition = Prisma.sql`SSC.new_item,`;
       }
 
-      const queryString: Prisma.Sql = Prisma.sql`
-                  SELECT
-                      U.first_name,
-                      U.last_name,
-                      U.email,
-                      ${planName},                    
-                      SUB.billing_period,
-                      ${planCredits} AS allotted_credits,                    
-                      CAST(
-                          COALESCE(
-                              ABS(SUM(
-                                  CASE
-                                      WHEN CH.reason = 'booking' THEN -1
-                                      WHEN CH.reason = 'late_cancellation' THEN -1
-                                      WHEN CH.reason = 'return'  THEN  1
-                                      ELSE 0
-                                  END
-                              )), 0 
-                          ) AS INTEGER
-                      ) AS used_credits,
-                      ${planCredits} - CAST(
-                          COALESCE(
-                              ABS(SUM(
-                                  CASE
-                                      WHEN CH.reason = 'booking' THEN -1
-                                      WHEN CH.reason = 'late_cancellation' THEN -1
-                                      WHEN CH.reason = 'return'  THEN  1
-                                      ELSE 0
-                                  END
-                              )), 0 
-                          ) AS INTEGER
-                      ) AS remaining_credits,
-                      SUB.start_date,
-                      SUB.end_date
-                  FROM
-                      public."Subscription" AS SUB 	
-                  LEFT JOIN
-                      public."CreditHistory" AS CH ON CH.user_id = SUB.user_id
-                  ${joinCondition}  
-                  LEFT JOIN
-                      public."Booking" AS BK ON BK.credit_history_id = CH.id
-                  JOIN 
-                      public."User" AS U ON U.id = SUB.user_id
-                  WHERE
-                      CASE
-                          WHEN BK.date IS NOT NULL
-                          THEN (
-                            SUB.user_id = ${userId}                     
-                            ${dateCondition} 
-                          )
-                          ELSE
-                          SUB.user_id = ${userId}
-                      END                                        
-                  GROUP BY
-                      U.first_name,
-                      U.last_name,
-                      U.email,
-                      plan_name,
-                      ${groupCondition}
-                      U.regular_credits,                                        
-                      SUB.billing_period,
-                      SUB.start_date,
-                      SUB.end_date;
-                  `;
+      // Main query
+      const mainQuery = Prisma.sql`
+        SELECT
+          U.first_name,
+          U.last_name,
+          U.email,
+          ${planName},                    
+          SUB.billing_period,
+          ${planCredits} AS allotted_credits,                    
+          CAST(
+            COALESCE(
+              ABS(SUM(
+                CASE
+                  WHEN CH.credit_type = 'REGULAR' AND CH.reason IN ('booking', 'late_cancellation') THEN -1                                      
+                  WHEN CH.credit_type = 'REGULAR' AND CH.reason = 'return'  THEN  1
+                  ELSE 0
+                END
+              )), 0 
+            ) AS INTEGER
+          ) AS used_credits,
+          ${planCredits} - CAST(
+            COALESCE(
+              ABS(SUM(
+                CASE
+                  WHEN CH.credit_type = 'REGULAR' AND CH.reason IN ('booking', 'late_cancellation') THEN -1                                      
+                  WHEN CH.credit_type = 'REGULAR' AND CH.reason = 'return'  THEN  1
+                  ELSE 0
+                END
+              )), 0 
+            ) AS INTEGER
+          ) AS remaining_credits,
+          SUB.start_date,
+          SUB.end_date
+        FROM
+          public."Subscription" AS SUB 	
+        LEFT JOIN
+          public."CreditHistory" AS CH ON CH.user_id = SUB.user_id
+        ${joinCondition}  
+        LEFT JOIN
+          public."Booking" AS BK ON BK.credit_history_id = CH.id
+        JOIN 
+          public."User" AS U ON U.id = SUB.user_id
+        WHERE
+          SUB.user_id = ${userId}
+          ${dateCondition}
+        GROUP BY
+          CB.name,
+          U.first_name,
+          U.last_name,
+          U.email,
+          ${groupCondition}
+          U.regular_credits,                                        
+          SUB.billing_period,
+          SUB.start_date,
+          SUB.end_date
+      `;
 
-      const result = await this.prismaService.$queryRaw(queryString);
+      // Fallback query to ensure results are returned even if the date condition is not met
+      const fallbackQuery = Prisma.sql`
+        SELECT
+          U.first_name,
+          U.last_name,
+          U.email,
+          ${planName},                    
+          SUB.billing_period,
+          ${planCredits} AS allotted_credits,
+          0 AS used_credits,
+          ${planCredits} AS remaining_credits,
+          SUB.start_date,
+          SUB.end_date
+        FROM
+          public."Subscription" AS SUB
+        JOIN
+          public."User" AS U ON U.id = SUB.user_id
+        JOIN
+          public."ChargebeeInfo" AS CB ON CB.item_id = SUB.item
+        LEFT JOIN 
+          public."ScheduledSubscriptionChange" AS SSC ON SSC.subscription_id = SUB.id
+        WHERE
+          SUB.user_id = ${userId}
+          AND NOT EXISTS (
+            SELECT 1
+            FROM public."Booking" AS BK
+            JOIN public."CreditHistory" AS CH ON CH.id = BK.credit_history_id
+            WHERE BK.user_id = SUB.user_id
+            AND BK.date > SUB.end_date
+          )
+        GROUP BY
+          CB.name,
+          U.first_name,
+          U.last_name,
+          U.email,
+          ${groupCondition}
+          U.regular_credits,                                        
+          SUB.billing_period,
+          SUB.start_date,
+          SUB.end_date
+      `;
+
+      // Combine the main query and the fallback query
+      const finalQuery = Prisma.sql`${mainQuery} UNION ${fallbackQuery}`;
+
+      const result = await this.prismaService.$queryRaw(finalQuery);
 
       return result[0];
     } catch (error) {
       console.error(error);
+      throw new Error('Error retrieving credit status');
     }
   }
 
@@ -204,27 +227,31 @@ export class CreditHistoryRepository {
     }
   }
 
-  async nonExipiringCreditStatus(userId: string){
-
+  async nonExipiringCreditStatus(userId: string) {
     try {
       const queryString: Prisma.Sql = Prisma.sql`
         SELECT             
             U.non_expiring_credits AS allotted_credits,
-            CAST( COALESCE(SUM(
-                CASE
-                    WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason IN ('booking', 'late_cancellation') THEN -1
-                    WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason = 'return' THEN 1
-                    ELSE 0
-                END
-            ), 0) AS INTEGER
-            ) AS used_credits,
-            U.non_expiring_credits - CAST(COALESCE(SUM(
-                CASE
-                    WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason IN ('booking', 'late_cancellation') THEN -1
-                    WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason = 'return' THEN 1
-                    ELSE 0
-                END
-            ), 0) AS INTEGER
+            CAST(
+                COALESCE(
+                    ABS(SUM(
+                        CASE
+                        WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason IN ('booking', 'late_cancellation') THEN -1
+                        WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason = 'return' THEN 1
+                        ELSE 0
+                    END
+                    )), 0) AS INTEGER
+                ) AS used_credits,
+            U.non_expiring_credits - 
+            CAST(
+                COALESCE(
+                    ABS(SUM(
+                        CASE
+                            WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason IN ('booking', 'late_cancellation') THEN -1
+                            WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason = 'return' THEN 1
+                            ELSE 0
+                        END
+                    )), 0) AS INTEGER
             ) AS remaining_credits
         FROM
             public."Subscription" AS SUB 
@@ -237,9 +264,9 @@ export class CreditHistoryRepository {
         GROUP BY
             U.non_expiring_credits;
       `;
-  
+
       const result = await this.prismaService.$queryRaw(queryString);
-      return result[0];      
+      return result[0];
     } catch (error) {
       console.log(error);
     }
