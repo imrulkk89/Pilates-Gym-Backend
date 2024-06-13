@@ -378,4 +378,21 @@ export class ChargebeeService {
 
     return result;
   }
+
+  async chargeForSingleClassPurchase(customerId: string){
+    const result = await this.chargebee.invoice
+      .create_for_charge_items_and_charges({
+        customer_id: customerId,
+        item_prices: [
+          {
+            item_price_id: 'Single-Class-AUD',
+          },
+        ],
+        auto_collection: 'on',
+      })
+      .request();
+
+    return result;
+  }
+
 }

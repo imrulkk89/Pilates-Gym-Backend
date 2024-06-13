@@ -1,6 +1,6 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Booking, User, CreditType } from '@prisma/client';
+import { Booking, CreditType } from '@prisma/client';
 import {
   format,
   differenceInMinutes,
@@ -105,7 +105,7 @@ export class BookingService {
     }
 
     
-    const userInfo: User = await this.prismaService.user.findUnique({
+    const userInfo = await this.prismaService.user.findUnique({
       where: { id: userId },
       include: {
         subscription: {
@@ -125,7 +125,38 @@ export class BookingService {
         'Insufficient credits!',
         HttpStatus.UNPROCESSABLE_ENTITY,
       );
-    }              
+    }
+    
+    if(createBookingDto.credit_type === 'PURCHASED'){      
+      try {
+        const { invoice } = await this.chargebeeService.chargeForSingleClassPurchase(userInfo.chargebee_id);        
+      //create invoice
+      await this.prismaService.invoice.create({
+        data: {
+          chargebee_id: invoice.id,
+          user_id: userInfo.id,
+          subscription_id: userInfo.subscription.chargebee_id,
+          price_ids: ['Single-Class-AUD'],
+          sub_total: invoice.sub_total,
+          masked_card_number: userInfo.masked_card_number,
+          currency_code: invoice.currency_code,
+          date_from: new Date(invoice.line_items[0].date_from * 1000),
+          date_to: new Date(invoice.line_items[0].date_to * 1000),
+          paid_date: new Date(invoice.paid_at * 1000),
+          status: invoice.status,
+          description: 'Single Class Purchase Fee',
+          tax: invoice.tax,
+        },
+      });
+        
+      } catch (error) {
+        console.log(error);
+        throw new HttpException(
+          'Could not purchase class!',
+          HttpStatus.EXPECTATION_FAILED,
+        );
+      }      
+    }
         
     // Record credit history record:
     const creditTypeEnum: CreditType =
