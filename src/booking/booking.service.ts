@@ -1,6 +1,6 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Booking, User } from '@prisma/client';
+import { Booking, CreditType } from '@prisma/client';
 import {
   format,
   differenceInMinutes,
@@ -28,6 +28,8 @@ import { CreateBookingDto } from './dto/create-booking.dto';
 import { WaitlistService } from './waitlist.service';
 import { WaitlistInfo } from './types';
 import { bookingCommonMetrics } from 'src/segment/common/metrics';
+import { CreditHistoryRepository } from 'src/credit-history/credit-history.repository';
+import { BookingHelperService } from './booking-helper.service';
 
 @Injectable()
 export class BookingService {
@@ -40,6 +42,8 @@ export class BookingService {
     private readonly waitlistService: WaitlistService,
     private readonly activityService: ActivityService,
     private readonly analyticsService: AnalyticsService,
+    private readonly creditHistoryRepository: CreditHistoryRepository,
+    private readonly bookingHelperService: BookingHelperService
   ) {}
 
   async create(
@@ -100,9 +104,8 @@ export class BookingService {
       }
     }
 
-    const presentCreditStatus: any =
-      await this.creditHistoryService.creditStatus(userId, 'current');
-    const userInfo: User = await this.prismaService.user.findUnique({
+    
+    const userInfo = await this.prismaService.user.findUnique({
       where: { id: userId },
       include: {
         subscription: {
@@ -111,10 +114,58 @@ export class BookingService {
       },
     });
 
+    const isCreditAvailable: Boolean = await this.bookingHelperService.isCreditAvailable(
+                userId, 
+                createBookingDto.credit_type, 
+                createBookingDto.date
+              )
+
+    if(!isCreditAvailable && createBookingDto.credit_type !== 'PURCHASED'){
+      throw new HttpException(
+        'Insufficient credits!',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
+    
+    if(createBookingDto.credit_type === 'PURCHASED'){      
+      try {
+        const { invoice } = await this.chargebeeService.chargeForSingleClassPurchase(userInfo.chargebee_id);        
+      //create invoice
+      await this.prismaService.invoice.create({
+        data: {
+          chargebee_id: invoice.id,
+          user_id: userInfo.id,
+          subscription_id: userInfo.subscription.chargebee_id,
+          price_ids: ['Single-Class-AUD'],
+          sub_total: invoice.sub_total,
+          masked_card_number: userInfo.masked_card_number,
+          currency_code: invoice.currency_code,
+          date_from: new Date(invoice.line_items[0].date_from * 1000),
+          date_to: new Date(invoice.line_items[0].date_to * 1000),
+          paid_date: new Date(invoice.paid_at * 1000),
+          status: invoice.status,
+          description: 'Single Class Purchase Fee',
+          tax: invoice.tax,
+        },
+      });
+        
+      } catch (error) {
+        console.log(error);
+        throw new HttpException(
+          'Could not purchase class!',
+          HttpStatus.EXPECTATION_FAILED,
+        );
+      }      
+    }
+        
     // Record credit history record:
+    const creditTypeEnum: CreditType =
+      CreditType[createBookingDto.credit_type as keyof typeof CreditType];
+
     const creditTransaction = await this.creditHistoryService.create({
       user_id: userId,
       reason: 'booking',
+      credit_type: creditTypeEnum,
     });
 
     const booking = await this.prismaService.booking.create({
@@ -138,10 +189,7 @@ export class BookingService {
     });
 
     // Send email + call segment for no credits if needed
-    if (
-      presentCreditStatus?.remaining_credits &&
-      presentCreditStatus.remaining_credits === 0
-    ) {
+    if (!await this.bookingHelperService.isCreditAvailable(userId, createBookingDto.credit_type, createBookingDto.date)) {
       // Segment call
       const metrics = bookingCommonMetrics(userInfo, booking);
       const renewalDate = (userInfo as any).subscription.end_date;
@@ -161,12 +209,12 @@ export class BookingService {
       const options = {
         ...noCreditsEmail,
         mergeData: {
-          member_first_name: presentCreditStatus.first_name,
+          member_first_name: userInfo.first_name,
         },
       };
 
       await this.socketLabsService.sendEmail(
-        presentCreditStatus.email,
+        userInfo.email,
         options,
       );
     }
@@ -361,6 +409,7 @@ export class BookingService {
         await this.creditHistoryService.create({
           user_id: removedBooking.user_id,
           reason: 'return',
+          credit_type: 'REGULAR',
         });
 
         const formattedDate = format(removedBooking.date, 'yyyy-MM-dd');

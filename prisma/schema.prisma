@@ -169,7 +169,7 @@ model User {
   marketing_sms         Boolean         @default(false)
   status                String          @default("active")
   regular_credits       Int             @default(0)
-  special_credits       Int             @default(0)
+  non_expiring_credits  Int             @default(0)
   has_late_cancellation Boolean         @default(false)
   created_at            DateTime        @default(now())
   updated_at            DateTime        @updatedAt
@@ -435,14 +435,21 @@ model Interaction {
   updated_at    DateTime  @updatedAt
 }
 
+enum CreditType {
+  REGULAR
+  NONEXPIRING
+  PURCHASED
+}
+
 model CreditHistory {
-  id         String   @id @default(uuid())
-  reason     String?
-  user_id    String
-  user       User     @relation(fields: [user_id], references: [id])
-  booking    Booking?
-  created_at DateTime @default(now())
-  updated_at DateTime @updatedAt
+  id          String        @id @default(uuid())
+  reason      String?
+  user_id     String
+  user        User          @relation(fields: [user_id], references: [id])
+  booking     Booking?
+  created_at  DateTime      @default(now())
+  updated_at  DateTime      @updatedAt
+  credit_type CreditType    @default(REGULAR)
 }
 
 model Transaction {

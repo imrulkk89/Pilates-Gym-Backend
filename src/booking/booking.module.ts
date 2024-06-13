@@ -8,6 +8,8 @@ import { AnalyticsModule } from 'src/segment/analytics.module';
 import { BookingService } from './booking.service';
 import { BookingController } from './booking.controller';
 import { WaitlistService } from './waitlist.service';
+import { CreditHistoryRepository } from 'src/credit-history/credit-history.repository';
+import { BookingHelperService } from './booking-helper.service';
 
 @Module({
   imports: [
@@ -19,7 +21,12 @@ import { WaitlistService } from './waitlist.service';
     AnalyticsModule,
   ],
   controllers: [BookingController],
-  providers: [BookingService, WaitlistService],
+  providers: [ 
+    BookingService, 
+    WaitlistService, 
+    CreditHistoryRepository,
+    BookingHelperService
+  ],
   exports: [BookingService],
 })
 export class BookingModule {}

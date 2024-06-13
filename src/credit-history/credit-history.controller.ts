@@ -25,6 +25,13 @@ export class CreditHistoryController {
   }
 
   @UseGuards(AccessTokenGuard)
+  @Get('/status')
+  async getAllCreditStatus(@Req() req: Request){
+    const userId = req.user['sub'];
+    return await this.creditHistoryService.getAllCreditStatus(userId);
+  } 
+
+  @UseGuards(AccessTokenGuard)
   @Get()
   findAll(@Req() req: Request) {
     const userId = req.user['sub'];
