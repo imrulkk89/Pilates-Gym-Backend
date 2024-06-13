@@ -236,9 +236,7 @@ export class BookingService {
 
     if (booking.is_waitlist) {
       eventName = 'JOIN_CLASS_WAITING_LIST';
-      metrics.join_waitinglist_date = new Date();
-    } else {
-      metrics.booking_date = booking.date;
+      metrics.join_waitinglist_date = booking.created_at;
     }
 
     await this.analyticsService.track(eventName, { userId }, { ...metrics });
