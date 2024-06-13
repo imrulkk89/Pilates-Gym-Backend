@@ -32,7 +32,7 @@ export class BookingHelperService {
 
       if (isAfterCurrentMonth) {
         const nextMonthCreditStatus = await this.creditHistoryRepository.creditStatus(userId, 'next');
-        return nextMonthCreditStatus.regular_credits > 0;
+        return nextMonthCreditStatus.remaining_credits > 0;
       }
 
       return false;
