@@ -227,7 +227,7 @@ export class CreditHistoryRepository {
     }
   }
 
-  async nonExipiringCreditStatus(userId: string) {
+  async nonExpiringCreditStatus(userId: string) {
     try {
       const queryString: Prisma.Sql = Prisma.sql`
         SELECT             
@@ -267,6 +267,45 @@ export class CreditHistoryRepository {
 
       const result = await this.prismaService.$queryRaw(queryString);
       return result[0];
+    } catch (error) {
+      console.log(error);
+    }
+  }
+
+  async nonExpiringCreditHistory(userId: string){
+    try {
+      const queryString: Prisma.Sql = Prisma.sql`
+                SELECT 
+                    CH.id,
+                    CH.reason,
+                    CT.name,
+                    HS.timezone,
+                    BK.date,
+                    CI.start_time,
+                    CI.end_time,
+                    CI.updated_at
+                FROM
+                    public."CreditHistory" AS CH
+                JOIN 
+                    public."User" AS U ON U.id = CH.user_id
+                JOIN
+                    public."Booking" AS BK ON BK.credit_history_id = CH.id
+                JOIN
+                    public."ClassInstance" AS CI ON CI.id = BK.class_id
+                JOIN
+                    public."HomeStudio" AS HS ON HS.id = BK.studio_id
+                JOIN
+                    public."ClassType" AS CT ON CT.id = CI.class_type_id
+                WHERE
+                    CH.user_id = ${Prisma.sql`${userId}`}
+                    AND CH.credit_type = 'NONEXPIRING'
+                ORDER BY 
+                    CH.updated_at ASC;
+            `;
+
+      const result: CreditHistory[] = await this.prismaService.$queryRaw(queryString);
+      return result;
+
     } catch (error) {
       console.log(error);
     }

@@ -39,7 +39,7 @@ export class BookingHelperService {
     };
 
     const checkNonExpiringCredits = async (): Promise<boolean> => {
-      const nonExpCreditStatus = await this.creditHistoryRepository.nonExipiringCreditStatus(userId);
+      const nonExpCreditStatus = await this.creditHistoryRepository.nonExpiringCreditStatus(userId);
       return nonExpCreditStatus.remaining_credits > 0;
     };
 

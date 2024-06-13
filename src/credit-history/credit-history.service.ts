@@ -78,17 +78,38 @@ export class CreditHistoryService {
           ),
           end_date: addDays(addMonths(nextMonthCreditDetails.end_date, 1), 1),
           inactive_until: currentCreditDetails.end_date,
+          description: 'This credit pack will be used for booking you make after your upcoming renewal date.',
         },
         history: nextMonthHistory,
       };
     }
 
+    const nonExpiringCreditStatus  = await this.creditHistoryRepository.nonExpiringCreditStatus(userId);
+    const nonExpiringCreditHistory = await this.creditHistoryRepository.nonExpiringCreditHistory(userId);
+
+    const nonExpiryHistory = nonExpiringCreditHistory.map((item, index) => ({
+      ...item,
+      amount: -1,
+      balance: nonExpiringCreditStatus.allotted_credits - index - 1,
+    }))
+
     const allCreditHistory = {
       current_month: {
-        detail: currentCreditDetails,
+        detail: {
+          ...currentCreditDetails,
+          description: 'This credit pack will be used for booking your make in the current membership month.'
+        },
         history: currentMonthHistory,
       },
       next_month: nextMonthData,
+      non_expiry: {
+        detail: {
+          ...nonExpiringCreditStatus,
+          plan_name: 'Non Expiry',
+          description: 'This credit pack contains credits that have no expiry date. Use them when you run out of a month’s allowance.'
+        },
+        history: nonExpiryHistory
+      }
     };
 
     return allCreditHistory;
@@ -126,12 +147,12 @@ export class CreditHistoryService {
 
     const currentMonthCreditStatus = await this.creditHistoryRepository.creditStatus(userId, 'current');
     const nextMonthCreditStatus    = await this.creditHistoryRepository.creditStatus(userId, 'next');
-    const nonExipiringCreditStatus = await this.creditHistoryRepository.nonExipiringCreditStatus(userId);
+    const nonExpiringCreditStatus = await this.creditHistoryRepository.nonExpiringCreditStatus(userId);
 
     return {
       current_month: currentMonthCreditStatus,
       next_month: nextMonthCreditStatus,
-      non_expire: nonExipiringCreditStatus
+      non_expire: nonExpiringCreditStatus
     }
   }
 }
