@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, CreditType } from '@prisma/client';
 import {
   IsBoolean,
   IsDate,
@@ -6,6 +6,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsEnum,
 } from 'class-validator';
 
 export class CreateBookingDto implements Prisma.BookingUncheckedCreateInput {
@@ -40,4 +41,8 @@ export class CreateBookingDto implements Prisma.BookingUncheckedCreateInput {
   @IsOptional()
   @IsBoolean()
   instance?: boolean;
+
+  @IsNotEmpty()
+  @IsEnum(CreditType)
+  credit_type: CreditType;
 }
