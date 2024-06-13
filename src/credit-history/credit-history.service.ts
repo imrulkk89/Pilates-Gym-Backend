@@ -44,7 +44,7 @@ export class CreditHistoryService {
     const currentMonthHistory = currentCreditHistory.map((item, index) => ({
       ...item,
       amount: bookingReasonPoint(item.reason),
-      balance: currentCreditDetails.regular_credits - index - 1,
+      balance: currentCreditDetails.allotted_credits - index - 1,
     }));
 
     let nextMonthData = {
@@ -66,7 +66,7 @@ export class CreditHistoryService {
       const nextMonthHistory = nextMonthCreditHistory.map((item, index) => ({
         ...item,
         amount: bookingReasonPoint(item.reason),
-        balance: nextMonthCreditDetails.regular_credits - index - 1,
+        balance: nextMonthCreditDetails.allotted_credits - index - 1,
       }));
 
       nextMonthData = {
