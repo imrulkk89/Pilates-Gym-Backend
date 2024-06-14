@@ -69,8 +69,6 @@ export class ClassService {
           endDate,
         );
 
-        console.log('INSTANCE: ', classInstance?.class_id);
-
         let capacityOptions = {};
 
         if (classInstance) {
