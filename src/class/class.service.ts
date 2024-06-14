@@ -69,6 +69,8 @@ export class ClassService {
           endDate,
         );
 
+        console.log('INSTANCE: ', classInstance?.class_id);
+
         let capacityOptions = {};
 
         if (classInstance) {
@@ -147,8 +149,8 @@ export class ClassService {
                 (
                   CASE
                     WHEN CI.start_date IS NOT NULL THEN (
-                      CI.start_date >= ${startDate}::DATE
-                      AND CI.end_date <= ${endDate}::DATE
+                      CI.start_date::DATE >= ${Prisma.sql`${startDate}::DATE`}
+                      AND CI.end_date::DATE <= ${Prisma.sql`${endDate}::DATE`}
                     ) 
                     ELSE CI.date = ${date}
                   END
