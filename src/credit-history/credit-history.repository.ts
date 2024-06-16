@@ -33,7 +33,7 @@ export class CreditHistoryRepository {
           LEFT JOIN public."ScheduledSubscriptionChange" AS SSC ON SSC.subscription_id = SUB.id
         `;
         planName = Prisma.sql`
-          ( CASE
+          (CASE
               WHEN SSC.new_item IS NOT NULL THEN (SELECT name FROM public."ChargebeeInfo" WHERE item_id = SSC.new_item) 
               ELSE CB.name
             END
@@ -93,6 +93,7 @@ export class CreditHistoryRepository {
           public."User" AS U ON U.id = SUB.user_id
         WHERE
           SUB.user_id = ${userId}
+          AND BK.credit_history_id IS NOT NULL
           ${dateCondition}
         GROUP BY
           CB.name,
@@ -135,6 +136,7 @@ export class CreditHistoryRepository {
             JOIN public."CreditHistory" AS CH ON CH.id = BK.credit_history_id
             WHERE BK.user_id = SUB.user_id
             AND BK.date > SUB.end_date
+            AND BK.credit_history_id IS NOT NULL
           )
         GROUP BY
           CB.name,
@@ -149,9 +151,11 @@ export class CreditHistoryRepository {
       `;
 
       // Combine the main query and the fallback query
-      const finalQuery = Prisma.sql`${mainQuery} UNION ${fallbackQuery}`;
+      let result: any[] = await this.prismaService.$queryRaw(mainQuery);
 
-      const result = await this.prismaService.$queryRaw(finalQuery);
+      if (!result.length) {
+        result = await this.prismaService.$queryRaw(fallbackQuery);
+      }
 
       return result[0];
     } catch (error) {
@@ -168,7 +172,7 @@ export class CreditHistoryRepository {
   ): Promise<CreditHistory[]> {
     try {
       let dateCondition: Prisma.Sql;
-      let queryParams: (string | undefined)[] = [userId, endDate];
+      const queryParams: (string | undefined)[] = [userId, endDate];
 
       if (period === 'current') {
         if (!startDate) {
@@ -196,7 +200,7 @@ export class CreditHistoryRepository {
                     BK.date,
                     CI.start_time,
                     CI.end_time,
-                    CI.updated_at
+                    CH.updated_at
                 FROM
                     public."CreditHistory" AS CH
                 JOIN 
@@ -211,6 +215,7 @@ export class CreditHistoryRepository {
                     public."ClassType" AS CT ON CT.id = CI.class_type_id
                 WHERE
                     CH.user_id = ${Prisma.sql`${userId}`}
+                    AND BK.credit_history_id IS NOT NULL
                     ${dateCondition}
                 ORDER BY 
                     CH.updated_at ASC;
@@ -272,7 +277,7 @@ export class CreditHistoryRepository {
     }
   }
 
-  async nonExpiringCreditHistory(userId: string){
+  async nonExpiringCreditHistory(userId: string) {
     try {
       const queryString: Prisma.Sql = Prisma.sql`
                 SELECT 
@@ -283,7 +288,7 @@ export class CreditHistoryRepository {
                     BK.date,
                     CI.start_time,
                     CI.end_time,
-                    CI.updated_at
+                    CH.updated_at
                 FROM
                     public."CreditHistory" AS CH
                 JOIN 
@@ -303,9 +308,9 @@ export class CreditHistoryRepository {
                     CH.updated_at ASC;
             `;
 
-      const result: CreditHistory[] = await this.prismaService.$queryRaw(queryString);
+      const result: CreditHistory[] =
+        await this.prismaService.$queryRaw(queryString);
       return result;
-
     } catch (error) {
       console.log(error);
     }
