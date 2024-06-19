@@ -43,7 +43,7 @@ export class BookingService {
     private readonly activityService: ActivityService,
     private readonly analyticsService: AnalyticsService,
     private readonly creditHistoryRepository: CreditHistoryRepository,
-    private readonly bookingHelperService: BookingHelperService
+    private readonly bookingHelperService: BookingHelperService,
   ) {}
 
   async create(
@@ -104,7 +104,6 @@ export class BookingService {
       }
     }
 
-    
     const userInfo = await this.prismaService.user.findUnique({
       where: { id: userId },
       include: {
@@ -114,50 +113,53 @@ export class BookingService {
       },
     });
 
-    const isCreditAvailable: Boolean = await this.bookingHelperService.isCreditAvailable(
-                userId, 
-                createBookingDto.credit_type, 
-                createBookingDto.date
-              )
+    const isCreditAvailable: boolean =
+      await this.bookingHelperService.isCreditAvailable(
+        userId,
+        createBookingDto.credit_type,
+        createBookingDto.date,
+      );
 
-    if(!isCreditAvailable && createBookingDto.credit_type !== 'PURCHASED'){
+    if (!isCreditAvailable && createBookingDto.credit_type !== 'PURCHASED') {
       throw new HttpException(
         'Insufficient credits!',
         HttpStatus.UNPROCESSABLE_ENTITY,
       );
     }
-    
-    if(createBookingDto.credit_type === 'PURCHASED'){      
+
+    if (createBookingDto.credit_type === 'PURCHASED') {
       try {
-        const { invoice } = await this.chargebeeService.chargeForSingleClassPurchase(userInfo.chargebee_id);        
-      //create invoice
-      await this.prismaService.invoice.create({
-        data: {
-          chargebee_id: invoice.id,
-          user_id: userInfo.id,
-          subscription_id: userInfo.subscription.chargebee_id,
-          price_ids: ['Single-Class-AUD'],
-          sub_total: invoice.sub_total,
-          masked_card_number: userInfo.masked_card_number,
-          currency_code: invoice.currency_code,
-          date_from: new Date(invoice.line_items[0].date_from * 1000),
-          date_to: new Date(invoice.line_items[0].date_to * 1000),
-          paid_date: new Date(invoice.paid_at * 1000),
-          status: invoice.status,
-          description: 'Single Class Purchase Fee',
-          tax: invoice.tax,
-        },
-      });
-        
+        const { invoice } =
+          await this.chargebeeService.chargeForSingleClassPurchase(
+            userInfo.chargebee_id,
+          );
+        //create invoice
+        await this.prismaService.invoice.create({
+          data: {
+            chargebee_id: invoice.id,
+            user_id: userInfo.id,
+            subscription_id: userInfo.subscription.chargebee_id,
+            price_ids: ['Single-Class-AUD'],
+            sub_total: invoice.sub_total,
+            masked_card_number: userInfo.masked_card_number,
+            currency_code: invoice.currency_code,
+            date_from: new Date(invoice.line_items[0].date_from * 1000),
+            date_to: new Date(invoice.line_items[0].date_to * 1000),
+            paid_date: new Date(invoice.paid_at * 1000),
+            status: invoice.status,
+            description: 'Single Class Purchase Fee',
+            tax: invoice.tax,
+          },
+        });
       } catch (error) {
         console.log(error);
         throw new HttpException(
           'Could not purchase class!',
           HttpStatus.EXPECTATION_FAILED,
         );
-      }      
+      }
     }
-        
+
     // Record credit history record:
     const creditTypeEnum: CreditType =
       CreditType[createBookingDto.credit_type as keyof typeof CreditType];
@@ -189,7 +191,13 @@ export class BookingService {
     });
 
     // Send email + call segment for no credits if needed
-    if (!await this.bookingHelperService.isCreditAvailable(userId, createBookingDto.credit_type, createBookingDto.date)) {
+    if (
+      !(await this.bookingHelperService.isCreditAvailable(
+        userId,
+        createBookingDto.credit_type,
+        createBookingDto.date,
+      ))
+    ) {
       // Segment call
       const metrics = bookingCommonMetrics(userInfo, booking);
       const renewalDate = (userInfo as any).subscription.end_date;
@@ -213,10 +221,7 @@ export class BookingService {
         },
       };
 
-      await this.socketLabsService.sendEmail(
-        userInfo.email,
-        options,
-      );
+      await this.socketLabsService.sendEmail(userInfo.email, options);
     }
 
     // Create activity for booking
@@ -668,8 +673,6 @@ export class BookingService {
       },
     );
 
-    const formattedDate = format(createBookingDto.date, 'yyyy-MM-dd');
-
     // startDate === createBookingDto.date, as booking date is already in UTC
     const startDate = createBookingDto.date;
     // endDate === startDate + 45 minutes
@@ -679,7 +682,6 @@ export class BookingService {
       data: {
         class_template_id: classTemplate.id,
         class_type_id: classTemplate.class_type_id,
-        date: formattedDate,
         start_time: classTemplate.start_time,
         end_time: classTemplate.end_time,
         start_date: startDate,

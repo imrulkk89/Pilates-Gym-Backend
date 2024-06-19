@@ -390,11 +390,10 @@ model ClassInstance {
   id                String        @id @default(uuid())
   class_template_id String
   class_type_id     String
-  date              String
   start_time        String
   end_time          String
-  start_date        DateTime? // Temp. optional while refactoring
-  end_date          DateTime? // Temp. optional while refactoring
+  start_date        DateTime
+  end_date          DateTime
   class_size        Int
   is_deleted        Boolean       @default(false)
   created_at        DateTime      @default(now())
@@ -442,14 +441,14 @@ enum CreditType {
 }
 
 model CreditHistory {
-  id          String        @id @default(uuid())
+  id          String     @id @default(uuid())
   reason      String?
   user_id     String
-  user        User          @relation(fields: [user_id], references: [id])
+  user        User       @relation(fields: [user_id], references: [id])
   booking     Booking?
-  created_at  DateTime      @default(now())
-  updated_at  DateTime      @updatedAt
-  credit_type CreditType    @default(REGULAR)
+  created_at  DateTime   @default(now())
+  updated_at  DateTime   @updatedAt
+  credit_type CreditType @default(REGULAR)
 }
 
 model Transaction {
