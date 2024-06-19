@@ -13,6 +13,7 @@ import {
   makeUser,
   makeSubscription,
   makeInvoice,
+  chargebeeSync,
 } from './seeds';
 import { ChargeBee } from 'chargebee-typescript';
 
@@ -34,6 +35,22 @@ const main = async () => {
     update: australia,
     create: australia,
   });
+  console.log('Created Country', { country_id: country.id });
+
+  // Sync Chargebee
+  const allChargebeeItems = await chargebee.item.list({}).request();
+  const allChargebeePrices = await chargebee.item_price
+    .list({ limit: 20 })
+    .request();
+  const allChargebeeCoupons = await chargebee.coupon.list({}).request();
+  await chargebeeSync(
+    allChargebeeItems,
+    allChargebeePrices,
+    allChargebeeCoupons,
+    country,
+    prisma,
+  );
+  console.log('Synced Chargebee');
 
   const allStates = states(country.id);
 
@@ -41,6 +58,7 @@ const main = async () => {
     data: allStates,
     skipDuplicates: true,
   });
+  console.log('Created States');
 
   const createdStates: State[] = await prisma.state.findMany();
 
@@ -49,6 +67,7 @@ const main = async () => {
   await prisma.town.createMany({
     data: allTowns,
   });
+  console.log('Created Towns');
 
   const allStudios = studios(createdStates, country.id);
 
@@ -60,9 +79,11 @@ const main = async () => {
       });
     }),
   );
+  console.log('Created Studios');
   const createdStudio: HomeStudio = await prisma.homeStudio.findFirst();
 
   await prisma.survey.createMany({ data: surveyOptions });
+  console.log('Created Surveys');
   const createdSurvey: Survey = await prisma.survey.findFirst();
 
   // Create chargebee customer
@@ -90,6 +111,7 @@ const main = async () => {
   const createdUser = await prisma.user.create({
     data: user,
   });
+  console.log('Created User');
 
   // Create subscription
   const price_ids = ['Casual-Plan-AUD-Monthly'];
@@ -114,6 +136,7 @@ const main = async () => {
   await prisma.subscription.create({
     data: createdSubscription,
   });
+  console.log('Created Subscription');
 
   // Create invoice
   const createdInvoice = await makeInvoice(
@@ -125,6 +148,7 @@ const main = async () => {
   );
 
   await prisma.invoice.create({ data: createdInvoice });
+  console.log('Created Invoice');
 
   console.log('Seeding done!');
 };
