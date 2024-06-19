@@ -149,12 +149,13 @@ export class UsersService {
     }
   }
 
-  async findUserById(id: string): Promise<User | null> {
+  async findUserById(id: string): Promise<any> {
     return this.prismaService.user.findUnique({
       where: {
         id: id,
         deleted_at: null,
       },
+      include: { subscription: true },
     });
   }
 

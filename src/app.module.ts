@@ -19,6 +19,7 @@ import { CreditHistoryModule } from './credit-history/credit-history.module';
 import { ScriptsModule } from './scripts/scripts.module';
 import { KisiModule } from './kisi/kisi.module';
 import { ActivityModule } from './activity/activity.module';
+import { ShopModule } from './shop/shop.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { ActivityModule } from './activity/activity.module';
     ScriptsModule,
     KisiModule,
     ActivityModule,
+    ShopModule,
   ],
   controllers: [AppController],
   providers: [AppService],

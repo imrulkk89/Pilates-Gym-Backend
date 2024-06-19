@@ -15,4 +15,9 @@ export class ChargebeeController {
   async findAllPlans(): Promise<ChargebeeInfo[]> {
     return await this.chargebeeService.findAllPlans();
   }
+
+  @Get('shop-list')
+  async findAllShopItems(): Promise<ChargebeeInfo[]> {
+    return await this.chargebeeService.findAllShopItems();
+  }
 }
