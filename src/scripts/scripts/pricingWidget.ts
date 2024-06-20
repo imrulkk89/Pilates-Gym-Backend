@@ -25,8 +25,15 @@
   };
 
   // Function to create custom HREF for CTA button
-  const createCtaHref = (plan) => {
+  const createCtaHref = (plan, allStudios: any[]) => {
     let href = `${redirectUrl}?chargebee_id=${plan.price_id}`;
+
+    // Add studio_id and state_id
+    const studio = allStudios.find((studio) =>
+      window.location.pathname.includes(studio.cms_page_slug),
+    );
+    if (studio?.id)
+      href += `&studio_id=${studio.id}&state_id=${studio.state_id}`;
 
     const landing_url = localStorage.getItem('first_page');
     if (landing_url) href += `&landing_url=${landing_url}`;
@@ -76,6 +83,7 @@
     categorizedPlans,
     div: HTMLElement,
     period: string,
+    allStudios: any[],
   ) => {
     const selectedPlan = categorizedPlans[period];
 
@@ -149,7 +157,7 @@
 
       // Change CTA URL
       const cta = planHTML.querySelector('[id=price-cta]') as HTMLAnchorElement;
-      cta.href = createCtaHref(plan);
+      cta.href = createCtaHref(plan, allStudios);
 
       div.appendChild(planEl);
     });
@@ -170,6 +178,9 @@
     const allPlans = await fetch(`${baseUrl}/chargebee/plan-list`).then((res) =>
       res.json(),
     );
+    const allStudios = await fetch(`${baseUrl}/studio`).then((res) =>
+      res.json(),
+    );
 
     const updatedMainContainer = document.getElementById(
       'pronto-pricing-widget-target',
@@ -186,6 +197,7 @@
       classifiedPlans,
       pricingListContainer,
       mainContainer.dataset.period,
+      allStudios,
     );
   };
 
