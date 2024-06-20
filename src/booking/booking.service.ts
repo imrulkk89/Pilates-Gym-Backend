@@ -427,7 +427,8 @@ export class BookingService {
           FROM 
             public."Booking"
           WHERE
-            is_waitlist = true 
+            is_waitlist = true
+            AND deleted_at IS NULL
             AND class_id = ${removedBooking.class_id} 
             AND studio_id = ${removedBooking.studio_id} 
             AND CAST(date AS DATE) = ${formattedDate}::DATE
@@ -435,71 +436,88 @@ export class BookingService {
             waitlist_position ASC;
         `;
 
-        // remove from waitlist and assigned in that class
+        // remove from waitlist and assign in that class
         if (deqeueWaitList.length) {
-          // Charge credit when promotion from waitlist
-          const creditTypeEnum: CreditType =
-            CreditType['REGULAR' as keyof typeof CreditType];
+          // Check waitlisted members for credit availability
+          let index = 0;
+          while (index < deqeueWaitList.length) {
+            const isCreditAvailable: boolean =
+              await this.bookingHelperService.isCreditAvailable(
+                deqeueWaitList[index].user_id,
+                'REGULAR',
+                removedBooking.date,
+              );
 
-          const creditTransaction = await this.creditHistoryService.create({
-            user_id: deqeueWaitList[0].user_id,
-            reason: 'booking',
-            credit_type: creditTypeEnum,
-          });
+            if (isCreditAvailable) break;
 
-          // Promote booking
-          const promotedBooking = await this.prismaService.booking.update({
-            where: { id: deqeueWaitList[0].id },
-            data: {
-              is_waitlist: false,
-              waitlist_position: null,
-              credit_history_id: creditTransaction.id,
-            },
-            include: {
-              studio: true,
-              user: {
-                include: { subscription: { include: { chargebee: true } } },
+            index++;
+          }
+
+          if (index < deqeueWaitList.length) {
+            const creditTypeEnum: CreditType =
+              CreditType['REGULAR' as keyof typeof CreditType];
+
+            // Charge credit when promotion from waitlist
+            const creditTransaction = await this.creditHistoryService.create({
+              user_id: deqeueWaitList[index].user_id,
+              reason: 'booking',
+              credit_type: creditTypeEnum,
+            });
+
+            // Promote booking
+            const promotedBooking = await this.prismaService.booking.update({
+              where: { id: deqeueWaitList[index].id },
+              data: {
+                is_waitlist: false,
+                waitlist_position: null,
+                credit_history_id: creditTransaction.id,
               },
-              class: {
-                include: { class_type: true },
+              include: {
+                studio: true,
+                user: {
+                  include: { subscription: { include: { chargebee: true } } },
+                },
+                class: {
+                  include: { class_type: true },
+                },
               },
-            },
-          });
+            });
 
-          // Segment call
-          const metrics = bookingCommonMetrics(
-            promotedBooking.user,
-            promotedBooking,
-          );
+            // Segment call
+            const metrics = bookingCommonMetrics(
+              promotedBooking.user,
+              promotedBooking,
+            );
 
-          await this.analyticsService.track(
-            'PROMOTED_FROM_CLASS_WAITLIST',
-            { userId: promotedBooking.user_id },
-            {
-              ...metrics,
-              promoted_from_waitinglist_date: new Date(),
-            },
-          );
+            await this.analyticsService.track(
+              'PROMOTED_FROM_CLASS_WAITLIST',
+              { userId: promotedBooking.user_id },
+              {
+                ...metrics,
+                promoted_from_waitinglist_date: new Date(),
+              },
+            );
 
-          // Send waitlist promotion email
-          const promotedBookingZonedDate = toZonedTime(
-            promotedBooking.date,
-            promotedBooking.studio.timezone,
-          );
+            // Send waitlist promotion email
+            const promotedBookingZonedDate = toZonedTime(
+              promotedBooking.date,
+              promotedBooking.studio.timezone,
+            );
 
-          const options = {
-            ...watilistPromotionEmail,
-            mergeData: {
-              member_first_name: promotedBooking.user.first_name,
-              event_name: `${promotedBooking.class.class_type.name} Class`,
-              event_start: `${format(promotedBookingZonedDate, 'do iiii')} at ${format(promotedBookingZonedDate, 'p')}`,
-            },
-          };
+            const options = {
+              ...watilistPromotionEmail,
+              mergeData: {
+                member_first_name: promotedBooking.user.first_name,
+                event_name: `${promotedBooking.class.class_type.name} Class`,
+                event_start: `${format(promotedBookingZonedDate, 'do iiii')} at ${format(promotedBookingZonedDate, 'p')}`,
+              },
+            };
 
-          await this.socketLabsService.sendEmail(
-            removedBooking.user.email,
-            options,
-          );
+            await this.socketLabsService.sendEmail(
+              removedBooking.user.email,
+              options,
+            );
+          }
         }
       } else {
         // Late cancellation
@@ -626,6 +644,7 @@ export class BookingService {
               FROM public."Booking" AS BKT
               WHERE BKT.class_id = ${classId}
                 AND BKT.studio_id = ${studioId}
+                AND BKT.deleted_at IS NULL
                 AND CAST(BKT.date AS DATE) = ${formattedDate}::DATE
             ),
             0
@@ -640,6 +659,7 @@ export class BookingService {
       WHERE
         BK.class_id = ${classId} AND
         BK.studio_id = ${studioId} AND
+        BK.deleted_at IS NULL AND
         CAST(BK.date AS DATE) = ${formattedDate}::DATE
       ORDER BY 
         BK.waitlist_position DESC NULLS LAST
