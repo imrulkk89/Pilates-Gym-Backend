@@ -690,8 +690,6 @@ export class BookingService {
       },
     );
 
-    const formattedDate = format(createBookingDto.date, 'yyyy-MM-dd');
-
     // startDate === createBookingDto.date, as booking date is already in UTC
     const startDate = createBookingDto.date;
     // endDate === startDate + 45 minutes
@@ -701,7 +699,6 @@ export class BookingService {
       data: {
         class_template_id: classTemplate.id,
         class_type_id: classTemplate.class_type_id,
-        date: formattedDate,
         start_time: classTemplate.start_time,
         end_time: classTemplate.end_time,
         start_date: startDate,

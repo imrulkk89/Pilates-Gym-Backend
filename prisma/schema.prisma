@@ -390,11 +390,10 @@ model ClassInstance {
   id                String        @id @default(uuid())
   class_template_id String
   class_type_id     String
-  date              String
   start_time        String
   end_time          String
-  start_date        DateTime? // Temp. optional while refactoring
-  end_date          DateTime? // Temp. optional while refactoring
+  start_date        DateTime
+  end_date          DateTime
   class_size        Int
   is_deleted        Boolean       @default(false)
   created_at        DateTime      @default(now())

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, WeekDay } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { endOfDay, format, startOfDay } from 'date-fns';
+import { endOfDay, startOfDay } from 'date-fns';
 import { fromZonedTime } from 'date-fns-tz';
 
 @Injectable()
@@ -14,7 +14,6 @@ export class ClassService {
     selected_date: Date,
     filters: string[],
   ) {
-    const formattedDate = format(selected_date, 'yyyy-MM-dd');
     const studio = await this.prismaService.homeStudio.findUnique({
       where: { id: studioId },
     });
@@ -64,7 +63,6 @@ export class ClassService {
       classTemplateList.map(async (classTemplate) => {
         const classInstance = await this.getClassInstance(
           classTemplate,
-          formattedDate,
           startDate,
           endDate,
         );
@@ -107,16 +105,10 @@ export class ClassService {
     );
   }
 
-  async getClassInstance(
-    classTemplate: any,
-    date: string,
-    startDate?: Date,
-    endDate?: Date,
-  ) {
+  async getClassInstance(classTemplate: any, startDate: Date, endDate: Date) {
     const queryString: Prisma.Sql = Prisma.sql`
               SELECT
                 CI.id AS class_id,
-                CI.date AS date,
                 CI.start_time AS start_time,
                 CI.end_time AS end_time,
                 CI.end_date AS end_date,
@@ -143,16 +135,8 @@ export class ClassService {
                 public."ClassType" AS CT ON CI.class_type_id = CT.id
               WHERE
                 CI.class_template_id = ${classTemplate.class_id}
-                AND 
-                (
-                  CASE
-                    WHEN CI.start_date IS NOT NULL THEN (
-                      CI.start_date::DATE >= ${Prisma.sql`${startDate}::DATE`}
-                      AND CI.end_date::DATE <= ${Prisma.sql`${endDate}::DATE`}
-                    ) 
-                    ELSE CI.date = ${date}
-                  END
-                )
+                AND CI.start_date::DATE >= ${Prisma.sql`${startDate}::DATE`}
+                AND CI.end_date::DATE <= ${Prisma.sql`${endDate}::DATE`}
               LIMIT 1
             `;
 
