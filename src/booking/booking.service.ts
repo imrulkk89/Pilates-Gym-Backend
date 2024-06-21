@@ -687,6 +687,7 @@ export class BookingService {
         start_date: startDate,
         end_date: endDate,
         class_size: bookingSettings.class_size,
+        auto_created: true,
       },
     });
   }
