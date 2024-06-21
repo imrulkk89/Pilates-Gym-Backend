@@ -94,7 +94,7 @@ export class AuthService {
   async login(data: AuthDto) {
     //check if user exist or not
     const user: User = await this.usersService.findUserByEmail(data.email);
-    if (!user) throw new BadRequestException('User does not exist!');
+    if (!user) throw new BadRequestException('No account exists with this email address.');
 
     const passwordMatch = await argon2.verify(user.password, data.password);
     if (!passwordMatch) throw new BadRequestException('Password is incorrect!');
