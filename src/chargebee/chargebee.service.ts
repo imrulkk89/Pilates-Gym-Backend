@@ -230,6 +230,27 @@ export class ChargebeeService {
   `;
   }
 
+  async findAllShopItems(): Promise<any[]> {
+    return await this.prismaService.$queryRaw`
+    SELECT
+      CI.order,
+      CT.id,
+      CI.name, 
+      CI.item_id, 
+      CT.price_id,       
+      CI.total_class, 
+      CI.class_price,
+	    CT.price,
+	    CT.tax,
+      CT.period_unit,
+      CI.meta_data
+    FROM public."ChargebeeInfo" AS CI
+    INNER JOIN public."ChargebeeItem" AS CT 
+    ON CI.item_id = CT.item AND CI.status = 'active' AND (CI.item_id = 'Pronto-Grip-Socks')
+    ORDER BY CI.order ASC;
+  `;
+  }
+
   private async updateOrCreateMany(
     chargebeeInfos: CreateChargebeeInfoDto[],
   ): Promise<void> {
@@ -363,6 +384,15 @@ export class ChargebeeService {
     });
   }
 
+  async findByPriceId(priceId: string) {
+    return this.prismaService.chargebeeItem.findUnique({
+      where: { price_id: priceId },
+      include: {
+        chargebee: true,
+      },
+    });
+  }
+
   async createLateFeeCharge(customerId: string) {
     const result = await this.chargebee.invoice
       .create_for_charge_items_and_charges({
@@ -379,7 +409,7 @@ export class ChargebeeService {
     return result;
   }
 
-  async chargeForSingleClassPurchase(customerId: string){
+  async chargeForSingleClassPurchase(customerId: string) {
     const result = await this.chargebee.invoice
       .create_for_charge_items_and_charges({
         customer_id: customerId,
@@ -395,4 +425,22 @@ export class ChargebeeService {
     return result;
   }
 
+  async chargeForShopPurchase(
+    customerId: string,
+    priceId: string = 'Pronto-Grip-Socks-AUD',
+  ) {
+    const result = await this.chargebee.invoice
+      .create_for_charge_items_and_charges({
+        customer_id: customerId,
+        item_prices: [
+          {
+            item_price_id: priceId,
+          },
+        ],
+        auto_collection: 'on',
+      })
+      .request();
+
+    return result;
+  }
 }
