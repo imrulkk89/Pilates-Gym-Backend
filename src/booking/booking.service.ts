@@ -160,15 +160,18 @@ export class BookingService {
       }
     }
 
-    // Record credit history record:
-    const creditTypeEnum: CreditType =
-      CreditType[createBookingDto.credit_type as keyof typeof CreditType];
+    // Record credit history record, if not waitlist:
+    let creditTransaction = null;
+    if (!createBookingDto.is_waitlist) {
+      const creditTypeEnum: CreditType =
+        CreditType[createBookingDto.credit_type as keyof typeof CreditType];
 
-    const creditTransaction = await this.creditHistoryService.create({
-      user_id: userId,
-      reason: 'booking',
-      credit_type: creditTypeEnum,
-    });
+      creditTransaction = await this.creditHistoryService.create({
+        user_id: userId,
+        reason: 'booking',
+        credit_type: creditTypeEnum,
+      });
+    }
 
     const booking = await this.prismaService.booking.create({
       data: {
@@ -178,7 +181,7 @@ export class BookingService {
         date: createBookingDto.date,
         is_waitlist: createBookingDto.is_waitlist,
         waitlist_position: createBookingDto.waitlist_position,
-        credit_history_id: creditTransaction.id,
+        credit_history_id: creditTransaction?.id ?? null,
       },
       include: {
         class: {
@@ -419,11 +422,13 @@ export class BookingService {
 
         const deqeueWaitList: Booking[] = await this.prismaService.$queryRaw`
           SELECT 
-            id
+            id,
+            user_id
           FROM 
             public."Booking"
           WHERE
-            is_waitlist = true 
+            is_waitlist = true
+            AND deleted_at IS NULL
             AND class_id = ${removedBooking.class_id} 
             AND studio_id = ${removedBooking.studio_id} 
             AND CAST(date AS DATE) = ${formattedDate}::DATE
@@ -431,59 +436,91 @@ export class BookingService {
             waitlist_position ASC;
         `;
 
-        // remove from waitlist and assigned in that class
+        // remove from waitlist and assign in that class
         if (deqeueWaitList.length) {
-          const promotedBooking = await this.prismaService.booking.update({
-            where: { id: deqeueWaitList[0].id },
-            data: {
-              is_waitlist: false,
-              waitlist_position: null,
-            },
-            include: {
-              studio: true,
-              user: {
-                include: { subscription: true },
+          // Check waitlisted members for credit availability
+          let index = 0;
+          while (index < deqeueWaitList.length) {
+            const isCreditAvailable: boolean =
+              await this.bookingHelperService.isCreditAvailable(
+                deqeueWaitList[index].user_id,
+                'REGULAR',
+                removedBooking.date,
+              );
+
+            if (isCreditAvailable) break;
+
+            index++;
+          }
+
+          if (index < deqeueWaitList.length) {
+            const creditTypeEnum: CreditType =
+              CreditType['REGULAR' as keyof typeof CreditType];
+
+            // Charge credit when promotion from waitlist
+            const creditTransaction = await this.creditHistoryService.create({
+              user_id: deqeueWaitList[index].user_id,
+              reason: 'booking',
+              credit_type: creditTypeEnum,
+            });
+
+            // Promote booking
+            const promotedBooking = await this.prismaService.booking.update({
+              where: { id: deqeueWaitList[index].id },
+              data: {
+                is_waitlist: false,
+                waitlist_position: null,
+                credit_history_id: creditTransaction.id,
               },
-              class: {
-                include: { class_type: true },
+              include: {
+                studio: true,
+                user: {
+                  include: { subscription: { include: { chargebee: true } } },
+                },
+                class: {
+                  include: { class_type: true },
+                },
               },
-            },
-          });
+            });
 
-          // Segment call
-          const metrics = bookingCommonMetrics(
-            promotedBooking.user,
-            promotedBooking,
-          );
+            // Update waitlist for other members
+            await this.removeFromWaitlist(promotedBooking);
 
-          await this.analyticsService.track(
-            'PROMOTED_FROM_CLASS_WAITLIST',
-            { userId: promotedBooking.user_id },
-            {
-              ...metrics,
-              promoted_from_waitinglist_date: new Date(),
-            },
-          );
+            // Segment call
+            const metrics = bookingCommonMetrics(
+              promotedBooking.user,
+              promotedBooking,
+            );
 
-          // Send waitlist promotion email
-          const promotedBookingZonedDate = toZonedTime(
-            promotedBooking.date,
-            promotedBooking.studio.timezone,
-          );
+            await this.analyticsService.track(
+              'PROMOTED_FROM_CLASS_WAITLIST',
+              { userId: promotedBooking.user_id },
+              {
+                ...metrics,
+                promoted_from_waitinglist_date: new Date(),
+              },
+            );
 
-          const options = {
-            ...watilistPromotionEmail,
-            mergeData: {
-              member_first_name: promotedBooking.user.first_name,
-              event_name: `${promotedBooking.class.class_type.name} Class`,
-              event_start: `${format(promotedBookingZonedDate, 'do iiii')} at ${format(promotedBookingZonedDate, 'p')}`,
-            },
-          };
+            // Send waitlist promotion email
+            const promotedBookingZonedDate = toZonedTime(
+              promotedBooking.date,
+              promotedBooking.studio.timezone,
+            );
 
-          await this.socketLabsService.sendEmail(
-            removedBooking.user.email,
-            options,
-          );
+            const options = {
+              ...watilistPromotionEmail,
+              mergeData: {
+                member_first_name: promotedBooking.user.first_name,
+                event_name: `${promotedBooking.class.class_type.name} Class`,
+                event_start: `${format(promotedBookingZonedDate, 'do iiii')} at ${format(promotedBookingZonedDate, 'p')}`,
+              },
+            };
+
+            await this.socketLabsService.sendEmail(
+              removedBooking.user.email,
+              options,
+            );
+          }
         }
       } else {
         // Late cancellation
@@ -577,6 +614,7 @@ export class BookingService {
 
       return removedBooking;
     } catch (error) {
+      console.error(error);
       const newError: any = new Error('Failed to remove booking');
       newError.original = error;
 
@@ -609,6 +647,7 @@ export class BookingService {
               FROM public."Booking" AS BKT
               WHERE BKT.class_id = ${classId}
                 AND BKT.studio_id = ${studioId}
+                AND BKT.deleted_at IS NULL
                 AND CAST(BKT.date AS DATE) = ${formattedDate}::DATE
             ),
             0
@@ -623,6 +662,7 @@ export class BookingService {
       WHERE
         BK.class_id = ${classId} AND
         BK.studio_id = ${studioId} AND
+        BK.deleted_at IS NULL AND
         CAST(BK.date AS DATE) = ${formattedDate}::DATE
       ORDER BY 
         BK.waitlist_position DESC NULLS LAST

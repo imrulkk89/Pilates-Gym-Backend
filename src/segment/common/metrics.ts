@@ -41,6 +41,6 @@ export const bookingCommonMetrics = (user: any, booking: any) => {
     class_start_time: booking.class.start_time,
     class_end_time: booking.class.end_time,
     class_type: booking.class.class_type.name,
-    booking_date: booking.date,
+    booking_date: booking.created_at,
   };
 };

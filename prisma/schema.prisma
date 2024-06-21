@@ -404,20 +404,20 @@ model ClassInstance {
 }
 
 model Booking {
-  id                String        @id @default(uuid())
+  id                String         @id @default(uuid())
   class_id          String
   studio_id         String
   user_id           String
   date              DateTime
-  is_waitlist       Boolean?      @default(false)
+  is_waitlist       Boolean?       @default(false)
   waitlist_position Int?
-  class             ClassInstance @relation(fields: [class_id], references: [id])
-  studio            HomeStudio    @relation(fields: [studio_id], references: [id])
-  user              User          @relation(fields: [user_id], references: [id])
-  credit_record     CreditHistory @relation(fields: [credit_history_id], references: [id])
-  credit_history_id String        @unique
-  created_at        DateTime      @default(now())
-  updated_at        DateTime      @updatedAt
+  class             ClassInstance  @relation(fields: [class_id], references: [id])
+  studio            HomeStudio     @relation(fields: [studio_id], references: [id])
+  user              User           @relation(fields: [user_id], references: [id])
+  credit_record     CreditHistory? @relation(fields: [credit_history_id], references: [id])
+  credit_history_id String?        @unique
+  created_at        DateTime       @default(now())
+  updated_at        DateTime       @updatedAt
   activity          Activity[]
   deleted_at        DateTime?
 }
