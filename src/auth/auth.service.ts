@@ -42,7 +42,7 @@ export class AuthService {
       );
 
       if (userExist) {
-        throw new BadRequestException('User already exists!');
+        throw new BadRequestException('No account exists with this email address.');
       }
 
       //Hash password
