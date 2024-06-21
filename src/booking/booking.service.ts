@@ -483,6 +483,9 @@ export class BookingService {
               },
             });
 
+            // Update waitlist for other members
+            await this.removeFromWaitlist(promotedBooking);
+
             // Segment call
             const metrics = bookingCommonMetrics(
               promotedBooking.user,
