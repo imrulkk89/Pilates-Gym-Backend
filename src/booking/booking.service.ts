@@ -30,6 +30,7 @@ import { WaitlistInfo } from './types';
 import { bookingCommonMetrics } from 'src/segment/common/metrics';
 import { CreditHistoryRepository } from 'src/credit-history/credit-history.repository';
 import { BookingHelperService } from './booking-helper.service';
+import { getTimeDifference } from 'src/helpers/get-time-difference';
 
 @Injectable()
 export class BookingService {
@@ -675,8 +676,11 @@ export class BookingService {
 
     // startDate === createBookingDto.date, as booking date is already in UTC
     const startDate = createBookingDto.date;
-    // endDate === startDate + 45 minutes
-    const endDate = addMinutes(startDate, 45);
+    // endDate === startDate + duration of class
+    const endDate = addMinutes(
+      startDate,
+      getTimeDifference(classTemplate.start_time, classTemplate.end_time),
+    );
 
     return await this.prismaService.classInstance.create({
       data: {
