@@ -636,7 +636,7 @@ export class BookingService {
         BK.user_id,
         BS.is_wait_list_enabled,
         BS.wait_list_spaces,
-        BS.class_size,
+        CI.class_size,
         BK.is_waitlist,
         BK.waitlist_position,
         BK.date,
@@ -659,6 +659,10 @@ export class BookingService {
         public."BookingSettings" AS BS
       ON 
         BS.studio_id = BK.studio_id
+      JOIN
+        public."ClassInstance" AS CI
+      ON 
+        CI.id = BK.class_id
       WHERE
         BK.class_id = ${classId} AND
         BK.studio_id = ${studioId} AND
