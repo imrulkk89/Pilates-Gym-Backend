@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Post, Req, UseGuards, Delete, HttpStatus, HttpCode } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Req,
+  UseGuards,
+  Delete,
+  HttpStatus,
+  HttpCode,
+} from '@nestjs/common';
 import { Request } from 'express';
 import { AuthService } from './auth.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
@@ -34,7 +44,7 @@ export class AuthController {
   @UseGuards(AccessTokenGuard)
   @Get('logout')
   async logout(@Req() req: Request) {
-    this.authService.logout(req.user['sub']);
+    return this.authService.logout(req.user['sub']);
   }
 
   @UseGuards(RefreshTokenGuard)
@@ -48,7 +58,7 @@ export class AuthController {
   @UseGuards(AccessTokenGuard)
   @Delete('remove')
   @HttpCode(HttpStatus.ACCEPTED)
-  async removeUser(@Req() req: Request){
+  async removeUser(@Req() req: Request) {
     return this.authService.removeUser(req.user['sub']);
   }
 }

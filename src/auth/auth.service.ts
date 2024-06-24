@@ -42,7 +42,9 @@ export class AuthService {
       );
 
       if (userExist) {
-        throw new BadRequestException('No account exists with this email address.');
+        throw new BadRequestException(
+          'An account already exists with this email address.',
+        );
       }
 
       //Hash password
@@ -94,7 +96,10 @@ export class AuthService {
   async login(data: AuthDto) {
     //check if user exist or not
     const user: User = await this.usersService.findUserByEmail(data.email);
-    if (!user) throw new BadRequestException('No account exists with this email address.');
+    if (!user)
+      throw new BadRequestException(
+        'No account exists with this email address.',
+      );
 
     const passwordMatch = await argon2.verify(user.password, data.password);
     if (!passwordMatch) throw new BadRequestException('Password is incorrect!');
@@ -111,7 +116,8 @@ export class AuthService {
   }
 
   async logout(userId: string) {
-    this.usersService.update(userId, { refresh_token: null });
+    await this.usersService.update(userId, { refresh_token: null });
+    return { message: 'Logout successful' };
   }
 
   async refreshTokens(userId: string, refreshToken: string) {
