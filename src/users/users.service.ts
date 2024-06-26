@@ -197,22 +197,23 @@ export class UsersService {
   async update(userId: string, updateUserDto: UpdateUserDTO): Promise<User> {
     const originalUser = await this.findUserById(userId);
 
-    let kisi_id = originalUser.kisi_id;
+    const updatedUser = await this.prismaService.user.update({
+      where: { id: userId },
+      data: updateUserDto,
+    });
 
-    // If email has changed, create new Kisi account
+    // If email has changed, create new Kisi account and update user
     if (updateUserDto.email && originalUser.email !== updateUserDto.email) {
       const kisiMember = await this.kisiService.createMember(
         updateUserDto.email,
         `${updateUserDto.first_name} ${updateUserDto.last_name}`,
       );
 
-      kisi_id = kisiMember.id;
+      await this.prismaService.user.update({
+        where: { id: userId },
+        data: { kisi_id: kisiMember.id },
+      });
     }
-
-    const updatedUser = await this.prismaService.user.update({
-      where: { id: userId },
-      data: { ...updateUserDto, kisi_id },
-    });
 
     return updatedUser;
   }

@@ -395,6 +395,7 @@ model ClassInstance {
   start_date        DateTime
   end_date          DateTime
   class_size        Int
+  auto_created      Boolean       @default(false)
   is_deleted        Boolean       @default(false)
   created_at        DateTime      @default(now())
   updated_at        DateTime      @updatedAt
