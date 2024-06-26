@@ -115,7 +115,7 @@ export class UsersService {
       });
 
       // Create Kisi Member account after user + subscription are created
-      const kisiMember = await this.kisiService.createMember(
+      const kisiMember = await this.kisiService.findOrCreateMember(
         createUserDto.email.toLowerCase(),
         `${createUserDto.first_name} ${createUserDto.last_name}`,
       );
@@ -204,7 +204,7 @@ export class UsersService {
 
     // If email has changed, create new Kisi account and update user
     if (updateUserDto.email && originalUser.email !== updateUserDto.email) {
-      const kisiMember = await this.kisiService.createMember(
+      const kisiMember = await this.kisiService.findOrCreateMember(
         updateUserDto.email,
         `${updateUserDto.first_name} ${updateUserDto.last_name}`,
       );
