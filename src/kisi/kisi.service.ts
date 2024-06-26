@@ -96,7 +96,7 @@ export class KisiService {
     });
 
     if (existingMembers.length > 0) {
-      eventName = 'UPDATE_KISI_USER';
+      eventName = 'CHANGE_KISI_EMAIL';
 
       kisiMember = existingMembers[0];
     } else {
