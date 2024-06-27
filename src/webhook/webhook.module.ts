@@ -2,10 +2,26 @@ import { Module } from '@nestjs/common';
 import { WebhookService } from './webhook.service';
 import { WebhookController } from './webhook.controller';
 import { PrismaModule } from 'src/prisma/prisma.module';
+import { AnalyticsModule } from 'src/segment/analytics.module';
+import { ActivityModule } from 'src/activity/activity.module';
+import { UsersModule } from 'src/users/users.module';
+import { BookingModule } from 'src/booking/booking.module';
+import { KisiModule } from 'src/kisi/kisi.module';
+import { StudioModule } from 'src/studio/studio.module';
+import { InvoiceModule } from 'src/invoice/invoice.module';
 
 @Module({
   controllers: [WebhookController],
   providers: [WebhookService],
-  imports: [PrismaModule],
+  imports: [
+    PrismaModule,
+    AnalyticsModule,
+    ActivityModule,
+    UsersModule,
+    BookingModule,
+    KisiModule,
+    StudioModule,
+    InvoiceModule,
+  ],
 })
 export class WebhookModule {}

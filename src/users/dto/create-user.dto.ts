@@ -21,7 +21,7 @@ export class BillingAddressDto {
   @IsOptional()
   @IsString()
   last_name?: string;
-  
+
   @IsOptional()
   @IsString()
   line1?: string;
@@ -77,6 +77,10 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   @IsOptional()
   @IsString()
   refresh_token?: string;
+
+  @IsOptional()
+  @IsString()
+  reset_token?: string;
 
   @IsOptional()
   @IsString()
@@ -163,6 +167,18 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   country_id?: string;
 
   @IsOptional()
-  @Type(()=> BillingAddressDto)
+  @IsString()
+  billing_period?: string;
+
+  @IsOptional()
+  @Type(() => BillingAddressDto)
   billing_address?: Prisma.JsonValue | null;
+
+  @IsOptional()
+  @IsString()
+  coupon?: string;
+
+  @IsOptional()
+  @IsString()
+  segment_id?: string;
 }

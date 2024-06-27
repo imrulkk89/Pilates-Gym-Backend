@@ -6,9 +6,16 @@ import { SubscriptionsModule } from 'src/subscriptions/subscriptions.module';
 import { UsersController } from './users.controller';
 import { DnsModule } from 'src/dns/dns.module';
 import { EmailDomainValidator } from 'src/common/validators/email-domain-validator';
+import { KisiModule } from 'src/kisi/kisi.module';
 
 @Module({
-  imports: [PrismaModule, ChargebeeModule, SubscriptionsModule, DnsModule],
+  imports: [
+    PrismaModule,
+    ChargebeeModule,
+    SubscriptionsModule,
+    DnsModule,
+    KisiModule,
+  ],
   providers: [UsersService, EmailDomainValidator],
   exports: [UsersService],
   controllers: [UsersController],

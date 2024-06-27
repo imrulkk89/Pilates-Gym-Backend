@@ -1,0 +1,42 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Delete,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { Request } from 'express';
+import { BookingService } from './booking.service';
+import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
+
+@Controller('booking')
+export class BookingController {
+  constructor(private readonly bookingService: BookingService) {}
+
+  @UseGuards(AccessTokenGuard)
+  @Post()
+  create(@Req() req: Request, @Body() createBookingDto: any) {
+    const userId = req.user['sub'];
+    return this.bookingService.create(userId, createBookingDto);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Get()
+  findAll(@Req() req: Request) {
+    const userId = req.user['sub'];
+    return this.bookingService.findAll(userId);
+  }
+
+  @Get(':id')
+  findOne(@Param('id') id: string) {
+    return this.bookingService.findOne(+id);
+  }
+
+  @Delete(':id')
+  remove(@Param('id') id: string) {
+    return this.bookingService.remove(id);
+  }
+}

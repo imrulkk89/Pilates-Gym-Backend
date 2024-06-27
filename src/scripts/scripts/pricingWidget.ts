@@ -1,0 +1,230 @@
+(async ({ scriptSrc, redirectUrl }) => {
+  if (!scriptSrc) return;
+
+  const baseUrl = new URL(scriptSrc).origin;
+
+  // Function for capturing utm tags and landing page
+  const getTrackingParams = () => {
+    const searchParams = new URLSearchParams(window.location.search);
+    const queryStrings = Object.fromEntries(searchParams.entries());
+
+    const utm_params = {};
+
+    Object.keys(queryStrings).forEach((key) => {
+      if (key.includes('utm')) utm_params[key] = queryStrings[key];
+    });
+
+    if (Object.keys(utm_params).length !== 0) {
+      localStorage.setItem('utm_params', JSON.stringify(utm_params));
+    }
+
+    // Track landing page of user - used in Segment identify during "sign up" only.
+    if (!localStorage.getItem('first_page')) {
+      localStorage.setItem('first_page', window.location.pathname);
+    }
+  };
+
+  // Function to create custom HREF for CTA button
+  const createCtaHref = (plan, allStudios: any[]) => {
+    let href = `${redirectUrl}?chargebee_id=${plan.price_id}`;
+
+    // Add studio_id and state_id
+    const studio = allStudios.find((studio) =>
+      window.location.pathname.includes(studio.cms_page_slug),
+    );
+    if (studio?.id)
+      href += `&studio_id=${studio.id}&state_id=${studio.state_id}`;
+
+    const landing_url = localStorage.getItem('first_page');
+    if (landing_url) href += `&landing_url=${landing_url}`;
+
+    const utmData = localStorage.getItem('utm_params');
+    if (utmData) {
+      const utm_params = JSON.parse(utmData);
+
+      Object.keys(utm_params).forEach(
+        (key) => (href += `&${key}=${utm_params[key]}`),
+      );
+    }
+
+    // Pass Segment anonymous ID to client application
+    const segmentAnonymousId = localStorage.getItem('ajs_anonymous_id');
+    if (segmentAnonymousId) href += `&ajs_anonymous_id=${segmentAnonymousId}`;
+
+    return href;
+  };
+
+  // Function to categorize plans into monthly/annual
+  const categorizePlans = (allPlans) => {
+    const categorizedPlans = {
+      monthly: { plans: [], addons: [] },
+      annual: { plans: [], addons: [] },
+    };
+
+    allPlans.map((plan) => {
+      if (plan.period_unit === 'month') {
+        if (plan.name === 'Roaming')
+          return categorizedPlans.monthly.addons.push(plan);
+
+        return categorizedPlans.monthly.plans.push(plan);
+      } else {
+        if (plan.name === 'Roaming')
+          return categorizedPlans.annual.addons.push(plan);
+
+        return categorizedPlans.annual.plans.push(plan);
+      }
+    });
+
+    return categorizedPlans;
+  };
+
+  // Function to handle rendering plan cards using HTML template
+  const renderPlanWidgets = (
+    categorizedPlans,
+    div: HTMLElement,
+    period: string,
+    allStudios: any[],
+  ) => {
+    const selectedPlan = categorizedPlans[period];
+
+    const priceElTemplate = document.querySelector('template');
+
+    selectedPlan.plans.map((plan) => {
+      const roaming = selectedPlan.addons[0];
+
+      const planEl = priceElTemplate.content.cloneNode(true);
+      const planHTML = planEl as HTMLElement; // TypeScript requirement
+
+      // Update Plan popular badge
+      if (plan.meta_data.popularity === 'most') {
+        const popularDiv = planHTML.querySelector('[id=price-popular]');
+
+        const popularText = document.createElement('div');
+        Object.assign(popularText.style, {
+          borderBottomRightRadius: '0.5rem',
+          borderBottomLeftRadius: '0.5rem',
+          backgroundColor: '#F04C23',
+          paddingRight: '1.5rem',
+          paddingLeft: '1.5rem',
+          fontSize: '0.875rem',
+          lineHeight: '1.25rem',
+          fontWeight: 700,
+          textTransform: 'uppercase',
+          fontStyle: 'italic',
+          color: 'white',
+        });
+
+        popularText.textContent = 'most popular';
+
+        popularDiv.appendChild(popularText);
+      }
+
+      if (period === 'annual') {
+        const lockInEl = planHTML.querySelector(
+          '[id=price-lock-in]',
+        ) as HTMLElement;
+        lockInEl.style.display = 'none';
+      }
+
+      // Update Plan name
+      planHTML.querySelector('[id=price-name]').textContent = plan.name;
+
+      // Update Plan description
+      planHTML.querySelector('[id=price-description]').textContent =
+        plan.meta_data.message;
+
+      // Update Plan price
+      planHTML.querySelector('[id=price-amount]').textContent =
+        `$${plan.price / 100}/${plan.period_unit === 'month' ? 'mo.' : 'yr.'}`;
+
+      // Update Plan class total
+      planHTML.querySelector('[id=price-total-class]').textContent =
+        `${plan.total_class} Class Credits`;
+
+      // Update Plan class price
+      planHTML.querySelector('[id=price-per-class]').textContent =
+        `($${plan.class_price} Per Class)`;
+
+      // Update Plan roaming message
+      planHTML.querySelector('[id=price-roaming]').textContent = plan.meta_data
+        .roaming_included
+        ? 'Roaming Included'
+        : `Add Roaming for $${roaming.price / 100}/${roaming.period_unit === 'month' ? 'mo.' : 'yr.'}`;
+
+      // Update Plan class price in CTA Button
+      planHTML.querySelector('[id=price-per-class-cta]').textContent =
+        `($${plan.class_price} Per Class)`;
+
+      // Change CTA URL
+      const cta = planHTML.querySelector('[id=price-cta]') as HTMLAnchorElement;
+      cta.href = createCtaHref(plan, allStudios);
+
+      div.appendChild(planEl);
+    });
+
+    const style = document.querySelector('style');
+    style.sheet.insertRule(
+      '#price-cta:hover { background-color: #F69174 !important }',
+      style.sheet.cssRules.length,
+    );
+  };
+
+  // Find target element
+  const mainContainer = document.getElementById('pronto-pricing-widget-target');
+  if (!mainContainer) return;
+
+  // Main function
+  const run = async () => {
+    const allPlans = await fetch(`${baseUrl}/chargebee/plan-list`).then((res) =>
+      res.json(),
+    );
+    const allStudios = await fetch(`${baseUrl}/studio`).then((res) =>
+      res.json(),
+    );
+
+    const updatedMainContainer = document.getElementById(
+      'pronto-pricing-widget-target',
+    );
+
+    const pricingListContainer = updatedMainContainer.querySelector(
+      '[id=pronto-pricing-list]',
+    ) as HTMLElement;
+
+    pricingListContainer.innerHTML = '';
+
+    const classifiedPlans = categorizePlans(allPlans);
+    renderPlanWidgets(
+      classifiedPlans,
+      pricingListContainer,
+      mainContainer.dataset.period,
+      allStudios,
+    );
+  };
+
+  // Run main functions
+  getTrackingParams();
+  run();
+
+  // Event listener to listen for montlhy or annual plan toggle
+  document
+    .getElementById('price-period-toggle')
+    .addEventListener('change', function () {
+      if ((this as HTMLInputElement).checked) {
+        mainContainer.dataset.period = 'annual';
+      } else {
+        mainContainer.dataset.period = 'monthly';
+      }
+    });
+
+  // The mutation observer watches for changes in the data- attributes of the manualDiv element
+  // and re-runs the function when that changes.
+  if (mainContainer) {
+    const mutationObserver = new MutationObserver(run);
+    mutationObserver.observe(mainContainer, { attributes: true });
+
+    mainContainer.addEventListener('change', () => run());
+  }
+})({
+  scriptSrc: document.currentScript?.getAttribute('src'),
+  redirectUrl: document.currentScript?.dataset.redirectUrl,
+});

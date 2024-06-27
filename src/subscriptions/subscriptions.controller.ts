@@ -22,7 +22,7 @@ export class SubscriptionsController {
   @Get()
   async getUserSubscriptionInfo(@Req() req: Request) {
     const userId = req.user['sub'];
-    return await this.subscriptionsService.findByUserEmail(userId);
+    return await this.subscriptionsService.findByUserId(userId);
   }
 
   @UseGuards(AccessTokenGuard)
@@ -83,6 +83,23 @@ export class SubscriptionsController {
   async updateItems(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
     const userId = req.user['sub'];
     return await this.subscriptionsService.updateItems(userId, body);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Patch('roaming/add')
+  async addRoaming(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
+    const userId = req.user['sub'];
+    return await this.subscriptionsService.addRoaming(userId, body);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Patch('roaming/remove')
+  async removeRoaming(
+    @Req() req: Request,
+    @Body() body: UpdateSubscriptionDto,
+  ) {
+    const userId = req.user['sub'];
+    return await this.subscriptionsService.removeRoaming(userId, body);
   }
 
   @UseGuards(AccessTokenGuard)

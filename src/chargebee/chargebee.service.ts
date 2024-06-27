@@ -3,8 +3,10 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
 import { ChargeBee } from 'chargebee-typescript';
 import { ConfigService } from '@nestjs/config';
-import { BillingAddressDto, CreateUserDto } from 'src/users/dto/create-user.dto';
-import { ChargebeeInfo } from '@prisma/client';
+import {
+  BillingAddressDto,
+  CreateUserDto,
+} from 'src/users/dto/create-user.dto';
 import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
 
 @Injectable()
@@ -21,55 +23,133 @@ export class ChargebeeService {
     });
   }
 
-  async sync(): Promise<void> {
+  async sync(): Promise<any> {
     try {
       const itemResult = await this.chargebee.item.list({}).request();
       const items = itemResult.list.map((element: any) => element.item);
 
-      const priceResult = await this.chargebee.item_price.list({}).request();
+      // Default limit is 10 - increased to 20 to capture all chargebee products
+      const priceResult = await this.chargebee.item_price
+        .list({ limit: 20 })
+        .request();
       const prices = priceResult.list.map((element: any) => element.item_price);
 
-      const chargebeeItems = [];
+      const couponResult = await this.chargebee.coupon.list({}).request();
+      const couponList = couponResult.list.map(
+        (element: any) => element.coupon,
+      );
 
+      const country = await this.prismaService.country.findUnique({
+        where: { name: 'Australia' },
+      });
+
+      const chargebeeInfos = [];
       items.forEach((item: any) => {
-        chargebeeItems.push({
+        const data: any = {
           item_id: item.id,
           name: item.name,
           description: item?.description || null,
           family_id: item.item_family_id,
           type: item.type,
           status: item.status,
+          meta_data: item?.metadata || null,
+        };
+
+        if (item?.metadata?.total_class)
+          data.total_class = item.metadata.total_class;
+
+        if (item?.metadata?.class_price)
+          data.class_price = item.metadata.class_price;
+
+        chargebeeInfos.push(data);
+      });
+
+      chargebeeInfos.sort((a, b) => a.meta_data?.order - b.meta_data?.order);
+
+      await Promise.all(
+        chargebeeInfos.map(async (chargebeeInfo, index) => {
+          const data = {
+            ...chargebeeInfo,
+            order: index + 1,
+          };
+
+          return await this.prismaService.chargebeeInfo.upsert({
+            where: { item_id: chargebeeInfo.item_id },
+            update: data,
+            create: data,
+          });
+        }),
+      );
+
+      const chargebeeItems = [];
+      prices.forEach((element: any) => {
+        chargebeeItems.push({
+          item: element.item_id,
+          price_id: element.id,
+          price: element.price,
+          pricing_model: element.pricing_model,
+          country_id: country.id,
+          currency: element.currency_code,
+          period: element?.period || null,
+          period_unit: element?.period_unit || null,
         });
       });
 
-      const result = [];
+      for (const chargebeeItem of chargebeeItems) {
+        await this.prismaService.chargebeeItem.upsert({
+          where: { price_id: chargebeeItem.price_id },
+          update: chargebeeItem,
+          create: chargebeeItem,
+        });
+      }
 
-      chargebeeItems.forEach((item: any) => {
-        prices.forEach((price: any) => {
-          if (item.item_id === price.item_id) {
-            result.push({
-              ...item,
-              price_id: price.id,
-              price: price.price,
-              pricing_model: price.pricing_model,
-              currency: price.currency_code,
-              period: price?.period || null,
-              period_unit: price?.period_unit || null,
-            });
-          }
+      const coupons = [];
+      couponList.forEach((coupon: any) => {
+        const applicableItems = [];
+
+        if (coupon.apply_on === 'each_specified_item') {
+          coupon.item_constraints.forEach((element: any) => {
+            element.item_price_ids &&
+              element.item_price_ids.forEach((item: any) => {
+                applicableItems.push(item);
+              });
+          });
+        }
+
+        coupons.push({
+          chargebee_id: coupon.id,
+          invoice_name: coupon?.invoice_name || null,
+          discount_type: coupon.discount_type,
+          discount_value: coupon.discount_percentage,
+          duration_type: coupon.duration_type,
+          valid_till: coupon.valid_till
+            ? new Date(coupon.valid_till * 1000)
+            : null,
+          redemptions: coupon.redemptions,
+          apply_on: coupon.apply_on,
+          applicable_items: applicableItems,
+          status: coupon.status,
         });
       });
 
-      return await this.updateOrCreateMany(result);
+      for (const coupon of coupons) {
+        await this.prismaService.coupon.upsert({
+          where: { chargebee_id: coupon.chargebee_id },
+          update: coupon,
+          create: coupon,
+        });
+      }
+
+      return { message: 'succesfully sync with chargebee.' };
     } catch (error) {
       console.log(error);
     }
   }
 
   async createCustomer(createCustomerDto: CreateUserDto): Promise<any> {
+    const billingAddress =
+      createCustomerDto.billing_address as BillingAddressDto;
 
-    const billingAddress = createCustomerDto.billing_address as BillingAddressDto;
-    
     const result = await this.chargebee.customer
       .create({
         first_name: createCustomerDto.first_name,
@@ -81,7 +161,7 @@ export class ChargebeeService {
           expiry_year: createCustomerDto.card_exp_year,
           cvv: createCustomerDto.card_cvv,
         },
-        billing_address: billingAddress
+        billing_address: billingAddress,
       })
       .request();
 
@@ -91,24 +171,84 @@ export class ChargebeeService {
   async createSubscription(
     chargebee_customer_id: string,
     subscriptionItems: any,
+    couponIds: string[],
   ): Promise<any> {
     const result = await this.chargebee.subscription
       .create_with_items(chargebee_customer_id, {
         subscription_items: subscriptionItems,
+        coupon_ids: couponIds,
       })
       .request();
 
     return result;
   }
 
-  async findAll(): Promise<ChargebeeInfo[]> {
-    return await this.prismaService.chargebeeInfo.findMany();
+  async findAll(): Promise<any[]> {
+    return await this.prismaService.$queryRaw`
+    SELECT 
+      CI.name, 
+      CI.description, 
+      CI.family_id, 
+      CI.type, 
+      CI.total_class, 
+      CI.class_price, 
+      CI.item_id, 
+      CT.price_id, 
+      CT.price,
+      CT.pricing_model,
+      CT.country_id,
+      CO.name AS country_name,
+      CT.tax,
+      CT.currency,
+      CT.period,
+      CT.period_unit,
+      CI.status
+    FROM public."ChargebeeInfo" AS CI
+    LEFT JOIN public."ChargebeeItem" AS CT ON CI.item_id = CT.item
+    LEFT JOIN public."Country" AS CO ON CT.country_id = CO.id;
+    `;
   }
 
-  async findAllPlans(): Promise<ChargebeeInfo[]> {
-    return await this.prismaService.chargebeeInfo.findMany({
-      where: { type: 'plan' },
-    });
+  async findAllPlans(): Promise<any[]> {
+    return await this.prismaService.$queryRaw`
+    SELECT
+      CI.order,
+      CT.id,
+      CI.name, 
+      CI.item_id, 
+      CT.price_id,       
+      CI.total_class, 
+      CI.class_price,
+	    CT.price,
+	    CT.tax,
+      CT.period_unit,
+      CI.meta_data
+    FROM public."ChargebeeInfo" AS CI
+    INNER JOIN public."ChargebeeItem" AS CT 
+    ON CI.item_id = CT.item AND CI.status = 'active' AND (CI.type = 'plan' OR CI.type = 'addon')
+    ORDER BY CI.order ASC;
+  `;
+  }
+
+  async findAllShopItems(): Promise<any[]> {
+    return await this.prismaService.$queryRaw`
+    SELECT
+      CI.order,
+      CT.id,
+      CI.name, 
+      CI.item_id, 
+      CT.price_id,       
+      CI.total_class, 
+      CI.class_price,
+	    CT.price,
+	    CT.tax,
+      CT.period_unit,
+      CI.meta_data
+    FROM public."ChargebeeInfo" AS CI
+    INNER JOIN public."ChargebeeItem" AS CT 
+    ON CI.item_id = CT.item AND CI.status = 'active' AND (CI.item_id = 'Pronto-Grip-Socks')
+    ORDER BY CI.order ASC;
+  `;
   }
 
   private async updateOrCreateMany(
@@ -170,11 +310,13 @@ export class ChargebeeService {
   async updateSubscription(
     chargebee_subscription_id: string,
     subscriptionItems: any,
+    { applyAtTermEnd = false }: { applyAtTermEnd?: boolean } = {},
   ): Promise<any> {
     const result = await this.chargebee.subscription
       .update_for_items(chargebee_subscription_id, {
         invoice_immediately: true,
         replace_items_list: true,
+        end_of_term: applyAtTermEnd,
         subscription_items: subscriptionItems,
       })
       .request();
@@ -233,9 +375,72 @@ export class ChargebeeService {
     return result;
   }
 
-  async findByItemId(itemId: string){
+  async findByItemId(itemId: string) {
     return this.prismaService.chargebeeInfo.findUnique({
-      where: { item_id: itemId }
+      where: { item_id: itemId },
+      include: {
+        item_details: true,
+      },
     });
+  }
+
+  async findByPriceId(priceId: string) {
+    return this.prismaService.chargebeeItem.findUnique({
+      where: { price_id: priceId },
+      include: {
+        chargebee: true,
+      },
+    });
+  }
+
+  async createLateFeeCharge(customerId: string) {
+    const result = await this.chargebee.invoice
+      .create_for_charge_items_and_charges({
+        customer_id: customerId,
+        item_prices: [
+          {
+            item_price_id: 'Late-Cancellation-Fee-AUD',
+          },
+        ],
+        auto_collection: 'on',
+      })
+      .request();
+
+    return result;
+  }
+
+  async chargeForSingleClassPurchase(customerId: string) {
+    const result = await this.chargebee.invoice
+      .create_for_charge_items_and_charges({
+        customer_id: customerId,
+        item_prices: [
+          {
+            item_price_id: 'Single-Class-AUD',
+          },
+        ],
+        auto_collection: 'on',
+      })
+      .request();
+
+    return result;
+  }
+
+  async chargeForShopPurchase(
+    customerId: string,
+    priceId: string = 'Pronto-Grip-Socks-AUD',
+  ) {
+    const result = await this.chargebee.invoice
+      .create_for_charge_items_and_charges({
+        customer_id: customerId,
+        item_prices: [
+          {
+            item_price_id: priceId,
+          },
+        ],
+        auto_collection: 'on',
+      })
+      .request();
+
+    return result;
   }
 }

@@ -1,0 +1,742 @@
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Booking, CreditType } from '@prisma/client';
+import {
+  format,
+  differenceInMinutes,
+  startOfDay,
+  endOfDay,
+  differenceInDays,
+  addMinutes,
+} from 'date-fns';
+import { toZonedTime } from 'date-fns-tz';
+import { PrismaService } from 'src/prisma/prisma.service';
+import {
+  bookingCancelEmail,
+  bookingSuccessEmail,
+  noCreditsEmail,
+  watilistPromotionEmail,
+  watilistSuccessEmail,
+} from 'src/common/constants/email';
+import { CreditHistoryService } from 'src/credit-history/credit-history.service';
+import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { AnalyticsService } from 'src/segment/analytics.service';
+import { ActivityService } from 'src/activity/activity.service';
+import { ActivityTypes } from 'src/activity/types/activityTypes';
+import { CreateBookingDto } from './dto/create-booking.dto';
+import { WaitlistService } from './waitlist.service';
+import { WaitlistInfo } from './types';
+import { bookingCommonMetrics } from 'src/segment/common/metrics';
+import { CreditHistoryRepository } from 'src/credit-history/credit-history.repository';
+import { BookingHelperService } from './booking-helper.service';
+import { getTimeDifference } from 'src/helpers/get-time-difference';
+
+@Injectable()
+export class BookingService {
+  constructor(
+    private readonly prismaService: PrismaService,
+    private readonly socketLabsService: SocketlabsService,
+    private readonly configService: ConfigService,
+    private readonly creditHistoryService: CreditHistoryService,
+    private readonly chargebeeService: ChargebeeService,
+    private readonly waitlistService: WaitlistService,
+    private readonly activityService: ActivityService,
+    private readonly analyticsService: AnalyticsService,
+    private readonly creditHistoryRepository: CreditHistoryRepository,
+    private readonly bookingHelperService: BookingHelperService,
+  ) {}
+
+  async create(
+    userId: string,
+    createBookingDto: CreateBookingDto,
+  ): Promise<Booking> {
+    let classId = createBookingDto.class_id;
+
+    if (!createBookingDto.instance) {
+      const classInstance = await this.createClassInstance(createBookingDto);
+
+      if (!classInstance) {
+        throw new HttpException(
+          'Unable to create class instance!',
+          HttpStatus.UNPROCESSABLE_ENTITY,
+        );
+      }
+
+      classId = classInstance.id;
+    }
+
+    const waitingInfo: any = await this.waitListDetails(
+      classId,
+      createBookingDto.studio_id,
+      createBookingDto.date,
+    );
+
+    if (createBookingDto.is_waitlist) {
+      if (!waitingInfo.is_wait_list_enabled)
+        throw new HttpException(
+          'Waitlist is not enabled!',
+          HttpStatus.UNPROCESSABLE_ENTITY,
+        );
+
+      if (
+        waitingInfo.waitlist_position &&
+        waitingInfo.wait_list_spaces === waitingInfo.waitlist_position
+      )
+        throw new HttpException(
+          'Waitlist is full!',
+          HttpStatus.EXPECTATION_FAILED,
+        );
+
+      if (!waitingInfo.waitlist_position) {
+        createBookingDto.waitlist_position = 1;
+      } else {
+        createBookingDto.waitlist_position = waitingInfo.waitlist_position + 1;
+      }
+    } else {
+      // Handles edge case where 2 users book a class at the same time
+      // and it changes to waitlist for the second user.
+      // i.e. If createBookingDto.is_waitlist === false, check if we exceed class size
+      if (waitingInfo && waitingInfo.booked_slots >= waitingInfo.class_size) {
+        throw new HttpException(
+          'Class no longer has any open slots',
+          HttpStatus.EXPECTATION_FAILED,
+        );
+      }
+    }
+
+    const userInfo = await this.prismaService.user.findUnique({
+      where: { id: userId },
+      include: {
+        subscription: {
+          include: { chargebee: true },
+        },
+      },
+    });
+
+    const isCreditAvailable: boolean =
+      await this.bookingHelperService.isCreditAvailable(
+        userId,
+        createBookingDto.credit_type,
+        createBookingDto.date,
+      );
+
+    if (!isCreditAvailable && createBookingDto.credit_type !== 'PURCHASED') {
+      throw new HttpException(
+        'Insufficient credits!',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
+
+    if (createBookingDto.credit_type === 'PURCHASED') {
+      try {
+        const { invoice } =
+          await this.chargebeeService.chargeForSingleClassPurchase(
+            userInfo.chargebee_id,
+          );
+        //create invoice
+        await this.prismaService.invoice.create({
+          data: {
+            chargebee_id: invoice.id,
+            user_id: userInfo.id,
+            subscription_id: userInfo.subscription.chargebee_id,
+            price_ids: ['Single-Class-AUD'],
+            sub_total: invoice.sub_total,
+            masked_card_number: userInfo.masked_card_number,
+            currency_code: invoice.currency_code,
+            date_from: new Date(invoice.line_items[0].date_from * 1000),
+            date_to: new Date(invoice.line_items[0].date_to * 1000),
+            paid_date: new Date(invoice.paid_at * 1000),
+            status: invoice.status,
+            description: 'Single Class Purchase Fee',
+            tax: invoice.tax,
+          },
+        });
+      } catch (error) {
+        console.log(error);
+        throw new HttpException(
+          'Could not purchase class!',
+          HttpStatus.EXPECTATION_FAILED,
+        );
+      }
+    }
+
+    // Record credit history record, if not waitlist:
+    let creditTransaction = null;
+    if (!createBookingDto.is_waitlist) {
+      const creditTypeEnum: CreditType =
+        CreditType[createBookingDto.credit_type as keyof typeof CreditType];
+
+      creditTransaction = await this.creditHistoryService.create({
+        user_id: userId,
+        reason: 'booking',
+        credit_type: creditTypeEnum,
+      });
+    }
+
+    const booking = await this.prismaService.booking.create({
+      data: {
+        class_id: classId,
+        studio_id: createBookingDto.studio_id,
+        user_id: userId,
+        date: createBookingDto.date,
+        is_waitlist: createBookingDto.is_waitlist,
+        waitlist_position: createBookingDto.waitlist_position,
+        credit_history_id: creditTransaction?.id ?? null,
+      },
+      include: {
+        class: {
+          include: { class_type: true },
+        },
+        studio: {
+          include: { booking_settings: true },
+        },
+      },
+    });
+
+    // Send email + call segment for no credits if needed
+    if (
+      !(await this.bookingHelperService.isCreditAvailable(
+        userId,
+        createBookingDto.credit_type,
+        createBookingDto.date,
+      ))
+    ) {
+      // Segment call
+      const metrics = bookingCommonMetrics(userInfo, booking);
+      const renewalDate = (userInfo as any).subscription.end_date;
+
+      await this.analyticsService.track(
+        'USED_ALL_CLASS_CREDITS',
+        { userId },
+        {
+          ...metrics,
+          used_last_credit_date: new Date(),
+          renewal_date: renewalDate,
+          days_left_until_renewal: differenceInDays(new Date(), renewalDate),
+        },
+      );
+
+      // Send no credits email
+      const options = {
+        ...noCreditsEmail,
+        mergeData: {
+          member_first_name: userInfo.first_name,
+        },
+      };
+
+      await this.socketLabsService.sendEmail(userInfo.email, options);
+    }
+
+    // Create activity for booking
+    const activity: any = {
+      user_id: userId,
+      booking_id: booking.id,
+      type: 'booking.created',
+      event_name: ActivityTypes['booking.created'],
+      created_at: booking.created_at,
+    };
+
+    await this.activityService.create(activity);
+
+    // Segment call
+    const metrics: any = bookingCommonMetrics(userInfo, booking);
+    let eventName = 'BOOK_CLASS';
+
+    if (booking.is_waitlist) {
+      eventName = 'JOIN_CLASS_WAITING_LIST';
+      metrics.join_waitinglist_date = booking.created_at;
+    }
+
+    await this.analyticsService.track(eventName, { userId }, { ...metrics });
+
+    // Send email
+    let options = {};
+    const zonedTime = toZonedTime(booking.date, booking.studio.timezone);
+
+    if (booking.is_waitlist) {
+      // Send waitlist confirm email
+      options = {
+        ...watilistSuccessEmail,
+        mergeData: {
+          member_first_name: userInfo.first_name,
+          event_name: `${booking.class.class_type.name} Class`,
+          event_start: `${format(zonedTime, 'do iiii')} at ${format(zonedTime, 'p')}`,
+        },
+      };
+    } else {
+      // Send booking confirm email
+      options = {
+        ...bookingSuccessEmail,
+        subject: `${booking.class.class_type.name} Class Confirmed!`,
+        mergeData: {
+          member_first_name: userInfo.first_name,
+          cta_link: `${this.configService.get('CLIENT_URL')}/my-classes`,
+          event_name: `${booking.class.class_type.name} Class`,
+          event_start: `${format(zonedTime, 'do iiii')} at ${format(zonedTime, 'p')}`,
+        },
+      };
+    }
+
+    await this.socketLabsService.sendEmail(userInfo.email, options);
+
+    return booking;
+  }
+
+  async findAll(userId: string): Promise<Booking[]> {
+    const bookings = await this.prismaService.booking.findMany({
+      where: {
+        user_id: userId,
+        deleted_at: null,
+      },
+      include: {
+        studio: {
+          include: { booking_settings: true },
+        },
+        class: {
+          include: {
+            class_type: true,
+          },
+        },
+      },
+    });
+
+    return bookings;
+  }
+
+  async findByDay(userId: string, date) {
+    const dayStart = startOfDay(date);
+    const dayEnd = endOfDay(date);
+
+    try {
+      const bookingsForDay = await this.prismaService.booking.findMany({
+        where: {
+          user_id: userId,
+          date: {
+            gt: dayStart,
+            lt: dayEnd,
+          },
+        },
+        include: {
+          class: true,
+          activity: true,
+        },
+        orderBy: {
+          date: 'asc',
+        },
+      });
+
+      return bookingsForDay;
+    } catch (error) {
+      console.log(error);
+    }
+  }
+
+  findOne(id: number) {
+    return `This action returns a #${id} booking`;
+  }
+
+  async remove(id: string) {
+    try {
+      const removedBooking = await this.prismaService.booking.update({
+        where: { id },
+        data: { deleted_at: new Date() },
+        include: {
+          studio: { include: { booking_settings: true } },
+          user: {
+            include: {
+              subscription: { include: { chargebee: true } },
+            },
+          },
+          // Included for Admin dashboard activity tab
+          class: { include: { class_type: true } },
+          activity: true,
+        },
+      });
+
+      // Init segment properties
+      const segmentProps: any = {
+        cancellation_date: new Date(),
+      };
+
+      // Update activity for booking cancellation
+      const bookingActivity = removedBooking.activity.find(
+        (item) => item.type === 'booking.created',
+      );
+      const activity: any = {
+        user_id: removedBooking.user_id,
+        type: 'booking.cancelled',
+        event_name: ActivityTypes['booking.cancelled'],
+        created_at: new Date(),
+        event_data: removedBooking,
+      };
+
+      await this.activityService.update(bookingActivity.id, {
+        ...activity,
+        booking_id: null, // remove association, since booking is deleted
+      });
+
+      if (removedBooking.is_waitlist) {
+        // Segment call
+        const metrics = bookingCommonMetrics(
+          removedBooking.user,
+          removedBooking,
+        );
+
+        await this.analyticsService.track(
+          'LEAVE_CLASS_WAITING_LIST',
+          { userId: removedBooking.user_id },
+          {
+            ...metrics,
+            left_waitinglist_date: new Date(),
+          },
+        );
+
+        return this.removeFromWaitlist(removedBooking);
+      }
+
+      const cancelTime = differenceInMinutes(removedBooking.date, new Date());
+      const cancelLimitInMinutes =
+        removedBooking.studio.booking_settings.cancel_limit * 60;
+
+      if (cancelTime > cancelLimitInMinutes) {
+        // Not a late cancellation
+        segmentProps.late_cancellation = false;
+
+        // Return credits used
+        // Update credit record to note booking was cancelled
+        await this.creditHistoryService.update(
+          removedBooking.credit_history_id,
+          {
+            reason: 'booking_cancelled',
+          },
+        );
+
+        // Create new transaction for return
+        await this.creditHistoryService.create({
+          user_id: removedBooking.user_id,
+          reason: 'return',
+          credit_type: 'REGULAR',
+        });
+
+        const formattedDate = format(removedBooking.date, 'yyyy-MM-dd');
+
+        const deqeueWaitList: Booking[] = await this.prismaService.$queryRaw`
+          SELECT 
+            id,
+            user_id
+          FROM 
+            public."Booking"
+          WHERE
+            is_waitlist = true
+            AND deleted_at IS NULL
+            AND class_id = ${removedBooking.class_id} 
+            AND studio_id = ${removedBooking.studio_id} 
+            AND CAST(date AS DATE) = ${formattedDate}::DATE
+          ORDER BY 
+            waitlist_position ASC;
+        `;
+
+        // remove from waitlist and assign in that class
+        if (deqeueWaitList.length) {
+          // Check waitlisted members for credit availability
+          let index = 0;
+          while (index < deqeueWaitList.length) {
+            const isCreditAvailable: boolean =
+              await this.bookingHelperService.isCreditAvailable(
+                deqeueWaitList[index].user_id,
+                'REGULAR',
+                removedBooking.date,
+              );
+
+            if (isCreditAvailable) break;
+
+            index++;
+          }
+
+          if (index < deqeueWaitList.length) {
+            const creditTypeEnum: CreditType =
+              CreditType['REGULAR' as keyof typeof CreditType];
+
+            // Charge credit when promotion from waitlist
+            const creditTransaction = await this.creditHistoryService.create({
+              user_id: deqeueWaitList[index].user_id,
+              reason: 'booking',
+              credit_type: creditTypeEnum,
+            });
+
+            // Promote booking
+            const promotedBooking = await this.prismaService.booking.update({
+              where: { id: deqeueWaitList[index].id },
+              data: {
+                is_waitlist: false,
+                waitlist_position: null,
+                credit_history_id: creditTransaction.id,
+              },
+              include: {
+                studio: true,
+                user: {
+                  include: { subscription: { include: { chargebee: true } } },
+                },
+                class: {
+                  include: { class_type: true },
+                },
+              },
+            });
+
+            // Update waitlist for other members
+            await this.removeFromWaitlist(promotedBooking);
+
+            // Segment call
+            const metrics = bookingCommonMetrics(
+              promotedBooking.user,
+              promotedBooking,
+            );
+
+            await this.analyticsService.track(
+              'PROMOTED_FROM_CLASS_WAITLIST',
+              { userId: promotedBooking.user_id },
+              {
+                ...metrics,
+                promoted_from_waitinglist_date: new Date(),
+              },
+            );
+
+            // Send waitlist promotion email
+            const promotedBookingZonedDate = toZonedTime(
+              promotedBooking.date,
+              promotedBooking.studio.timezone,
+            );
+
+            const options = {
+              ...watilistPromotionEmail,
+              mergeData: {
+                member_first_name: promotedBooking.user.first_name,
+                event_name: `${promotedBooking.class.class_type.name} Class`,
+                event_start: `${format(promotedBookingZonedDate, 'do iiii')} at ${format(promotedBookingZonedDate, 'p')}`,
+              },
+            };
+
+            await this.socketLabsService.sendEmail(
+              removedBooking.user.email,
+              options,
+            );
+          }
+        }
+      } else {
+        // Late cancellation
+        segmentProps.late_cancellation = true;
+
+        // Update credit record to note booking was cancelled late
+        // Credit is not returned to member
+        await this.creditHistoryService.update(
+          removedBooking.credit_history_id,
+          {
+            reason: 'late_cancellation',
+          },
+        );
+
+        // Check if late fees is enabled for studio
+        const studioBookingSettings =
+          await this.prismaService.bookingSettings.findUnique({
+            where: { studio_id: removedBooking.studio_id },
+          });
+
+        // Only charge user if:
+        // 1. Studio charges late fee
+        // 2. User has a previous late cancellation
+        if (removedBooking.user.has_late_cancellation) {
+          if (studioBookingSettings.is_late_cancellation_charged) {
+            // IF so, charge fee
+            const { invoice } = await this.chargebeeService.createLateFeeCharge(
+              removedBooking.user.chargebee_id,
+            );
+
+            //create invoice
+            await this.prismaService.invoice.create({
+              data: {
+                chargebee_id: invoice.id,
+                user_id: removedBooking.user.id,
+                subscription_id: removedBooking.user.subscription.chargebee_id,
+                price_ids: ['Late-Cancellation-Fee-AUD'],
+                sub_total: invoice.sub_total,
+                masked_card_number: removedBooking.user.masked_card_number,
+                currency_code: invoice.currency_code,
+                date_from: new Date(invoice.line_items[0].date_from * 1000),
+                date_to: new Date(invoice.line_items[0].date_to * 1000),
+                paid_date: new Date(invoice.paid_at * 1000),
+                status: invoice.status,
+                description: 'Late Cancellation Fee',
+                tax: invoice.tax,
+              },
+            });
+          }
+        } else {
+          await this.prismaService.user.update({
+            where: { id: removedBooking.user_id },
+            data: {
+              has_late_cancellation: true,
+            },
+          });
+        }
+      }
+
+      // Segment call
+      const metrics = bookingCommonMetrics(removedBooking.user, removedBooking);
+
+      await this.analyticsService.track(
+        'CANCEL_CLASS',
+        { userId: removedBooking.user_id },
+        {
+          ...metrics,
+          ...segmentProps,
+        },
+      );
+
+      // Send booking cancellation email
+      const removedBookingZonedDate = toZonedTime(
+        removedBooking.date,
+        removedBooking.studio.timezone,
+      );
+
+      const options = {
+        ...bookingCancelEmail,
+        mergeData: {
+          member_first_name: removedBooking.user.first_name,
+          studio: removedBooking.studio.name,
+          date_time: format(removedBookingZonedDate, 'p do iiii'),
+        },
+      };
+
+      await this.socketLabsService.sendEmail(
+        removedBooking.user.email,
+        options,
+      );
+
+      return removedBooking;
+    } catch (error) {
+      console.error(error);
+      const newError: any = new Error('Failed to remove booking');
+      newError.original = error;
+
+      throw newError;
+    }
+  }
+
+  private async waitListDetails(
+    classId: string,
+    studioId: string,
+    bookingDate: Date,
+  ) {
+    const formattedDate = format(bookingDate, 'yyyy-MM-dd');
+    const result = await this.prismaService.$queryRaw`
+      SELECT 
+        BK.id as booking_id,
+        BK.class_id,
+        BK.studio_id,
+        BK.user_id,
+        BS.is_wait_list_enabled,
+        BS.wait_list_spaces,
+        CI.class_size,
+        BK.is_waitlist,
+        BK.waitlist_position,
+        BK.date,
+        CAST(
+          COALESCE(
+            (
+              SELECT COUNT(*)
+              FROM public."Booking" AS BKT
+              WHERE BKT.class_id = ${classId}
+                AND BKT.studio_id = ${studioId}
+                AND BKT.deleted_at IS NULL
+                AND CAST(BKT.date AS DATE) = ${formattedDate}::DATE
+            ),
+            0
+          ) AS INTEGER
+        ) AS booked_slots
+      FROM 
+        public."Booking" AS BK
+      JOIN
+        public."BookingSettings" AS BS
+      ON 
+        BS.studio_id = BK.studio_id
+      JOIN
+        public."ClassInstance" AS CI
+      ON 
+        CI.id = BK.class_id
+      WHERE
+        BK.class_id = ${classId} AND
+        BK.studio_id = ${studioId} AND
+        BK.deleted_at IS NULL AND
+        CAST(BK.date AS DATE) = ${formattedDate}::DATE
+      ORDER BY 
+        BK.waitlist_position DESC NULLS LAST
+      LIMIT 1;
+      `;
+
+    return result[0];
+  }
+
+  private async removeFromWaitlist(removedBooking: Booking) {
+    const existingWaitlist: WaitlistInfo[] =
+      await this.waitlistService.getCurrentWaitlist(
+        removedBooking.class_id,
+        removedBooking.studio_id,
+        removedBooking.date,
+      );
+
+    existingWaitlist.forEach((item: WaitlistInfo) => {
+      this.waitlistService.addWaitlistBooking(
+        item.booking_id,
+        item.waitlist_position,
+      );
+    });
+
+    const orderedWaitlst: WaitlistInfo[] =
+      this.waitlistService.getInOrderedWaitlist();
+
+    orderedWaitlst.forEach(async (item: WaitlistInfo) => {
+      await this.prismaService.booking.update({
+        where: { id: item.booking_id },
+        data: {
+          waitlist_position: item.waitlist_position,
+        },
+      });
+    });
+
+    return removedBooking;
+  }
+
+  private async createClassInstance(createBookingDto: CreateBookingDto) {
+    const classTemplate = await this.prismaService.classTemplate.findUnique({
+      where: { id: createBookingDto.class_id },
+    });
+
+    const bookingSettings = await this.prismaService.bookingSettings.findUnique(
+      {
+        where: { studio_id: createBookingDto.studio_id },
+      },
+    );
+
+    // startDate === createBookingDto.date, as booking date is already in UTC
+    const startDate = createBookingDto.date;
+    // endDate === startDate + duration of class
+    const endDate = addMinutes(
+      startDate,
+      getTimeDifference(classTemplate.start_time, classTemplate.end_time),
+    );
+
+    return await this.prismaService.classInstance.create({
+      data: {
+        class_template_id: classTemplate.id,
+        class_type_id: classTemplate.class_type_id,
+        start_time: classTemplate.start_time,
+        end_time: classTemplate.end_time,
+        start_date: startDate,
+        end_date: endDate,
+        class_size: bookingSettings.class_size,
+        auto_created: true,
+      },
+    });
+  }
+}

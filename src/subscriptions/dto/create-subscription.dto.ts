@@ -4,7 +4,6 @@ import {
   IsDate,
   IsJSON,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
   IsString,
 } from 'class-validator';
@@ -40,13 +39,9 @@ export class CreateSubscriptionDto
   @IsString()
   switch_item?: string;
 
-  @IsOptional()
-  @IsDate()
-  switch_date?: string | Date;
-
-  @IsOptional()
-  @IsNumber()
-  monthly_bill: number;
+  @IsNotEmpty()
+  @IsString()
+  billing_period: string;
 
   @IsOptional()
   @IsDate()

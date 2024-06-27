@@ -1,0 +1,39 @@
+export const noCreditsEmail = {
+  subject: 'No Class Credits Remaining',
+  templateId: 4,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+  bcc: 'hello@prontopilates.com',
+};
+
+export const bookingSuccessEmail = {
+  templateId: 3,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+};
+
+export const watilistSuccessEmail = {
+  subject: 'Wait List Confirmation',
+  templateId: 6,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+};
+
+export const watilistPromotionEmail = {
+  subject: 'You have been promoted from the waitlist',
+  templateId: 7,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+};
+
+export const bookingCancelEmail = {
+  subject: 'You have successfully cancelled your booking',
+  templateId: 5,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+};
+
+export const resetPasswordEmail = {
+  subject: 'Reset your password',
+  templateId: 8,
+};

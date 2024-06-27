@@ -1,15 +1,22 @@
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { User } from '@prisma/client';
+import { Subscription, User } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { UsersService } from 'src/users/users.service';
 import { AuthDto } from './dto/auth.dto';
+import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { AnalyticsService } from 'src/segment/analytics.service';
+import { ResetPasswordDto } from './dto/resetPassword.dto';
+import { resetPasswordEmail } from 'src/common/constants/email';
 
 type Token = {
   accessToken: string;
@@ -22,6 +29,9 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly subscriptionService: SubscriptionsService,
+    private readonly socketlabsService: SocketlabsService,
+    private readonly analyticsService: AnalyticsService,
   ) {}
 
   async register(createUserDto: CreateUserDto) {
@@ -32,7 +42,9 @@ export class AuthService {
       );
 
       if (userExist) {
-        throw new BadRequestException('User already exists!');
+        throw new BadRequestException(
+          'An account already exists with this email address.',
+        );
       }
 
       //Hash password
@@ -44,12 +56,38 @@ export class AuthService {
         password: hashedPassword,
       });
 
-      const token: Token = await this.getTokens(
-        newUser.id,
-        newUser.email,
-      );
+      // Alias (i.e. merge) Segment IDs from CMS site
+      // Alias MUST be called before Identify
+      if (createUserDto.segment_id) {
+        await this.analyticsService.alias(newUser.id, createUserDto.segment_id);
+      }
+
+      // Re-identify user to add to Klaviyo default email list via Segment
+      await this.analyticsService.identify(newUser.id, {
+        email: newUser.email,
+        firstName: newUser.first_name,
+        lastName: newUser.last_name,
+      });
+
+      const token: Token = await this.getTokens(newUser.id, newUser.email);
       await this.updateRefreshToken(newUser.id, token.refreshToken);
-      return token;
+
+      const subscription = await this.subscriptionService.findByUserId(
+        newUser.id,
+      );
+
+      // Send welcome email
+      await this.socketlabsService.sendWelcomeEmail(newUser.email, {
+        mergeData: {
+          studio: subscription.studio.name,
+          firstName: newUser.first_name,
+        },
+      });
+
+      return {
+        ...token,
+        subscription,
+      };
     } catch (error) {
       return error;
     }
@@ -57,19 +95,29 @@ export class AuthService {
 
   async login(data: AuthDto) {
     //check if user exist or not
-    const user = await this.usersService.findUserByEmail(data.email);
-    if (!user) throw new BadRequestException('User does not exists!');
+    const user: User = await this.usersService.findUserByEmail(data.email);
+    if (!user)
+      throw new BadRequestException(
+        'No account exists with this email address.',
+      );
 
     const passwordMatch = await argon2.verify(user.password, data.password);
     if (!passwordMatch) throw new BadRequestException('Password is incorrect!');
 
     const token: Token = await this.getTokens(user.id, user.email);
     await this.updateRefreshToken(user.id, token.refreshToken);
-    return token;
+    const subscription: Subscription =
+      await this.subscriptionService.findByUserId(user.id);
+
+    return {
+      ...token,
+      subscription,
+    };
   }
 
   async logout(userId: string) {
-    this.usersService.update(userId, { refresh_token: null });
+    await this.usersService.update(userId, { refresh_token: null });
+    return { message: 'Logout successful' };
   }
 
   async refreshTokens(userId: string, refreshToken: string) {
@@ -127,5 +175,78 @@ export class AuthService {
     await this.usersService.update(userId, {
       refresh_token: hashedRefreshToken,
     });
+  }
+
+  async requestPasswordReset(email: string) {
+    // Find user
+    const user = await this.usersService.findUserByEmail(email);
+    if (!user) {
+      throw new BadRequestException('User does not exist!');
+    }
+
+    // Create JWT with 15m expiry - use userId and email
+    const jwt = await this.jwtService.signAsync(
+      {
+        sub: user.id,
+        email,
+      },
+      {
+        secret: this.configService.get<string>('JWT_ACCESS_SECRET'),
+        expiresIn: '15m',
+      },
+    );
+
+    // Send email with unhashed jwt in link query string
+    await this.socketlabsService.sendEmail(user.email, {
+      ...resetPasswordEmail,
+      mergeData: {
+        reset_link: `${this.configService.get<string>('CLIENT_URL')}/reset-password?token=${jwt}`,
+      },
+    });
+
+    // Save JWT to reset_token field
+    await this.usersService.update(user.id, {
+      reset_token: jwt,
+    });
+  }
+
+  async resetPassword({ token, password }: ResetPasswordDto) {
+    // Find user with hashed token
+    const user = await this.usersService.findUserByResetToken(token);
+
+    if (!user) {
+      throw new BadRequestException('User does not exist!');
+    }
+
+    // TODO: Use db transaction to prevent race conditions
+    // Check if token is expired
+    const isValid = await this.jwtService.verifyAsync(token, {
+      secret: this.configService.get<string>('JWT_ACCESS_SECRET'),
+    });
+
+    // Update user with new hashed password + set reset_token to null
+    if (isValid) {
+      const hashedPassword = await this.hashData(password);
+      const updatedUser = await this.usersService.update(user.id, {
+        password: hashedPassword,
+        reset_token: null,
+      });
+
+      return updatedUser;
+    }
+  }
+
+  async removeUser(userId: string) {
+    const removedUser = await this.usersService.removeUser(userId);
+
+    if (!removedUser.deleted_at)
+      throw new HttpException(
+        'Could not delete the user',
+        HttpStatus.NOT_MODIFIED,
+      );
+
+    return {
+      message: 'User account deleted successfully!',
+    };
   }
 }

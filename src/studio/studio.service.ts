@@ -17,8 +17,14 @@ export class StudioService {
       include: {
         country: true,
         state: true,
-        town: true,
+        booking_settings: true,
       },
+    });
+  }
+
+  findByKisiGroupId(kisiGroupId: string) {
+    return this.prismaService.homeStudio.findFirst({
+      where: { kisi_group_id: kisiGroupId },
     });
   }
 

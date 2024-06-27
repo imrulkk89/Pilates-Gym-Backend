@@ -12,12 +12,28 @@ export class WebhookController {
 
     switch (eventType) {
       case 'subscription_renewed':
-            this.webhookService.subscriptionRenewal(body.content);
-          return { message: 'accepted' };
-      case 'subscription_cancellation_scheduled':
-            this.webhookService.subscriptionCancelScheduled(body.content);
-          return { message: 'accepted'}
+        this.webhookService.subscriptionRenewal(body.content);
+        return { message: 'accepted' };
+      case 'subscription_cancelled':
+        this.webhookService.subscriptionCancelled(body.content);
+        return { message: 'accepted' };
+      case 'payment_failed':
+        this.webhookService.paymentFailed(body.content);
+        return { message: 'accepted' };
+      case 'payment_succeeded':
+        this.webhookService.paymentSucceeded(body.content);
+        return { message: 'accepted' };
     }
     return;
+  }
+
+  @Post('/kisi')
+  @HttpCode(HttpStatus.ACCEPTED)
+  async kisiWebhook(@Body() body: any): Promise<any> {
+    try {
+      await this.webhookService.recordKisiActivity(body);
+    } catch (error) {
+      console.log('Failed to save Kisi Event', error);
+    }
   }
 }

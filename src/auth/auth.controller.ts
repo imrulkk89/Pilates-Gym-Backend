@@ -1,10 +1,21 @@
-import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Req,
+  UseGuards,
+  Delete,
+  HttpStatus,
+  HttpCode,
+} from '@nestjs/common';
 import { Request } from 'express';
 import { AuthService } from './auth.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { AuthDto } from './dto/auth.dto';
 import { RefreshTokenGuard } from 'src/common/guard/refreshToken.guard';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
+import { ResetPasswordDto } from './dto/resetPassword.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -20,10 +31,20 @@ export class AuthController {
     return this.authService.login(data);
   }
 
+  @Post('reset-password/request')
+  async requestPasswordReset(@Body() data: { email: string }) {
+    return this.authService.requestPasswordReset(data.email);
+  }
+
+  @Post('reset-password/complete')
+  async resetPassword(@Body() data: ResetPasswordDto) {
+    return this.authService.resetPassword(data);
+  }
+
   @UseGuards(AccessTokenGuard)
   @Get('logout')
   async logout(@Req() req: Request) {
-    this.authService.logout(req.user['sub']);
+    return this.authService.logout(req.user['sub']);
   }
 
   @UseGuards(RefreshTokenGuard)
@@ -32,5 +53,12 @@ export class AuthController {
     const userEmail = req.user['sub'];
     const refreshToken = req.user['refreshToken'];
     return this.authService.refreshTokens(userEmail, refreshToken);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Delete('remove')
+  @HttpCode(HttpStatus.ACCEPTED)
+  async removeUser(@Req() req: Request) {
+    return this.authService.removeUser(req.user['sub']);
   }
 }

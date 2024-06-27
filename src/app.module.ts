@@ -11,6 +11,15 @@ import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { StateModule } from './state/state.module';
 import { InvoiceModule } from './invoice/invoice.module';
 import { WebhookModule } from './webhook/webhook.module';
+import { CouponModule } from './coupon/coupon.module';
+import { SocketlabsModule } from './socketlabs/socketlabs.module';
+import { BookingModule } from './booking/booking.module';
+import { ClassModule } from './class/class.module';
+import { CreditHistoryModule } from './credit-history/credit-history.module';
+import { ScriptsModule } from './scripts/scripts.module';
+import { KisiModule } from './kisi/kisi.module';
+import { ActivityModule } from './activity/activity.module';
+import { ShopModule } from './shop/shop.module';
 
 @Module({
   imports: [
@@ -24,6 +33,15 @@ import { WebhookModule } from './webhook/webhook.module';
     StateModule,
     InvoiceModule,
     WebhookModule,
+    CouponModule,
+    SocketlabsModule,
+    BookingModule,
+    ClassModule,
+    CreditHistoryModule,
+    ScriptsModule,
+    KisiModule,
+    ActivityModule,
+    ShopModule,
   ],
   controllers: [AppController],
   providers: [AppService],
