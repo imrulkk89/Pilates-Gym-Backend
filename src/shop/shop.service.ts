@@ -14,27 +14,13 @@ export class ShopService {
   async purchaseItem(userId: string, itemPriceId: string) {
     try {
       const user = await this.usersService.findUserById(userId);
-      const chargebeeItem = await this.chargebeeService.findByPriceId(
-        itemPriceId ?? 'Pronto-Grip-Socks-AUD',
-      );
 
       const { invoice } = await this.chargebeeService.chargeForShopPurchase(
         user.chargebee_id,
         itemPriceId,
       );
 
-      await this.invoiceService.createOrUpdate(
-        invoice,
-        { id: user.chargebee_id },
-        {
-          subscription_items: [
-            { item_price_id: itemPriceId ?? 'Pronto-Grip-Socks-AUD' },
-          ],
-          item: chargebeeItem.item,
-          chargebee_id: user.subscription.chargebee_id,
-        },
-        { masked_number: user.masked_card_number },
-      );
+      await this.invoiceService.createOrUpdate(invoice);
 
       // Save transaction
       invoice.linked_payments.forEach(async (item: any) => {

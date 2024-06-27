@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import { Invoice, User } from '@prisma/client';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { KisiService } from 'src/kisi/kisi.service';
 /* import { CreateInvoiceDto } from './dto/create-invoice.dto'; 
 import { UpdateInvoiceDto } from './dto/update-invoice.dto'; */
 
@@ -10,6 +11,7 @@ export class InvoiceService {
   constructor(
     private readonly prismaService: PrismaService,
     private readonly chargebeeService: ChargebeeService,
+    private readonly kisiService: KisiService,
   ) {}
   /*  create(createInvoiceDto: CreateInvoiceDto) {
     return 'This action adds a new invoice';
@@ -86,13 +88,14 @@ export class InvoiceService {
       tax: invoice.tax,
     };
 
-    await this.prismaService.invoice.upsert({
+    return await this.prismaService.invoice.upsert({
       where: { chargebee_id: invoice.id },
       update: commonData,
       create: {
         chargebee_id: invoice.id,
         ...commonData,
       },
+      include: { user: true },
     });
   }
 
@@ -123,16 +126,34 @@ export class InvoiceService {
     });
   }
 
-  async retryPayment(invoiceId: string) {
+  async retryPayment(invoiceId: string): Promise<Invoice> {
     const pendingInvoice = await this.findById(invoiceId);
 
-    const { invoice } = await this.chargebeeService.retryPayment(
-      pendingInvoice.chargebee_id,
-    );
+    try {
+      const { invoice } = await this.chargebeeService.retryPayment(
+        pendingInvoice.chargebee_id,
+      );
 
-    const updatedInvoice = await this.createOrUpdate(invoice);
+      const updatedInvoice = await this.createOrUpdate(invoice);
 
-    return updatedInvoice;
+      // Save transaction
+      invoice.linked_payments.forEach(async (item: any) => {
+        await this.createOrUpdateTransaction(invoice, item);
+      });
+
+      await this.kisiService.updateUserAccess(
+        updatedInvoice.user.kisi_id,
+        true,
+      );
+
+      return updatedInvoice;
+    } catch (error) {
+      throw new HttpException(
+        error?.message ?? 'Retry payment failed',
+        HttpStatus.BAD_REQUEST,
+        { cause: error },
+      );
+    }
   }
 
   /* update(id: number, updateInvoiceDto: UpdateInvoiceDto) {

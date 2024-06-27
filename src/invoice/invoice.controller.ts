@@ -33,8 +33,8 @@ export class InvoiceController {
 
   @UseGuards(AccessTokenGuard)
   @Post('/:invoice_id/retry')
-  retryPayment(@Param('invoice_id') invoice_id: string) {
-    return this.invoiceService.retryPayment(invoice_id);
+  async retryPayment(@Param('invoice_id') invoice_id: string) {
+    return await this.invoiceService.retryPayment(invoice_id);
   }
 
   /* @Patch(':id')
