@@ -251,12 +251,11 @@ export class WebhookService {
 
   async paymentFailed(data: any) {
     const subscriptionData = data.subscription;
-    const customerData = data.customer;
     const invoiceData = data.invoice;
-    const cardData = data.card;
+    const transactionData = data.transaction;
 
     const subscription: any = await this.prismaService.subscription.findUnique({
-      where: { chargebee_id: subscriptionData.id },
+      where: { chargebee_id: subscriptionData?.id },
       include: {
         user: true,
         scheduled_changes: true,
@@ -266,12 +265,7 @@ export class WebhookService {
     if (!subscription) return;
 
     // Save Invoice
-    await this.invoiceService.createOrUpdate(
-      invoiceData,
-      customerData,
-      subscription,
-      cardData,
-    );
+    await this.invoiceService.createOrUpdate(invoiceData, transactionData);
 
     // Save transaction
     invoiceData.linked_payments.forEach(async (item: any) => {
@@ -297,9 +291,8 @@ export class WebhookService {
 
   async paymentSucceeded(data: any) {
     const subscriptionData = data.subscription;
-    const customerData = data.customer;
     const invoiceData = data.invoice;
-    const cardData = data.card;
+    const transactionData = data.transaction;
 
     const subscription: any = await this.prismaService.subscription.findUnique({
       where: { chargebee_id: subscriptionData.id },
@@ -312,12 +305,7 @@ export class WebhookService {
     if (!subscription) return;
 
     // Save Invoice
-    await this.invoiceService.createOrUpdate(
-      invoiceData,
-      customerData,
-      subscription,
-      cardData,
-    );
+    await this.invoiceService.createOrUpdate(invoiceData, transactionData);
 
     // Save transaction
     invoiceData.linked_payments.forEach(async (item: any) => {

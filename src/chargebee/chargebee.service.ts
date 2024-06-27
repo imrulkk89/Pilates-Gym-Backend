@@ -393,6 +393,14 @@ export class ChargebeeService {
     });
   }
 
+  async retryPayment(invoiceId: string) {
+    const result = await this.chargebee.invoice
+      .collect_payment(invoiceId)
+      .request();
+
+    return result;
+  }
+
   async createLateFeeCharge(customerId: string) {
     const result = await this.chargebee.invoice
       .create_for_charge_items_and_charges({

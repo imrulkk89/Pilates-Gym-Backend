@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { Request } from 'express';
 import { InvoiceService } from './invoice.service';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
@@ -29,6 +29,12 @@ export class InvoiceController {
   @Get('/pdf/:invoice_id')
   getInvoicePdf(@Param('invoice_id') invoice_id: string) {
     return this.invoiceService.getInvoicePdf(invoice_id);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Post('/:invoice_id/retry')
+  retryPayment(@Param('invoice_id') invoice_id: string) {
+    return this.invoiceService.retryPayment(invoice_id);
   }
 
   /* @Patch(':id')
