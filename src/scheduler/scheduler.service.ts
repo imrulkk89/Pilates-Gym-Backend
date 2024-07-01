@@ -34,12 +34,16 @@ export class SchedulerService implements OnModuleInit {
 
             switch(jobType){
                 case ScheduledJobType.DEFAULT:
-                        console.log(`Default Schedule job executed:`);
+                        console.log(`Default Schedule job executed.`);
                     break;
-                case ScheduledJobType.ANNUAL_SUBS_CREDIT_RENEW:
+                case ScheduledJobType.ANNUAL_SUBS_CREDIT_RENEW:                
                         nextScheduleDate = await this.task.renewYearlySubsCredit(data);
-                        persist = true;
-                        console.log(`Annual Subscription Credit Renew Job executed.`);
+                        
+                        //If next schedule date is in the future, only then activate the scheduler if needed
+                        if(nextScheduleDate > new Date())
+                            persist = true;
+                        
+                        console.log(`Annual Subscription Credit Renew Job executed for subscription id: ${data.subscription_id}`);
                     break;
             }
             
@@ -50,7 +54,6 @@ export class SchedulerService implements OnModuleInit {
                     is_active: persist
                 }
             });
-
         });
 
        job.start();

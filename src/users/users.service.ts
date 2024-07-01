@@ -13,7 +13,7 @@ import { UpdateUserDTO } from './dto/update-user.dto';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { KisiService } from 'src/kisi/kisi.service';
-import { addMinutes } from 'date-fns';
+import { addMinutes, addMonths } from 'date-fns';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 
 @Injectable()
@@ -85,7 +85,7 @@ export class UsersService {
       const subscriptionId = subscription.id;
       const billingPeriod = createUserDto.billing_period;
       const startDate = new Date(subscription.current_term_start * 1000);
-      const endDate = new Date(subscription.current_term_end * 1000);
+      const endDate = addMonths(startDate, 1);
       const nextBillingDate = new Date(subscription.next_billing_at * 1000);
 
       const newSubscription: Subscription =
@@ -99,8 +99,17 @@ export class UsersService {
         );
 
       if(newSubscription.billing_period === 'year'){
+        let executeAt: Date = newSubscription.end_date;
 
-        const executeAt: Date = addMinutes( new Date(), 10);
+        /* Chargebee hook will renew the subscription
+        so we need to set scheduler after a month of subscription renewal date */
+        if(executeAt == newSubscription.next_billing_date){
+          executeAt = addMonths(executeAt, 1);
+        }
+        
+        if(user.email.includes('prontotest.com')){
+           executeAt = addMinutes( new Date(), 10);          
+        }
 
         this.schedulerService.createOrUpdateSchedule(
           executeAt,
@@ -110,7 +119,6 @@ export class UsersService {
           },
           true
         );
-
       }
 
       //create invoice
