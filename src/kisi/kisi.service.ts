@@ -28,11 +28,25 @@ export class KisiService {
 
   async request(
     endpoint: string = '',
-    { method = 'GET', body = null }: { method?: string; body?: any } = {},
+    {
+      method = 'GET',
+      body = null,
+      query = null,
+    }: { method?: string; body?: any; query?: any } = {},
   ): Promise<any> {
+    let url = `${this.kisiEndpoint}/${endpoint}`;
+
+    if (query) {
+      Object.keys(query).map((key, index) => {
+        if (index === 0) return (url += `?${key}=${query[key]}`);
+
+        return (url += `&${key}=${query[key]}`);
+      });
+    }
+
     const options: any = {
       method,
-      url: `${this.kisiEndpoint}/${endpoint}`,
+      url,
       headers: {
         Authorization: `KISI-LOGIN ${this.apiKey}`,
         'Content-Type': 'application/json',
@@ -56,13 +70,19 @@ export class KisiService {
     return data;
   }
 
-  async createMember(email: string, name: string): Promise<any> {
+  async findOrCreateMember(email: string, name: string): Promise<any> {
     if (this.disableKisi)
       return {
         // Create unique id from email for DB unique constraint
         id: email.split('').reduce((t, l) => (t += l.charCodeAt(0)), 0),
       }; // Fake Kisi Member ID (for testing only, when Kisi disabled)
 
+    // Init Segment metrics
+    const { user, metrics } = await kisiCommonMetrics(email);
+    let eventName = 'CREATE_KISI_USER';
+
+    // Init Kisi API call data
+    let kisiMember = null;
     const options = {
       email,
       name,
@@ -70,19 +90,27 @@ export class KisiService {
       confirm: true,
     };
 
-    // Kisi '/members' endpoints are deprecated
-    const kisiMember = await this.request('users', {
-      method: 'POST',
-      body: {
-        user: options,
-      },
+    // Search for member on Kisi, if they already exist. Returns an array
+    const existingMembers = await this.request('users', {
+      query: { query: email },
     });
 
-    // Segment call
-    const { user, metrics } = await kisiCommonMetrics(email);
+    if (existingMembers.length > 0) {
+      eventName = 'CHANGE_KISI_EMAIL';
+
+      kisiMember = existingMembers[0];
+    } else {
+      // Kisi '/members' endpoints are deprecated
+      kisiMember = await this.request('users', {
+        method: 'POST',
+        body: {
+          user: options,
+        },
+      });
+    }
 
     await this.analyticsService.track(
-      'CREATE_KISI_USER',
+      eventName,
       { userId: user.id },
       {
         ...metrics,

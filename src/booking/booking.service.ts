@@ -283,8 +283,11 @@ export class BookingService {
     return booking;
   }
 
-  async findAll(userId: string): Promise<Booking[]> {
-    const bookings = await this.prismaService.booking.findMany({
+  async findAll(
+    userId: string,
+    options: { limit?: number; order?: string; active?: boolean } = null,
+  ): Promise<Booking[]> {
+    const query: any = {
       where: {
         user_id: userId,
         deleted_at: null,
@@ -299,7 +302,22 @@ export class BookingService {
           },
         },
       },
-    });
+    };
+
+    if (options?.limit) query.take = options.limit;
+    if (options?.order) query.orderBy = { date: options.order };
+    // Active is a boolean, so we'd like to know if it is false as well
+    if (options?.active !== null && options?.active !== undefined) {
+      // query for bookings after now if active is true
+      if (options.active) {
+        query.where.date = { gt: new Date() };
+      } else {
+        // query for bookings before now if active is false
+        query.where.date = { lt: new Date() };
+      }
+    }
+
+    const bookings = await this.prismaService.booking.findMany(query);
 
     return bookings;
   }
