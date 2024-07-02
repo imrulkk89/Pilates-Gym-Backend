@@ -46,44 +46,35 @@ export class SchedulerService implements OnModuleInit {
                         console.log(`Annual Subscription Credit Renew Job executed for subscription id: ${data.subscription_id}`);
                     break;
             }
-            
-            await this.prisma.scheduledJob.update({
-                where: { id: schedule_id},
-                data: {
-                    execute_at: nextScheduleDate,
-                    is_active: persist
-                }
-            });
+                        
+            await this.createOrUpdateSchedule(nextScheduleDate, jobType, persist, data, schedule_id);
         });
 
        job.start();
     }
 
-    async createOrUpdateSchedule(executeAt: Date, jobType: ScheduledJobType, data: any, persist: boolean, schedule_id?: string): Promise<ScheduledJob>{
+    async createOrUpdateSchedule(
+        executeAt: Date, 
+        jobType: ScheduledJobType, 
+        persist: any, 
+        data?: Object, 
+        schedule_id?: string): Promise<ScheduledJob> 
+        {
 
-        let scheduleInfo: ScheduledJob;
-
-        if(schedule_id){
-            scheduleInfo = await this.prisma.scheduledJob.update({
-                where: { id: schedule_id },
-                data: {
-                    execute_at: executeAt,
-                    job_type: jobType,
-                    meta_data: data,
-                    is_active: persist 
-                }
-            });
-        }else {
-            scheduleInfo = await this.prisma.scheduledJob.create({                
-                data: {
-                    execute_at: executeAt,
-                    job_type: jobType,
-                    meta_data: data,
-                    is_active: persist 
-                }
-            });
+        const updateData: any = {
+            execute_at: executeAt || new Date(),
+            job_type: jobType || ScheduledJobType.DEFAULT,
+            meta_data: data ?? {},
+            is_active: persist || false
         }
-
+        
+        const scheduleInfo: ScheduledJob = await this.prisma.scheduledJob.upsert({
+            where: { id: schedule_id ?? '' },
+            update: updateData,
+            create: updateData,
+        }); 
+        
+        //Schedule the created/updated job 
         await this.scheduleJob(scheduleInfo.id, scheduleInfo.execute_at, scheduleInfo.job_type, scheduleInfo.meta_data);
 
         return scheduleInfo;

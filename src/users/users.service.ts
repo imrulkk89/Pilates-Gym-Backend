@@ -100,13 +100,7 @@ export class UsersService {
 
       if(newSubscription.billing_period === 'year'){
         let executeAt: Date = newSubscription.end_date;
-
-        /* Chargebee hook will renew the subscription
-        so we need to set scheduler after a month of subscription renewal date */
-        if(executeAt == newSubscription.next_billing_date){
-          executeAt = addMonths(executeAt, 1);
-        }
-        
+                
         if(user.email.includes('prontotest.com')){
            executeAt = addMinutes( new Date(), 10);          
         }
@@ -114,10 +108,10 @@ export class UsersService {
         this.schedulerService.createOrUpdateSchedule(
           executeAt,
           ScheduledJobType.ANNUAL_SUBS_CREDIT_RENEW,
+          true,
           {
             subscription_id: newSubscription.id
-          },
-          true
+          }
         );
       }
 
