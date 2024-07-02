@@ -479,3 +479,17 @@ model Activity {
   status     String?
   user       User     @relation(fields: [user_id], references: [id])
 }
+
+enum ScheduledJobType {
+  DEFAULT
+  ANNUAL_SUBS_CREDIT_RENEW  
+}
+
+model ScheduledJob {
+  id         String             @id @default(uuid())
+  job_type   ScheduledJobType   @default(DEFAULT)
+  execute_at DateTime           @default(now())
+  meta_data  Json?
+  is_active  Boolean            @default(false)
+  created_at DateTime           @default(now())
+}

@@ -6,13 +6,15 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { Subscription, User } from '@prisma/client';
+import { Subscription, User, ScheduledJobType } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDTO } from './dto/update-user.dto';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { KisiService } from 'src/kisi/kisi.service';
+import { addMinutes, addMonths } from 'date-fns';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
 
 @Injectable()
 export class UsersService {
@@ -21,6 +23,7 @@ export class UsersService {
     private readonly chargebeeService: ChargebeeService,
     private readonly subscriptionService: SubscriptionsService,
     private readonly kisiService: KisiService,
+    private readonly schedulerService: SchedulerService
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
@@ -82,7 +85,7 @@ export class UsersService {
       const subscriptionId = subscription.id;
       const billingPeriod = createUserDto.billing_period;
       const startDate = new Date(subscription.current_term_start * 1000);
-      const endDate = new Date(subscription.current_term_end * 1000);
+      const endDate = addMonths(startDate, 1);
       const nextBillingDate = new Date(subscription.next_billing_at * 1000);
 
       const newSubscription: Subscription =
@@ -94,6 +97,23 @@ export class UsersService {
           nextBillingDate,
           { ...createUserDto, id: user.id },
         );
+
+      if(newSubscription.billing_period === 'year'){
+        let executeAt: Date = newSubscription.end_date;
+                
+        if(user.email.includes('prontotest.com')){
+           executeAt = addMinutes( new Date(), 10);          
+        }
+
+        this.schedulerService.createOrUpdateSchedule(
+          executeAt,
+          ScheduledJobType.ANNUAL_SUBS_CREDIT_RENEW,
+          true,
+          {
+            subscription_id: newSubscription.id
+          }
+        );
+      }
 
       //create invoice
       await this.prismaService.invoice.create({
