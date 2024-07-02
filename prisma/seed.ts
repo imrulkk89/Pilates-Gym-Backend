@@ -5,6 +5,7 @@ import {
   State,
   Survey,
 } from '@prisma/client';
+import { ChargeBee } from 'chargebee-typescript';
 import {
   surveyOptions,
   states,
@@ -13,9 +14,10 @@ import {
   makeUser,
   makeSubscription,
   makeInvoice,
+  createTransaction,
   chargebeeSync,
+  createKisiMember,
 } from './seeds';
-import { ChargeBee } from 'chargebee-typescript';
 
 const chargebee = new ChargeBee();
 chargebee.configure({
@@ -113,6 +115,10 @@ const main = async () => {
   });
   console.log('Created User');
 
+  // Create Kisi account
+  await createKisiMember(createdUser.id, prisma);
+  console.log('Created Kisi Member');
+
   // Create subscription
   const price_ids = ['Casual-Plan-AUD-Monthly'];
   const chargebeeItem = 'Casual-Plan';
@@ -149,6 +155,16 @@ const main = async () => {
 
   await prisma.invoice.create({ data: createdInvoice });
   console.log('Created Invoice');
+
+  for (const transaction of invoice.linked_payments) {
+    await createTransaction(
+      createdInvoice.chargebee_id,
+      invoice,
+      transaction,
+      prisma,
+    );
+  }
+  console.log('Created Transaction');
 
   console.log('Seeding done!');
 };

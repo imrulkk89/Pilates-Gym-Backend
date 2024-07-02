@@ -7,6 +7,7 @@ import { UsersController } from './users.controller';
 import { DnsModule } from 'src/dns/dns.module';
 import { EmailDomainValidator } from 'src/common/validators/email-domain-validator';
 import { KisiModule } from 'src/kisi/kisi.module';
+import { InvoiceModule } from 'src/invoice/invoice.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { KisiModule } from 'src/kisi/kisi.module';
     SubscriptionsModule,
     DnsModule,
     KisiModule,
+    InvoiceModule,
   ],
   providers: [UsersService, EmailDomainValidator],
   exports: [UsersService],

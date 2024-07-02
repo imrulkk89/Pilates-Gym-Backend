@@ -197,32 +197,35 @@ export class KisiService {
     const currentAssignments: any[] = await this.request(
       `role_assignments?user_id=${kisi_user_id}`,
     );
-    // Delete them
-    await Promise.all(
-      currentAssignments.map(
-        async (role) =>
-          await this.request(`role_assignments/${role.id}`, {
-            method: 'DELETE',
-          }),
-      ),
-    );
 
-    // Segment call
-    const { user, metrics } = await kisiCommonMetrics(
-      currentAssignments[0].user.email,
-    );
+    if (currentAssignments.length > 0) {
+      // Delete them
+      await Promise.all(
+        currentAssignments.map(
+          async (role) =>
+            await this.request(`role_assignments/${role.id}`, {
+              method: 'DELETE',
+            }),
+        ),
+      );
 
-    await this.analyticsService.track(
-      'USER_REMOVED_FROM_GROUP',
-      { userId: user.id },
-      {
-        ...metrics,
-        group_id: currentAssignments[0].group_id,
-        group_name: currentAssignments[0].group.name,
-        timestamp: new Date(),
-        access_enabled: true,
-      },
-    );
+      // Segment call
+      const { user, metrics } = await kisiCommonMetrics(
+        currentAssignments[0].user.email,
+      );
+
+      await this.analyticsService.track(
+        'USER_REMOVED_FROM_GROUP',
+        { userId: user.id },
+        {
+          ...metrics,
+          group_id: currentAssignments[0].group_id,
+          group_name: currentAssignments[0].group.name,
+          timestamp: new Date(),
+          access_enabled: true,
+        },
+      );
+    }
 
     // Update with new role assignment
     const kisiRolesAssigned = await this.assignRoles(kisi_user_id, {

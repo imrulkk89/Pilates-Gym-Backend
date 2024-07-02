@@ -104,23 +104,55 @@ export class InvoiceService {
    * @param {any} invoice - the invoice object from Chargebee
    * @param {any} transactionItem - the linked_payment object from Chargebee
    */
-  async createOrUpdateTransaction(invoice: any, transactionItem: any) {
-    const commonData = {
+  async createOrUpdateTransaction(
+    invoice: any,
+    transactionItem: any,
+    options: {
+      isAutomatic?: boolean;
+      isRetry?: boolean;
+      transactionType?: string;
+    } = {},
+  ) {
+    let type = options?.transactionType;
+    let is_retry = options?.isRetry;
+
+    if (!type) {
+      const transaction = await this.chargebeeService.getTransaction(
+        transactionItem.txn_id,
+      );
+
+      type = transaction?.type;
+    }
+
+    if (!is_retry) {
+      // Check invoice.dunning_attempts to decide if transaction is an automated retry
+      is_retry = invoice.dunning_attempts.some(
+        (attempt: any) => attempt.transaction_id === transactionItem.txn_id,
+      );
+    }
+
+    const commonData: any = {
       invoice_no: invoice.id,
       status: transactionItem.txn_status,
+      type: type ?? null,
       amount_due: transactionItem.txn_amount,
       due_date: new Date(invoice.due_date * 1000),
-      retry_date: new Date(invoice.date * 1000),
+      retry_date: new Date(transactionItem.txn_date * 1000),
       next_retry_date: invoice.next_retry_at
         ? new Date(invoice.next_retry_at * 1000)
         : null,
     };
+
+    if (options?.isAutomatic !== null || options?.isAutomatic !== undefined) {
+      commonData.is_automatic = options.isAutomatic;
+    }
 
     await this.prismaService.transaction.upsert({
       where: { chargebee_id: transactionItem.txn_id },
       update: commonData,
       create: {
         chargebee_id: transactionItem.txn_id,
+        is_retry: options?.isRetry ?? null,
         ...commonData,
       },
     });
@@ -130,15 +162,19 @@ export class InvoiceService {
     const pendingInvoice = await this.findById(invoiceId);
 
     try {
-      const { invoice } = await this.chargebeeService.retryPayment(
+      const { invoice, transaction } = await this.chargebeeService.retryPayment(
         pendingInvoice.chargebee_id,
       );
 
       const updatedInvoice = await this.createOrUpdate(invoice);
 
       // Save transaction
-      invoice.linked_payments.forEach(async (item: any) => {
-        await this.createOrUpdateTransaction(invoice, item);
+      const txn = invoice.linked_payments.find(
+        (item: any) => item.txn_id === transaction.id,
+      );
+      await this.createOrUpdateTransaction(invoice, txn, {
+        isAutomatic: false,
+        isRetry: true,
       });
 
       await this.kisiService.updateUserAccess(

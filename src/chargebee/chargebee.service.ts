@@ -251,6 +251,14 @@ export class ChargebeeService {
   `;
   }
 
+  async getTransaction(transactionId: string): Promise<any> {
+    const result = await this.chargebee.transaction
+      .retrieve(transactionId)
+      .request();
+
+    return result.transaction;
+  }
+
   private async updateOrCreateMany(
     chargebeeInfos: CreateChargebeeInfoDto[],
   ): Promise<void> {
