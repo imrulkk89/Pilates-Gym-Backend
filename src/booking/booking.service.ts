@@ -23,6 +23,7 @@ import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { ActivityService } from 'src/activity/activity.service';
+import { InvoiceService } from 'src/invoice/invoice.service';
 import { ActivityTypes } from 'src/activity/types/activityTypes';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { WaitlistService } from './waitlist.service';
@@ -45,6 +46,7 @@ export class BookingService {
     private readonly analyticsService: AnalyticsService,
     private readonly creditHistoryRepository: CreditHistoryRepository,
     private readonly bookingHelperService: BookingHelperService,
+    private readonly invoiceService: InvoiceService,
   ) {}
 
   async create(
@@ -135,23 +137,16 @@ export class BookingService {
             userInfo.chargebee_id,
           );
         //create invoice
-        await this.prismaService.invoice.create({
-          data: {
-            chargebee_id: invoice.id,
-            user_id: userInfo.id,
-            subscription_id: userInfo.subscription.chargebee_id,
-            price_ids: ['Single-Class-AUD'],
-            sub_total: invoice.sub_total,
-            masked_card_number: userInfo.masked_card_number,
-            currency_code: invoice.currency_code,
-            date_from: new Date(invoice.line_items[0].date_from * 1000),
-            date_to: new Date(invoice.line_items[0].date_to * 1000),
-            paid_date: new Date(invoice.paid_at * 1000),
-            status: invoice.status,
-            description: 'Single Class Purchase Fee',
-            tax: invoice.tax,
-          },
-        });
+        await this.invoiceService.createOrUpdate(invoice);
+        for (const transaction of invoice.linked_payments) {
+          await this.invoiceService.createOrUpdateTransaction(
+            invoice,
+            transaction,
+            {
+              transactionType: 'charge',
+            },
+          );
+        }
       } catch (error) {
         console.log(error);
         throw new HttpException(
@@ -571,23 +566,16 @@ export class BookingService {
             );
 
             //create invoice
-            await this.prismaService.invoice.create({
-              data: {
-                chargebee_id: invoice.id,
-                user_id: removedBooking.user.id,
-                subscription_id: removedBooking.user.subscription.chargebee_id,
-                price_ids: ['Late-Cancellation-Fee-AUD'],
-                sub_total: invoice.sub_total,
-                masked_card_number: removedBooking.user.masked_card_number,
-                currency_code: invoice.currency_code,
-                date_from: new Date(invoice.line_items[0].date_from * 1000),
-                date_to: new Date(invoice.line_items[0].date_to * 1000),
-                paid_date: new Date(invoice.paid_at * 1000),
-                status: invoice.status,
-                description: 'Late Cancellation Fee',
-                tax: invoice.tax,
-              },
-            });
+            await this.invoiceService.createOrUpdate(invoice);
+            for (const transaction of invoice.linked_payments) {
+              await this.invoiceService.createOrUpdateTransaction(
+                invoice,
+                transaction,
+                {
+                  transactionType: 'charge',
+                },
+              );
+            }
           }
         } else {
           await this.prismaService.user.update({

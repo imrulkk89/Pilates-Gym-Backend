@@ -124,69 +124,16 @@ export class WebhookService {
         ),
       });
 
-      await this.prismaService.invoice.upsert({
-        where: { chargebee_id: invoiceData.id },
-        update: {
-          user_id: user.id,
-          subscription_id: subscription.chargebee_id,
-          price_ids: priceIds,
-          sub_total: invoiceData.sub_total,
-          masked_card_number: cardData.masked_number,
-          currency_code: invoiceData.currency_code,
-          date_from: new Date(invoiceData.line_items[0].date_from * 1000),
-          date_to: new Date(invoiceData.line_items[0].date_to * 1000),
-          paid_date: invoiceData.paid_at
-            ? new Date(invoiceData.paid_at * 1000)
-            : null,
-          status: invoiceData.status,
-          description: currentPlan.name,
-          tax: invoiceData.tax,
-        },
-        create: {
-          chargebee_id: invoiceData.id,
-          user_id: user.id,
-          subscription_id: subscription.chargebee_id,
-          price_ids: priceIds,
-          sub_total: invoiceData.sub_total,
-          masked_card_number: cardData.masked_number,
-          currency_code: invoiceData.currency_code,
-          date_from: new Date(invoiceData.line_items[0].date_from * 1000),
-          date_to: new Date(invoiceData.line_items[0].date_to * 1000),
-          paid_date: invoiceData.paid_at
-            ? new Date(invoiceData.paid_at * 1000)
-            : null,
-          status: invoiceData.status,
-          description: currentPlan.name,
-          tax: invoiceData.tax,
-        },
-      });
+      // Save Invoice
+      await this.invoiceService.createOrUpdate(invoiceData);
 
-      return invoiceData.linked_payments.forEach(async (item: any) => {
-        await this.prismaService.transaction.upsert({
-          where: { chargebee_id: item.txn_id },
-          update: {
-            invoice_no: invoiceData.id,
-            status: item.txn_status,
-            amount_due: item.txn_amount,
-            due_date: new Date(invoiceData.due_date * 1000),
-            retry_date: new Date(invoiceData.date * 1000),
-            next_retry_date: invoiceData.next_retry_at
-              ? new Date(invoiceData.next_retry_at * 1000)
-              : null,
-          },
-          create: {
-            chargebee_id: item.txn_id,
-            invoice_no: invoiceData.id,
-            status: item.txn_status,
-            amount_due: item.txn_amount,
-            due_date: new Date(invoiceData.due_date * 1000),
-            retry_date: new Date(invoiceData.date * 1000),
-            next_retry_date: invoiceData.next_retry_at
-              ? new Date(invoiceData.next_retry_at * 1000)
-              : null,
-          },
-        });
-      });
+      // Save transaction
+      for (const transaction of invoiceData.linked_payments) {
+        await this.invoiceService.createOrUpdateTransaction(
+          invoiceData,
+          transaction,
+        );
+      }
     } catch (error) {
       console.log(error);
       return;
@@ -268,9 +215,12 @@ export class WebhookService {
     await this.invoiceService.createOrUpdate(invoiceData, transactionData);
 
     // Save transaction
-    invoiceData.linked_payments.forEach(async (item: any) => {
-      await this.invoiceService.createOrUpdateTransaction(invoiceData, item);
-    });
+    for (const transaction of invoiceData.linked_payments) {
+      await this.invoiceService.createOrUpdateTransaction(
+        invoiceData,
+        transaction,
+      );
+    }
 
     // Update Kisi access
     await this.kisiService.updateUserAccess(subscription.user.kisi_id, false);
@@ -308,9 +258,12 @@ export class WebhookService {
     await this.invoiceService.createOrUpdate(invoiceData, transactionData);
 
     // Save transaction
-    invoiceData.linked_payments.forEach(async (item: any) => {
-      await this.invoiceService.createOrUpdateTransaction(invoiceData, item);
-    });
+    for (const transaction of invoiceData.linked_payments) {
+      await this.invoiceService.createOrUpdateTransaction(
+        invoiceData,
+        transaction,
+      );
+    }
 
     // Update Kisi access
     await this.kisiService.updateUserAccess(subscription.user.kisi_id, true);

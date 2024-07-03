@@ -458,6 +458,9 @@ model Transaction {
   invoice         Invoice   @relation(fields: [invoice_no], references: [chargebee_id])
   chargebee_id    String    @unique
   status          String
+  type            String?
+  is_automatic    Boolean?  @default(true)
+  is_retry        Boolean?  @default(false)
   amount_due      Int       @default(0)
   due_date        DateTime
   retry_date      DateTime?

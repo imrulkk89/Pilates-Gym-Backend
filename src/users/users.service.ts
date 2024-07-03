@@ -6,12 +6,13 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { Subscription, User, ScheduledJobType } from '@prisma/client';
+import { User, ScheduledJobType } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDTO } from './dto/update-user.dto';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
+import { InvoiceService } from 'src/invoice/invoice.service';
 import { KisiService } from 'src/kisi/kisi.service';
 import { addMinutes, addMonths } from 'date-fns';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
@@ -23,6 +24,7 @@ export class UsersService {
     private readonly chargebeeService: ChargebeeService,
     private readonly subscriptionService: SubscriptionsService,
     private readonly kisiService: KisiService,
+    private readonly invoiceService: InvoiceService,
     private readonly schedulerService: SchedulerService
   ) {}
 
@@ -75,7 +77,7 @@ export class UsersService {
       const couponIds =
         createUserDto.coupon.length > 0 ? [createUserDto.coupon] : [];
 
-      const { subscription, invoice, card } =
+      const { subscription, invoice } =
         await this.chargebeeService.createSubscription(
           customerId,
           subscriptionItems,
@@ -88,15 +90,14 @@ export class UsersService {
       const endDate = addMonths(startDate, 1);
       const nextBillingDate = new Date(subscription.next_billing_at * 1000);
 
-      const newSubscription: Subscription =
-        await this.subscriptionService.create(
-          subscriptionId,
-          billingPeriod,
-          startDate,
-          endDate,
-          nextBillingDate,
-          { ...createUserDto, id: user.id },
-        );
+      const newSubscription = await this.subscriptionService.create(
+        subscriptionId,
+        billingPeriod,
+        startDate,
+        endDate,
+        nextBillingDate,
+        { ...createUserDto, id: user.id },
+      );
 
       if(newSubscription.billing_period === 'year'){
         let executeAt: Date = newSubscription.end_date;
@@ -115,24 +116,14 @@ export class UsersService {
         );
       }
 
-      //create invoice
-      await this.prismaService.invoice.create({
-        data: {
-          chargebee_id: invoice.id,
-          user_id: user.id,
-          subscription_id: newSubscription.chargebee_id,
-          price_ids: priceIds,
-          sub_total: invoice.sub_total,
-          masked_card_number: card.masked_number,
-          currency_code: invoice.currency_code,
-          date_from: new Date(invoice.line_items[0].date_from * 1000),
-          date_to: new Date(invoice.line_items[0].date_to * 1000),
-          paid_date: new Date(invoice.paid_at * 1000),
-          status: invoice.status,
-          description: selectedPlan.name,
-          tax: invoice.tax,
-        },
-      });
+      // Create invoice
+      await this.invoiceService.createOrUpdate(invoice);
+      for (const transaction of invoice.linked_payments) {
+        await this.invoiceService.createOrUpdateTransaction(
+          invoice,
+          transaction,
+        );
+      }
 
       // Create Kisi Member account after user + subscription are created
       const kisiMember = await this.kisiService.findOrCreateMember(
