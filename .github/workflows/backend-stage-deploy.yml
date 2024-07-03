@@ -11,7 +11,7 @@ on:
 
 jobs:
   build:
-    runs-on: self-hosted
+    runs-on: self-hosted pronto
     strategy:
       matrix:
         node-version: [18.x]
@@ -29,8 +29,6 @@ jobs:
       run: |        
         touch .env
         echo "${{secrets.STAGE_ENV_FILE}}" > .env
-    - name: Add pm2 to PATH
-      run: echo "/usr/bin/pm2" >> $GITHUB_PATH
     - name: Restarting the application
       run: pm2 restart backend
         
