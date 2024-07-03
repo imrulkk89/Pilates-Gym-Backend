@@ -149,7 +149,7 @@ export class AuthService {
         },
         {
           secret: this.configService.get<string>('JWT_ACCESS_SECRET'),
-          expiresIn: '15m',
+          expiresIn: '8h',
         },
       ),
       this.jwtService.signAsync(
