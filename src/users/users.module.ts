@@ -8,6 +8,7 @@ import { DnsModule } from 'src/dns/dns.module';
 import { EmailDomainValidator } from 'src/common/validators/email-domain-validator';
 import { KisiModule } from 'src/kisi/kisi.module';
 import { InvoiceModule } from 'src/invoice/invoice.module';
+import { SchedulerModule } from 'src/scheduler/scheduler.module';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { InvoiceModule } from 'src/invoice/invoice.module';
     DnsModule,
     KisiModule,
     InvoiceModule,
+    SchedulerModule,
   ],
   providers: [UsersService, EmailDomainValidator],
   exports: [UsersService],
