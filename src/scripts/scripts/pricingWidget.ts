@@ -25,13 +25,10 @@
   };
 
   // Function to create custom HREF for CTA button
-  const createCtaHref = (plan, allStudios: any[]) => {
+  const createCtaHref = (plan: any, studio?: any | undefined) => {
     let href = `${redirectUrl}?chargebee_id=${plan.price_id}`;
 
     // Add studio_id and state_id
-    const studio = allStudios.find((studio) =>
-      window.location.pathname.includes(studio.cms_page_slug),
-    );
     if (studio?.id)
       href += `&studio_id=${studio.id}&state_id=${studio.state_id}`;
 
@@ -83,13 +80,26 @@
     categorizedPlans,
     div: HTMLElement,
     period: string,
-    allStudios: any[],
+    studio?: any | undefined,
   ) => {
     const selectedPlan = categorizedPlans[period];
+
+    let showPeakPlans = true;
+    let showOffPeakPlans = false;
+
+    if (studio) {
+      showPeakPlans = studio.capacity_settings.is_peak_registration_enabled;
+
+      showOffPeakPlans =
+        studio.capacity_settings.is_off_peak_registration_enabled;
+    }
 
     const priceElTemplate = document.querySelector('template');
 
     selectedPlan.plans.map((plan) => {
+      if (!showOffPeakPlans && plan.price_id.includes('Off-Peak')) return;
+      if (!showPeakPlans && !plan.price_id.includes('Off-Peak')) return;
+
       const roaming = selectedPlan.addons[0];
 
       const planEl = priceElTemplate.content.cloneNode(true);
@@ -157,7 +167,7 @@
 
       // Change CTA URL
       const cta = planHTML.querySelector('[id=price-cta]') as HTMLAnchorElement;
-      cta.href = createCtaHref(plan, allStudios);
+      cta.href = createCtaHref(plan, studio);
 
       div.appendChild(planEl);
     });
@@ -181,6 +191,10 @@
     const allStudios = await fetch(`${baseUrl}/studio`).then((res) =>
       res.json(),
     );
+    // Find Studio
+    const studio = allStudios.find((studio) =>
+      window.location.pathname.includes(studio.cms_page_slug),
+    );
 
     const updatedMainContainer = document.getElementById(
       'pronto-pricing-widget-target',
@@ -197,7 +211,7 @@
       classifiedPlans,
       pricingListContainer,
       mainContainer.dataset.period,
-      allStudios,
+      studio,
     );
   };
 

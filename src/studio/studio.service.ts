@@ -13,6 +13,7 @@ export class StudioService {
         country: true,
         state: true,
         booking_settings: true,
+        capacity_settings: true,
       },
     });
   }
