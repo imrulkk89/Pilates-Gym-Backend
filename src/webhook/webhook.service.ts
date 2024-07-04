@@ -245,7 +245,7 @@ export class WebhookService {
     const transactionData = data.transaction;
 
     const subscription: any = await this.prismaService.subscription.findUnique({
-      where: { chargebee_id: subscriptionData.id },
+      where: { chargebee_id: subscriptionData?.id },
       include: {
         user: true,
         scheduled_changes: true,

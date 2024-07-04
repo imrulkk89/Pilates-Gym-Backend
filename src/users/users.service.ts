@@ -6,7 +6,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { User, ScheduledJobType } from '@prisma/client';
+import { User, ScheduledJobType, Subscription } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDTO } from './dto/update-user.dto';
@@ -25,7 +25,7 @@ export class UsersService {
     private readonly subscriptionService: SubscriptionsService,
     private readonly kisiService: KisiService,
     private readonly invoiceService: InvoiceService,
-    private readonly schedulerService: SchedulerService
+    private readonly schedulerService: SchedulerService,
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
@@ -90,20 +90,21 @@ export class UsersService {
       const endDate = addMonths(startDate, 1);
       const nextBillingDate = new Date(subscription.next_billing_at * 1000);
 
-      const newSubscription = await this.subscriptionService.create(
-        subscriptionId,
-        billingPeriod,
-        startDate,
-        endDate,
-        nextBillingDate,
-        { ...createUserDto, id: user.id },
-      );
+      const newSubscription: Subscription =
+        await this.subscriptionService.create(
+          subscriptionId,
+          billingPeriod,
+          startDate,
+          endDate,
+          nextBillingDate,
+          { ...createUserDto, id: user.id },
+        );
 
-      if(newSubscription.billing_period === 'year'){
+      if (newSubscription.billing_period === 'year') {
         let executeAt: Date = newSubscription.end_date;
-                
-        if(user.email.includes('prontotest.com')){
-           executeAt = addMinutes( new Date(), 10);          
+
+        if (user.email.includes('prontotest.com')) {
+          executeAt = addMinutes(new Date(), 10);
         }
 
         this.schedulerService.createOrUpdateSchedule(
@@ -111,8 +112,8 @@ export class UsersService {
           ScheduledJobType.ANNUAL_SUBS_CREDIT_RENEW,
           true,
           {
-            subscription_id: newSubscription.id
-          }
+            subscription_id: newSubscription.id,
+          },
         );
       }
 
@@ -242,7 +243,7 @@ export class UsersService {
       const updatedCard = payment_source.card;
 
       if (customer && updatedCard) {
-        return await this.prismaService.user.update({
+        const updatedUser = await this.prismaService.user.update({
           where: { id: userId },
           data: {
             card_type: updatedCard.brand,
@@ -251,6 +252,26 @@ export class UsersService {
             card_exp_year: updatedCard.expiry_year,
           },
         });
+
+        // Get pending invoice and update them
+        const pendingInvoices =
+          await this.invoiceService.findAllPendingTransactions(updatedUser.id);
+
+        if (pendingInvoices.length > 0) {
+          const chargebeeInvoice = await this.chargebeeService.getInvoice(
+            pendingInvoices[0].chargebee_id,
+          );
+
+          await this.invoiceService.createOrUpdate(chargebeeInvoice);
+          for (const transaction of chargebeeInvoice.linked_payments) {
+            await this.invoiceService.createOrUpdateTransaction(
+              chargebeeInvoice,
+              transaction,
+            );
+          }
+        }
+
+        return updatedUser;
       } else {
         return await this.prismaService.user.findUnique({
           where: { id: userId },
