@@ -1,16 +1,11 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-/* import { CreateStudioDto } from './dto/create-studio.dto';
-import { UpdateStudioDto } from './dto/update-studio.dto'; */
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateWaitlistDto } from './dto/create-waitlist.dto';
+import { Prisma } from '@prisma/client';
 
 @Injectable()
 export class StudioService {
   constructor(private readonly prismaService: PrismaService) {}
-
-  /*  create(_createStudioDto: CreateStudioDto) {
-    return 'This action adds a new studio';
-  } */
 
   findAll() {
     return this.prismaService.homeStudio.findMany({
@@ -28,26 +23,53 @@ export class StudioService {
     });
   }
 
-  /*
-  findOne(id: number) {
-    return `This action returns a #${id} studio`;
-  }
+  async findAllByState(state_id: string) {
 
-  update(id: number, updateStudioDto: UpdateStudioDto) {
-    return `This action updates a #${id} studio`;
-  }
+    const countPeakPlanMembers = Prisma.sql`
+      CAST(
+        COALESCE(
+          (SELECT COUNT(id) FROM public."Subscription" WHERE studio_id = HS.id AND item IN ('Casual-Plan', 'Lifestyle-Plan', 'Enthusiast-Plan'))
+        ) AS INTEGER			
+      )`;
+    
+    const countOffPeakPlanMembers = Prisma.sql`
+      CAST(
+        COALESCE(
+          (SELECT COUNT(id) FROM public."Subscription" WHERE studio_id = HS.id AND item = 'Off-Peak-Plan')
+        ) AS INTEGER			
+      )`;
 
-  remove(id: number) {
-    return `This action removes a #${id} studio`;
-  } */
-
-  findAllByState(state_id: string) {
-    return this.prismaService.homeStudio.findMany({
-      where: {
-        state_id: state_id,
-        OR: [{ isLaunched: true }, { isWaitlisted: true }],
-      },
-    });
+    const mainQuery = Prisma.sql`
+      SELECT 
+        HS.id,
+        HS.name,
+        HS.country_id,
+        HS.state_id,
+        HS.city,
+        HS.address_1,
+        HS.address_2,
+        HS.timezone,
+        CS.peak_member_limit,
+        CS.off_peak_member_limit,
+        ${countPeakPlanMembers} AS peak_plan_members,
+        ${countOffPeakPlanMembers} AS off_peak_plan_members,
+        (CASE
+          WHEN CS.is_peak_registration_enabled AND (CS.peak_member_limit IS NULL OR ${countPeakPlanMembers} < CS.peak_member_limit) THEN true
+            ELSE false
+        END) AS peak_registration_enabled,
+        (CASE
+            WHEN CS.is_off_peak_registration_enabled AND (CS.off_peak_member_limit IS NULL OR ${countOffPeakPlanMembers} < CS.off_peak_member_limit) THEN true
+            ELSE false
+        END) AS off_peak_registration_enabled
+      FROM 
+        public."HomeStudio" AS HS
+      LEFT JOIN 
+        public."CapacitySettings" AS CS ON HS.id = CS.studio_id
+      WHERE
+        HS.state_id = ${state_id};
+    `;
+    
+    return await this.prismaService.$queryRaw(mainQuery);
   }
 
   async createWaitlist(waitlistData: CreateWaitlistDto) {
