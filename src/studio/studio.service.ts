@@ -52,11 +52,11 @@ export class StudioService {
         ${countPeakPlanMembers} AS peak_plan_members,
         ${countOffPeakPlanMembers} AS off_peak_plan_members,
         (CASE
-          WHEN ${countPeakPlanMembers}  < CS.peak_member_limit AND  CS.is_peak_registration_enabled THEN true
+          WHEN CS.is_peak_registration_enabled AND (CS.peak_member_limit IS NULL OR ${countPeakPlanMembers} < CS.peak_member_limit) THEN true
             ELSE false
         END) AS peak_registration_enabled,
         (CASE
-            WHEN ${countOffPeakPlanMembers} < CS.off_peak_member_limit AND CS.is_off_peak_registration_enabled THEN true
+            WHEN CS.is_off_peak_registration_enabled AND (CS.off_peak_member_limit IS NULL OR ${countOffPeakPlanMembers} < CS.off_peak_member_limit) THEN true
             ELSE false
         END) AS off_peak_registration_enabled
       FROM 
