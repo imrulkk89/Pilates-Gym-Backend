@@ -46,6 +46,8 @@ export class StudioService {
         HS.country_id,
         HS.state_id,
         HS.city,
+        HS.address_1,
+        HS.address_2,
         HS.timezone,
         CS.peak_member_limit,
         CS.off_peak_member_limit,
