@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ChargebeeInfo, User } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
@@ -8,10 +9,12 @@ import { BookingService } from 'src/booking/booking.service';
 import { KisiService } from 'src/kisi/kisi.service';
 import { StudioService } from 'src/studio/studio.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { ActivityTypes } from 'src/activity/types/activityTypes';
 import { kisiCommonMetrics } from 'src/segment/common/metrics';
 import { addMinutes, isBefore, subMinutes } from 'date-fns';
+import { renewalFailedEmail } from 'src/common/constants/email';
 
 @Injectable()
 export class WebhookService {
@@ -24,6 +27,8 @@ export class WebhookService {
     private readonly kisiService: KisiService,
     private readonly studioService: StudioService,
     private readonly invoiceService: InvoiceService,
+    private readonly socketlabsService: SocketlabsService,
+    private readonly configService: ConfigService,
   ) {}
 
   async subscriptionRenewal(data: any) {
@@ -209,7 +214,35 @@ export class WebhookService {
       },
     });
 
-    if (!subscription) return;
+    // If subscription exists carry out renewal failure actions
+    if (subscription) {
+      // Update Kisi access
+      await this.kisiService.updateUserAccess(subscription.user.kisi_id, false);
+
+      // Make segment calls
+      const { metrics } = await kisiCommonMetrics(subscription.user.email);
+
+      await this.analyticsService.track(
+        'DISABLE_KISI_FAILED_RENEWAL',
+        { userId: subscription.user.id },
+        {
+          ...metrics,
+          current_invoice_status: 'payment_due',
+          access_enabled: false,
+        },
+      );
+
+      // Send payment failed email
+      const options = {
+        ...renewalFailedEmail,
+        mergeData: {
+          member_first_name: subscription.user.first_name,
+          cta_link: `${this.configService.get('CLIENT_URL')}/payments`,
+        },
+      };
+
+      await this.socketlabsService.sendEmail(subscription.user.email, options);
+    }
 
     // Save Invoice
     await this.invoiceService.createOrUpdate(invoiceData, transactionData);
@@ -221,22 +254,6 @@ export class WebhookService {
         transaction,
       );
     }
-
-    // Update Kisi access
-    await this.kisiService.updateUserAccess(subscription.user.kisi_id, false);
-
-    // Make segment calls
-    const { metrics } = await kisiCommonMetrics(subscription.user.email);
-
-    await this.analyticsService.track(
-      'DISABLE_KISI_FAILED_RENEWAL',
-      { userId: subscription.user.id },
-      {
-        ...metrics,
-        current_invoice_status: 'payment_due',
-        access_enabled: false,
-      },
-    );
   }
 
   async paymentSucceeded(data: any) {
