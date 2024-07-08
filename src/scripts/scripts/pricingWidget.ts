@@ -3,6 +3,20 @@
 
   const baseUrl = new URL(scriptSrc).origin;
 
+  // Default text for disabled pricing
+  const fallbackText = {
+    capacityText: {
+      offPeak:
+        'Due to overwhelming demand, this studio only has off-peak slots available.',
+      none: 'Due to overwhelming demand, this studio is at capacity.',
+    },
+    waitlistText: {
+      offPeak:
+        "If you would prefer to be able to attend during peak times (i.e. before 9.30am), you can join a waiting list for peak membership and we'll notify you when a spot becomes available",
+      none: "You can join a waiting list and we'll notify you when a spot becomes available.",
+    },
+  };
+
   // Function for capturing utm tags and landing page
   const getTrackingParams = () => {
     const searchParams = new URLSearchParams(window.location.search);
@@ -81,24 +95,12 @@
     div: HTMLElement,
     period: string,
     studio?: any | undefined,
+    {
+      showPeakPlans,
+      showOffPeakPlans,
+    }: { showPeakPlans?: boolean; showOffPeakPlans?: boolean } = {},
   ) => {
     const selectedPlan = categorizedPlans[period];
-
-    let showPeakPlans = true;
-    let showOffPeakPlans = false;
-
-    if (studio && studio.capacity_settings) {
-      showPeakPlans =
-        studio.capacity_settings.is_peak_registration_enabled &&
-        (studio.capacity_settings.peak_member_limit === null ||
-          studio.peak_count < studio.capacity_settings.peak_member_limit);
-
-      showOffPeakPlans =
-        studio.capacity_settings.is_off_peak_registration_enabled &&
-        (studio.capacity_settings.off_peak_member_limit === null ||
-          studio.off_peak_count <
-            studio.capacity_settings.off_peak_member_limit);
-    }
 
     const priceElTemplate = document.querySelector('template');
 
@@ -185,6 +187,63 @@
     );
   };
 
+  // Function to render empty state
+  const renderEmptyState = (
+    mainContainer: HTMLElement,
+    showOffPeakPlans: boolean,
+  ) => {
+    // Find pricing container and hide it
+    const pricingContainer = mainContainer.querySelector(
+      '[id=pronto-pricing-toggle]',
+    ) as HTMLElement;
+    pricingContainer.style.display = 'none';
+
+    // Find empty state container and fill with required empty state text
+    const emptyStateContainer = mainContainer.querySelector(
+      '[id=pronto-pricing-empty]',
+    ) as HTMLElement;
+
+    const capacityText = document.createElement('p');
+    const waitlistText = document.createElement('p');
+
+    if (showOffPeakPlans) {
+      capacityText.innerText = fallbackText.capacityText.offPeak;
+      waitlistText.innerText = fallbackText.waitlistText.offPeak;
+    } else {
+      capacityText.innerText = fallbackText.capacityText.none;
+      waitlistText.innerText = fallbackText.waitlistText.none;
+    }
+
+    emptyStateContainer.appendChild(capacityText);
+    emptyStateContainer.appendChild(waitlistText);
+    emptyStateContainer.style.display = 'block';
+  };
+
+  // Funcion to determine what plans to show
+  const getPlansToShow = (studio: any) => {
+    // Determine whether to show/hide plans
+    let showPeakPlans = true;
+    let showOffPeakPlans = false;
+
+    if (studio && studio.capacity_settings) {
+      showPeakPlans =
+        studio.capacity_settings.is_peak_registration_enabled &&
+        (studio.capacity_settings.peak_member_limit === null ||
+          studio.peak_count < studio.capacity_settings.peak_member_limit);
+
+      showOffPeakPlans =
+        studio.capacity_settings.is_off_peak_registration_enabled &&
+        (studio.capacity_settings.off_peak_member_limit === null ||
+          studio.off_peak_count <
+            studio.capacity_settings.off_peak_member_limit);
+    }
+
+    return {
+      showPeakPlans,
+      showOffPeakPlans,
+    };
+  };
+
   // Find target element
   const mainContainer = document.getElementById('pronto-pricing-widget-target');
   if (!mainContainer) return;
@@ -198,13 +257,21 @@
       res.json(),
     );
     // Find Studio
-    const studio = allStudios.find((studio) =>
-      window.location.pathname.includes(studio.cms_page_slug),
+    const studio = allStudios.find(
+      (studio) =>
+        // window.location.pathname.includes(studio.cms_page_slug),
+        studio.name === 'Applecross',
     );
+
+    const { showPeakPlans, showOffPeakPlans } = getPlansToShow(studio);
 
     const updatedMainContainer = document.getElementById(
       'pronto-pricing-widget-target',
     );
+
+    if (!showPeakPlans) {
+      renderEmptyState(updatedMainContainer, showOffPeakPlans);
+    }
 
     const pricingListContainer = updatedMainContainer.querySelector(
       '[id=pronto-pricing-list]',
@@ -218,6 +285,10 @@
       pricingListContainer,
       mainContainer.dataset.period,
       studio,
+      {
+        showPeakPlans,
+        showOffPeakPlans,
+      },
     );
   };
 
