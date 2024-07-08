@@ -87,11 +87,17 @@
     let showPeakPlans = true;
     let showOffPeakPlans = false;
 
-    if (studio) {
-      showPeakPlans = studio.capacity_settings.is_peak_registration_enabled;
+    if (studio && studio.capacity_settings) {
+      showPeakPlans =
+        studio.capacity_settings.is_peak_registration_enabled &&
+        (studio.capacity_settings.peak_member_limit === null ||
+          studio.peak_count < studio.capacity_settings.peak_member_limit);
 
       showOffPeakPlans =
-        studio.capacity_settings.is_off_peak_registration_enabled;
+        studio.capacity_settings.is_off_peak_registration_enabled &&
+        (studio.capacity_settings.off_peak_member_limit === null ||
+          studio.off_peak_count <
+            studio.capacity_settings.off_peak_member_limit);
     }
 
     const priceElTemplate = document.querySelector('template');
