@@ -257,10 +257,8 @@
       res.json(),
     );
     // Find Studio
-    const studio = allStudios.find(
-      (studio) =>
-        // window.location.pathname.includes(studio.cms_page_slug),
-        studio.name === 'Applecross',
+    const studio = allStudios.find((studio: any) =>
+      window.location.pathname.includes(studio.cms_page_slug),
     );
 
     const { showPeakPlans, showOffPeakPlans } = getPlansToShow(studio);
