@@ -192,16 +192,11 @@
     mainContainer: HTMLElement,
     showOffPeakPlans: boolean,
   ) => {
-    // Find pricing container and hide it
-    const pricingContainer = mainContainer.querySelector(
-      '[id=pronto-pricing-toggle]',
-    ) as HTMLElement;
-    pricingContainer.style.display = 'none';
-
     // Find empty state container and fill with required empty state text
     const emptyStateContainer = mainContainer.querySelector(
       '[id=pronto-pricing-empty]',
     ) as HTMLElement;
+    emptyStateContainer.innerHTML = ''; // Reset container on each render
 
     const capacityText = document.createElement('p');
     const waitlistText = document.createElement('p');
@@ -212,6 +207,13 @@
     } else {
       capacityText.innerText = fallbackText.capacityText.none;
       waitlistText.innerText = fallbackText.waitlistText.none;
+
+      // If we are not showing any plans,
+      // then find the monthly/annual pricing toggle and hide it
+      const toggleContainer = mainContainer.querySelector(
+        '[id=pronto-pricing-toggle]',
+      ) as HTMLElement;
+      toggleContainer.style.display = 'none';
     }
 
     emptyStateContainer.appendChild(capacityText);
