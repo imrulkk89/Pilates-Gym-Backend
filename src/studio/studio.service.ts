@@ -7,14 +7,39 @@ import { Prisma } from '@prisma/client';
 export class StudioService {
   constructor(private readonly prismaService: PrismaService) {}
 
-  findAll() {
-    return this.prismaService.homeStudio.findMany({
+  async findAll() {
+    const allStudios = await this.prismaService.homeStudio.findMany({
       include: {
         country: true,
         state: true,
         booking_settings: true,
+        capacity_settings: true,
       },
     });
+
+    return await Promise.all(
+      allStudios.map(async (studio) => {
+        const peakSubs = await this.prismaService.subscription.count({
+          where: {
+            studio_id: studio.id,
+            item: { not: { contains: 'Off-Peak' } },
+          },
+        });
+
+        const offPeakSubs = await this.prismaService.subscription.count({
+          where: {
+            studio_id: studio.id,
+            item: { contains: 'Off-Peak' },
+          },
+        });
+
+        return {
+          ...studio,
+          peak_plan_members: peakSubs,
+          off_peak_plan_members: offPeakSubs,
+        };
+      }),
+    );
   }
 
   findByKisiGroupId(kisiGroupId: string) {
@@ -24,14 +49,13 @@ export class StudioService {
   }
 
   async findAllByState(state_id: string) {
-
     const countPeakPlanMembers = Prisma.sql`
       CAST(
         COALESCE(
           (SELECT COUNT(id) FROM public."Subscription" WHERE studio_id = HS.id AND item IN ('Casual-Plan', 'Lifestyle-Plan', 'Enthusiast-Plan'))
         ) AS INTEGER			
       )`;
-    
+
     const countOffPeakPlanMembers = Prisma.sql`
       CAST(
         COALESCE(
@@ -68,7 +92,7 @@ export class StudioService {
       WHERE
         HS.state_id = ${state_id};
     `;
-    
+
     return await this.prismaService.$queryRaw(mainQuery);
   }
 
