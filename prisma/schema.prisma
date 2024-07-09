@@ -315,17 +315,25 @@ model Coupon {
   invoice_name     String?
 }
 
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  MRS_AGENT
+  STUDIO_MANAGER
+}
+
 model AdminUser {
   id           String        @id @default(uuid())
   email        String        @unique
   password     String
   first_name   String
   last_name    String
+  role         Role          @default(STUDIO_MANAGER)
   created_at   DateTime      @default(now())
   updated_at   DateTime      @updatedAt
   deleted_at   DateTime?
   session      Session[]
-  interactions Interaction[]
+  interactions Interaction[] 
 }
 
 model Session {
