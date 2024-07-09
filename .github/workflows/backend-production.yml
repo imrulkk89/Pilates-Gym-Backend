@@ -41,7 +41,8 @@ jobs:
       run: |
         touch .env
         echo "${{ secrets.PROD_ENV_FILE }}" > .env
-        echo "${{ secrets.DATABASE_URL }}" >> .env
+        echo "DATABASE_URL=${{ secrets.DATABASE_URL }}" >> .env
+        echo "PORT=${{ vars.PORT }} " >> .env
           
     - name: Building backend
       run: npm run build --if-present
