@@ -231,12 +231,13 @@
       showPeakPlans =
         studio.capacity_settings.is_peak_registration_enabled &&
         (studio.capacity_settings.peak_member_limit === null ||
-          studio.peak_count < studio.capacity_settings.peak_member_limit);
+          studio.peak_plan_members <
+            studio.capacity_settings.peak_member_limit);
 
       showOffPeakPlans =
         studio.capacity_settings.is_off_peak_registration_enabled &&
         (studio.capacity_settings.off_peak_member_limit === null ||
-          studio.off_peak_count <
+          studio.off_peak_plan_members <
             studio.capacity_settings.off_peak_member_limit);
     }
 

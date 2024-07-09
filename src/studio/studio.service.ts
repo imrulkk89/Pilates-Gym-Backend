@@ -35,8 +35,8 @@ export class StudioService {
 
         return {
           ...studio,
-          peak_count: peakSubs,
-          off_peak_count: offPeakSubs,
+          peak_plan_members: peakSubs,
+          off_peak_plan_members: offPeakSubs,
         };
       }),
     );
