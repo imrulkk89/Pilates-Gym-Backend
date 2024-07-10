@@ -5,6 +5,7 @@ import { CreditHistoryModule } from 'src/credit-history/credit-history.module';
 import { ChargebeeModule } from 'src/chargebee/chargebee.module';
 import { ActivityModule } from 'src/activity/activity.module';
 import { AnalyticsModule } from 'src/segment/analytics.module';
+import { InvoiceModule } from 'src/invoice/invoice.module';
 import { BookingService } from './booking.service';
 import { BookingController } from './booking.controller';
 import { WaitlistService } from './waitlist.service';
@@ -19,13 +20,14 @@ import { BookingHelperService } from './booking-helper.service';
     SocketlabsModule,
     ActivityModule,
     AnalyticsModule,
+    InvoiceModule,
   ],
   controllers: [BookingController],
-  providers: [ 
-    BookingService, 
-    WaitlistService, 
+  providers: [
+    BookingService,
+    WaitlistService,
     CreditHistoryRepository,
-    BookingHelperService
+    BookingHelperService,
   ],
   exports: [BookingService],
 })

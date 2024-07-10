@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ChargebeeInfo, User } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
@@ -8,10 +9,12 @@ import { BookingService } from 'src/booking/booking.service';
 import { KisiService } from 'src/kisi/kisi.service';
 import { StudioService } from 'src/studio/studio.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { ActivityTypes } from 'src/activity/types/activityTypes';
 import { kisiCommonMetrics } from 'src/segment/common/metrics';
 import { addMinutes, isBefore, subMinutes } from 'date-fns';
+import { renewalFailedEmail } from 'src/common/constants/email';
 
 @Injectable()
 export class WebhookService {
@@ -24,6 +27,8 @@ export class WebhookService {
     private readonly kisiService: KisiService,
     private readonly studioService: StudioService,
     private readonly invoiceService: InvoiceService,
+    private readonly socketlabsService: SocketlabsService,
+    private readonly configService: ConfigService,
   ) {}
 
   async subscriptionRenewal(data: any) {
@@ -124,69 +129,16 @@ export class WebhookService {
         ),
       });
 
-      await this.prismaService.invoice.upsert({
-        where: { chargebee_id: invoiceData.id },
-        update: {
-          user_id: user.id,
-          subscription_id: subscription.chargebee_id,
-          price_ids: priceIds,
-          sub_total: invoiceData.sub_total,
-          masked_card_number: cardData.masked_number,
-          currency_code: invoiceData.currency_code,
-          date_from: new Date(invoiceData.line_items[0].date_from * 1000),
-          date_to: new Date(invoiceData.line_items[0].date_to * 1000),
-          paid_date: invoiceData.paid_at
-            ? new Date(invoiceData.paid_at * 1000)
-            : null,
-          status: invoiceData.status,
-          description: currentPlan.name,
-          tax: invoiceData.tax,
-        },
-        create: {
-          chargebee_id: invoiceData.id,
-          user_id: user.id,
-          subscription_id: subscription.chargebee_id,
-          price_ids: priceIds,
-          sub_total: invoiceData.sub_total,
-          masked_card_number: cardData.masked_number,
-          currency_code: invoiceData.currency_code,
-          date_from: new Date(invoiceData.line_items[0].date_from * 1000),
-          date_to: new Date(invoiceData.line_items[0].date_to * 1000),
-          paid_date: invoiceData.paid_at
-            ? new Date(invoiceData.paid_at * 1000)
-            : null,
-          status: invoiceData.status,
-          description: currentPlan.name,
-          tax: invoiceData.tax,
-        },
-      });
+      // Save Invoice
+      await this.invoiceService.createOrUpdate(invoiceData);
 
-      return invoiceData.linked_payments.forEach(async (item: any) => {
-        await this.prismaService.transaction.upsert({
-          where: { chargebee_id: item.txn_id },
-          update: {
-            invoice_no: invoiceData.id,
-            status: item.txn_status,
-            amount_due: item.txn_amount,
-            due_date: new Date(invoiceData.due_date * 1000),
-            retry_date: new Date(invoiceData.date * 1000),
-            next_retry_date: invoiceData.next_retry_at
-              ? new Date(invoiceData.next_retry_at * 1000)
-              : null,
-          },
-          create: {
-            chargebee_id: item.txn_id,
-            invoice_no: invoiceData.id,
-            status: item.txn_status,
-            amount_due: item.txn_amount,
-            due_date: new Date(invoiceData.due_date * 1000),
-            retry_date: new Date(invoiceData.date * 1000),
-            next_retry_date: invoiceData.next_retry_at
-              ? new Date(invoiceData.next_retry_at * 1000)
-              : null,
-          },
-        });
-      });
+      // Save transaction
+      for (const transaction of invoiceData.linked_payments) {
+        await this.invoiceService.createOrUpdateTransaction(
+          invoiceData,
+          transaction,
+        );
+      }
     } catch (error) {
       console.log(error);
       return;
@@ -251,58 +203,66 @@ export class WebhookService {
 
   async paymentFailed(data: any) {
     const subscriptionData = data.subscription;
-    const customerData = data.customer;
     const invoiceData = data.invoice;
-    const cardData = data.card;
+    const transactionData = data.transaction;
 
     const subscription: any = await this.prismaService.subscription.findUnique({
-      where: { chargebee_id: subscriptionData.id },
+      where: { chargebee_id: subscriptionData?.id },
       include: {
         user: true,
         scheduled_changes: true,
       },
     });
 
-    if (!subscription) return;
+    // If subscription exists carry out renewal failure actions
+    if (subscription) {
+      // Update Kisi access
+      await this.kisiService.updateUserAccess(subscription.user.kisi_id, false);
+
+      // Make segment calls
+      const { metrics } = await kisiCommonMetrics(subscription.user.email);
+
+      await this.analyticsService.track(
+        'DISABLE_KISI_FAILED_RENEWAL',
+        { userId: subscription.user.id },
+        {
+          ...metrics,
+          current_invoice_status: 'payment_due',
+          access_enabled: false,
+        },
+      );
+
+      // Send payment failed email
+      const options = {
+        ...renewalFailedEmail,
+        mergeData: {
+          member_first_name: subscription.user.first_name,
+          cta_link: `${this.configService.get('CLIENT_URL')}/payments`,
+        },
+      };
+
+      await this.socketlabsService.sendEmail(subscription.user.email, options);
+    }
 
     // Save Invoice
-    await this.invoiceService.createOrUpdate(
-      invoiceData,
-      customerData,
-      subscription,
-      cardData,
-    );
+    await this.invoiceService.createOrUpdate(invoiceData, transactionData);
 
     // Save transaction
-    invoiceData.linked_payments.forEach(async (item: any) => {
-      await this.invoiceService.createOrUpdateTransaction(invoiceData, item);
-    });
-
-    // Update Kisi access
-    await this.kisiService.updateUserAccess(subscription.user.kisi_id, false);
-
-    // Make segment calls
-    const { metrics } = await kisiCommonMetrics(subscription.user.email);
-
-    await this.analyticsService.track(
-      'DISABLE_KISI_FAILED_RENEWAL',
-      { userId: subscription.user.id },
-      {
-        ...metrics,
-        current_invoice_status: 'payment_due',
-        access_enabled: false,
-      },
-    );
+    for (const transaction of invoiceData.linked_payments) {
+      await this.invoiceService.createOrUpdateTransaction(
+        invoiceData,
+        transaction,
+      );
+    }
   }
 
   async paymentSucceeded(data: any) {
     const subscriptionData = data.subscription;
-    const customerData = data.customer;
     const invoiceData = data.invoice;
-    const cardData = data.card;
+    const transactionData = data.transaction;
 
     const subscription: any = await this.prismaService.subscription.findUnique({
-      where: { chargebee_id: subscriptionData.id },
+      where: { chargebee_id: subscriptionData?.id },
       include: {
         user: true,
         scheduled_changes: true,
@@ -312,17 +272,15 @@ export class WebhookService {
     if (!subscription) return;
 
     // Save Invoice
-    await this.invoiceService.createOrUpdate(
-      invoiceData,
-      customerData,
-      subscription,
-      cardData,
-    );
+    await this.invoiceService.createOrUpdate(invoiceData, transactionData);
 
     // Save transaction
-    invoiceData.linked_payments.forEach(async (item: any) => {
-      await this.invoiceService.createOrUpdateTransaction(invoiceData, item);
-    });
+    for (const transaction of invoiceData.linked_payments) {
+      await this.invoiceService.createOrUpdateTransaction(
+        invoiceData,
+        transaction,
+      );
+    }
 
     // Update Kisi access
     await this.kisiService.updateUserAccess(subscription.user.kisi_id, true);

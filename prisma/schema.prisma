@@ -23,6 +23,7 @@ model HomeStudio {
   phone_number      String
   kisi_group_id     String?
   cms_page_slug     String?
+  cms_waitlist_url  String?
   facebook          String?
   instagram         String?
   website_url       String?
@@ -280,21 +281,21 @@ model Invoice {
   id                 String        @id @default(uuid())
   chargebee_id       String        @unique
   user_id            String
-  subscription_id    String
+  subscription_id    String?
   price_ids          String[]
   sub_total          Int
   refunded_amount    Int           @default(0)
-  description        String?
-  masked_card_number String
+  masked_card_number String?
   currency_code      String
   date_from          DateTime
   date_to            DateTime
-  paid_date          DateTime?
   status             String
   tax                Int
+  description        String?
+  paid_date          DateTime?
   created_at         DateTime      @default(now())
   updated_at         DateTime      @updatedAt
-  subscription       Subscription  @relation(fields: [subscription_id], references: [chargebee_id])
+  subscription       Subscription?  @relation(fields: [subscription_id], references: [chargebee_id])
   user               User          @relation(fields: [user_id], references: [id])
   transaction        Transaction[]
 }
@@ -315,17 +316,25 @@ model Coupon {
   invoice_name     String?
 }
 
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  MRS_AGENT
+  STUDIO_MANAGER
+}
+
 model AdminUser {
   id           String        @id @default(uuid())
   email        String        @unique
   password     String
   first_name   String
   last_name    String
+  role         Role          @default(STUDIO_MANAGER)
   created_at   DateTime      @default(now())
   updated_at   DateTime      @updatedAt
   deleted_at   DateTime?
   session      Session[]
-  interactions Interaction[]
+  interactions Interaction[] 
 }
 
 model Session {
@@ -458,6 +467,9 @@ model Transaction {
   invoice         Invoice   @relation(fields: [invoice_no], references: [chargebee_id])
   chargebee_id    String    @unique
   status          String
+  type            String?
+  is_automatic    Boolean?  @default(true)
+  is_retry        Boolean?  @default(false)
   amount_due      Int       @default(0)
   due_date        DateTime
   retry_date      DateTime?
@@ -478,4 +490,18 @@ model Activity {
   event_id   String?
   status     String?
   user       User     @relation(fields: [user_id], references: [id])
+}
+
+enum ScheduledJobType {
+  DEFAULT
+  ANNUAL_SUBS_CREDIT_RENEW  
+}
+
+model ScheduledJob {
+  id         String             @id @default(uuid())
+  job_type   ScheduledJobType   @default(DEFAULT)
+  execute_at DateTime           @default(now())
+  meta_data  Json?
+  is_active  Boolean            @default(false)
+  created_at DateTime           @default(now())
 }

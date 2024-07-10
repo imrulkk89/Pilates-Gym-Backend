@@ -20,6 +20,7 @@ import { ScriptsModule } from './scripts/scripts.module';
 import { KisiModule } from './kisi/kisi.module';
 import { ActivityModule } from './activity/activity.module';
 import { ShopModule } from './shop/shop.module';
+import { SchedulerModule } from './scheduler/scheduler.module';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { ShopModule } from './shop/shop.module';
     KisiModule,
     ActivityModule,
     ShopModule,
+    SchedulerModule,
   ],
   controllers: [AppController],
   providers: [AppService],

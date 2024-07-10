@@ -251,6 +251,20 @@ export class ChargebeeService {
   `;
   }
 
+  async getTransaction(transactionId: string): Promise<any> {
+    const result = await this.chargebee.transaction
+      .retrieve(transactionId)
+      .request();
+
+    return result.transaction;
+  }
+
+  async getInvoice(invoiceId: string): Promise<any> {
+    const result = await this.chargebee.invoice.retrieve(invoiceId).request();
+
+    return result.invoice;
+  }
+
   private async updateOrCreateMany(
     chargebeeInfos: CreateChargebeeInfoDto[],
   ): Promise<void> {
@@ -391,6 +405,14 @@ export class ChargebeeService {
         chargebee: true,
       },
     });
+  }
+
+  async retryPayment(invoiceId: string) {
+    const result = await this.chargebee.invoice
+      .collect_payment(invoiceId)
+      .request();
+
+    return result;
   }
 
   async createLateFeeCharge(customerId: string) {

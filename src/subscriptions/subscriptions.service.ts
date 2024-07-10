@@ -5,6 +5,7 @@ import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { KisiService } from 'src/kisi/kisi.service';
+import { InvoiceService } from 'src/invoice/invoice.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { getUnixTime } from 'date-fns';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
@@ -17,6 +18,7 @@ export class SubscriptionsService {
     private readonly chargebeeService: ChargebeeService,
     private readonly analyticsService: AnalyticsService,
     private readonly kisiService: KisiService,
+    private readonly invoiceService: InvoiceService,
   ) {}
 
   async create(
@@ -75,7 +77,12 @@ export class SubscriptionsService {
     const result: any = await this.prismaService.subscription.findUnique({
       where: { user_id: userId },
       include: {
-        studio: { include: { booking_settings: true } },
+        studio: {
+          include: {
+            booking_settings: true,
+            capacity_settings: true,
+          },
+        },
         user: true,
         chargebee: { include: { item_details: true } },
         scheduled_changes: {
@@ -416,9 +423,8 @@ export class SubscriptionsService {
     const subscriptionItems = priceIds.map((priceId) => ({
       item_price_id: priceId,
     }));
-    const chargebeeInfo = await this.chargebeeService.findAll();
 
-    const { subscription, invoice, card } =
+    const { subscription, invoice } =
       await this.chargebeeService.updateSubscription(
         subscriptionData.chargebee_id,
         subscriptionItems,
@@ -464,34 +470,14 @@ export class SubscriptionsService {
       );
 
       if (invoice.line_items) {
-        const priceIds: string[] = [];
-
-        invoice.line_items.forEach((item: any) => {
-          priceIds.push(item.entity_id);
-        });
-
-        const selectedPlan = chargebeeInfo.find(
-          (item) => item.price_id === priceIds[0],
-        );
-
         //Create invoice
-        await this.prismaService.invoice.create({
-          data: {
-            chargebee_id: invoice.id,
-            user_id: userId,
-            subscription_id: userSubscription.chargebee_id,
-            price_ids: priceIds,
-            sub_total: invoice.sub_total,
-            masked_card_number: card.masked_number,
-            currency_code: invoice.currency_code,
-            date_from: new Date(invoice.line_items[0].date_from * 1000),
-            date_to: new Date(invoice.line_items[0].date_to * 1000),
-            paid_date: new Date(invoice.paid_at * 1000),
-            status: invoice.status,
-            description: selectedPlan.name,
-            tax: invoice.tax,
-          },
-        });
+        await this.invoiceService.createOrUpdate(invoice);
+        for (const transaction of invoice.linked_payments) {
+          await this.invoiceService.createOrUpdateTransaction(
+            invoice,
+            transaction,
+          );
+        }
       }
     } else {
       userSubscription = await this.prismaService.subscription.findUnique({
@@ -528,11 +514,9 @@ export class SubscriptionsService {
       item_price_id: priceId,
     }));
 
-    const chargebeeInfo = await this.chargebeeService.findAll();
-
     try {
       // Update chargebee
-      const { subscription, invoice, card } =
+      const { subscription, invoice } =
         await this.chargebeeService.updateSubscription(
           subscriptionData.chargebee_id,
           subscriptionItems,
@@ -583,30 +567,14 @@ export class SubscriptionsService {
       });
 
       if (invoice.line_items) {
-        const priceId: string = invoice.line_items[0].entity_id;
-
-        const selectedPlan = chargebeeInfo.find(
-          (item) => item.price_id === priceId,
-        );
-
         //Create invoice
-        await this.prismaService.invoice.create({
-          data: {
-            chargebee_id: invoice.id,
-            user_id: userId,
-            subscription_id: userSubscription.chargebee_id,
-            price_ids: [priceId],
-            sub_total: invoice.sub_total,
-            masked_card_number: card.masked_number,
-            currency_code: invoice.currency_code,
-            date_from: new Date(invoice.line_items[0].date_from * 1000),
-            date_to: new Date(invoice.line_items[0].date_to * 1000),
-            paid_date: new Date(invoice.paid_at * 1000),
-            status: invoice.status,
-            description: selectedPlan.name,
-            tax: invoice.tax,
-          },
-        });
+        await this.invoiceService.createOrUpdate(invoice);
+        for (const transaction of invoice.linked_payments) {
+          await this.invoiceService.createOrUpdateTransaction(
+            invoice,
+            transaction,
+          );
+        }
       }
     } catch (error) {
       console.log(error);
@@ -745,7 +713,7 @@ export class SubscriptionsService {
     }));
     const chargebeeInfo = await this.chargebeeService.findAll();
 
-    const { subscription, invoice, card } =
+    const { subscription, invoice } =
       await this.chargebeeService.upgradeSubscription(
         subscriptionData.chargebee_id,
         subscriptionItems,
@@ -794,12 +762,6 @@ export class SubscriptionsService {
         plan: userSubscription.chargebee.name,
       });
 
-      const priceIds: string[] = [];
-
-      invoice.line_items.forEach((item: any) => {
-        priceIds.push(item.entity_id);
-      });
-
       const selectedPlan = chargebeeInfo.find(
         (item) => item.item_id === userSubscription.item,
       );
@@ -812,23 +774,13 @@ export class SubscriptionsService {
       });
 
       //Create invoice
-      await this.prismaService.invoice.create({
-        data: {
-          chargebee_id: invoice.id,
-          user_id: userId,
-          subscription_id: userSubscription.chargebee_id,
-          price_ids: priceIds,
-          sub_total: invoice.sub_total,
-          masked_card_number: card.masked_number,
-          currency_code: invoice.currency_code,
-          date_from: new Date(invoice.line_items[0].date_from * 1000),
-          date_to: new Date(invoice.line_items[0].date_to * 1000),
-          paid_date: new Date(invoice.paid_at * 1000),
-          status: invoice.status,
-          description: selectedPlan.name,
-          tax: invoice.tax,
-        },
-      });
+      await this.invoiceService.createOrUpdate(invoice);
+      for (const transaction of invoice.linked_payments) {
+        await this.invoiceService.createOrUpdateTransaction(
+          invoice,
+          transaction,
+        );
+      }
     } else {
       userSubscription = await this.prismaService.subscription.findUnique({
         where: { user_id: userId },

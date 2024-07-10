@@ -4,6 +4,7 @@ import {
   Post,
   Body,
   Param,
+  Query,
   Delete,
   Req,
   UseGuards,
@@ -25,9 +26,21 @@ export class BookingController {
 
   @UseGuards(AccessTokenGuard)
   @Get()
-  findAll(@Req() req: Request) {
+  findAll(
+    @Req() req: Request,
+    @Query('limit') limit?: number,
+    @Query('order') order?: string,
+    @Query('active') active?: boolean,
+  ) {
     const userId = req.user['sub'];
-    return this.bookingService.findAll(userId);
+    const options: any = {};
+
+    if (limit) options.limit = limit;
+    if (order) options.order = order;
+    // Active is a boolean, so we'd like to know if it is false as well
+    if (active !== null && active !== undefined) options.active = active;
+
+    return this.bookingService.findAll(userId, options);
   }
 
   @Get(':id')

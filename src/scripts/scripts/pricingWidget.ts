@@ -3,6 +3,20 @@
 
   const baseUrl = new URL(scriptSrc).origin;
 
+  // Default text for disabled pricing
+  const fallbackText = {
+    capacityText: {
+      offPeak:
+        'Due to overwhelming demand, this studio only has off-peak slots available.',
+      none: 'Due to overwhelming demand, this studio is at capacity.',
+    },
+    waitlistText: {
+      offPeak:
+        "If you would prefer to be able to attend during peak times (i.e. before 9.30am), you can join a waiting list for peak membership and we'll notify you when a spot becomes available",
+      none: "You can join a waiting list and we'll notify you when a spot becomes available.",
+    },
+  };
+
   // Function for capturing utm tags and landing page
   const getTrackingParams = () => {
     const searchParams = new URLSearchParams(window.location.search);
@@ -25,13 +39,10 @@
   };
 
   // Function to create custom HREF for CTA button
-  const createCtaHref = (plan, allStudios: any[]) => {
+  const createCtaHref = (plan: any, studio?: any | undefined) => {
     let href = `${redirectUrl}?chargebee_id=${plan.price_id}`;
 
     // Add studio_id and state_id
-    const studio = allStudios.find((studio) =>
-      window.location.pathname.includes(studio.cms_page_slug),
-    );
     if (studio?.id)
       href += `&studio_id=${studio.id}&state_id=${studio.state_id}`;
 
@@ -83,13 +94,20 @@
     categorizedPlans,
     div: HTMLElement,
     period: string,
-    allStudios: any[],
+    studio?: any | undefined,
+    {
+      showPeakPlans,
+      showOffPeakPlans,
+    }: { showPeakPlans?: boolean; showOffPeakPlans?: boolean } = {},
   ) => {
     const selectedPlan = categorizedPlans[period];
 
     const priceElTemplate = document.querySelector('template');
 
     selectedPlan.plans.map((plan) => {
+      if (!showOffPeakPlans && plan.price_id.includes('Off-Peak')) return;
+      if (!showPeakPlans && !plan.price_id.includes('Off-Peak')) return;
+
       const roaming = selectedPlan.addons[0];
 
       const planEl = priceElTemplate.content.cloneNode(true);
@@ -157,7 +175,7 @@
 
       // Change CTA URL
       const cta = planHTML.querySelector('[id=price-cta]') as HTMLAnchorElement;
-      cta.href = createCtaHref(plan, allStudios);
+      cta.href = createCtaHref(plan, studio);
 
       div.appendChild(planEl);
     });
@@ -167,6 +185,95 @@
       '#price-cta:hover { background-color: #F69174 !important }',
       style.sheet.cssRules.length,
     );
+  };
+
+  // Function to render empty state
+  const renderEmptyState = (
+    mainContainer: HTMLElement,
+    showOffPeakPlans: boolean,
+    studio: any,
+  ) => {
+    // Find empty state container and fill with required empty state text
+    const emptyStateContainer = mainContainer.querySelector(
+      '[id=pronto-pricing-empty]',
+    ) as HTMLElement;
+    emptyStateContainer.innerHTML = ''; // Reset container on each render
+
+    const capacityText = document.createElement('p');
+    const waitlistText = document.createElement('p');
+
+    if (showOffPeakPlans) {
+      capacityText.innerText = fallbackText.capacityText.offPeak;
+      waitlistText.innerText = fallbackText.waitlistText.offPeak;
+    } else {
+      capacityText.innerText = fallbackText.capacityText.none;
+      waitlistText.innerText = fallbackText.waitlistText.none;
+
+      // If we are not showing any plans,
+      // then find the monthly/annual pricing toggle and hide it
+      const toggleContainer = mainContainer.querySelector(
+        '[id=pronto-pricing-toggle]',
+      ) as HTMLElement;
+      toggleContainer.style.display = 'none';
+    }
+
+    emptyStateContainer.appendChild(capacityText);
+    emptyStateContainer.appendChild(waitlistText);
+
+    if (studio.cms_waitlist_url) {
+      const button = document.createElement('a');
+      const styles = {
+        display: 'flex',
+        padding: '16px 32px',
+        borderRadius: '0.75rem',
+        border: 'none',
+        color: 'white',
+        backgroundColor: '#f04c23',
+        fontWeight: '600',
+        fontSize: '1.125rem',
+        cursor: 'pointer',
+        textDecoration: 'none',
+      };
+
+      Object.assign(button.style, styles);
+      button.innerText = 'Join Waitlist';
+      button.href = studio.cms_waitlist_url;
+      button.target = '_blank';
+
+      emptyStateContainer.appendChild(button);
+    }
+
+    emptyStateContainer.style.display = 'flex';
+    emptyStateContainer.style.flexDirection = 'column';
+    emptyStateContainer.style.alignSelf = 'stretch';
+    emptyStateContainer.style.alignItems = 'center';
+    emptyStateContainer.style.justifyContent = 'center';
+  };
+
+  // Funcion to determine what plans to show
+  const getPlansToShow = (studio: any) => {
+    // Determine whether to show/hide plans
+    let showPeakPlans = true;
+    let showOffPeakPlans = false;
+
+    if (studio && studio.capacity_settings) {
+      showPeakPlans =
+        studio.capacity_settings.is_peak_registration_enabled &&
+        (studio.capacity_settings.peak_member_limit === null ||
+          studio.peak_plan_members <
+            studio.capacity_settings.peak_member_limit);
+
+      showOffPeakPlans =
+        studio.capacity_settings.is_off_peak_registration_enabled &&
+        (studio.capacity_settings.off_peak_member_limit === null ||
+          studio.off_peak_plan_members <
+            studio.capacity_settings.off_peak_member_limit);
+    }
+
+    return {
+      showPeakPlans,
+      showOffPeakPlans,
+    };
   };
 
   // Find target element
@@ -181,10 +288,20 @@
     const allStudios = await fetch(`${baseUrl}/studio`).then((res) =>
       res.json(),
     );
+    // Find Studio
+    const studio = allStudios.find((studio: any) =>
+      window.location.pathname.includes(studio.cms_page_slug),
+    );
+
+    const { showPeakPlans, showOffPeakPlans } = getPlansToShow(studio);
 
     const updatedMainContainer = document.getElementById(
       'pronto-pricing-widget-target',
     );
+
+    if (!showPeakPlans) {
+      renderEmptyState(updatedMainContainer, showOffPeakPlans, studio);
+    }
 
     const pricingListContainer = updatedMainContainer.querySelector(
       '[id=pronto-pricing-list]',
@@ -197,7 +314,11 @@
       classifiedPlans,
       pricingListContainer,
       mainContainer.dataset.period,
-      allStudios,
+      studio,
+      {
+        showPeakPlans,
+        showOffPeakPlans,
+      },
     );
   };
 

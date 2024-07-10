@@ -4,11 +4,18 @@ import { PrismaModule } from 'src/prisma/prisma.module';
 import { ChargebeeModule } from 'src/chargebee/chargebee.module';
 import { AnalyticsModule } from 'src/segment/analytics.module';
 import { KisiModule } from 'src/kisi/kisi.module';
+import { InvoiceModule } from 'src/invoice/invoice.module';
 import { SubscriptionsController } from './subscriptions.controller';
 
 @Module({
   providers: [SubscriptionsService],
-  imports: [PrismaModule, ChargebeeModule, AnalyticsModule, KisiModule],
+  imports: [
+    PrismaModule,
+    ChargebeeModule,
+    AnalyticsModule,
+    KisiModule,
+    InvoiceModule,
+  ],
   exports: [SubscriptionsService],
   controllers: [SubscriptionsController],
 })

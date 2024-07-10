@@ -9,6 +9,7 @@ import { BookingModule } from 'src/booking/booking.module';
 import { KisiModule } from 'src/kisi/kisi.module';
 import { StudioModule } from 'src/studio/studio.module';
 import { InvoiceModule } from 'src/invoice/invoice.module';
+import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 
 @Module({
   controllers: [WebhookController],
@@ -22,6 +23,7 @@ import { InvoiceModule } from 'src/invoice/invoice.module';
     KisiModule,
     StudioModule,
     InvoiceModule,
+    SocketlabsModule,
   ],
 })
 export class WebhookModule {}
