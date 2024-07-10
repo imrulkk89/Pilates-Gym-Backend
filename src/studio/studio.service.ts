@@ -7,14 +7,39 @@ import { Prisma } from '@prisma/client';
 export class StudioService {
   constructor(private readonly prismaService: PrismaService) {}
 
-  findAll() {
-    return this.prismaService.homeStudio.findMany({
+  async findAll() {
+    const allStudios = await this.prismaService.homeStudio.findMany({
       include: {
         country: true,
         state: true,
         booking_settings: true,
+        capacity_settings: true,
       },
     });
+
+    return await Promise.all(
+      allStudios.map(async (studio) => {
+        const peakSubs = await this.prismaService.subscription.count({
+          where: {
+            studio_id: studio.id,
+            item: { not: { contains: 'Off-Peak' } },
+          },
+        });
+
+        const offPeakSubs = await this.prismaService.subscription.count({
+          where: {
+            studio_id: studio.id,
+            item: { contains: 'Off-Peak' },
+          },
+        });
+
+        return {
+          ...studio,
+          peak_plan_members: peakSubs,
+          off_peak_plan_members: offPeakSubs,
+        };
+      }),
+    );
   }
 
   findByKisiGroupId(kisiGroupId: string) {
