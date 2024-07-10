@@ -128,6 +128,7 @@ model ChargebeeItem {
   price                       Int
   pricing_model               String
   country_id                  String
+  entitlements                String[]                      @default([])
   state_id                    String?
   town_id                     String?
   tax                         Int                           @default(0)
@@ -197,6 +198,7 @@ model Subscription {
   switch_item       String?
   switch_date       DateTime?
   price_ids         String[]
+  has_all_access    Boolean?                      @default(false)
   start_date        DateTime                      @default(now())
   end_date          DateTime                      @default(now())
   activated_date    DateTime?
