@@ -48,6 +48,37 @@ export class StudioService {
     });
   }
 
+  async findOne(studioId: string) {
+    const studio = await this.prismaService.homeStudio.findUnique({
+      where: { id: studioId },
+      include: { capacity_settings: true },
+    });
+
+    if (studio) {
+      const peakSubs = await this.prismaService.subscription.count({
+        where: {
+          studio_id: studio.id,
+          item: { not: { contains: 'Off-Peak' } },
+        },
+      });
+
+      const offPeakSubs = await this.prismaService.subscription.count({
+        where: {
+          studio_id: studio.id,
+          item: { contains: 'Off-Peak' },
+        },
+      });
+
+      return {
+        ...studio,
+        peak_plan_members: peakSubs,
+        off_peak_plan_members: offPeakSubs,
+      };
+    }
+
+    return studio;
+  }
+
   async findAllByState(state_id: string) {
     const countPeakPlanMembers = Prisma.sql`
       CAST(
