@@ -24,13 +24,13 @@ jobs:
         node-version: ${{ matrix.node-version }}
         cache: 'npm'
     - run: npm ci
-    - run: npm run build --if-present
-    - name: Apply all pending migration to the database
-      run: npx prisma migrate deploy  
+    - run: npm run build --if-present   
     - name: Copying env file
       run: |        
         touch .env
         echo "${{secrets.STAGE_ENV_FILE}}" > .env
+    - name: Apply all pending migration to the database
+      run: npx prisma migrate deploy  
     - name: Restarting the application
       run: pm2 restart backend
         
