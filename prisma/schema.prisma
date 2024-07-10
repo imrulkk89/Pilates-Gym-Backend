@@ -23,6 +23,7 @@ model HomeStudio {
   phone_number      String
   kisi_group_id     String?
   cms_page_slug     String?
+  cms_waitlist_url  String?
   facebook          String?
   instagram         String?
   website_url       String?

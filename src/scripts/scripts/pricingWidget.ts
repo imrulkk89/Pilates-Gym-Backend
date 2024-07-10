@@ -191,6 +191,7 @@
   const renderEmptyState = (
     mainContainer: HTMLElement,
     showOffPeakPlans: boolean,
+    studio: any,
   ) => {
     // Find empty state container and fill with required empty state text
     const emptyStateContainer = mainContainer.querySelector(
@@ -218,7 +219,35 @@
 
     emptyStateContainer.appendChild(capacityText);
     emptyStateContainer.appendChild(waitlistText);
-    emptyStateContainer.style.display = 'block';
+
+    if (studio.cms_waitlist_url) {
+      const button = document.createElement('a');
+      const styles = {
+        display: 'flex',
+        padding: '16px 32px',
+        borderRadius: '0.75rem',
+        border: 'none',
+        color: 'white',
+        backgroundColor: '#f04c23',
+        fontWeight: '600',
+        fontSize: '1.125rem',
+        cursor: 'pointer',
+        textDecoration: 'none',
+      };
+
+      Object.assign(button.style, styles);
+      button.innerText = 'Join Waitlist';
+      button.href = studio.cms_waitlist_url;
+      button.target = '_blank';
+
+      emptyStateContainer.appendChild(button);
+    }
+
+    emptyStateContainer.style.display = 'flex';
+    emptyStateContainer.style.flexDirection = 'column';
+    emptyStateContainer.style.alignSelf = 'stretch';
+    emptyStateContainer.style.alignItems = 'center';
+    emptyStateContainer.style.justifyContent = 'center';
   };
 
   // Funcion to determine what plans to show
@@ -271,7 +300,7 @@
     );
 
     if (!showPeakPlans) {
-      renderEmptyState(updatedMainContainer, showOffPeakPlans);
+      renderEmptyState(updatedMainContainer, showOffPeakPlans, studio);
     }
 
     const pricingListContainer = updatedMainContainer.querySelector(
