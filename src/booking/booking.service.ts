@@ -68,7 +68,7 @@ export class BookingService {
       classId = classInstance.id;
     }
 
-    const waitingInfo: any = await this.waitListDetails(
+    const waitingInfo: any = await this.waitlistService.waitListDetails(
       classId,
       createBookingDto.studio_id,
       createBookingDto.date,
@@ -405,7 +405,7 @@ export class BookingService {
           },
         );
 
-        return this.removeFromWaitlist(removedBooking);
+        return this.waitlistService.removeFromWaitlist(removedBooking);
       }
 
       const cancelTime = differenceInMinutes(removedBooking.date, new Date());
@@ -434,22 +434,8 @@ export class BookingService {
 
         const formattedDate = format(removedBooking.date, 'yyyy-MM-dd');
 
-        const deqeueWaitList: Booking[] = await this.prismaService.$queryRaw`
-          SELECT 
-            id,
-            user_id
-          FROM 
-            public."Booking"
-          WHERE
-            is_waitlist = true
-            AND deleted_at IS NULL
-            AND class_id = ${removedBooking.class_id} 
-            AND studio_id = ${removedBooking.studio_id} 
-            AND CAST(date AS DATE) = ${formattedDate}::DATE
-          ORDER BY 
-            waitlist_position ASC;
-        `;
-
+        const deqeueWaitList: Booking[] = await this.waitlistService.deqeueWaitList(removedBooking, formattedDate);
+       
         // remove from waitlist and assign in that class
         if (deqeueWaitList.length) {
           // Check waitlisted members for credit availability
@@ -498,7 +484,7 @@ export class BookingService {
             });
 
             // Update waitlist for other members
-            await this.removeFromWaitlist(promotedBooking);
+            await this.waitlistService.removeFromWaitlist(promotedBooking);
 
             // Segment call
             const metrics = bookingCommonMetrics(
@@ -627,90 +613,6 @@ export class BookingService {
 
       throw newError;
     }
-  }
-
-  private async waitListDetails(
-    classId: string,
-    studioId: string,
-    bookingDate: Date,
-  ) {
-    const formattedDate = format(bookingDate, 'yyyy-MM-dd');
-    const result = await this.prismaService.$queryRaw`
-      SELECT 
-        BK.id as booking_id,
-        BK.class_id,
-        BK.studio_id,
-        BK.user_id,
-        BS.is_wait_list_enabled,
-        BS.wait_list_spaces,
-        CI.class_size,
-        BK.is_waitlist,
-        BK.waitlist_position,
-        BK.date,
-        CAST(
-          COALESCE(
-            (
-              SELECT COUNT(*)
-              FROM public."Booking" AS BKT
-              WHERE BKT.class_id = ${classId}
-                AND BKT.studio_id = ${studioId}
-                AND BKT.deleted_at IS NULL
-                AND CAST(BKT.date AS DATE) = ${formattedDate}::DATE
-            ),
-            0
-          ) AS INTEGER
-        ) AS booked_slots
-      FROM 
-        public."Booking" AS BK
-      JOIN
-        public."BookingSettings" AS BS
-      ON 
-        BS.studio_id = BK.studio_id
-      JOIN
-        public."ClassInstance" AS CI
-      ON 
-        CI.id = BK.class_id
-      WHERE
-        BK.class_id = ${classId} AND
-        BK.studio_id = ${studioId} AND
-        BK.deleted_at IS NULL AND
-        CAST(BK.date AS DATE) = ${formattedDate}::DATE
-      ORDER BY 
-        BK.waitlist_position DESC NULLS LAST
-      LIMIT 1;
-      `;
-
-    return result[0];
-  }
-
-  private async removeFromWaitlist(removedBooking: Booking) {
-    const existingWaitlist: WaitlistInfo[] =
-      await this.waitlistService.getCurrentWaitlist(
-        removedBooking.class_id,
-        removedBooking.studio_id,
-        removedBooking.date,
-      );
-
-    existingWaitlist.forEach((item: WaitlistInfo) => {
-      this.waitlistService.addWaitlistBooking(
-        item.booking_id,
-        item.waitlist_position,
-      );
-    });
-
-    const orderedWaitlst: WaitlistInfo[] =
-      this.waitlistService.getInOrderedWaitlist();
-
-    orderedWaitlst.forEach(async (item: WaitlistInfo) => {
-      await this.prismaService.booking.update({
-        where: { id: item.booking_id },
-        data: {
-          waitlist_position: item.waitlist_position,
-        },
-      });
-    });
-
-    return removedBooking;
   }
 
   private async createClassInstance(createBookingDto: CreateBookingDto) {
