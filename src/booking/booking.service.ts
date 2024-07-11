@@ -7,7 +7,6 @@ import {
   startOfDay,
   endOfDay,
   differenceInDays,
-  addMinutes,
 } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -31,7 +30,6 @@ import { WaitlistInfo } from './types';
 import { bookingCommonMetrics } from 'src/segment/common/metrics';
 import { CreditHistoryRepository } from 'src/credit-history/credit-history.repository';
 import { BookingHelperService } from './booking-helper.service';
-import { getTimeDifference } from 'src/helpers/get-time-difference';
 
 @Injectable()
 export class BookingService {
@@ -56,7 +54,8 @@ export class BookingService {
     let classId = createBookingDto.class_id;
 
     if (!createBookingDto.instance) {
-      const classInstance = await this.createClassInstance(createBookingDto);
+      const classInstance =
+        await this.bookingHelperService.createClassInstance(createBookingDto);
 
       if (!classInstance) {
         throw new HttpException(
@@ -434,8 +433,12 @@ export class BookingService {
 
         const formattedDate = format(removedBooking.date, 'yyyy-MM-dd');
 
-        const deqeueWaitList: Booking[] = await this.waitlistService.deqeueWaitList(removedBooking, formattedDate);
-       
+        const deqeueWaitList: Booking[] =
+          await this.waitlistService.deqeueWaitList(
+            removedBooking,
+            formattedDate,
+          );
+
         // remove from waitlist and assign in that class
         if (deqeueWaitList.length) {
           // Check waitlisted members for credit availability
@@ -613,38 +616,5 @@ export class BookingService {
 
       throw newError;
     }
-  }
-
-  private async createClassInstance(createBookingDto: CreateBookingDto) {
-    const classTemplate = await this.prismaService.classTemplate.findUnique({
-      where: { id: createBookingDto.class_id },
-    });
-
-    const bookingSettings = await this.prismaService.bookingSettings.findUnique(
-      {
-        where: { studio_id: createBookingDto.studio_id },
-      },
-    );
-
-    // startDate === createBookingDto.date, as booking date is already in UTC
-    const startDate = createBookingDto.date;
-    // endDate === startDate + duration of class
-    const endDate = addMinutes(
-      startDate,
-      getTimeDifference(classTemplate.start_time, classTemplate.end_time),
-    );
-
-    return await this.prismaService.classInstance.create({
-      data: {
-        class_template_id: classTemplate.id,
-        class_type_id: classTemplate.class_type_id,
-        start_time: classTemplate.start_time,
-        end_time: classTemplate.end_time,
-        start_date: startDate,
-        end_date: endDate,
-        class_size: bookingSettings.class_size,
-        auto_created: true,
-      },
-    });
   }
 }
