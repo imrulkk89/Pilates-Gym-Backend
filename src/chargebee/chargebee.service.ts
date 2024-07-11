@@ -8,6 +8,7 @@ import {
   CreateUserDto,
 } from 'src/users/dto/create-user.dto';
 import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
+import { LogExecutionTime } from 'src/decorators/performance.decorator';
 
 @Injectable()
 export class ChargebeeService {
@@ -209,6 +210,7 @@ export class ChargebeeService {
     `;
   }
 
+  @LogExecutionTime()
   async findAllPlans(): Promise<any[]> {
     return await this.prismaService.$queryRaw`
     SELECT
