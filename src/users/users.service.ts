@@ -51,10 +51,11 @@ export class UsersService {
       let allAccessType = null;
 
       if (isRoaming) {
-        if (selectedPlan.entitlements.includes('roaming'))
+        if (selectedPlan.entitlements.includes('roaming')) {
           allAccessType = 'included';
-
-        allAccessType = 'purchased';
+        } else {
+          allAccessType = 'purchased';
+        }
       }
 
       const user = await this.prismaService.user.create({

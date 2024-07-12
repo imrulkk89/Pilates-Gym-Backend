@@ -518,6 +518,7 @@ export class SubscriptionsService {
         where: { user_id: userId },
         data: {
           price_ids: newPriceIds,
+          all_access: 'purchased',
         },
         include: {
           studio: true,
@@ -696,9 +697,6 @@ export class SubscriptionsService {
     const oldPlan = userSubscription.price_ids;
 
     const priceIds = subscriptionData.price_ids;
-    const subscriptionItems = priceIds.map((priceId) => ({
-      item_price_id: priceId,
-    }));
 
     const chargebeeInfo = await this.chargebeeService.findAll();
 
@@ -715,10 +713,20 @@ export class SubscriptionsService {
     if (isRoaming) {
       if (selectedPlan.entitlements.includes('roaming')) {
         allAccessType = 'included';
-      }
 
-      allAccessType = 'purchased';
+        // Remove roaming from priceIds to prevent unnecessary charges
+        const priceIndex = priceIds.findIndex((price) =>
+          price.includes('Roaming'),
+        );
+        if (priceIndex > -1) priceIds.splice(priceIndex, 1);
+      } else {
+        allAccessType = 'purchased';
+      }
     }
+
+    const subscriptionItems = priceIds.map((priceId) => ({
+      item_price_id: priceId,
+    }));
 
     const { subscription, invoice } =
       await this.chargebeeService.upgradeSubscription(

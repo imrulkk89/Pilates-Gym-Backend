@@ -60,11 +60,17 @@ export class WebhookService {
       let subscriptionItem = subscription.item;
 
       if (subscription.scheduled_changes.length) {
-        const newItem = subscription.scheduled_changes.find(
+        const planChange = subscription.scheduled_changes.find(
           (change: any) => change.old_item !== 'Roaming',
-        )?.new_item;
+        );
 
-        if (newItem) subscriptionItem = newItem;
+        if (planChange) {
+          subscriptionItem = planChange.newItem;
+
+          await this.prismaService.scheduledSubscriptionChange.delete({
+            where: { id: planChange.id },
+          });
+        }
       }
 
       // check for roaming
@@ -83,9 +89,9 @@ export class WebhookService {
       if (isRoaming) {
         if (selectedPlan.entitlements.includes('roaming')) {
           allAccessType = 'included';
+        } else {
+          allAccessType = 'purchased';
         }
-
-        allAccessType = 'purchased';
       }
 
       subscription = await this.prismaService.subscription.update({
@@ -103,11 +109,22 @@ export class WebhookService {
           studio: true,
           chargebee: { include: { item_details: true } },
           user: { include: { country: true } },
+          scheduled_changes: true,
         },
       });
 
       // Update Kisi access groups on remove Roaming
       if (!isRoaming) {
+        const removeRoamingChange = subscription.scheduled_changes.find(
+          (change: any) => change.old_item === 'Roaming',
+        );
+
+        if (removeRoamingChange) {
+          await this.prismaService.scheduledSubscriptionChange.delete({
+            where: { id: removeRoamingChange.id },
+          });
+        }
+
         await this.kisiService.updateRoles(subscription.user.kisi_id, {
           allAccess: false,
           group_id: parseInt(subscription.studio.kisi_group_id),
