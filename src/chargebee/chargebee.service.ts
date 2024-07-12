@@ -89,6 +89,7 @@ export class ChargebeeService {
       CT.price,
       CT.pricing_model,
       CT.country_id,
+      CT.entitlements,
       CO.name AS country_name,
       CT.tax,
       CT.currency,

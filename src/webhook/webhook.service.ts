@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ChargebeeInfo, User } from '@prisma/client';
+import { User } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { ActivityService } from 'src/activity/activity.service';
@@ -10,6 +10,7 @@ import { KisiService } from 'src/kisi/kisi.service';
 import { StudioService } from 'src/studio/studio.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { ActivityTypes } from 'src/activity/types/activityTypes';
 import { kisiCommonMetrics } from 'src/segment/common/metrics';
@@ -29,6 +30,7 @@ export class WebhookService {
     private readonly invoiceService: InvoiceService,
     private readonly socketlabsService: SocketlabsService,
     private readonly configService: ConfigService,
+    private readonly chargebeeService: ChargebeeService,
   ) {}
 
   async subscriptionRenewal(data: any) {
@@ -54,19 +56,48 @@ export class WebhookService {
 
       if (!subscription) return;
 
+      // Check if subscription plan is changing
+      let subscriptionItem = subscription.item;
+
+      if (subscription.scheduled_changes.length) {
+        const newItem = subscription.scheduled_changes.find(
+          (change: any) => change.old_item !== 'Roaming',
+        )?.new_item;
+
+        if (newItem) subscriptionItem = newItem;
+      }
+
+      // check for roaming
+      const chargebeeInfo = await this.chargebeeService.findAll();
+
+      const selectedPlan = chargebeeInfo.find(
+        (item) => item.item_id === subscriptionItem,
+      );
+
+      const isRoaming =
+        selectedPlan.entitlements.includes('roaming') ||
+        priceIds.find((price) => price.includes('Roaming'));
+
+      let allAccessType = null;
+
+      if (isRoaming) {
+        if (selectedPlan.entitlements.includes('roaming')) {
+          allAccessType = 'included';
+        }
+
+        allAccessType = 'purchased';
+      }
+
       subscription = await this.prismaService.subscription.update({
         where: { chargebee_id: subscriptionData.id },
         data: {
-          item: subscription.scheduled_changes.length
-            ? subscription.scheduled_changes.find(
-                (change: any) => change.old_item !== 'Roaming',
-              ).new_item
-            : subscription.item,
+          item: subscriptionItem,
           price_ids: priceIds,
           start_date: new Date(subscriptionData.current_term_start * 1000),
           end_date: new Date(subscriptionData.current_term_end * 1000),
           activated_date: new Date(subscriptionData.activated_at * 1000),
           next_billing_date: new Date(subscriptionData.next_billing_at * 1000),
+          all_access: allAccessType,
         },
         include: {
           studio: true,
@@ -76,15 +107,12 @@ export class WebhookService {
       });
 
       // Update Kisi access groups on remove Roaming
-      await this.kisiService.updateRoles(subscription.user.kisi_id, {
-        allAccess: false,
-        group_id: parseInt(subscription.studio.kisi_group_id),
-      });
-
-      const currentPlan: ChargebeeInfo =
-        await this.prismaService.chargebeeInfo.findUnique({
-          where: { item_id: subscription.item },
+      if (!isRoaming) {
+        await this.kisiService.updateRoles(subscription.user.kisi_id, {
+          allAccess: false,
+          group_id: parseInt(subscription.studio.kisi_group_id),
         });
+      }
 
       const user: User = await this.prismaService.user.update({
         where: { chargebee_id: customerData.id },
@@ -93,7 +121,7 @@ export class WebhookService {
           masked_card_number: cardData.masked_number,
           card_exp_month: cardData.expiry_month,
           card_exp_year: cardData.expiry_year,
-          regular_credits: currentPlan.total_class,
+          regular_credits: selectedPlan.total_class,
         },
       });
 
@@ -105,9 +133,7 @@ export class WebhookService {
           studio: subscription.studio.name,
           plan: subscription.chargebee.name,
           plan_cadence: subscription.billing_period,
-          all_access: !!subscription.price_ids.find((item: string) =>
-            item.includes('Roaming'),
-          ),
+          all_access: !!subscription.all_access,
           activated_date: subscription.activated_date,
           membership_end_date: subscription.end_date,
           membership_start_date: subscription.start_date,
@@ -124,9 +150,7 @@ export class WebhookService {
         membership_status: SubscriptionStatus.ACTIVE,
         plan: subscription.chargebee.name,
         // Handle all-access downgrade
-        all_access: !!subscription.price_ids.find((item: string) =>
-          item.includes('Roaming'),
-        ),
+        all_access: !!subscription.all_access,
       });
 
       // Save Invoice
@@ -169,9 +193,7 @@ export class WebhookService {
         },
       });
 
-      const isRoaming =
-        subscription?.price_ids.includes('Roaming-AUD-Monthly') ||
-        subscription?.price_ids.includes('Roaming-AUD-Yearly');
+      const isRoaming = !!subscription?.all_access;
 
       await this.analyticsService.track(
         'SUB_CANCELLED',

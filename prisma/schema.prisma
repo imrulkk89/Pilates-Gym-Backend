@@ -198,7 +198,7 @@ model Subscription {
   switch_item       String?
   switch_date       DateTime?
   price_ids         String[]
-  has_all_access    Boolean?                      @default(false)
+  all_access        String?
   start_date        DateTime                      @default(now())
   end_date          DateTime                      @default(now())
   activated_date    DateTime?
@@ -297,7 +297,7 @@ model Invoice {
   paid_date          DateTime?
   created_at         DateTime      @default(now())
   updated_at         DateTime      @updatedAt
-  subscription       Subscription?  @relation(fields: [subscription_id], references: [chargebee_id])
+  subscription       Subscription? @relation(fields: [subscription_id], references: [chargebee_id])
   user               User          @relation(fields: [user_id], references: [id])
   transaction        Transaction[]
 }
@@ -336,7 +336,7 @@ model AdminUser {
   updated_at   DateTime      @updatedAt
   deleted_at   DateTime?
   session      Session[]
-  interactions Interaction[] 
+  interactions Interaction[]
 }
 
 model Session {
@@ -496,14 +496,14 @@ model Activity {
 
 enum ScheduledJobType {
   DEFAULT
-  ANNUAL_SUBS_CREDIT_RENEW  
+  ANNUAL_SUBS_CREDIT_RENEW
 }
 
 model ScheduledJob {
-  id         String             @id @default(uuid())
-  job_type   ScheduledJobType   @default(DEFAULT)
-  execute_at DateTime           @default(now())
+  id         String           @id @default(uuid())
+  job_type   ScheduledJobType @default(DEFAULT)
+  execute_at DateTime         @default(now())
   meta_data  Json?
-  is_active  Boolean            @default(false)
-  created_at DateTime           @default(now())
+  is_active  Boolean          @default(false)
+  created_at DateTime         @default(now())
 }
