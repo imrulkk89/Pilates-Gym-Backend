@@ -27,7 +27,7 @@ export const watilistSuccessEmail = {
   fromName: 'Pronto Pilates Team',
 };
 
-export const watilistPromotionEmail = {
+export const waitlistPromotionEmail = {
   subject: 'You have been promoted from the waitlist',
   templateId: 7,
   fromEmail: 'team@notifications.prontopilates.com',
