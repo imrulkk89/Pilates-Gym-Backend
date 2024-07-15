@@ -7,3 +7,5 @@ export { default as makeSubscription } from './subscription';
 export { default as makeInvoice } from './invoice';
 export { default as createTransaction } from './transaction';
 export { default as createKisiMember } from './kisi';
+export { default as createAdmin } from './admin-user';
+export { default as createClassTypes } from './class-types';

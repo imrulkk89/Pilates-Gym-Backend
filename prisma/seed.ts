@@ -16,6 +16,8 @@ import {
   makeInvoice,
   createTransaction,
   createKisiMember,
+  createAdmin,
+  createClassTypes,
 } from './seeds';
 import chargebeeSync from '../helpers/chargebee-sync';
 
@@ -159,6 +161,12 @@ const main = async () => {
     }
     console.log('Created Transaction');
   }
+
+  // Create admin
+  await createAdmin(prisma);
+
+  // Create class types
+  await createClassTypes(prisma);
 
   console.log('Seeding done!');
 };
