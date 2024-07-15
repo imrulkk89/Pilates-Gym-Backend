@@ -41,7 +41,9 @@ export class UsersService {
       const chargebeeInfo = await this.chargebeeService.findAll();
 
       const selectedPlan = chargebeeInfo.find(
-        (item) => item.item_id === createUserDto.item,
+        (item) =>
+          item.price_id ===
+          createUserDto?.price_ids.find((price) => !price.includes('Roaming')),
       );
 
       const isRoaming =
