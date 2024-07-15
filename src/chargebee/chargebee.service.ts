@@ -8,6 +8,7 @@ import {
   CreateUserDto,
 } from 'src/users/dto/create-user.dto';
 import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
+import chargebeeSync from 'helpers/chargebee-sync';
 import { LogExecutionTime } from 'src/decorators/performance.decorator';
 
 @Injectable()
@@ -26,120 +27,11 @@ export class ChargebeeService {
 
   async sync(): Promise<any> {
     try {
-      const itemResult = await this.chargebee.item.list({}).request();
-      const items = itemResult.list.map((element: any) => element.item);
-
-      // Default limit is 10 - increased to 20 to capture all chargebee products
-      const priceResult = await this.chargebee.item_price
-        .list({ limit: 20 })
-        .request();
-      const prices = priceResult.list.map((element: any) => element.item_price);
-
-      const couponResult = await this.chargebee.coupon.list({}).request();
-      const couponList = couponResult.list.map(
-        (element: any) => element.coupon,
-      );
-
       const country = await this.prismaService.country.findUnique({
         where: { name: 'Australia' },
       });
 
-      const chargebeeInfos = [];
-      items.forEach((item: any) => {
-        const data: any = {
-          item_id: item.id,
-          name: item.name,
-          description: item?.description || null,
-          family_id: item.item_family_id,
-          type: item.type,
-          status: item.status,
-          meta_data: item?.metadata || null,
-        };
-
-        if (item?.metadata?.total_class)
-          data.total_class = item.metadata.total_class;
-
-        if (item?.metadata?.class_price)
-          data.class_price = item.metadata.class_price;
-
-        chargebeeInfos.push(data);
-      });
-
-      chargebeeInfos.sort((a, b) => a.meta_data?.order - b.meta_data?.order);
-
-      await Promise.all(
-        chargebeeInfos.map(async (chargebeeInfo, index) => {
-          const data = {
-            ...chargebeeInfo,
-            order: index + 1,
-          };
-
-          return await this.prismaService.chargebeeInfo.upsert({
-            where: { item_id: chargebeeInfo.item_id },
-            update: data,
-            create: data,
-          });
-        }),
-      );
-
-      const chargebeeItems = [];
-      prices.forEach((element: any) => {
-        chargebeeItems.push({
-          item: element.item_id,
-          price_id: element.id,
-          price: element.price,
-          pricing_model: element.pricing_model,
-          country_id: country.id,
-          currency: element.currency_code,
-          period: element?.period || null,
-          period_unit: element?.period_unit || null,
-        });
-      });
-
-      for (const chargebeeItem of chargebeeItems) {
-        await this.prismaService.chargebeeItem.upsert({
-          where: { price_id: chargebeeItem.price_id },
-          update: chargebeeItem,
-          create: chargebeeItem,
-        });
-      }
-
-      const coupons = [];
-      couponList.forEach((coupon: any) => {
-        const applicableItems = [];
-
-        if (coupon.apply_on === 'each_specified_item') {
-          coupon.item_constraints.forEach((element: any) => {
-            element.item_price_ids &&
-              element.item_price_ids.forEach((item: any) => {
-                applicableItems.push(item);
-              });
-          });
-        }
-
-        coupons.push({
-          chargebee_id: coupon.id,
-          invoice_name: coupon?.invoice_name || null,
-          discount_type: coupon.discount_type,
-          discount_value: coupon.discount_percentage,
-          duration_type: coupon.duration_type,
-          valid_till: coupon.valid_till
-            ? new Date(coupon.valid_till * 1000)
-            : null,
-          redemptions: coupon.redemptions,
-          apply_on: coupon.apply_on,
-          applicable_items: applicableItems,
-          status: coupon.status,
-        });
-      });
-
-      for (const coupon of coupons) {
-        await this.prismaService.coupon.upsert({
-          where: { chargebee_id: coupon.chargebee_id },
-          update: coupon,
-          create: coupon,
-        });
-      }
+      await chargebeeSync(this.chargebee, country, this.prismaService);
 
       return { message: 'succesfully sync with chargebee.' };
     } catch (error) {
@@ -198,6 +90,7 @@ export class ChargebeeService {
       CT.price,
       CT.pricing_model,
       CT.country_id,
+      CT.entitlements,
       CO.name AS country_name,
       CT.tax,
       CT.currency,

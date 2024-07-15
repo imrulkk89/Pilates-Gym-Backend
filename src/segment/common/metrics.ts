@@ -17,10 +17,7 @@ export const kisiCommonMetrics = async (email: string) => {
       member_name: `${user.first_name} ${user.last_name}`,
       plan: user.subscription.chargebee.name,
       plan_cadence: user.subscription.billing_period,
-      all_access:
-        !!user.subscription.price_ids.find((item) =>
-          item.includes('Roaming'),
-        ) || user.subscription.item === 'Enthusiast-Plan',
+      all_access: !!user.subscription.all_access,
       renewal_date: user.subscription.end_date,
     },
   };
@@ -32,9 +29,7 @@ export const bookingCommonMetrics = (user: any, booking: any) => {
     member_email: user.email,
     plan: user.subscription.chargebee.name,
     plan_cadence: user.subscription.billing_period,
-    all_access: !!user.subscription?.price_ids.find((item: string) =>
-      item.includes('Roaming'),
-    ),
+    all_access: !!user.subscription?.all_access,
     studio: booking.studio.name,
     studio_id: booking.studio_id,
     class_date: booking.date,
