@@ -2,6 +2,7 @@ import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateWaitlistDto } from './dto/create-waitlist.dto';
 import { Prisma } from '@prisma/client';
+import { LogExecutionTime } from 'src/decorators/performance.decorator';
 
 @Injectable()
 export class StudioService {
@@ -79,6 +80,7 @@ export class StudioService {
     return studio;
   }
 
+  @LogExecutionTime()
   async findAllByState(state_id: string) {
     const countPeakPlanMembers = Prisma.sql`
       CAST(
