@@ -16,11 +16,8 @@ on:
       CONFIRMED:
         description: 'Are you sure?'
         required: true
-        default: 'no'
-        type: choice
-        options:
-          - yes
-          - no
+        default: false
+        type: boolean
 jobs:
   build:
     runs-on: [self-hosted, prod, backend]
@@ -35,15 +32,15 @@ jobs:
 
     steps:
       - name: Reset database
-        if: ${{ inputs.COMMAND == 'reset' && inputs.CONFIRMED == 'yes' }}
+        if: ${{ inputs.COMMAND == 'reset' && inputs.CONFIRMED == 1 }}
         run: |
           ssh -p $TARGET_PORT -o StrictHostKeyChecking=no $TARGET_USER@$TARGET_HOST '~/scripts/actions.sh "npm run migrate:reset"'
       - name: Init database
-        if: ${{ inputs.COMMAND == 'init' && inputs.CONFIRMED == 'yes' }}
+        if: ${{ inputs.COMMAND == 'init' && inputs.CONFIRMED == 1 }}
         run: |
           ssh -p $TARGET_PORT -o StrictHostKeyChecking=no $TARGET_USER@$TARGET_HOST '~/scripts/actions.sh "npm run migrate:deploy"'
       - name: Seed database
-        if: ${{ inputs.COMMAND == 'seed' && inputs.CONFIRMED == 'yes' }}
+        if: ${{ inputs.COMMAND == 'seed' && inputs.CONFIRMED == 1 }}
         run: |
           ssh -p $TARGET_PORT -o StrictHostKeyChecking=no $TARGET_USER@$TARGET_HOST '~/scripts/actions.sh "npm run seed"'
       
