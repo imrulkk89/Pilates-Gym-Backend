@@ -27,6 +27,7 @@ export class SubscriptionsService {
     startDate: Date,
     endDate: Date,
     nextBillingDate: Date,
+    allAccessType: string | null,
     userData: CreateUserDto,
   ): Promise<Subscription> {
     const subscription = await this.prismaService.subscription.create({
@@ -37,6 +38,7 @@ export class SubscriptionsService {
         user_id: userData.id,
         item: userData.item,
         price_ids: userData.price_ids,
+        all_access: allAccessType,
         start_date: startDate,
         end_date: endDate,
         next_billing_date: nextBillingDate,
@@ -49,9 +51,7 @@ export class SubscriptionsService {
       },
     });
 
-    const isRoaming =
-      subscription?.price_ids.includes('Roaming-AUD-Monthly') ||
-      subscription?.price_ids.includes('Roaming-AUD-Yearly');
+    const isRoaming = !!allAccessType;
 
     // Track subscription creation event
     await this.analyticsService.track(
@@ -135,9 +135,7 @@ export class SubscriptionsService {
         },
       });
     } else {
-      const isRoaming =
-        updatedSubscription?.price_ids.includes('Roaming-AUD-Monthly') ||
-        updatedSubscription?.price_ids.includes('Roaming-AUD-Yearly');
+      const isRoaming = !!updatedSubscription?.all_access;
 
       await this.analyticsService.track(
         'MEMBER_SCHEDULED_CANCEL',
@@ -201,9 +199,7 @@ export class SubscriptionsService {
         },
       });
 
-      const isRoaming =
-        userSubscription?.price_ids.includes('Roaming-AUD-Monthly') ||
-        userSubscription?.price_ids.includes('Roaming-AUD-Yearly');
+      const isRoaming = !!userSubscription?.all_access;
 
       await this.analyticsService.track(
         'PAUSE_SUB',
@@ -255,9 +251,7 @@ export class SubscriptionsService {
         },
       });
 
-      const isRoaming =
-        userSubscription?.price_ids.includes('Roaming-AUD-Monthly') ||
-        userSubscription?.price_ids.includes('Roaming-AUD-Yearly');
+      const isRoaming = !!userSubscription?.all_access;
 
       await this.analyticsService.track(
         'UNDO_CANCEL_SUB',
@@ -314,9 +308,7 @@ export class SubscriptionsService {
         },
       });
 
-      const isRoaming =
-        userSubscription?.price_ids.includes('Roaming-AUD-Monthly') ||
-        userSubscription?.price_ids.includes('Roaming-AUD-Yearly');
+      const isRoaming = !!userSubscription?.all_access;
 
       await this.analyticsService.track(
         'UNDO_PAUSE_SUB',
@@ -372,9 +364,7 @@ export class SubscriptionsService {
 
     let eventName = 'CHANGE_SUB';
 
-    const isRoaming = !!updatedSubscription.price_ids.find((item) =>
-      item.includes('Roaming'),
-    );
+    const isRoaming = !!updatedSubscription.all_access;
 
     const properties: any = {
       studio_id: updatedSubscription.studio_id,
@@ -396,7 +386,7 @@ export class SubscriptionsService {
         home_studio: updatedSubscription.studio.name,
       });
 
-      // Update Kisi Group access (for non-all-access members)
+      // Update Kisi Group access on studio change (for non-all-access members)
       if (!isRoaming) {
         await this.kisiService.updateRoles(updatedSubscription.user.kisi_id, {
           allAccess: false,
@@ -449,9 +439,7 @@ export class SubscriptionsService {
         },
       });
 
-      const isRoaming = !!userSubscription?.price_ids.find((item) =>
-        item.includes('Roaming'),
-      );
+      const isRoaming = !!userSubscription?.all_access;
 
       // Track event
       await this.analyticsService.track(
@@ -503,9 +491,9 @@ export class SubscriptionsService {
       });
 
     // Throw if user already has roaming
-    if (userSubscription.price_ids.find((item) => item.includes('Roaming'))) {
+    if (userSubscription.all_access) {
       throw new HttpException(
-        'This Subscription is already includes the All-Access addon',
+        'This Subscription already includes the All-Access add-on',
         HttpStatus.BAD_REQUEST,
       );
     }
@@ -530,6 +518,7 @@ export class SubscriptionsService {
         where: { user_id: userId },
         data: {
           price_ids: newPriceIds,
+          all_access: 'purchased',
         },
         include: {
           studio: true,
@@ -624,7 +613,7 @@ export class SubscriptionsService {
       )
     ) {
       throw new HttpException(
-        'This Subscription is already scheduled to remove the All-Access addon',
+        'This Subscription is already scheduled to remove the All-Access add-on',
         HttpStatus.BAD_REQUEST,
       );
     }
@@ -708,10 +697,36 @@ export class SubscriptionsService {
     const oldPlan = userSubscription.price_ids;
 
     const priceIds = subscriptionData.price_ids;
+
+    const chargebeeInfo = await this.chargebeeService.findAll();
+
+    const selectedPlan = chargebeeInfo.find(
+      (item) => item.item_id === subscriptionData.item,
+    );
+
+    const isRoaming =
+      selectedPlan.entitlements.includes('roaming') ||
+      priceIds.find((price) => price.includes('Roaming'));
+
+    let allAccessType = null;
+
+    if (isRoaming) {
+      if (selectedPlan.entitlements.includes('roaming')) {
+        allAccessType = 'included';
+
+        // Remove roaming from priceIds to prevent unnecessary charges
+        const priceIndex = priceIds.findIndex((price) =>
+          price.includes('Roaming'),
+        );
+        if (priceIndex > -1) priceIds.splice(priceIndex, 1);
+      } else {
+        allAccessType = 'purchased';
+      }
+    }
+
     const subscriptionItems = priceIds.map((priceId) => ({
       item_price_id: priceId,
     }));
-    const chargebeeInfo = await this.chargebeeService.findAll();
 
     const { subscription, invoice } =
       await this.chargebeeService.upgradeSubscription(
@@ -731,6 +746,7 @@ export class SubscriptionsService {
         data: {
           price_ids: newPriceIds,
           item: subscriptionData.item,
+          all_access: allAccessType,
         },
         include: {
           studio: true,
@@ -749,7 +765,7 @@ export class SubscriptionsService {
           studio: userSubscription.studio.name,
           plan: userSubscription.chargebee.name,
           plan_cadence: userSubscription.billing_period,
-          all_access: !!newPriceIds.find((item) => item.includes('Roaming')),
+          all_access: !!userSubscription.all_access,
           renewal_date: userSubscription.end_date,
           membership_start_date: userSubscription.start_date,
           country: userSubscription.user.country.name,
@@ -761,10 +777,6 @@ export class SubscriptionsService {
       await this.analyticsService.identify(userId, {
         plan: userSubscription.chargebee.name,
       });
-
-      const selectedPlan = chargebeeInfo.find(
-        (item) => item.item_id === userSubscription.item,
-      );
 
       await this.prismaService.user.update({
         where: { id: userId },
@@ -878,9 +890,7 @@ export class SubscriptionsService {
           studio: userSubscription.studio.name,
           plan: userSubscription.chargebee.name,
           plan_cadence: userSubscription.billing_period,
-          all_access: !!userSubscription.price_ids.find((item) =>
-            item.includes('Roaming'),
-          ),
+          all_access: !!userSubscription.all_access,
           scheduled_downgrade_date: userSubscription.end_date,
           membership_start_date: userSubscription.start_date,
           country: userSubscription.user.country.name,

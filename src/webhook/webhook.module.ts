@@ -10,6 +10,7 @@ import { KisiModule } from 'src/kisi/kisi.module';
 import { StudioModule } from 'src/studio/studio.module';
 import { InvoiceModule } from 'src/invoice/invoice.module';
 import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
+import { ChargebeeModule } from 'src/chargebee/chargebee.module';
 
 @Module({
   controllers: [WebhookController],
@@ -24,6 +25,7 @@ import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
     StudioModule,
     InvoiceModule,
     SocketlabsModule,
+    ChargebeeModule,
   ],
 })
 export class WebhookModule {}
