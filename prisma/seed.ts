@@ -15,9 +15,9 @@ import {
   makeSubscription,
   makeInvoice,
   createTransaction,
-  chargebeeSync,
   createKisiMember,
 } from './seeds';
+import chargebeeSync from '../helpers/chargebee-sync';
 
 const chargebee = new ChargeBee();
 chargebee.configure({
@@ -40,18 +40,7 @@ const main = async () => {
   console.log('Created Country', { country_id: country.id });
 
   // Sync Chargebee
-  const allChargebeeItems = await chargebee.item.list({}).request();
-  const allChargebeePrices = await chargebee.item_price
-    .list({ limit: 20 })
-    .request();
-  const allChargebeeCoupons = await chargebee.coupon.list({}).request();
-  await chargebeeSync(
-    allChargebeeItems,
-    allChargebeePrices,
-    allChargebeeCoupons,
-    country,
-    prisma,
-  );
+  await chargebeeSync(chargebee, country, prisma);
   console.log('Synced Chargebee');
 
   const allStates = states(country.id);

@@ -1,14 +1,21 @@
 import { PrismaClient, Country } from '@prisma/client';
+import { ChargeBee } from 'chargebee-typescript';
 
 export default async function chargebeeSync(
-  allItems: any,
-  allPrices: any,
-  allCoupons: any,
+  chargebee: ChargeBee,
   country: Country,
   prisma: PrismaClient,
 ) {
+  const allItems = await chargebee.item.list({}).request();
+  const allPrices = await chargebee.item_price.list({ limit: 20 }).request();
+  const allEntitlements = await chargebee.entitlement.list({}).request();
+  const allCoupons = await chargebee.coupon.list({}).request();
+
   const items = allItems.list.map((element: any) => element.item);
   const prices = allPrices.list.map((element: any) => element.item_price);
+  const entitlements = allEntitlements.list.map(
+    (element: any) => element.entitlement,
+  );
   const couponList = allCoupons.list.map((element: any) => element.coupon);
 
   const chargebeeInfos = items.map((item: any) => {
@@ -50,16 +57,24 @@ export default async function chargebeeSync(
     }),
   );
 
-  const chargebeeItems = prices.map((element: any) => ({
-    item: element.item_id,
-    price_id: element.id,
-    price: element.price,
-    pricing_model: element.pricing_model,
-    country_id: country.id,
-    currency: element.currency_code,
-    period: element?.period || null,
-    period_unit: element?.period_unit || null,
-  }));
+  const chargebeeItems = prices.map((element: any) => {
+    // Find entitlement and attach
+    const itemEntitlements = entitlements
+      .filter((e: any) => e.entity_id === element.id)
+      .map((e: any) => e.feature_id);
+
+    return {
+      item: element.item_id,
+      price_id: element.id,
+      price: element.price,
+      entitlements: itemEntitlements,
+      pricing_model: element.pricing_model,
+      country_id: country.id,
+      currency: element.currency_code,
+      period: element?.period || null,
+      period_unit: element?.period_unit || null,
+    };
+  });
 
   for (const chargebeeItem of chargebeeItems) {
     await prisma.chargebeeItem.upsert({

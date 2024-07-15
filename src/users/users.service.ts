@@ -45,8 +45,18 @@ export class UsersService {
       );
 
       const isRoaming =
-        createUserDto?.price_ids.includes('Roaming-AUD-Monthly') ||
-        createUserDto?.price_ids.includes('Roaming-AUD-Yearly');
+        selectedPlan.entitlements.includes('roaming') ||
+        createUserDto?.price_ids.find((price) => price.includes('Roaming'));
+
+      let allAccessType = null;
+
+      if (isRoaming) {
+        if (selectedPlan.entitlements.includes('roaming')) {
+          allAccessType = 'included';
+        } else {
+          allAccessType = 'purchased';
+        }
+      }
 
       const user = await this.prismaService.user.create({
         data: {
@@ -97,6 +107,7 @@ export class UsersService {
           startDate,
           endDate,
           nextBillingDate,
+          allAccessType,
           { ...createUserDto, id: user.id },
         );
 
@@ -140,7 +151,7 @@ export class UsersService {
       });
 
       // Assign Kisi Roles after user + subscription are created
-      if (isRoaming || selectedPlan.item_id === 'Enthusiast-Plan') {
+      if (isRoaming) {
         await this.kisiService.assignRoles(kisiMember.id, {
           allAccess: true,
         });
