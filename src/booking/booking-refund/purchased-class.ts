@@ -4,11 +4,13 @@ import { differenceInMinutes } from 'date-fns';
 import { BookingInfo, RefundInfo } from '../types';
 import { RefundStrategy } from './refund-strategy.interface';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { BookingHelperService } from '../booking-helper.service';
 
 @Injectable()
 export class PurchasedClass implements RefundStrategy {
     constructor(
-        private readonly prismaService: PrismaService
+        private readonly prismaService: PrismaService,
+        private readonly bookingHelperService: BookingHelperService,
     ) {}
 
     async refund(bookingInfo: BookingInfo): Promise<RefundInfo> {
@@ -16,11 +18,5 @@ export class PurchasedClass implements RefundStrategy {
         return {
             bookingInfo
         }
-    }
-
-    private isLateCancel(bookingInfo: BookingInfo): Boolean  {
-        const cancelTime = differenceInMinutes(bookingInfo.date, new Date());
-        const cancelLimitInMinutes = bookingInfo.studio.booking_settings.cancel_limit * 60;        
-        return cancelTime < cancelLimitInMinutes ? true : false;
-    }
+    }    
 }

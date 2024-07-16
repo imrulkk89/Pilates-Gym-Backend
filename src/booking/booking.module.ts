@@ -15,6 +15,7 @@ import { BookingRefundService } from './booking-refund/booking-refund.service';
 import { RefundStrategyFactory } from './booking-refund/refund-strategy.factory';
 import { RegularClass } from './booking-refund/regular-class';
 import { PurchasedClass } from './booking-refund/purchased-class';
+import { NonExpiringClass } from './booking-refund/nonexpiring-class';
 
 
 
@@ -37,7 +38,8 @@ import { PurchasedClass } from './booking-refund/purchased-class';
     BookingRefundService,
     RefundStrategyFactory,
     RegularClass,
-    PurchasedClass
+    PurchasedClass,
+    NonExpiringClass
   ],
   exports: [BookingService],
 })

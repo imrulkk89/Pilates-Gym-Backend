@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { differenceInMinutes, format } from 'date-fns';
-import { BookingInfo, PromotedBookingInfo, RefundInfo } from '../types';
+import { format } from 'date-fns';
+import { BookingInfo, RefundInfo } from '../types';
 import { RefundStrategy } from './refund-strategy.interface';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreditHistoryService } from 'src/credit-history/credit-history.service';
@@ -22,18 +22,12 @@ export class RegularClass implements RefundStrategy {
     ) {}
 
     async refund(bookingInfo: BookingInfo): Promise<RefundInfo> {
-        if(this.isLateCancel(bookingInfo)){
+        if(this.bookingHelperService.isLateCancel(bookingInfo)){
             return this.lateCancel(bookingInfo);
         }          
         return this.earlyCancel(bookingInfo);                    
     }
-
-    private isLateCancel(bookingInfo: BookingInfo): Boolean  {
-        const cancelTime = differenceInMinutes(bookingInfo.date, new Date());
-        const cancelLimitInMinutes = bookingInfo.studio.booking_settings.cancel_limit * 60;        
-        return cancelTime < cancelLimitInMinutes ? true : false;
-    }
-
+    
     private async lateCancel(bookingInfo: BookingInfo): Promise<RefundInfo> {
         await this.creditHistoryService.update(bookingInfo.credit_history_id, {reason: 'late_cancellation'});
         const chargeLateFeeInfo = await this.chargeLateFee(bookingInfo);
@@ -98,7 +92,7 @@ export class RegularClass implements RefundStrategy {
         })
         
         // Promote booking
-        const promotedBooking: PromotedBookingInfo = await this.prismaService.booking.update({
+        const promotedBooking: BookingInfo = await this.prismaService.booking.update({
             where: { id: deqeueWaitList[index].id },
             data: {
                 is_waitlist: false,
@@ -106,13 +100,14 @@ export class RegularClass implements RefundStrategy {
                 credit_history_id: creditTransaction.id
             },
             include: {
-                studio: true,
+                studio: { include: { booking_settings: true } },
                 user: {
                     include: { subscription: { include: { chargebee: true }}}
                 },
                 class: {
                     include: { class_type: true }
                 },
+                activity: true
             },
         });
 

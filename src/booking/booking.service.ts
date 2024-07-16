@@ -411,9 +411,10 @@ export class BookingService {
 
       const refundInfo: RefundInfo = await this.bookingRefundService.refundBooking(removedBooking);
 
-      if(refundInfo.isLateCancellation){
-        segmentProps.late_cancellation = true;
-      }else{
+      segmentProps.late_cancellation = refundInfo.isLateCancellation;
+      
+      if(refundInfo.isWaitlistPromoted)
+      {
         segmentProps.late_cancellation = false;
         const metrics = bookingCommonMetrics(
           refundInfo.bookingInfo.user,

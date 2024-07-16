@@ -26,20 +26,8 @@ export type BookingInfo = Prisma.BookingGetPayload<{
     },
   }>;
 
-  export type PromotedBookingInfo = Prisma.BookingGetPayload<{
-    include: {
-      studio: true,
-      user: {
-        include: { subscription: { include: { chargebee: true } } },
-      },
-      class: {
-        include: { class_type: true },
-      },
-    },
-  }>;
-
   export type RefundInfo = {
     isLateCancellation?: boolean,
     isWaitlistPromoted?: boolean,
-    bookingInfo: BookingInfo | PromotedBookingInfo
+    bookingInfo: BookingInfo
   }

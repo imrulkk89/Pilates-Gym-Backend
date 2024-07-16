@@ -10,8 +10,8 @@ export class BookingRefundService {
     ) {}
 
     async refundBooking(bookingInfo: any) {        
-        const creditHistory = await this.creditHistoryService.findOne(bookingInfo.credit_history_id);         
-        const strategy = this.refundStrategyFactory.createStrategy(creditHistory.credit_type);
+        const creditTransaction = await this.creditHistoryService.findOne(bookingInfo.credit_history_id);         
+        const strategy = this.refundStrategyFactory.createStrategy(creditTransaction.credit_type);
         return strategy.refund(bookingInfo);
     }
 }
