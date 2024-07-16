@@ -3,7 +3,6 @@ import { ConfigService } from '@nestjs/config';
 import { Booking, CreditType } from '@prisma/client';
 import {
   format,
-  differenceInMinutes,
   startOfDay,
   endOfDay,
   differenceInDays,

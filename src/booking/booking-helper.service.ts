@@ -4,7 +4,6 @@ import { isWithinInterval, isAfter, addMinutes, differenceInMinutes } from 'date
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
-import { BookingInfo } from './types';
 
 @Injectable()
 export class BookingHelperService {
@@ -96,11 +95,5 @@ export class BookingHelperService {
         auto_created: true,
       },
     });
-  }
-
-  isLateCancel(bookingInfo: BookingInfo): Boolean  {
-    const cancelTime = differenceInMinutes(bookingInfo.date, new Date());
-    const cancelLimitInMinutes = bookingInfo.studio.booking_settings.cancel_limit * 60;        
-    return cancelTime < cancelLimitInMinutes ? true : false;
-  }
+  } 
 }
