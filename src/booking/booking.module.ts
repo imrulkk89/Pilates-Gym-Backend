@@ -11,6 +11,13 @@ import { BookingController } from './booking.controller';
 import { WaitlistService } from './waitlist.service';
 import { CreditHistoryRepository } from 'src/credit-history/credit-history.repository';
 import { BookingHelperService } from './booking-helper.service';
+import { BookingRefundService } from './booking-refund/booking-refund.service';
+import { RefundStrategyFactory } from './booking-refund/refund-strategy.factory';
+import { RegularClass } from './booking-refund/regular-class';
+import { PurchasedClass } from './booking-refund/purchased-class';
+import { NonExpiringClass } from './booking-refund/nonexpiring-class';
+
+
 
 @Module({
   imports: [
@@ -28,6 +35,11 @@ import { BookingHelperService } from './booking-helper.service';
     WaitlistService,
     CreditHistoryRepository,
     BookingHelperService,
+    BookingRefundService,
+    RefundStrategyFactory,
+    RegularClass,
+    PurchasedClass,
+    NonExpiringClass
   ],
   exports: [BookingService],
 })

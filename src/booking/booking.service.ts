@@ -3,11 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import { Booking, CreditType } from '@prisma/client';
 import {
   format,
-  differenceInMinutes,
   startOfDay,
   endOfDay,
   differenceInDays,
-  addMinutes,
 } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -15,7 +13,7 @@ import {
   bookingCancelEmail,
   bookingSuccessEmail,
   noCreditsEmail,
-  watilistPromotionEmail,
+  waitlistPromotionEmail,
   watilistSuccessEmail,
 } from 'src/common/constants/email';
 import { CreditHistoryService } from 'src/credit-history/credit-history.service';
@@ -27,11 +25,11 @@ import { InvoiceService } from 'src/invoice/invoice.service';
 import { ActivityTypes } from 'src/activity/types/activityTypes';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { WaitlistService } from './waitlist.service';
-import { WaitlistInfo } from './types';
+import { RefundInfo, WaitlistInfo } from './types';
 import { bookingCommonMetrics } from 'src/segment/common/metrics';
 import { CreditHistoryRepository } from 'src/credit-history/credit-history.repository';
 import { BookingHelperService } from './booking-helper.service';
-import { getTimeDifference } from 'src/helpers/get-time-difference';
+import { BookingRefundService } from './booking-refund/booking-refund.service';
 
 @Injectable()
 export class BookingService {
@@ -47,6 +45,7 @@ export class BookingService {
     private readonly creditHistoryRepository: CreditHistoryRepository,
     private readonly bookingHelperService: BookingHelperService,
     private readonly invoiceService: InvoiceService,
+    private readonly bookingRefundService: BookingRefundService
   ) {}
 
   async create(
@@ -56,7 +55,8 @@ export class BookingService {
     let classId = createBookingDto.class_id;
 
     if (!createBookingDto.instance) {
-      const classInstance = await this.createClassInstance(createBookingDto);
+      const classInstance =
+        await this.bookingHelperService.createClassInstance(createBookingDto);
 
       if (!classInstance) {
         throw new HttpException(
@@ -408,169 +408,42 @@ export class BookingService {
         return this.waitlistService.removeFromWaitlist(removedBooking);
       }
 
-      const cancelTime = differenceInMinutes(removedBooking.date, new Date());
-      const cancelLimitInMinutes =
-        removedBooking.studio.booking_settings.cancel_limit * 60;
+      const refundInfo: RefundInfo = await this.bookingRefundService.refundBooking(removedBooking);
 
-      if (cancelTime > cancelLimitInMinutes) {
-        // Not a late cancellation
+      segmentProps.late_cancellation = refundInfo.isLateCancellation;
+      
+      if(refundInfo.isWaitlistPromoted)
+      {
         segmentProps.late_cancellation = false;
-
-        // Return credits used
-        // Update credit record to note booking was cancelled
-        await this.creditHistoryService.update(
-          removedBooking.credit_history_id,
-          {
-            reason: 'booking_cancelled',
-          },
+        const metrics = bookingCommonMetrics(
+          refundInfo.bookingInfo.user,
+          refundInfo.bookingInfo
         );
 
-        // Create new transaction for return
-        await this.creditHistoryService.create({
-          user_id: removedBooking.user_id,
-          reason: 'return',
-          credit_type: 'REGULAR',
-        });
-
-        const formattedDate = format(removedBooking.date, 'yyyy-MM-dd');
-
-        const deqeueWaitList: Booking[] = await this.waitlistService.deqeueWaitList(removedBooking, formattedDate);
-       
-        // remove from waitlist and assign in that class
-        if (deqeueWaitList.length) {
-          // Check waitlisted members for credit availability
-          let index = 0;
-          while (index < deqeueWaitList.length) {
-            const isCreditAvailable: boolean =
-              await this.bookingHelperService.isCreditAvailable(
-                deqeueWaitList[index].user_id,
-                'REGULAR',
-                removedBooking.date,
-              );
-
-            if (isCreditAvailable) break;
-
-            index++;
-          }
-
-          if (index < deqeueWaitList.length) {
-            const creditTypeEnum: CreditType =
-              CreditType['REGULAR' as keyof typeof CreditType];
-
-            // Charge credit when promotion from waitlist
-            const creditTransaction = await this.creditHistoryService.create({
-              user_id: deqeueWaitList[index].user_id,
-              reason: 'booking',
-              credit_type: creditTypeEnum,
-            });
-
-            // Promote booking
-            const promotedBooking = await this.prismaService.booking.update({
-              where: { id: deqeueWaitList[index].id },
-              data: {
-                is_waitlist: false,
-                waitlist_position: null,
-                credit_history_id: creditTransaction.id,
-              },
-              include: {
-                studio: true,
-                user: {
-                  include: { subscription: { include: { chargebee: true } } },
-                },
-                class: {
-                  include: { class_type: true },
-                },
-              },
-            });
-
-            // Update waitlist for other members
-            await this.waitlistService.removeFromWaitlist(promotedBooking);
-
-            // Segment call
-            const metrics = bookingCommonMetrics(
-              promotedBooking.user,
-              promotedBooking,
-            );
-
-            await this.analyticsService.track(
-              'PROMOTED_FROM_CLASS_WAITLIST',
-              { userId: promotedBooking.user_id },
-              {
-                ...metrics,
-                promoted_from_waitinglist_date: new Date(),
-              },
-            );
-
-            // Send waitlist promotion email
-            const promotedBookingZonedDate = toZonedTime(
-              promotedBooking.date,
-              promotedBooking.studio.timezone,
-            );
-
-            const options = {
-              ...watilistPromotionEmail,
-              mergeData: {
-                member_first_name: promotedBooking.user.first_name,
-                event_name: `${promotedBooking.class.class_type.name} Class`,
-                event_start: `${format(promotedBookingZonedDate, 'do iiii')} at ${format(promotedBookingZonedDate, 'p')}`,
-              },
-            };
-
-            await this.socketLabsService.sendEmail(
-              removedBooking.user.email,
-              options,
-            );
-          }
-        }
-      } else {
-        // Late cancellation
-        segmentProps.late_cancellation = true;
-
-        // Update credit record to note booking was cancelled late
-        // Credit is not returned to member
-        await this.creditHistoryService.update(
-          removedBooking.credit_history_id,
+        await this.analyticsService.track(
+          'PROMOTED_FROM_CLASS_WAITLIST',
+          { userId: refundInfo.bookingInfo.user_id},
           {
-            reason: 'late_cancellation',
-          },
+            ...metrics,
+            promoted_from_waitinglist_date: new Date(),
+          }
         );
 
-        // Check if late fees is enabled for studio
-        const studioBookingSettings =
-          await this.prismaService.bookingSettings.findUnique({
-            where: { studio_id: removedBooking.studio_id },
-          });
+        const promotedBookingZonedDate = toZonedTime(
+          refundInfo.bookingInfo.date,
+          refundInfo.bookingInfo.studio.timezone,
+        );
 
-        // Only charge user if:
-        // 1. Studio charges late fee
-        // 2. User has a previous late cancellation
-        if (removedBooking.user.has_late_cancellation) {
-          if (studioBookingSettings.is_late_cancellation_charged) {
-            // IF so, charge fee
-            const { invoice } = await this.chargebeeService.createLateFeeCharge(
-              removedBooking.user.chargebee_id,
-            );
+        const options = {
+          ...waitlistPromotionEmail,
+          mergeData: {
+            member_first_name: refundInfo.bookingInfo.user.first_name, 
+            event_name: `${refundInfo.bookingInfo.class.class_type.name} Class`,
+            event_start: `${format(promotedBookingZonedDate, 'do iiii')} at ${format(promotedBookingZonedDate, 'p')}`,
+          },
+        };
 
-            //create invoice
-            await this.invoiceService.createOrUpdate(invoice);
-            for (const transaction of invoice.linked_payments) {
-              await this.invoiceService.createOrUpdateTransaction(
-                invoice,
-                transaction,
-                {
-                  transactionType: 'charge',
-                },
-              );
-            }
-          }
-        } else {
-          await this.prismaService.user.update({
-            where: { id: removedBooking.user_id },
-            data: {
-              has_late_cancellation: true,
-            },
-          });
-        }
+        await this.socketLabsService.sendEmail(removedBooking.user.email, options);
       }
 
       // Segment call
@@ -613,38 +486,5 @@ export class BookingService {
 
       throw newError;
     }
-  }
-
-  private async createClassInstance(createBookingDto: CreateBookingDto) {
-    const classTemplate = await this.prismaService.classTemplate.findUnique({
-      where: { id: createBookingDto.class_id },
-    });
-
-    const bookingSettings = await this.prismaService.bookingSettings.findUnique(
-      {
-        where: { studio_id: createBookingDto.studio_id },
-      },
-    );
-
-    // startDate === createBookingDto.date, as booking date is already in UTC
-    const startDate = createBookingDto.date;
-    // endDate === startDate + duration of class
-    const endDate = addMinutes(
-      startDate,
-      getTimeDifference(classTemplate.start_time, classTemplate.end_time),
-    );
-
-    return await this.prismaService.classInstance.create({
-      data: {
-        class_template_id: classTemplate.id,
-        class_type_id: classTemplate.class_type_id,
-        start_time: classTemplate.start_time,
-        end_time: classTemplate.end_time,
-        start_date: startDate,
-        end_date: endDate,
-        class_size: bookingSettings.class_size,
-        auto_created: true,
-      },
-    });
   }
 }
