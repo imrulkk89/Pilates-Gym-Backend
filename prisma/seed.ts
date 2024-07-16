@@ -164,9 +164,11 @@ const main = async () => {
 
   // Create admin
   await createAdmin(prisma);
+  console.log('Created Admin User');
 
   // Create class types
   await createClassTypes(prisma);
+  console.log('Created Class Types');
 
   console.log('Seeding done!');
 };

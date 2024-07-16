@@ -1,5 +1,5 @@
 import { PrismaClient, Role } from '@prisma/client';
-import bcrypt from 'bcryptjs';
+import * as bcrypt from 'bcryptjs';
 
 export default async function createAdmin(prisma: PrismaClient) {
   const password = 'reformerpilates';
@@ -16,6 +16,4 @@ export default async function createAdmin(prisma: PrismaClient) {
       role: Role.SUPER_ADMIN,
     },
   });
-
-  console.log(admin);
 }
