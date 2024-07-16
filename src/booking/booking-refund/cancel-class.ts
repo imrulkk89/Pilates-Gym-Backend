@@ -27,14 +27,14 @@ export abstract class CancelClass {
 
   protected abstract earlyCancel(bookingInfo: BookingInfo): Promise<RefundInfo>;
 
-  protected isLateCancel(bookingInfo: BookingInfo): Boolean {
+  protected isLateCancel(bookingInfo: BookingInfo): boolean {
     const cancelTime = differenceInMinutes(bookingInfo.date, new Date());
     const cancelLimitInMinutes =
       bookingInfo.studio.booking_settings.cancel_limit * 60;
     return cancelTime < cancelLimitInMinutes;
   }
 
-  protected async promoteFromWaitlist(
+  protected async promoteSomeoneFromWaitlist(
     bookingInfo: BookingInfo,
   ): Promise<RefundInfo> {
     const formattedDate: string = format(bookingInfo.date, 'yyyy-MM-dd');

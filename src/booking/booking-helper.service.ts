@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CreditHistoryRepository } from 'src/credit-history/credit-history.repository';
-import { isWithinInterval, isAfter, addMinutes, differenceInMinutes } from 'date-fns';
+import { isWithinInterval, isAfter, addMinutes } from 'date-fns';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
@@ -95,5 +95,5 @@ export class BookingHelperService {
         auto_created: true,
       },
     });
-  } 
+  }
 }

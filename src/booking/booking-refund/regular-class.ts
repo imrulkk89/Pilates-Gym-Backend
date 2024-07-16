@@ -58,7 +58,7 @@ export class RegularClass extends CancelClass implements RefundStrategy {
       reason: 'return',
       credit_type: 'REGULAR',
     });
-    const promotedInfo = await super.promoteFromWaitlist(bookingInfo);
+    const promotedInfo = await super.promoteSomeoneFromWaitlist(bookingInfo);
 
     return {
       isLateCancellation: false,
