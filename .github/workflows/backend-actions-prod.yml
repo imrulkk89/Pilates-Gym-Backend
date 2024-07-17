@@ -1,5 +1,5 @@
 
-name: Backend Database Actions
+name: Backend Database Actions - Prod
 
 on:
   workflow_dispatch:
