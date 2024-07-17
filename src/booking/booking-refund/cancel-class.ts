@@ -19,15 +19,15 @@ export abstract class CancelClass {
     protected readonly waitlistService: WaitlistService,
     protected readonly bookingHelperService: BookingHelperService,
     protected readonly creditHistoryService: CreditHistoryService,
-    private readonly chargebeeService: ChargebeeService,
-    private readonly invoiceService: InvoiceService,
+    protected readonly chargebeeService: ChargebeeService,
+    protected readonly invoiceService: InvoiceService,
   ) {}
 
   protected abstract lateCancel(bookingInfo: BookingInfo): Promise<RefundInfo>;
 
   protected abstract earlyCancel(bookingInfo: BookingInfo): Promise<RefundInfo>;
 
-  protected isLateCancel(bookingInfo: BookingInfo): boolean {
+  protected isLateCancel(bookingInfo: BookingInfo): Boolean {
     const cancelTime = differenceInMinutes(bookingInfo.date, new Date());
     const cancelLimitInMinutes =
       bookingInfo.studio.booking_settings.cancel_limit * 60;

@@ -8,6 +8,9 @@ import {
   CreateUserDto,
 } from 'src/users/dto/create-user.dto';
 import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
+import { Result as ChargebeeResult } from 'chargebee-typescript/lib/result';
+import { RefundReasonCode } from './types/index';
+
 
 @Injectable()
 export class ChargebeeService {
@@ -464,5 +467,16 @@ export class ChargebeeService {
       .request();
 
     return result;
+  }
+
+  async refund(invoiceId: string, amount: number, reason: RefundReasonCode): Promise<ChargebeeResult> {
+    return await this.chargebee.invoice
+      .refund(invoiceId, {
+        refund_amount: amount,
+        credit_note: {
+          reason_code: reason
+        }
+      })
+      .request();    
   }
 }
