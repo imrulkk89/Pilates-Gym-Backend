@@ -34,7 +34,7 @@ export class ChargebeeService {
 
       await chargebeeSync(this.chargebee, country, this.prismaService);
 
-      return { message: 'succesfully sync with chargebee.' };
+      return { message: 'successfully sync with chargebee.' };
     } catch (error) {
       console.log(error);
     }
