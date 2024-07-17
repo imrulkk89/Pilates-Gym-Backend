@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
 import { ChargeBee } from 'chargebee-typescript';
+import { Result } from 'chargebee-typescript/lib/result';
 import { ConfigService } from '@nestjs/config';
 import {
   BillingAddressDto,
@@ -355,6 +356,19 @@ export class ChargebeeService {
           },
         ],
         auto_collection: 'on',
+      })
+      .request();
+
+    return result;
+  }
+
+  async refundSingleClassPurchase(invoiceId: string, amount: number) {
+    const result: Result = await this.chargebee.invoice
+      .refund(invoiceId, {
+        refund_amount: amount,
+        credit_note: {
+          reason_code: 'Other',
+        },
       })
       .request();
 
