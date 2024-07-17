@@ -130,6 +130,7 @@ export class BookingService {
       );
     }
 
+    let purchaseClassInvoiceId = null;
     if (createBookingDto.credit_type === 'PURCHASED') {
       try {
         const { invoice } =
@@ -137,7 +138,8 @@ export class BookingService {
             userInfo.chargebee_id,
           );
         //create invoice
-        await this.invoiceService.createOrUpdate(invoice);
+        const purchaseInvoice =
+          await this.invoiceService.createOrUpdate(invoice);
         for (const transaction of invoice.linked_payments) {
           await this.invoiceService.createOrUpdateTransaction(
             invoice,
@@ -147,6 +149,8 @@ export class BookingService {
             },
           );
         }
+
+        purchaseClassInvoiceId = purchaseInvoice.id;
       } catch (error) {
         console.log(error);
         throw new HttpException(
@@ -178,6 +182,7 @@ export class BookingService {
         is_waitlist: createBookingDto.is_waitlist,
         waitlist_position: createBookingDto.waitlist_position,
         credit_history_id: creditTransaction?.id ?? null,
+        invoice_id: purchaseClassInvoiceId ?? null,
       },
       include: {
         class: {
@@ -364,6 +369,8 @@ export class BookingService {
           // Included for Admin dashboard activity tab
           class: { include: { class_type: true } },
           activity: true,
+          credit_record: true,
+          invoice: true,
         },
       });
 
@@ -408,6 +415,31 @@ export class BookingService {
         return this.removeFromWaitlist(removedBooking);
       }
 
+      if (removedBooking.credit_record.credit_type === 'PURCHASED') {
+        const { invoice, transaction, credit_note } =
+          await this.chargebeeService.refundSingleClassPurchase(
+            removedBooking.invoice.chargebee_id,
+            1500,
+          );
+
+        // Save invoice + transactions
+        await this.invoiceService.createOrUpdate(
+          {
+            ...invoice,
+            refunded_amount: credit_note.amount_refunded,
+          },
+          transaction,
+        );
+
+        await this.invoiceService.createOrUpdateTransaction(
+          invoice,
+          transaction,
+          {
+            transactionType: 'refund',
+          },
+        );
+      }
+
       const cancelTime = differenceInMinutes(removedBooking.date, new Date());
       const cancelLimitInMinutes =
         removedBooking.studio.booking_settings.cancel_limit * 60;
@@ -425,12 +457,15 @@ export class BookingService {
           },
         );
 
-        // Create new transaction for return
-        await this.creditHistoryService.create({
-          user_id: removedBooking.user_id,
-          reason: 'return',
-          credit_type: 'REGULAR',
-        });
+        // If this is not a purchase booking, return the relevant credit type
+        if (!(removedBooking.credit_record.credit_type === 'PURCHASED')) {
+          // Create new transaction for return
+          await this.creditHistoryService.create({
+            user_id: removedBooking.user_id,
+            reason: 'return',
+            credit_type: removedBooking.credit_record.credit_type,
+          });
+        }
 
         const formattedDate = format(removedBooking.date, 'yyyy-MM-dd');
 
