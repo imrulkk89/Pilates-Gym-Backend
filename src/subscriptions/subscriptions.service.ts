@@ -701,7 +701,8 @@ export class SubscriptionsService {
     const chargebeeInfo = await this.chargebeeService.findAll();
 
     const selectedPlan = chargebeeInfo.find(
-      (item) => item.item_id === subscriptionData.item,
+      (item) =>
+        item.price_id === priceIds.find((price) => !price.includes('Roaming')),
     );
 
     const isRoaming =
