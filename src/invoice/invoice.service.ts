@@ -23,6 +23,12 @@ export class InvoiceService {
       include: {
         user: true,
         transaction: true,
+        booking: {
+          include: {
+            class: { include: { class_type: true } },
+            studio: true,
+          },
+        },
       },
       orderBy: {
         created_at: 'desc',
@@ -88,6 +94,10 @@ export class InvoiceService {
       tax: invoice.tax,
     };
 
+    if (invoice.refunded_amount) {
+      commonData.refunded_amount = invoice.refunded_amount;
+    }
+
     return await this.prismaService.invoice.upsert({
       where: { chargebee_id: invoice.id },
       update: commonData,
@@ -127,17 +137,21 @@ export class InvoiceService {
     if (!is_retry) {
       // Check invoice.dunning_attempts to decide if transaction is an automated retry
       is_retry = invoice.dunning_attempts.some(
-        (attempt: any) => attempt.transaction_id === transactionItem.txn_id,
+        (attempt: any) =>
+          attempt.transaction_id ===
+          (transactionItem.txn_id ?? transactionItem.id),
       );
     }
 
     const commonData: any = {
       invoice_no: invoice.id,
-      status: transactionItem.txn_status,
+      status: transactionItem.txn_status ?? transactionItem.status,
       type: type ?? null,
-      amount_due: transactionItem.txn_amount,
+      amount_due: transactionItem.txn_amount ?? transactionItem.amount,
       due_date: new Date(invoice.due_date * 1000),
-      retry_date: new Date(transactionItem.txn_date * 1000),
+      retry_date: new Date(
+        (transactionItem.txn_date ?? transactionItem.date) * 1000,
+      ),
       next_retry_date: invoice.next_retry_at
         ? new Date(invoice.next_retry_at * 1000)
         : null,
@@ -148,10 +162,10 @@ export class InvoiceService {
     }
 
     await this.prismaService.transaction.upsert({
-      where: { chargebee_id: transactionItem.txn_id },
+      where: { chargebee_id: transactionItem.txn_id ?? transactionItem.id },
       update: commonData,
       create: {
-        chargebee_id: transactionItem.txn_id,
+        chargebee_id: transactionItem.txn_id ?? transactionItem.id,
         is_retry: options?.isRetry ?? null,
         ...commonData,
       },

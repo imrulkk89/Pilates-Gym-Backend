@@ -300,6 +300,7 @@ model Invoice {
   subscription       Subscription? @relation(fields: [subscription_id], references: [chargebee_id])
   user               User          @relation(fields: [user_id], references: [id])
   transaction        Transaction[]
+  booking            Booking?
 }
 
 model Coupon {
@@ -420,6 +421,8 @@ model Booking {
   class_id          String
   studio_id         String
   user_id           String
+  invoice_id        String?        @unique
+  invoice           Invoice?       @relation(fields: [invoice_id], references: [id])
   date              DateTime
   is_waitlist       Boolean?       @default(false)
   waitlist_position Int?
