@@ -196,6 +196,7 @@ export class BookingService {
 
     // Send email + call segment for no credits if needed
     if (
+      createBookingDto.credit_type !== 'PURCHASED' &&
       !(await this.bookingHelperService.isCreditAvailable(
         userId,
         createBookingDto.credit_type,
@@ -246,6 +247,11 @@ export class BookingService {
     if (booking.is_waitlist) {
       eventName = 'JOIN_CLASS_WAITING_LIST';
       metrics.join_waitinglist_date = booking.created_at;
+    }
+
+    if (createBookingDto.credit_type === 'PURCHASED') {
+      eventName = 'BUYS_SINGLE_CLASS';
+      metrics.purchase_date = booking.created_at;
     }
 
     await this.analyticsService.track(eventName, { userId }, { ...metrics });
