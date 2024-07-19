@@ -59,6 +59,7 @@ export class KisiService {
     const { data } = await firstValueFrom(
       this.httpService.request(options).pipe(
         catchError((error: AxiosError) => {
+          console.log('KISI ERROR: ', error);
           const fullError: any = new Error('Request to Kisi Failed.');
 
           fullError.original = error;

@@ -154,7 +154,7 @@ export class UsersService {
 
       // Assign Kisi Roles after user + subscription are created
       if (isRoaming) {
-        await this.kisiService.assignRoles(kisiMember.id, {
+        await this.kisiService.updateRoles(kisiMember.id, {
           allAccess: true,
         });
       } else {
@@ -162,7 +162,7 @@ export class UsersService {
           where: { id: createUserDto.studio_id },
         });
 
-        await this.kisiService.assignRoles(kisiMember.id, {
+        await this.kisiService.updateRoles(kisiMember.id, {
           allAccess: false,
           group_id: parseInt(studio.kisi_group_id),
         });

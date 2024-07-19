@@ -77,7 +77,9 @@ export class WebhookService {
       const chargebeeInfo = await this.chargebeeService.findAll();
 
       const selectedPlan = chargebeeInfo.find(
-        (item) => item.item_id === subscriptionItem,
+        (item) =>
+          item.price_id ===
+          priceIds.find((price) => !price.includes('Roaming')),
       );
 
       const isRoaming =
