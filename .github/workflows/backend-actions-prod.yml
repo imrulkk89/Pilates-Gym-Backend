@@ -13,6 +13,7 @@ on:
           - reset
           - init
           - seed
+          - custom
       CONFIRMED:
         description: 'Are you sure?'
         required: true
@@ -43,4 +44,8 @@ jobs:
         if: ${{ inputs.COMMAND == 'seed' && inputs.CONFIRMED == 1 }}
         run: |
           ssh -p $TARGET_PORT -o StrictHostKeyChecking=no $TARGET_USER@$TARGET_HOST '~/scripts/actions.sh "npm run seed"'
+      - name: Custom action
+        if: ${{ inputs.COMMAND == 'custom' && inputs.CONFIRMED == 1 }}
+        run: |
+          ssh -p $TARGET_PORT -o StrictHostKeyChecking=no $TARGET_USER@$TARGET_HOST '~/scripts/actions.sh "npm run script:custom"'
       
