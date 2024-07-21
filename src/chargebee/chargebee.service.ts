@@ -118,7 +118,8 @@ export class ChargebeeService {
 	    CT.price,
 	    CT.tax,
       CT.period_unit,
-      CI.meta_data
+      CI.meta_data,
+      CT.entitlements
     FROM public."ChargebeeInfo" AS CI
     INNER JOIN public."ChargebeeItem" AS CT 
     ON CI.item_id = CT.item AND CI.status = 'active' AND (CI.type = 'plan' OR CI.type = 'addon')

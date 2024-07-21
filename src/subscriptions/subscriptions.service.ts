@@ -579,7 +579,12 @@ export class SubscriptionsService {
         studio: true,
         user: { include: { country: true } },
         chargebee: { include: { item_details: true } },
-        scheduled_changes: true,
+        scheduled_changes: {
+          include: {
+            chargebee_item: true,
+            chargebee_price: true,
+          },
+        },
       },
     });
 
@@ -678,7 +683,12 @@ export class SubscriptionsService {
         studio: true,
         user: { include: { country: true } },
         chargebee: { include: { item_details: true } },
-        scheduled_changes: true,
+        scheduled_changes: {
+          include: {
+            chargebee_item: true,
+            chargebee_price: true,
+          },
+        },
       },
     });
 
@@ -701,7 +711,8 @@ export class SubscriptionsService {
     const chargebeeInfo = await this.chargebeeService.findAll();
 
     const selectedPlan = chargebeeInfo.find(
-      (item) => item.item_id === subscriptionData.item,
+      (item) =>
+        item.price_id === priceIds.find((price) => !price.includes('Roaming')),
     );
 
     const isRoaming =
