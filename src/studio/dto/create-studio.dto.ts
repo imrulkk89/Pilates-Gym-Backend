@@ -42,12 +42,4 @@ export class CreateStudioDto {
   @IsOptional()
   @IsNumber()
   long: number;
-
-  @IsOptional()
-  @IsBoolean()
-  isLaunched: boolean = false;
-
-  @IsOptional()
-  @IsBoolean()
-  isWaitlisted: boolean = false;
 }
