@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Subscription, User } from '@prisma/client';
 import * as argon2 from 'argon2';
+import * as Sentry from '@sentry/nestjs';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { UsersService } from 'src/users/users.service';
 import { AuthDto } from './dto/auth.dto';
@@ -89,6 +90,7 @@ export class AuthService {
         subscription,
       };
     } catch (error) {
+      Sentry.captureException(error);
       return error;
     }
   }

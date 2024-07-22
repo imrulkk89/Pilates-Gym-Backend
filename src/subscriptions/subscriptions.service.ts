@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { Subscription } from '@prisma/client';
+import * as Sentry from '@sentry/nestjs';
 import { exclude } from 'src/helpers/sanitize';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -30,47 +31,54 @@ export class SubscriptionsService {
     allAccessType: string | null,
     userData: CreateUserDto,
   ): Promise<Subscription> {
-    const subscription = await this.prismaService.subscription.create({
-      data: {
-        chargebee_id: chargebeeId,
-        survey_id: userData.survey_id,
-        studio_id: userData.studio_id,
-        user_id: userData.id,
-        item: userData.item,
-        price_ids: userData.price_ids,
-        all_access: allAccessType,
-        start_date: startDate,
-        end_date: endDate,
-        next_billing_date: nextBillingDate,
-        billing_period: billingPeriod,
-      },
-      include: {
-        studio: true,
-        user: { include: { country: true } },
-        chargebee: true,
-      },
-    });
+    try {
+      const subscription = await this.prismaService.subscription.create({
+        data: {
+          chargebee_id: chargebeeId,
+          survey_id: userData.survey_id,
+          studio_id: userData.studio_id,
+          user_id: userData.id,
+          item: userData.item,
+          price_ids: userData.price_ids,
+          all_access: allAccessType,
+          start_date: startDate,
+          end_date: endDate,
+          next_billing_date: nextBillingDate,
+          billing_period: billingPeriod,
+        },
+        include: {
+          studio: true,
+          user: { include: { country: true } },
+          chargebee: true,
+        },
+      });
 
-    const isRoaming = !!allAccessType;
+      const isRoaming = !!allAccessType;
 
-    // Track subscription creation event
-    await this.analyticsService.track(
-      'CREATE_SUB',
-      { userId: userData.id },
-      {
-        studio_id: userData.studio_id,
-        studio: subscription.studio.name,
-        plan: subscription.chargebee.name,
-        plan_cadence: subscription.billing_period,
-        all_access: isRoaming,
-        create_date: subscription.created_at,
-        renewal_date: subscription.end_date,
-        membership_start_date: subscription.start_date,
-        country: subscription.user.country.name,
-      },
-    );
+      // Track subscription creation event
+      await this.analyticsService.track(
+        'CREATE_SUB',
+        { userId: userData.id },
+        {
+          studio_id: userData.studio_id,
+          studio: subscription.studio.name,
+          plan: subscription.chargebee.name,
+          plan_cadence: subscription.billing_period,
+          all_access: isRoaming,
+          create_date: subscription.created_at,
+          renewal_date: subscription.end_date,
+          membership_start_date: subscription.start_date,
+          country: subscription.user.country.name,
+        },
+      );
 
-    return subscription;
+      return subscription;
+    } catch (error) {
+      console.error(error);
+      Sentry.captureException(error);
+
+      throw error;
+    }
   }
 
   async findByUserId(userId: string): Promise<any> {
@@ -567,6 +575,7 @@ export class SubscriptionsService {
       }
     } catch (error) {
       console.log(error);
+      Sentry.captureException(error);
       const newError: any = new Error('Failed to add All-Access.');
       newError.original = error;
 

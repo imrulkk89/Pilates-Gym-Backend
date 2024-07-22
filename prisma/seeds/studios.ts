@@ -22,8 +22,6 @@ export default function makeStudios(states: State[], countryId: string) {
     machine: 30,
     lat: null,
     long: null,
-    isLaunched: true,
-    isWaitlisted: false,
     country_id: countryId,
   };
 
