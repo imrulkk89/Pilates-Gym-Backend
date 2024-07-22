@@ -45,7 +45,9 @@ jobs:
         echo "PORT=${{ vars.PORT }}" >> .env
         echo "CURRENT_ENV=${{ vars.CURRENT_ENV }}" >> .env
         echo "SENTRY_DSN=${{ vars.SENTRY_DSN }}" >> .env
-          
+        echo "USER_CSV_URL=${{ vars.USER_CSV_URL }}" >> .env
+        echo "SUBSCRIPTION_CSV_URL=${{ vars.SUBSCRIPTION_CSV_URL }}" >> .env
+        
     - name: Building backend
       run: npm run build --if-present
 
