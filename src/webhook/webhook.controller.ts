@@ -1,4 +1,5 @@
 import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import * as Sentry from '@sentry/nestjs';
 import { WebhookService } from './webhook.service';
 
 @Controller('webhook')
@@ -33,6 +34,7 @@ export class WebhookController {
     try {
       await this.webhookService.recordKisiActivity(body);
     } catch (error) {
+      Sentry.captureException(error);
       console.log('Failed to save Kisi Event', error);
     }
   }

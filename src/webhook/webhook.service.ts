@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { User } from '@prisma/client';
+import * as Sentry from '@sentry/nestjs';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { ActivityService } from 'src/activity/activity.service';
@@ -184,6 +185,7 @@ export class WebhookService {
       }
     } catch (error) {
       console.log(error);
+      Sentry.captureException(error);
       return;
     }
   }
@@ -238,6 +240,7 @@ export class WebhookService {
       return;
     } catch (error) {
       console.log(error);
+      Sentry.captureException(error);
       return;
     }
   }

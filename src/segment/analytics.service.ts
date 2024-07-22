@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import * as Sentry from '@sentry/nestjs';
 import { Analytics } from '@segment/analytics-node';
 
 @Injectable()
@@ -24,6 +25,7 @@ export class AnalyticsService {
     } catch (error) {
       // log error
       console.log(error);
+      Sentry.captureException(error);
     }
   }
 
@@ -48,6 +50,7 @@ export class AnalyticsService {
     } catch (error) {
       // Log error
       console.log(error);
+      Sentry.captureException(error);
     }
   }
 
@@ -62,6 +65,7 @@ export class AnalyticsService {
     } catch (error) {
       // Log error
       console.log(error);
+      Sentry.captureException(error);
     }
   }
 }

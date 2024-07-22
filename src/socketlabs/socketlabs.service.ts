@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import * as Sentry from '@sentry/nestjs';
 import { SocketLabsClient, MergeData } from '@socketlabs/email';
 
 @Injectable()
@@ -77,6 +78,7 @@ export class SocketlabsService {
         return message;
       }
     } catch (error) {
+      Sentry.captureException(error);
       console.log('ERROR:', error);
     }
   }
@@ -119,6 +121,7 @@ export class SocketlabsService {
         return message;
       }
     } catch (error) {
+      Sentry.captureException(error);
       console.log('ERROR:', error);
     }
   }

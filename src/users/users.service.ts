@@ -8,6 +8,7 @@ import {
 import { PrismaService } from 'src/prisma/prisma.service';
 import { User, ScheduledJobType, Subscription } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import * as Sentry from '@sentry/nestjs';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDTO } from './dto/update-user.dto';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
@@ -171,6 +172,7 @@ export class UsersService {
       return user;
     } catch (error) {
       console.log(error);
+      Sentry.captureException(error);
     }
   }
 
@@ -291,6 +293,7 @@ export class UsersService {
         });
       }
     } catch (error) {
+      Sentry.captureException(error);
       throw new HttpException(error, HttpStatus.NOT_ACCEPTABLE);
     }
   }
