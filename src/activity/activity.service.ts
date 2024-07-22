@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import * as Sentry from '@sentry/nestjs';
 import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
@@ -11,6 +12,7 @@ export class ActivityService {
         data: activity,
       });
     } catch (error) {
+      Sentry.captureException(error);
       console.log('Failed to create activity: ', error);
     }
   }
@@ -21,6 +23,7 @@ export class ActivityService {
         where: { event_id: eventId },
       });
     } catch (error) {
+      Sentry.captureException(error);
       console.log('Failed to find activity: ', error);
     }
   }
@@ -32,6 +35,7 @@ export class ActivityService {
         data: update,
       });
     } catch (error) {
+      Sentry.captureException(error);
       console.log('Failed to update activity: ', error);
     }
   }

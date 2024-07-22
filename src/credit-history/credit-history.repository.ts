@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreditHistory } from './types';
 import { format } from 'date-fns';
+import * as Sentry from '@sentry/nestjs';
 
 @Injectable()
 export class CreditHistoryRepository {
@@ -229,6 +230,7 @@ export class CreditHistoryRepository {
       return result;
     } catch (error) {
       console.error(error);
+      Sentry.captureException(error);
     }
   }
 
@@ -274,6 +276,7 @@ export class CreditHistoryRepository {
       return result[0];
     } catch (error) {
       console.log(error);
+      Sentry.captureException(error);
     }
   }
 
@@ -313,6 +316,7 @@ export class CreditHistoryRepository {
       return result;
     } catch (error) {
       console.log(error);
+      Sentry.captureException(error);
     }
   }
 }

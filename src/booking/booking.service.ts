@@ -10,6 +10,7 @@ import {
   addMinutes,
 } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
+import * as Sentry from '@sentry/nestjs';
 import { PrismaService } from 'src/prisma/prisma.service';
 import {
   bookingCancelEmail,
@@ -353,6 +354,7 @@ export class BookingService {
       return bookingsForDay;
     } catch (error) {
       console.log(error);
+      Sentry.captureException(error);
     }
   }
 
@@ -660,6 +662,7 @@ export class BookingService {
       return removedBooking;
     } catch (error) {
       console.error(error);
+      Sentry.captureException(error);
       const newError: any = new Error('Failed to remove booking');
       newError.original = error;
 

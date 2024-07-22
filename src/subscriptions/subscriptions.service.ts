@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { Subscription } from '@prisma/client';
+import * as Sentry from '@sentry/nestjs';
 import { exclude } from 'src/helpers/sanitize';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -567,6 +568,7 @@ export class SubscriptionsService {
       }
     } catch (error) {
       console.log(error);
+      Sentry.captureException(error);
       const newError: any = new Error('Failed to add All-Access.');
       newError.original = error;
 

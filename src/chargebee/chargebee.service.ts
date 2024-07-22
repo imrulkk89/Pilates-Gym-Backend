@@ -4,6 +4,7 @@ import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
 import { ChargeBee } from 'chargebee-typescript';
 import { Result } from 'chargebee-typescript/lib/result';
 import { ConfigService } from '@nestjs/config';
+import * as Sentry from '@sentry/nestjs';
 import {
   BillingAddressDto,
   CreateUserDto,
@@ -36,6 +37,7 @@ export class ChargebeeService {
       return { message: 'succesfully sync with chargebee.' };
     } catch (error) {
       console.log(error);
+      Sentry.captureException(error);
     }
   }
 
