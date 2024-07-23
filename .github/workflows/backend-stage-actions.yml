@@ -32,9 +32,8 @@ jobs:
       - name: Show config
         if: ${{ inputs.COMMAND == 'config' && inputs.CONFIRMED == 1 }}
         run: |
-          echo "Environment: ${{ vars.CURRENT_ENV  }}"
-          echo "Branch: ${{ vars.GITHUB_REF }}"
-          echo "STAGE_ENV_FILE: ${{ secrets.STAGE_ENV_FILE }}"
+          echo "Branch: ${{ github.ref }}"
+          echo "CURRENT_ENV: ${{ vars.CURRENT_ENV  }}"
       - name: Run Custom Script
         if: ${{ inputs.COMMAND == 'custom' && inputs.CONFIRMED == 1 }}
         run: 'npm run script:custom'
