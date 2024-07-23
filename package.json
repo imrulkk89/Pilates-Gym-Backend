@@ -22,8 +22,8 @@
     "migrate:reset": "ts-node scripts/wipe-users.ts",
     "migrate:dev": "npx prisma migrate dev",
     "migrate:deploy": "npx prisma migrate deploy",
-    "script:custom": "npx ts-node scripts/glofox-migration.ts",
-    "script:undo": "npx ts-node scripts/undo-glofox-migration.ts"
+    "script:custom": "ts-node scripts/glofox-migration.ts",
+    "script:undo": "ts-node scripts/undo-glofox-migration.ts"
   },
   "dependencies": {
     "@apollo/server": "^4.10.0",
