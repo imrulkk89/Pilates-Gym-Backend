@@ -1,0 +1,33 @@
+name: Backend Database Actions - Staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      COMMAND:
+        description: 'Command to be executed.'
+        required: true
+        default: ''
+        type: choice
+        options:
+          - custom
+          - undo-custom
+      CONFIRMED:
+        description: 'Are you sure?'
+        required: true
+        default: false
+        type: boolean
+jobs:
+  build:
+    runs-on: [self-hosted, pronto]
+    strategy:
+      matrix:
+        node-version: [18.x]
+        # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
+    steps:
+      - uses: actions/checkout@v3
+      - name: Run Custom Script
+        if: ${{ inputs.COMMAND == 'custom' && inputs.CONFIRMED == 1 }}
+        run: 'npm run script:custom'
+      - name: Undo Custom Script Changes
+        if: ${{ inputs.COMMAND == 'undo-custom' && inputs.CONFIRMED == 1 }}
+        run: 'npm run script:undo'
