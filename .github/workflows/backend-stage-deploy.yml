@@ -21,6 +21,9 @@ jobs:
       with:
         node-version: ${{ matrix.node-version }}
         cache: 'npm'
+    - name: Remove directory
+      run: |
+        rm -rf /home/ubuntu/actions-runner/_work/Pronto-Backend/Pronto-Backend/
     - run: npm ci
     - run: npm run build --if-present   
     - name: Copying env file
