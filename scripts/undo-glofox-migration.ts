@@ -20,7 +20,7 @@ async function main() {
   // Delete all subscriptions
   const deletedSubscriptionCount = await prisma.subscription.deleteMany({
     where: {
-      chargebee_id: { not: { contains: 'BT' } },
+      chargebee_id: { not: { startsWith: 'BT' } },
     },
   });
   console.log(
@@ -30,7 +30,7 @@ async function main() {
   // Delete all Users
   const deletedUsersCount = await prisma.user.deleteMany({
     where: {
-      chargebee_id: { not: { contains: 'BT' } },
+      chargebee_id: { not: { startsWith: 'BT' } },
     },
   });
   console.log(`Successfully deleted ${deletedUsersCount.count} users.`);
