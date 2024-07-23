@@ -76,6 +76,9 @@ const createUsers = async (country) => {
       marketing_email: row.marketing_email === 'TRUE',
       marketing_sms: row.marketing_sms === 'TRUE',
       kisi_id: row.kisi_id ? parseInt(row.kisi_id) : null,
+      non_expiring_credits: row.non_expiry_credits
+        ? parseInt(row.non_expiry_credits)
+        : 0,
       billing_address: { country: 'AU' },
       country_id: country.id,
     })),
