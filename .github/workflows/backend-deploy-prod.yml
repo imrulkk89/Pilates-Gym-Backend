@@ -1,7 +1,7 @@
 # This workflow will do a clean installation of node dependencies, cache/restore them, build the source code and run tests across different versions of node
 # For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-nodejs
 
-name: Pronto Backend Production CI/CD
+name: Backend Deploy - Prod
 
 #on:
 #  push:
@@ -42,8 +42,12 @@ jobs:
         touch .env
         echo "${{ secrets.PROD_ENV_FILE }}" > .env
         echo "DATABASE_URL=${{ secrets.DATABASE_URL }}" >> .env
-        echo "PORT=${{ vars.PORT }} " >> .env
-          
+        echo "PORT=${{ vars.PORT }}" >> .env
+        echo "CURRENT_ENV=${{ vars.CURRENT_ENV }}" >> .env
+        echo "SENTRY_DSN=${{ vars.SENTRY_DSN }}" >> .env
+        echo "USER_CSV_URL=${{ vars.USER_CSV_URL }}" >> .env
+        echo "SUBSCRIPTION_CSV_URL=${{ vars.SUBSCRIPTION_CSV_URL }}" >> .env
+        
     - name: Building backend
       run: npm run build --if-present
 

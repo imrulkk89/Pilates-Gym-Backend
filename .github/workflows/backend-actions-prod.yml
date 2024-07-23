@@ -1,5 +1,5 @@
 
-name: Pronto Backend Actions
+name: Backend Database Actions - Prod
 
 on:
   workflow_dispatch:
@@ -13,6 +13,8 @@ on:
           - reset
           - init
           - seed
+          - custom
+          - undo
       CONFIRMED:
         description: 'Are you sure?'
         required: true
@@ -43,4 +45,14 @@ jobs:
         if: ${{ inputs.COMMAND == 'seed' && inputs.CONFIRMED == 1 }}
         run: |
           ssh -p $TARGET_PORT -o StrictHostKeyChecking=no $TARGET_USER@$TARGET_HOST '~/scripts/actions.sh "npm run seed"'
+      - name: Custom action
+        if: ${{ inputs.COMMAND == 'custom' && inputs.CONFIRMED == 1 }}
+        run: |
+          ssh -p $TARGET_PORT -o StrictHostKeyChecking=no $TARGET_USER@$TARGET_HOST '~/scripts/actions.sh "npm run script:custom"'
+      - name: Custom undo action
+        if: ${{ inputs.COMMAND == 'undo' && inputs.CONFIRMED == 1 }}
+        run: |
+          ssh -p $TARGET_PORT -o StrictHostKeyChecking=no $TARGET_USER@$TARGET_HOST '~/scripts/actions.sh "npm run script:undo"'
+      
+
       
