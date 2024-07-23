@@ -28,6 +28,10 @@ jobs:
       - uses: actions/checkout@v3
         with:
           ref: staging
+      - name: Configuration
+        run: |
+          echo "Environment: ${{ vars.CURRENT_ENV  }}"
+          echo "Branch: ${{ vars.GITHUB_REF }}"
       - name: Run Custom Script
         if: ${{ inputs.COMMAND == 'custom' && inputs.CONFIRMED == 1 }}
         run: 'npm run script:custom'
