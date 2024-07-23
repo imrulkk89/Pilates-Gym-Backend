@@ -23,7 +23,8 @@ jobs:
         cache: 'npm'
     - name: Remove directory
       run: |
-        rm -rf /home/ubuntu/actions-runner/_work/Pronto-Backend/Pronto-Backend/
+        rsync -avz /home/ubuntu/actions-runner/_work/Pronto-Backend/Pronto-Backend/  /home/ubuntu/actions-runner/_work/Pronto-Backend/Pronto-Backend.backup/
+        #rm -rf /home/ubuntu/actions-runner/_work/Pronto-Backend/
     - run: npm ci
     - run: npm run build --if-present   
     - name: Copying env file
