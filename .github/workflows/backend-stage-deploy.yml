@@ -5,7 +5,7 @@ name: Pronto Backend Staging CI/CD
 
 on:
   push:
-    branches: [ "staging" ]
+    branches: ['staging']
 
 jobs:
   build:
@@ -15,24 +15,23 @@ jobs:
         node-version: [18.x]
         # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
     steps:
-    - uses: actions/checkout@v3
-    - name: Use Node.js ${{ matrix.node-version }}
-      uses: actions/setup-node@v3
-      with:
-        node-version: ${{ matrix.node-version }}
-        cache: 'npm'
-    - name: Remove directory
-      run: |
-        rsync -avz /home/ubuntu/actions-runner/_work/Pronto-Backend/Pronto-Backend/  /home/ubuntu/actions-runner/_work/Pronto-Backend/Pronto-Backend.backup/
-        #rm -rf /home/ubuntu/actions-runner/_work/Pronto-Backend/
-    - run: npm ci
-    - run: npm run build --if-present   
-    - name: Copying env file
-      run: |        
-        touch .env
-        echo "${{secrets.STAGE_ENV_FILE}}" > .env
-    - name: Apply all pending migration to the database
-      run: npx prisma migrate deploy  
-    - name: Restarting the application
-      run: pm2 restart backend
-        
+      - uses: actions/checkout@v3
+      - name: Use Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v3
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+      - name: Remove directory
+        run: |
+          rsync -avz /home/ubuntu/actions-runner/_work/Pronto-Backend/Pronto-Backend/  /home/ubuntu/actions-runner/_work/Pronto-Backend/Pronto-Backend.backup/
+          #rm -rf /home/ubuntu/actions-runner/_work/Pronto-Backend/
+      - run: npm ci
+      - run: npm run build --if-present
+      - name: Copying env file
+        run: |
+          touch .env
+          echo "${{secrets.STAGE_ENV_FILE}}" > .env
+      - name: Apply all pending migration to the database
+        run: npx prisma migrate deploy
+      - name: Restarting the application
+        run: pm2 restart backend
