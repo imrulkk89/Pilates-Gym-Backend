@@ -11,7 +11,7 @@ import {
 } from 'src/users/dto/create-user.dto';
 import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
 import chargebeeSync from 'helpers/chargebee-sync';
-import { LogExecutionTime } from 'src/decorators/performance.decorator';
+import delay from 'src/helpers/delay';
 
 @Injectable()
 export class ChargebeeService {
@@ -36,6 +36,76 @@ export class ChargebeeService {
       await chargebeeSync(this.chargebee, country, this.prismaService);
 
       return { message: 'successfully sync with chargebee.' };
+    } catch (error) {
+      console.log(error);
+      Sentry.captureException(error);
+    }
+  }
+
+  async updateSubscriptions(
+    nextOffset: any = null,
+    recordsUpdated: number = 0,
+  ) {
+    const options: any = {
+      limit: 100, // max
+    };
+
+    if (nextOffset) options.offset = nextOffset;
+
+    const subscriptionsList = await this.chargebee.subscription
+      .list(options)
+      .request();
+
+    await Promise.all(
+      subscriptionsList.list.map(async (element: any) => {
+        const subscription = element.subscription;
+
+        const subExists = await this.prismaService.subscription.findUnique({
+          where: { chargebee_id: subscription.id },
+        });
+
+        if (subExists) {
+          const data: any = {
+            start_date: new Date(subscription.current_term_start * 1000),
+          };
+
+          if (subscription.next_billing_at) {
+            data.next_billing_date = new Date(
+              subscription.next_billing_at * 1000,
+            );
+          }
+
+          if (subscription.current_term_end) {
+            data.end_date = new Date(subscription.current_term_end * 1000);
+          }
+
+          await this.prismaService.subscription.update({
+            where: { chargebee_id: subscription.id },
+            data,
+          });
+        }
+      }),
+    );
+
+    const recordsFetched = recordsUpdated + subscriptionsList.list.length;
+    console.log(`Updated ${recordsFetched} records`);
+
+    if (subscriptionsList.next_offset) {
+      // wait 1 second to avoid rate limits
+      console.log('Waiting 1 second...');
+      await delay(1000);
+      // Get next pages and sync data
+      await this.updateSubscriptions(
+        subscriptionsList.next_offset,
+        recordsFetched,
+      );
+    }
+  }
+
+  async syncSubscriptions(): Promise<any> {
+    try {
+      await this.updateSubscriptions();
+      return { message: 'Succesfully synced Subscriptions from Chargebee.' };
     } catch (error) {
       console.log(error);
       Sentry.captureException(error);
@@ -106,7 +176,6 @@ export class ChargebeeService {
     `;
   }
 
-  @LogExecutionTime()
   async findAllPlans(): Promise<any[]> {
     return await this.prismaService.$queryRaw`
     SELECT
