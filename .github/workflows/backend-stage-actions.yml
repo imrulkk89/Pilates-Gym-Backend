@@ -41,6 +41,7 @@ jobs:
         run: |        
           touch .env
           echo "${{secrets.STAGE_ENV_FILE}}" > .env
+          cat .env
       - name: Show config
         if: ${{ inputs.COMMAND == 'config' && inputs.CONFIRMED == 1 }}
         run: |
