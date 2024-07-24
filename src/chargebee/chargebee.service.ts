@@ -65,14 +65,23 @@ export class ChargebeeService {
         });
 
         if (subExists) {
-          console.log('Updating record');
+          const data: any = {
+            start_date: new Date(subscription.current_term_start * 1000),
+          };
+
+          if (subscription.next_billing_at) {
+            data.next_billing_date = new Date(
+              subscription.next_billing_at * 1000,
+            );
+          }
+
+          if (subscription.current_term_end) {
+            data.end_date = new Date(subscription.current_term_end * 1000);
+          }
+
           await this.prismaService.subscription.update({
             where: { chargebee_id: subscription.id },
-            data: {
-              next_billing_date: new Date(subscription.next_billing_at * 1000),
-              start_date: new Date(subscription.current_term_start * 1000),
-              end_date: new Date(subscription.current_term_end * 1000),
-            },
+            data,
           });
         }
       }),
