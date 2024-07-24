@@ -130,15 +130,7 @@ export class CreditHistoryRepository {
         LEFT JOIN 
           public."ScheduledSubscriptionChange" AS SSC ON SSC.subscription_id = SUB.id
         WHERE
-          SUB.user_id = ${userId}
-          AND NOT EXISTS (
-            SELECT 1
-            FROM public."Booking" AS BK
-            JOIN public."CreditHistory" AS CH ON CH.id = BK.credit_history_id
-            WHERE BK.user_id = SUB.user_id
-            AND BK.date > SUB.end_date
-            AND BK.credit_history_id IS NOT NULL
-          )
+          SUB.user_id = ${userId}          
         GROUP BY
           CB.name,
           U.first_name,
@@ -156,11 +148,14 @@ export class CreditHistoryRepository {
 
       if (!result.length) {
         result = await this.prismaService.$queryRaw(fallbackQuery);
+        if (!result.length)
+          throw new Error('creditStatus Fallback query failed!');
       }
 
       return result[0];
     } catch (error) {
       console.error(error);
+      Sentry.captureException(error);
       throw new Error('Error retrieving credit status');
     }
   }
