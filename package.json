@@ -19,11 +19,11 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "seed": "ts-node prisma/seed.ts",
-    "migrate:reset": "ts-node scripts/wipe-users.ts",
+    "migrate:reset": "node dist/scripts/wipe-users.js",
     "migrate:dev": "npx prisma migrate dev",
     "migrate:deploy": "npx prisma migrate deploy",
-    "script:custom": "ts-node scripts/glofox-migration.ts",
-    "script:undo": "ts-node scripts/undo-glofox-migration.ts"
+    "script:custom": "node dist/scripts/glofox-migration.js",
+    "script:undo": "node dist/scripts/undo-glofox-migration.js"
   },
   "dependencies": {
     "@apollo/server": "^4.10.0",
