@@ -12,6 +12,7 @@ on:
           - custom
           - undo-custom
           - config
+          - files
       CONFIRMED:
         description: 'Are you sure?'
         required: true
@@ -34,6 +35,11 @@ jobs:
         run: |
           echo "Branch: ${{ github.ref }}"
           echo "CURRENT_ENV: ${{ vars.CURRENT_ENV  }}"
+      - name: Files
+        if: ${{ inputs.COMMAND == 'files' && inputs.CONFIRMED == 1 }}
+        run: |
+          pwd
+          find .
       - name: Run Custom Script
         if: ${{ inputs.COMMAND == 'custom' && inputs.CONFIRMED == 1 }}
         run: 'npm run script:custom'
