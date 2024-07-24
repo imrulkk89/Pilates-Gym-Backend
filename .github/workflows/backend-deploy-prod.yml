@@ -1,0 +1,62 @@
+# This workflow will do a clean installation of node dependencies, cache/restore them, build the source code and run tests across different versions of node
+# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-nodejs
+
+name: Backend Deploy - Prod
+
+#on:
+#  push:
+#    branches: [ "staging" ]
+#  pull_request:
+#    branches: [ "staging" ]
+
+on:
+  workflow_dispatch:
+  
+jobs:
+  build:
+    runs-on: [self-hosted, prod, backend]
+    defaults:
+      run:
+        shell: bash -leo pipefail {0}
+    environment: pronto-backend-prod
+    env:
+      TARGET_HOST: ${{ vars.SSH_HOST }}
+      TARGET_PORT: ${{ vars.SSH_PORT }}
+      TARGET_USER: ${{ vars.SSH_USER }}
+    strategy:
+      matrix:
+        node-version: [18.x]
+        # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Use Node.js ${{ matrix.node-version }}
+      uses: actions/setup-node@v3
+      with:
+        node-version: ${{ matrix.node-version }}
+        cache: 'npm'
+    - run: npm ci
+
+    - name: Creating env file
+      run: |
+        touch .env
+        echo "${{ secrets.PROD_ENV_FILE }}" > .env
+        echo "DATABASE_URL=${{ secrets.DATABASE_URL }}" >> .env
+        echo "PORT=${{ vars.PORT }}" >> .env
+        echo "CURRENT_ENV=${{ vars.CURRENT_ENV }}" >> .env
+        echo "SENTRY_DSN=${{ vars.SENTRY_DSN }}" >> .env
+        echo "USER_CSV_URL=${{ vars.USER_CSV_URL }}" >> .env
+        echo "SUBSCRIPTION_CSV_URL=${{ vars.SUBSCRIPTION_CSV_URL }}" >> .env
+        
+    - name: Building backend
+      run: npm run build --if-present
+
+    - name: Deploy files
+      run: |
+        rsync -arvz -e "ssh -p $TARGET_PORT -o StrictHostKeyChecking=no" --progress --delete \
+            . $TARGET_USER@$TARGET_HOST:~/httpdocs/Pronto-Backend/
+
+    - name: Running post_deploy.sh script
+      run: |
+        ssh -p $TARGET_PORT -o StrictHostKeyChecking=no $TARGET_USER@$TARGET_HOST '~/scripts/post_deploy.sh'
+      
