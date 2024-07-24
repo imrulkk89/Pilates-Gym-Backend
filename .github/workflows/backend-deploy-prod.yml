@@ -47,6 +47,7 @@ jobs:
         echo "SENTRY_DSN=${{ vars.SENTRY_DSN }}" >> .env
         echo "USER_CSV_URL=${{ vars.USER_CSV_URL }}" >> .env
         echo "SUBSCRIPTION_CSV_URL=${{ vars.SUBSCRIPTION_CSV_URL }}" >> .env
+        echo "TEMP_PASSWORD=${{ secrets.TEMP_PASSWORD }}" >> .env
         
     - name: Building backend
       run: npm run build --if-present
