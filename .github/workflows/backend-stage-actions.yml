@@ -53,7 +53,9 @@ jobs:
           find .
       - name: Run Custom Script
         if: ${{ inputs.COMMAND == 'custom' && inputs.CONFIRMED == 1 }}
-        run: 'npm run script:custom'
+        run: |
+          export $(grep -v '^#' .env | xargs -d '\n')
+          npm run script:custom
       - name: Undo Custom Script Changes
         if: ${{ inputs.COMMAND == 'undo-custom' && inputs.CONFIRMED == 1 }}
         run: 'npm run script:undo'
