@@ -18,12 +18,14 @@
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
-    "seed": "ts-node prisma/seed.ts",
-    "migrate:reset": "node dist/scripts/wipe-users.js",
+    "seed": "echo \"No DB seeding on prod\"  && exit 1",
+    "seed:dev": "ts-node prisma/seed.ts",
+    "migrate:reset": "echo \"No DB resets on prod\"  && exit 1",
+    "migrate:reset:dev": "npx prisma migrate reset --skip-seed --force",
     "migrate:dev": "npx prisma migrate dev",
     "migrate:deploy": "npx prisma migrate deploy",
-    "script:custom": "node dist/scripts/glofox-migration.js",
-    "script:undo": "node dist/scripts/undo-glofox-migration.js"
+    "script:custom": "node dist/scripts/sync-kisi-groups.js",
+    "script:undo": "echo \"No undo script\"  && exit 1"
   },
   "dependencies": {
     "@apollo/server": "^4.10.0",
@@ -46,6 +48,7 @@
     "@types/papaparse": "^5.3.14",
     "argon2": "^0.31.2",
     "axios": "^1.7.2",
+    "batch-promises": "^0.0.3",
     "bcryptjs": "^2.4.3",
     "chargebee": "^2.31.0",
     "chargebee-typescript": "^2.29.0",
