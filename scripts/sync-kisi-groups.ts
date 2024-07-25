@@ -89,6 +89,14 @@ async function main() {
   await batchPromises(1, usersWithKisi, async (user: any) => {
     const kisi_user_id = user.kisi_id;
 
+    // Check that user exists on Kisi
+    try {
+      await makeKisiRequest(`users/${kisi_user_id}`);
+    } catch (error) {
+      console.log(`Skipping. No user exists with ID: ${kisi_user_id}`);
+      return;
+    }
+
     // Check if they are all_access
     const hasRoaming = !!user.subscription.all_access;
 
@@ -145,11 +153,12 @@ async function main() {
           role_assignment: options,
         },
       });
+      console.log('Role added.');
     } catch (error) {
       Sentry.captureException(error);
     }
 
-    console.log('Role added. Waiting 1 second...');
+    console.log('Waiting 1 second...');
     await delay(1000);
   });
 }
