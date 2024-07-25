@@ -89,6 +89,12 @@ async function main() {
   await batchPromises(1, usersWithKisi, async (user: any) => {
     const kisi_user_id = user.kisi_id;
 
+    // Skip users with no subscription
+    if (!user.subscription) {
+      console.log(`Skipping. User ${user.email} has no subscription`);
+      return;
+    }
+
     // Check that user exists on Kisi
     try {
       await makeKisiRequest(`users/${kisi_user_id}`);
