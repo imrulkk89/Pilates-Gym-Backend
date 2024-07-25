@@ -196,7 +196,7 @@ export class KisiService {
 
     // Get existing role_assignments
     const currentAssignments: any[] = await this.request(
-      `role_assignments?user_id=${kisi_user_id}`,
+      `role_assignments?user_id=${kisi_user_id}&scope=group&role_id=group_basic`,
     );
 
     if (currentAssignments.length > 0) {
