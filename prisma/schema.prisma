@@ -315,6 +315,8 @@ model Coupon {
   created_at       DateTime  @default(now())
   updated_at       DateTime  @updatedAt
   invoice_name     String?
+  period           Int?
+  period_unit      String?
 }
 
 enum Role {
