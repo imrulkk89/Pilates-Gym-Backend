@@ -1,7 +1,6 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { Subscription } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
-import { exclude } from 'src/helpers/sanitize';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
@@ -11,6 +10,9 @@ import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { getUnixTime } from 'date-fns';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { SubscriptionStatus } from './types/subscriptionStatus';
+import { plainToInstance } from 'class-transformer';
+import { SubscriptionResponseDto } from './dto/response/subscription-response.dto';
+import { addPeriodToDate } from './helpers';
 
 @Injectable()
 export class SubscriptionsService {
@@ -51,6 +53,7 @@ export class SubscriptionsService {
           studio: true,
           user: { include: { country: true } },
           chargebee: true,
+          coupon_details: true,
         },
       });
 
@@ -82,8 +85,8 @@ export class SubscriptionsService {
     }
   }
 
-  async findByUserId(userId: string): Promise<any> {
-    const result: any = await this.prismaService.subscription.findUnique({
+  async findByUserId(userId: string): Promise<SubscriptionResponseDto> {
+    let result: any = await this.prismaService.subscription.findUnique({
       where: { user_id: userId },
       include: {
         studio: {
@@ -100,12 +103,24 @@ export class SubscriptionsService {
             chargebee_price: true,
           },
         },
+        coupon_details: true,
       },
     });
-    const sanitizeUser = exclude(result.user, 'password', 'refresh_token');
-    result.user = sanitizeUser;
 
-    return result;
+    let calculateNextBillingDate: Date;
+    
+    if(result.coupon?.length){
+      const { next_billing_date, coupon_details } = result;
+      const { period, period_unit } = coupon_details; 
+      calculateNextBillingDate = addPeriodToDate(new Date(next_billing_date), period, period_unit );
+
+      result = {
+        ...result,
+        next_billing_date: calculateNextBillingDate
+      }
+    }    
+ 
+    return plainToInstance(SubscriptionResponseDto, result, { excludeExtraneousValues: true });
   }
 
   async findAll(): Promise<Subscription[]> {
