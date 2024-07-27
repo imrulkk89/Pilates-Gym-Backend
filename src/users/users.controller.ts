@@ -19,6 +19,11 @@ export class UsersController {
     return sanitizeUser;
   }
 
+  @Get('sync/chargebee')
+  async syncUsers(): Promise<void> {
+    return await this.usersService.syncChargebee();
+  }
+
   @UseGuards(AccessTokenGuard)
   @Patch()
   async updateUser(
