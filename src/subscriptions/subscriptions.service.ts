@@ -45,6 +45,7 @@ export class SubscriptionsService {
           end_date: endDate,
           next_billing_date: nextBillingDate,
           billing_period: billingPeriod,
+          coupon: userData.coupon,
         },
         include: {
           studio: true,
