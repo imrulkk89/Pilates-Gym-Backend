@@ -213,6 +213,8 @@ model Subscription {
   studio            HomeStudio                    @relation(fields: [studio_id], references: [id])
   user              User                          @relation(fields: [user_id], references: [id])
   scheduled_changes ScheduledSubscriptionChange[]
+  coupon            String? 
+  coupon_details    Coupon?                       @relation(fields: [coupon], references: [chargebee_id])
 }
 
 model ScheduledSubscriptionChange {
@@ -317,6 +319,7 @@ model Coupon {
   invoice_name     String?
   period           Int?
   period_unit      String?
+  subscriptions    Subscription[]
 }
 
 enum Role {
