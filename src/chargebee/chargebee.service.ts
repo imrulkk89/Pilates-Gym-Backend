@@ -121,6 +121,7 @@ export class ChargebeeService {
   }
 
   async getAllUsers(
+    myConsole = console,
     nextOffset: any = null,
     recordsUpdated: number = 0,
   ): Promise<any> {
@@ -134,16 +135,17 @@ export class ChargebeeService {
     const customerList = await this.chargebee.customer.list(options).request();
 
     const recordsFetched = recordsUpdated + customerList.list.length;
-    console.log(`Fetched ${recordsFetched} records`);
+    myConsole.log(`Fetched ${recordsFetched} records`);
 
     allCustomers.push(customerList.list);
 
     if (customerList.next_offset) {
       // wait 1 second to avoid rate limits
-      console.log('Waiting 1 second...');
+      myConsole.log('Waiting 1 second...');
       await delay(1000);
       // Get next pages and sync data
       const nextPage = await this.getAllUsers(
+        myConsole,
         customerList.next_offset,
         recordsFetched,
       );
