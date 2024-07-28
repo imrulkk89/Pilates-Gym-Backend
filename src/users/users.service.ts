@@ -216,6 +216,11 @@ export class UsersService {
               chargebeeUser.customer.id,
             );
 
+          if (!subscription) {
+            myConsole.log('Missing subscription. Skipping...');
+            return;
+          }
+
           const priceId = subscription.subscription_items.find(
             (item: any) => item.item_price_id !== 'Roaming',
           )?.item_price_id;
