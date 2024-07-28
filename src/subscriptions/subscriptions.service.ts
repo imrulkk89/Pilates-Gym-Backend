@@ -107,16 +107,16 @@ export class SubscriptionsService {
       },
     });
 
-    let calculateNextBillingDate: Date;
-    
     if(result.coupon?.length){
-      const { next_billing_date, coupon_details } = result;
+      const { coupon_details, created_at } = result;
       const { period, period_unit } = coupon_details; 
-      calculateNextBillingDate = addPeriodToDate(new Date(next_billing_date), period, period_unit );
-
-      result = {
-        ...result,
-        next_billing_date: calculateNextBillingDate
+      const calculateNextBillingDate = addPeriodToDate(new Date(created_at), period, period_unit );
+      
+      if(new Date() <= calculateNextBillingDate){
+        result = {
+          ...result,
+          next_billing_date: calculateNextBillingDate
+        }
       }
     }    
  
