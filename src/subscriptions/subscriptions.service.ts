@@ -7,7 +7,7 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import { KisiService } from 'src/kisi/kisi.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
-import { getUnixTime } from 'date-fns';
+import { getUnixTime, isBefore } from 'date-fns';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { SubscriptionStatus } from './types/subscriptionStatus';
 import { plainToInstance } from 'class-transformer';
@@ -110,12 +110,12 @@ export class SubscriptionsService {
     if(result.coupon?.length){
       const { coupon_details, created_at } = result;
       const { period, period_unit } = coupon_details; 
-      const calculateNextBillingDate = addPeriodToDate(new Date(created_at), period, period_unit );
+      const calculatedNextBillingDate = addPeriodToDate(new Date(created_at), period, period_unit );
       
-      if(new Date() <= calculateNextBillingDate){
+      if(isBefore(new Date(), calculatedNextBillingDate)){
         result = {
           ...result,
-          next_billing_date: calculateNextBillingDate
+          next_billing_date: calculatedNextBillingDate
         }
       }
     }    
