@@ -5,9 +5,13 @@ import {
   HttpException,
   HttpStatus,
 } from '@nestjs/common';
+import * as fs from 'fs';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { User, ScheduledJobType, Subscription } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import * as batchPromises from 'batch-promises';
+import * as argon2 from 'argon2';
 import * as Sentry from '@sentry/nestjs';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDTO } from './dto/update-user.dto';
@@ -17,6 +21,7 @@ import { InvoiceService } from 'src/invoice/invoice.service';
 import { KisiService } from 'src/kisi/kisi.service';
 import { addMinutes, addMonths } from 'date-fns';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
+import delay from 'src/helpers/delay';
 
 @Injectable()
 export class UsersService {
@@ -27,6 +32,7 @@ export class UsersService {
     private readonly kisiService: KisiService,
     private readonly invoiceService: InvoiceService,
     private readonly schedulerService: SchedulerService,
+    private readonly configService: ConfigService,
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
@@ -172,6 +178,147 @@ export class UsersService {
       return user;
     } catch (error) {
       console.log(error);
+      Sentry.captureException(error);
+    }
+  }
+
+  async syncChargebee(): Promise<any> {
+    const myConsole = new console.Console(fs.createWriteStream('./output.txt'));
+
+    try {
+      // Track created users
+      const createdUsersList = [];
+
+      // Get Survey for creating subscriptions
+      const survey = await this.prismaService.survey.findFirst({
+        where: { option: 'other' },
+      });
+
+      // Get Studio for creating subscriptions
+      const studio = await this.prismaService.homeStudio.findFirst();
+
+      const country = await this.prismaService.country.findFirst({
+        where: { name: 'Australia' },
+      });
+      // Get all chargebee users
+      const allChargebeeUsers =
+        await this.chargebeeService.getAllUsers(myConsole);
+
+      await batchPromises(3, allChargebeeUsers, async (chargebeeUser: any) => {
+        const existingUser = await this.prismaService.user.findUnique({
+          where: { chargebee_id: chargebeeUser.customer.id },
+        });
+
+        if (!existingUser) {
+          // Get chargebee sub
+          const subscription =
+            await this.chargebeeService.getSubscriptionForCustomer(
+              chargebeeUser.customer.id,
+            );
+
+          const priceId = subscription.subscription_items.find(
+            (item: any) => item.item_price_id !== 'Roaming',
+          )?.item_price_id;
+          const plan = await this.chargebeeService.findByPriceId(priceId);
+
+          // Figure out roaming status
+          const isRoaming =
+            plan.entitlements.includes('roaming') ||
+            subscription.subscription_items.find((item: any) =>
+              item.item_price_id.includes('Roaming'),
+            );
+
+          let allAccessType = null;
+
+          if (isRoaming) {
+            if (plan.entitlements.includes('roaming')) {
+              allAccessType = 'included';
+            } else {
+              allAccessType = 'purchased';
+            }
+          }
+
+          myConsole.log('CHARGEBEE ID: ', chargebeeUser.customer.id);
+          myConsole.log('EMAIL: ', chargebeeUser.customer.email.toLowerCase());
+
+          // Create user
+          const createdUser = await this.prismaService.user.create({
+            data: {
+              first_name: chargebeeUser.customer.first_name,
+              last_name: chargebeeUser.customer.last_name ?? null,
+              email: chargebeeUser.customer.email.toLowerCase(),
+              chargebee_id: chargebeeUser.customer.id,
+              password: await argon2.hash(
+                this.configService.get('TEMP_PASSWORD'),
+              ),
+              regular_credits: plan.chargebee.total_class,
+              country_id: country.id,
+              billing_address: { country: 'AU ' },
+            },
+          });
+
+          // Create subscription
+          await this.prismaService.subscription.create({
+            data: {
+              chargebee_id: subscription.id,
+              survey_id: survey.id,
+              studio_id: studio.id,
+              user_id: createdUser.id,
+              item: plan.item,
+              price_ids: subscription.subscription_items.map(
+                (item: any) => item.item_price_id,
+              ),
+              all_access: allAccessType,
+              start_date: new Date(subscription.current_term_start * 1000),
+              end_date: new Date(subscription.current_term_end * 1000),
+              next_billing_date: new Date(subscription.next_billing_at * 1000),
+              billing_period: subscription.billing_period_unit,
+            },
+          });
+
+          // Create Kisi data
+          let name = chargebeeUser.customer.first_name;
+
+          if (chargebeeUser.customer.last_name) {
+            name += ` ${chargebeeUser.customer.last_name}`;
+          }
+
+          const kisiMember = await this.kisiService.findOrCreateMember(
+            chargebeeUser.customer.email.toLowerCase(),
+            name,
+          );
+
+          await this.prismaService.user.update({
+            where: { id: createdUser.id },
+            data: {
+              kisi_id: kisiMember.id,
+            },
+          });
+
+          // Assign Kisi Roles after user + subscription are created
+          const kisiOptions: any = {};
+
+          if (isRoaming) {
+            kisiOptions.allAccess = true;
+          } else {
+            kisiOptions.allAccess = true;
+            kisiOptions.group_id = parseInt(studio.kisi_group_id);
+          }
+
+          await this.kisiService.updateRoles(kisiMember.id, kisiOptions);
+
+          createdUsersList.push(createdUser.email);
+
+          myConsole.log('Created User. Waiting 1 second...');
+          return await delay(1000);
+        }
+
+        return myConsole.log('Skipping. User already exists.');
+      });
+
+      return { message: 'Created missing users.', users: createdUsersList };
+    } catch (error) {
+      myConsole.log('ERROR: ', error);
       Sentry.captureException(error);
     }
   }

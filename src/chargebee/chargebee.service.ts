@@ -112,6 +112,50 @@ export class ChargebeeService {
     }
   }
 
+  async getSubscriptionForCustomer(customerId: string) {
+    const subscription = await this.chargebee.subscription
+      .subscriptions_for_customer(customerId)
+      .request();
+
+    return subscription.list[0].subscription;
+  }
+
+  async getAllUsers(
+    myConsole = console,
+    nextOffset: any = null,
+    recordsUpdated: number = 0,
+  ): Promise<any> {
+    const options: any = {
+      limit: 100, // max
+    };
+    const allCustomers = [];
+
+    if (nextOffset) options.offset = nextOffset;
+
+    const customerList = await this.chargebee.customer.list(options).request();
+
+    const recordsFetched = recordsUpdated + customerList.list.length;
+    myConsole.log(`Fetched ${recordsFetched} records`);
+
+    allCustomers.push(customerList.list);
+
+    if (customerList.next_offset) {
+      // wait 1 second to avoid rate limits
+      myConsole.log('Waiting 1 second...');
+      await delay(1000);
+      // Get next pages and sync data
+      const nextPage = await this.getAllUsers(
+        myConsole,
+        customerList.next_offset,
+        recordsFetched,
+      );
+
+      allCustomers.push(nextPage);
+    }
+
+    return allCustomers.flat();
+  }
+
   async createCustomer(createCustomerDto: CreateUserDto): Promise<any> {
     const billingAddress =
       createCustomerDto.billing_address as BillingAddressDto;
