@@ -117,7 +117,11 @@ export class ChargebeeService {
       .subscriptions_for_customer(customerId)
       .request();
 
-    return subscription.list[0].subscription;
+    if (subscription.list?.length > 0) {
+      return subscription.list[0].subscription;
+    }
+
+    return null;
   }
 
   async getAllUsers(
