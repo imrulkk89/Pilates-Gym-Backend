@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { UsersService } from 'src/users/users.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
@@ -30,7 +30,7 @@ export class ShopService {
       return { message: 'success' };
     } catch (error) {
       console.error(error);
-      throw error;
+      throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
     }
   }
 }
