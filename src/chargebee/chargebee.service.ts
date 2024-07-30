@@ -17,16 +17,15 @@ import {
   UserWithoutSubs,
   SubscriptionCreateInfo,
 } from './types';
-import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { HomeStudio, Survey } from '@prisma/client';
+import { AnalyticsService } from 'src/segment/analytics.service';
 
 @Injectable()
 export class ChargebeeService {
   private chargebee: ChargeBee;
   constructor(
     private readonly prismaService: PrismaService,
-    private readonly subscriptionsService: SubscriptionsService,
-    private readonly chargebeeService: ChargebeeService,
+    private readonly analyticsService: AnalyticsService,
     configService: ConfigService,
   ) {
     this.chargebee = new ChargeBee();
@@ -177,20 +176,39 @@ export class ChargebeeService {
                   chargebeeInfo,
                   priceIds,
                 );
-
-                await this.subscriptionsService.create(
-                  subscription.id,
-                  billingPeriod,
-                  startDate,
-                  endDate,
-                  nextBillingDate,
-                  allAccessType,
-                  {
-                    id: element.user_id,
-                    item: item_id,
-                    price_ids: priceIds,
+               
+                const subscriptionInfo = await this.prismaService.subscription.create({
+                  data: {
+                    chargebee_id: subscription.id,
                     survey_id: surveyId,
                     studio_id: studioId,
+                    user_id: element.user_id,
+                    item: item_id,
+                    price_ids: priceIds,
+                    all_access: allAccessType,
+                    start_date: startDate,
+                    end_date: endDate,
+                    next_billing_date: nextBillingDate,
+                    billing_period: billingPeriod
+                  }
+                });
+
+                const isRoaming = !!allAccessType;
+
+                // Track subscription creation event
+                await this.analyticsService.track(
+                  'CREATE_SUB',
+                  { userId: subscriptionInfo.user_id },
+                  {
+                    studio_id: subscriptionInfo.studio_id,
+                    studio: subscription.studio.name,
+                    plan: subscription.chargebee.name,
+                    plan_cadence: subscription.billing_period,
+                    all_access: isRoaming,
+                    create_date: subscription.created_at,
+                    renewal_date: subscription.end_date,
+                    membership_start_date: subscription.start_date,
+                    country: subscription.user.country.name,
                   },
                 );
               }
@@ -240,7 +258,7 @@ export class ChargebeeService {
       const studio: HomeStudio =
         await this.prismaService.homeStudio.findFirst();
       const chargebeeInfo: ChargebeeElement[] =
-        await this.chargebeeService.findAll();
+        await this.findAll();
 
       const subscriptionInfo: SubscriptionCreateInfo = {
         usersWithoutSubs,
