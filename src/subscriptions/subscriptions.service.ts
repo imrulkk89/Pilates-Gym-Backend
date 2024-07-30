@@ -31,7 +31,7 @@ export class SubscriptionsService {
     endDate: Date,
     nextBillingDate: Date,
     allAccessType: string | null,
-    userData: CreateUserDto,
+    userData: Partial<CreateUserDto>,
   ): Promise<Subscription> {
     try {
       const subscription = await this.prismaService.subscription.create({

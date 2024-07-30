@@ -12,12 +12,21 @@ import {
 import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
 import chargebeeSync from 'helpers/chargebee-sync';
 import delay from 'src/helpers/delay';
+import {
+  ChargebeeElement,
+  UserWithoutSubs,
+  SubscriptionCreateInfo,
+} from './types';
+import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
+import { HomeStudio, Survey } from '@prisma/client';
 
 @Injectable()
 export class ChargebeeService {
   private chargebee: ChargeBee;
   constructor(
     private readonly prismaService: PrismaService,
+    private readonly subscriptionsService: SubscriptionsService,
+    private readonly chargebeeService: ChargebeeService,
     configService: ConfigService,
   ) {
     this.chargebee = new ChargeBee();
@@ -42,9 +51,36 @@ export class ChargebeeService {
     }
   }
 
+  getTypeOfAllAccess(
+    chargebeeInfo: ChargebeeElement[],
+    priceIds: string[],
+  ): string {
+    const selectedPlan = chargebeeInfo.find(
+      (item) =>
+        item.price_id === priceIds.find((price) => !price.includes('Roaming')),
+    );
+
+    const isRoaming =
+      selectedPlan.entitlements.includes('roaming') ||
+      priceIds.find((price) => price.includes('Roaming'));
+
+    if (isRoaming) {
+      if (selectedPlan.entitlements.includes('roaming')) {
+        return 'included';
+      }
+    }
+    return 'purchased';
+  }
+
   async updateSubscriptions(
     nextOffset: any = null,
     recordsUpdated: number = 0,
+    subscriptionInfo: SubscriptionCreateInfo = {
+      usersWithoutSubs: [],
+      chargebeeInfo: [],
+      surveyId: '',
+      studioId: '',
+    },
   ) {
     const options: any = {
       limit: 100, // max
@@ -79,6 +115,88 @@ export class ChargebeeService {
             data.end_date = new Date(subscription.current_term_end * 1000);
           }
 
+          const { usersWithoutSubs, chargebeeInfo, surveyId, studioId } =
+            subscriptionInfo;
+
+          if (usersWithoutSubs.length) {
+            usersWithoutSubs.map(async (element: UserWithoutSubs) => {
+              if (element.chargebee_id === subscription?.customer_id) {
+                const billingPeriod: string =
+                  subscription?.subscription_items[0]?.billing_period_unit;
+                const priceIds: string[] = subscription?.subscription_items.map(
+                  (item: any) => item.item_price_id,
+                );
+
+                const startDate: Date = new Date(
+                  subscription?.current_term_start * 1000,
+                );
+                const endDate: Date = new Date(
+                  subscription?.current_term_end * 1000,
+                );
+                const nextBillingDate: Date = new Date(
+                  subscription?.next_billing_at * 1000,
+                );
+
+                const itemPriceId: string = priceIds.find(
+                  (item) => !item.includes('Roaming'),
+                );
+                const { item_id }: ChargebeeElement = chargebeeInfo.find(
+                  (element: ChargebeeElement) =>
+                    element.price_id === itemPriceId,
+                );
+
+                if (
+                  !billingPeriod ||
+                  !chargebeeInfo.length ||
+                  !priceIds.length ||
+                  !startDate ||
+                  !endDate ||
+                  !nextBillingDate ||
+                  !surveyId.length ||
+                  !studioId.length ||
+                  !itemPriceId.length ||
+                  !item_id.length
+                ) {
+                  let errorMessage: string = `\n Missing property of user: ${element.email}\n`;
+                  errorMessage += `- billingPeriod: ${billingPeriod}\n`;
+                  errorMessage += `- chargebeeInfo: ${chargebeeInfo.length}\n`;
+                  errorMessage += `- priceIds: ${priceIds.length}\n`;
+                  errorMessage += `- item_id: ${priceIds.length} \n`;
+                  errorMessage += `- startDate: ${startDate}\n`;
+                  errorMessage += `- endDate: ${endDate}\n`;
+                  errorMessage += `- nextBillingDate: ${nextBillingDate}\n`;
+                  errorMessage += `- surveyId: ${surveyId}\n`;
+                  errorMessage += `- studioId: ${studioId}\n`;
+
+                  console.log(errorMessage);
+                  Sentry.captureException(errorMessage);
+                  return;
+                }
+
+                const allAccessType: string = this.getTypeOfAllAccess(
+                  chargebeeInfo,
+                  priceIds,
+                );
+
+                await this.subscriptionsService.create(
+                  subscription.id,
+                  billingPeriod,
+                  startDate,
+                  endDate,
+                  nextBillingDate,
+                  allAccessType,
+                  {
+                    id: element.user_id,
+                    item: item_id,
+                    price_ids: priceIds,
+                    survey_id: surveyId,
+                    studio_id: studioId,
+                  },
+                );
+              }
+            });
+          }
+
           await this.prismaService.subscription.update({
             where: { chargebee_id: subscription.id },
             data,
@@ -104,8 +222,35 @@ export class ChargebeeService {
 
   async syncSubscriptions(): Promise<any> {
     try {
-      await this.updateSubscriptions();
-      return { message: 'Succesfully synced Subscriptions from Chargebee.' };
+      const usersWithoutSubs: UserWithoutSubs[] = await this.prismaService
+        .$queryRaw`
+        SELECT 
+            U.id as user_id,
+            U.email,
+            U.chargebee_id
+            FROM 
+              public."User" AS U
+            LEFT JOIN
+              public."Subscription" AS SUB ON U.id = SUB.user_id
+            WHERE
+              SUB.user_id IS NULL;
+        `;
+
+      const survey: Survey = await this.prismaService.survey.findFirst();
+      const studio: HomeStudio =
+        await this.prismaService.homeStudio.findFirst();
+      const chargebeeInfo: ChargebeeElement[] =
+        await this.chargebeeService.findAll();
+
+      const subscriptionInfo: SubscriptionCreateInfo = {
+        usersWithoutSubs,
+        chargebeeInfo,
+        surveyId: survey.id,
+        studioId: studio.id,
+      };
+
+      await this.updateSubscriptions(null, 0, subscriptionInfo);
+      return { message: 'Successfully synced Subscriptions from Chargebee.' };
     } catch (error) {
       console.log(error);
       Sentry.captureException(error);
