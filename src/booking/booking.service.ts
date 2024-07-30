@@ -8,6 +8,8 @@ import {
   endOfDay,
   differenceInDays,
   addMinutes,
+  startOfSecond,
+  endOfSecond,
 } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import * as Sentry from '@sentry/nestjs';
@@ -675,7 +677,6 @@ export class BookingService {
     studioId: string,
     bookingDate: Date,
   ) {
-    const formattedDate = format(bookingDate, 'yyyy-MM-dd');
     const result = await this.prismaService.$queryRaw`
       SELECT 
         BK.id as booking_id,
@@ -696,7 +697,7 @@ export class BookingService {
               WHERE BKT.class_id = ${classId}
                 AND BKT.studio_id = ${studioId}
                 AND BKT.deleted_at IS NULL
-                AND CAST(BKT.date AS DATE) = ${formattedDate}::DATE
+                AND CAST(BKT.date AS DATE) = ${bookingDate}::DATE
             ),
             0
           ) AS INTEGER
@@ -715,7 +716,7 @@ export class BookingService {
         BK.class_id = ${classId} AND
         BK.studio_id = ${studioId} AND
         BK.deleted_at IS NULL AND
-        CAST(BK.date AS DATE) = ${formattedDate}::DATE
+        CAST(BK.date AS DATE) = ${bookingDate}::DATE
       ORDER BY 
         BK.waitlist_position DESC NULLS LAST
       LIMIT 1;
@@ -758,6 +759,28 @@ export class BookingService {
     const classTemplate = await this.prismaService.classTemplate.findUnique({
       where: { id: createBookingDto.class_id },
     });
+
+    // Throw if no class template
+    if (!classTemplate) {
+      throw new Error('No Class Template found. Cannot create booking');
+    }
+
+    // Search for existing class instance
+    // As miliseconds are not set for bookings,
+    // we need to search with date range, rather than exact date
+    const existingInstance = await this.prismaService.classInstance.findFirst({
+      where: {
+        class_template_id: classTemplate.id,
+        start_date: {
+          gte: startOfSecond(createBookingDto.date), // start of second
+          lte: endOfSecond(createBookingDto.date), // end of second
+        },
+      },
+    });
+
+    if (existingInstance) {
+      return existingInstance;
+    }
 
     const bookingSettings = await this.prismaService.bookingSettings.findUnique(
       {

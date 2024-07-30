@@ -17,7 +17,7 @@ export class ShopController {
       return await this.shopService.purchaseItem(userId, body.price_id);
     } catch (error) {
       Sentry.captureException(error);
-      return error;
+      throw error;
     }
   }
 }

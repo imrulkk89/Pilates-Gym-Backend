@@ -38,7 +38,11 @@ export class InvoiceService {
 
   findAllPendingTransactions(userId: string) {
     return this.prismaService.invoice.findMany({
-      where: { user_id: userId, status: 'payment_due' },
+      where: {
+        user_id: userId,
+        status: 'payment_due',
+        subscription_id: { not: null },
+      },
       include: {
         user: true,
       },
