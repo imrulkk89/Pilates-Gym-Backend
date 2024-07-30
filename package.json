@@ -24,7 +24,7 @@
     "migrate:reset:dev": "npx prisma migrate reset --skip-seed --force",
     "migrate:dev": "npx prisma migrate dev",
     "migrate:deploy": "npx prisma migrate deploy",
-    "script:custom": "node dist/scripts/sync-chargebee-cards.js",
+    "script:custom": "node dist/scripts/dedupe-class-instances.js",
     "script:undo": "echo \"No undo script\"  && exit 1"
   },
   "dependencies": {
