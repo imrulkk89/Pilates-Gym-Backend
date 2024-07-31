@@ -115,6 +115,42 @@ export class ChargebeeService {
             data.end_date = new Date(subscription.current_term_end * 1000);
           }
 
+          const subscriptionItems = subscription.subscription_items;
+          const hasInvalidItem = subscriptionItems.some((item: any) => {
+            if (!item.item_price_id) {
+              console.log(
+                `Invalid subscription data: Missing item_price_id. user chargebee_id: ${subscription?.customer_id}`,
+              );
+              return true;
+            }
+            return false;
+          });
+
+          // I know, it's a double negative to make an assertive statement. Please ignore it for now.
+          if (!hasInvalidItem) {
+            const priceIds: string[] = subscriptionItems.map(
+              (item: any) => item.item_price_id,
+            );
+
+            if (priceIds.length) {
+              data.price_ids = priceIds;
+            }
+
+            const itemPriceId: string = priceIds.find(
+              (item) => !item.includes('Roaming'),
+            );
+
+            const { chargebeeInfo } = subscriptionInfo;
+
+            const { item_id }: ChargebeePlanPrice = chargebeeInfo.find(
+              (element: ChargebeePlanPrice) => element.price_id === itemPriceId,
+            );
+
+            if (item_id.length) {
+              data.item = item_id;
+            }
+          }
+
           await this.prismaService.subscription.update({
             where: { chargebee_id: subscription.id },
             data,
