@@ -10,7 +10,7 @@ export type UserWithoutSubs = {
   chargebee_id: string;
 }
 
-export type ChargebeeElement = {
+export type ChargebeePlanPrice = {
   name: string;
   description: string | null;
   family_id: string;
@@ -33,7 +33,7 @@ export type ChargebeeElement = {
 
 export type SubscriptionCreateInfo = {
   usersWithoutSubs: UserWithoutSubs[];
-  chargebeeInfo: ChargebeeElement[];
+  chargebeeInfo: ChargebeePlanPrice[];
   surveyId: string;
   studioId: string;
 }

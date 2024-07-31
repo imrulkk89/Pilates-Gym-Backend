@@ -13,7 +13,7 @@ import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
 import chargebeeSync from 'helpers/chargebee-sync';
 import delay from 'src/helpers/delay';
 import {
-  ChargebeeElement,
+  ChargebeePlanPrice,
   UserWithoutSubs,
   SubscriptionCreateInfo,
 } from './types';
@@ -51,9 +51,9 @@ export class ChargebeeService {
   }
 
   getTypeOfAllAccess(
-    chargebeeInfo: ChargebeeElement[],
+    chargebeeInfo: ChargebeePlanPrice[],
     priceIds: string[],
-  ): string {
+  ): string | null {
     const selectedPlan = chargebeeInfo.find(
       (item) =>
         item.price_id === priceIds.find((price) => !price.includes('Roaming')),
@@ -67,8 +67,9 @@ export class ChargebeeService {
       if (selectedPlan.entitlements.includes('roaming')) {
         return 'included';
       }
+      return 'purchased';
     }
-    return 'purchased';
+    return null;
   }
 
   async updateSubscriptions(
@@ -113,6 +114,13 @@ export class ChargebeeService {
           if (subscription.current_term_end) {
             data.end_date = new Date(subscription.current_term_end * 1000);
           }
+        
+          await this.prismaService.subscription.update({
+            where: { chargebee_id: subscription.id },
+            data,
+          });
+
+        } else {
 
           const { usersWithoutSubs, chargebeeInfo, surveyId, studioId } =
             subscriptionInfo;
@@ -120,63 +128,72 @@ export class ChargebeeService {
           if (usersWithoutSubs.length) {
             usersWithoutSubs.map(async (element: UserWithoutSubs) => {
               if (element.chargebee_id === subscription?.customer_id) {
-                const billingPeriod: string =
-                  subscription?.subscription_items[0]?.billing_period_unit;
-                const priceIds: string[] = subscription?.subscription_items.map(
-                  (item: any) => item.item_price_id,
-                );
+                
+                if(!element.email){
+                  return console.log(`User email not found! user chargebee_id: ${element.chargebee_id}`);
+                }
 
-                const startDate: Date = new Date(
-                  subscription?.current_term_start * 1000,
-                );
-                const endDate: Date = new Date(
-                  subscription?.current_term_end * 1000,
-                );
-                const nextBillingDate: Date = new Date(
-                  subscription?.next_billing_at * 1000,
-                );
+                if (!subscription || !Array.isArray(subscription.subscription_items) || subscription.subscription_items.length === 0) {
+                  return console.log(`Invalid subscription data: Missing or empty subscription_items. user chargebee_id: ${element.chargebee_id}`);
+                }
+                
+                const billingPeriod: string = subscription.subscription_items[0].billing_period_unit;
+                if (!billingPeriod) {
+                  return console.log(`Invalid subscription data: Missing billing_period_unit. user chargebee_id: ${element.chargebee_id}`);
+                }
+                
+                const subscriptionItems = subscription.subscription_items;
+                const hasInvalidItem = subscriptionItems.some((item: any) => {
+                  if (!item.item_price_id) {
+                    console.log(`Invalid subscription data: Missing item_price_id. user chargebee_id: ${element.chargebee_id}`);
+                    return true; 
+                  }
+                  return false;
+                });
+
+                if (hasInvalidItem) {
+                  return;
+                } 
+
+                const priceIds: string[] = subscriptionItems.map((item: any) => item.item_price_id);
+                                              
+                if (!subscription.current_term_start) {
+                  return console.log(`Invalid subscription data: Missing current_term_start. user chargebee_id: ${element.chargebee_id}`);
+                }
+                const startDate: Date = new Date(subscription.current_term_start * 1000);
+                
+                if (!subscription.current_term_end) {
+                  return console.log(`Invalid subscription data: Missing current_term_end. user chargebee_id: ${element.chargebee_id}`);
+                }
+                const endDate: Date = new Date(subscription.current_term_end * 1000);
+                
+                if (!subscription.next_billing_at) {
+                  return console.log(`Invalid subscription data: Missing next_billing_at. user chargebee_id: ${element.chargebee_id}`);
+                }
+                const nextBillingDate: Date = new Date(subscription.next_billing_at * 1000);
 
                 const itemPriceId: string = priceIds.find(
                   (item) => !item.includes('Roaming'),
                 );
-                const { item_id }: ChargebeeElement = chargebeeInfo.find(
-                  (element: ChargebeeElement) =>
+              
+                if (!chargebeeInfo.length) {
+                  return console.log(`Invalid chargebeInfo. user chargebee_id: ${element.chargebee_id}`)
+                }
+
+                const { item_id }: ChargebeePlanPrice = chargebeeInfo.find(
+                  (element: ChargebeePlanPrice) =>
                     element.price_id === itemPriceId,
                 );
-
-                if (
-                  !billingPeriod ||
-                  !chargebeeInfo.length ||
-                  !priceIds.length ||
-                  !startDate ||
-                  !endDate ||
-                  !nextBillingDate ||
-                  !surveyId.length ||
-                  !studioId.length ||
-                  !itemPriceId.length ||
-                  !item_id.length
-                ) {
-                  let errorMessage: string = `\n Missing property of user: ${element.email}\n`;
-                  errorMessage += `- billingPeriod: ${billingPeriod}\n`;
-                  errorMessage += `- chargebeeInfo: ${chargebeeInfo.length}\n`;
-                  errorMessage += `- priceIds: ${priceIds.length}\n`;
-                  errorMessage += `- item_id: ${priceIds.length} \n`;
-                  errorMessage += `- startDate: ${startDate}\n`;
-                  errorMessage += `- endDate: ${endDate}\n`;
-                  errorMessage += `- nextBillingDate: ${nextBillingDate}\n`;
-                  errorMessage += `- surveyId: ${surveyId}\n`;
-                  errorMessage += `- studioId: ${studioId}\n`;
-
-                  console.log(errorMessage);
-                  Sentry.captureException(errorMessage);
-                  return;
-                }
 
                 const allAccessType: string = this.getTypeOfAllAccess(
                   chargebeeInfo,
                   priceIds,
                 );
-               
+
+                if (!allAccessType) {                  
+                  return console.log(`Invalid allAccessType. user chargebee_id: ${element.chargebee_id}`);                  
+                }
+                               
                 const subscriptionInfo = await this.prismaService.subscription.create({
                   data: {
                     chargebee_id: subscription.id,
@@ -214,11 +231,6 @@ export class ChargebeeService {
               }
             });
           }
-
-          await this.prismaService.subscription.update({
-            where: { chargebee_id: subscription.id },
-            data,
-          });
         }
       }),
     );
@@ -253,11 +265,11 @@ export class ChargebeeService {
             WHERE
               SUB.user_id IS NULL;
         `;
-
-      const survey: Survey = await this.prismaService.survey.findFirst();
+      
+      const survey: Survey = await this.prismaService.survey.findFirst({ where: { option: 'other' } });
       const studio: HomeStudio =
         await this.prismaService.homeStudio.findFirst();
-      const chargebeeInfo: ChargebeeElement[] =
+      const chargebeeInfo: ChargebeePlanPrice[] =
         await this.findAll();
 
       const subscriptionInfo: SubscriptionCreateInfo = {
