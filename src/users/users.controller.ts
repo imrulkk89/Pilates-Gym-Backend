@@ -4,7 +4,8 @@ import { UsersService } from './users.service';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { UpdateUserDTO } from './dto/update-user.dto';
 import { User } from '@prisma/client';
-import { exclude } from 'src/helpers/sanitize';
+import { UserResponseDto } from './dto/response/user-response.dto';
+import { plainToInstance } from 'class-transformer';
 
 @Controller('users')
 export class UsersController {
@@ -12,11 +13,10 @@ export class UsersController {
 
   @UseGuards(AccessTokenGuard)
   @Get()
-  async findUser(@Req() req: Request): Promise<User> {
+  async findUser(@Req() req: Request): Promise<UserResponseDto> {
     const userId: string = req.user['sub'];
     const result: User = await this.usersService.findUserById(userId);
-    const sanitizeUser: User = exclude(result, 'password', 'refresh_token');
-    return sanitizeUser;
+    return plainToInstance(UserResponseDto, result, { excludeExtraneousValues: true });
   }
 
   @Get('sync/chargebee')
@@ -29,14 +29,12 @@ export class UsersController {
   async updateUser(
     @Req() req: Request,
     @Body() body: UpdateUserDTO,
-  ): Promise<User> {
+  ): Promise<UserResponseDto> {
     const userId: string = req.user['sub'];
     body.birth_date = new Date(body.birth_date);
 
     const result: User = await this.usersService.update(userId, body);
-    const sanitizeUser: User = exclude(result, 'password', 'refresh_token');
-
-    return sanitizeUser;
+    return plainToInstance(UserResponseDto, result, { excludeExtraneousValues: true });      
   }
 
   @UseGuards(AccessTokenGuard)

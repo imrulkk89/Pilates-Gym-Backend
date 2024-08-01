@@ -109,6 +109,8 @@ export default async function chargebeeSync(
       apply_on: coupon.apply_on,
       applicable_items: applicableItems,
       status: coupon.status,
+      period: coupon.period ?? null,
+      period_unit: coupon.period_unit ?? null,
     };
   });
 
