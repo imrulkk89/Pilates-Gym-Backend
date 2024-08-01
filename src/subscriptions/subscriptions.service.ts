@@ -508,7 +508,7 @@ export class SubscriptionsService {
   async addRoaming(
     userId: string,
     subscriptionData: UpdateSubscriptionDto,
-  ): Promise<Subscription> {
+  ): Promise<SubscriptionResponseDto> {
     let userSubscription: any =
       await this.prismaService.subscription.findUnique({
         where: { user_id: userId },
@@ -610,16 +610,30 @@ export class SubscriptionsService {
             chargebee_price: true,
           },
         },
+        coupon_details: true,
       },
     });
 
-    return userSubscription;
+    if(userSubscription.coupon?.length){
+      const { coupon_details, created_at } = userSubscription;
+      const { period, period_unit } = coupon_details; 
+      const calculatedNextBillingDate = addPeriodToDate(new Date(created_at), period, period_unit );
+      
+      if(isBefore(new Date(), calculatedNextBillingDate)){
+        userSubscription = {
+          ...userSubscription,
+          next_billing_date: calculatedNextBillingDate
+        }
+      }
+    }    
+ 
+    return plainToInstance(SubscriptionResponseDto, userSubscription, { excludeExtraneousValues: true });
   }
 
   async removeRoaming(
     userId: string,
     subscriptionData: UpdateSubscriptionDto,
-  ): Promise<Subscription> {
+  ): Promise<SubscriptionResponseDto> {
     let userSubscription: any =
       await this.prismaService.subscription.findUnique({
         where: { user_id: userId },
@@ -633,9 +647,10 @@ export class SubscriptionsService {
               chargebee_price: true,
             },
           },
+          coupon_details: true,
         },
-      });
-
+      });     
+      
     // Throw if the user already removed roaming
     if (
       userSubscription.scheduled_changes.find(
@@ -714,10 +729,24 @@ export class SubscriptionsService {
             chargebee_price: true,
           },
         },
+        coupon_details: true
       },
     });
 
-    return userSubscription;
+    if(userSubscription.coupon?.length){
+      const { coupon_details, created_at } = userSubscription;
+      const { period, period_unit } = coupon_details; 
+      const calculatedNextBillingDate = addPeriodToDate(new Date(created_at), period, period_unit );
+      
+      if(isBefore(new Date(), calculatedNextBillingDate)){
+        userSubscription = {
+          ...userSubscription,
+          next_billing_date: calculatedNextBillingDate
+        }
+      }
+    }    
+ 
+    return plainToInstance(SubscriptionResponseDto, userSubscription, { excludeExtraneousValues: true });
   }
 
   async upgradePlan(
