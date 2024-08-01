@@ -107,7 +107,7 @@ export class SubscriptionsService {
       },
     });
 
-    if(result.coupon?.length){
+    if(result?.coupon?.length){
       const { coupon_details, created_at } = result;
       const { period, period_unit } = coupon_details; 
       const calculatedNextBillingDate = addPeriodToDate(new Date(created_at), period, period_unit );
@@ -614,7 +614,7 @@ export class SubscriptionsService {
       },
     });
 
-    if(userSubscription.coupon?.length){
+    if(userSubscription?.coupon?.length){
       const { coupon_details, created_at } = userSubscription;
       const { period, period_unit } = coupon_details; 
       const calculatedNextBillingDate = addPeriodToDate(new Date(created_at), period, period_unit );
@@ -733,7 +733,7 @@ export class SubscriptionsService {
       },
     });
 
-    if(userSubscription.coupon?.length){
+    if(userSubscription?.coupon?.length){
       const { coupon_details, created_at } = userSubscription;
       const { period, period_unit } = coupon_details; 
       const calculatedNextBillingDate = addPeriodToDate(new Date(created_at), period, period_unit );
