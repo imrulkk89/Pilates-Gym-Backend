@@ -399,12 +399,18 @@ export class BookingService {
         event_name: ActivityTypes['booking.cancelled'],
         created_at: new Date(),
         event_data: removedBooking,
+        booking_id: removedBooking.id,
       };
 
-      await this.activityService.update(bookingActivity.id, {
-        ...activity,
-        booking_id: null, // remove association, since booking is deleted
-      });
+      if (!bookingActivity) {
+        // Create it
+        await this.activityService.create(activity);
+      } else {
+        await this.activityService.update(bookingActivity.id, {
+          ...activity,
+          booking_id: null, // remove association, since booking is deleted
+        });
+      }
 
       if (removedBooking.is_waitlist) {
         // Segment call
