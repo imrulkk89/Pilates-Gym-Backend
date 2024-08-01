@@ -71,6 +71,18 @@ export class BookingService {
       classId = classInstance.id;
     }
 
+    const userBookedOnce = await this.prismaService.booking.findFirst({
+      where: {
+        user_id: createBookingDto.user_id,
+        class_id: classId,
+        deleted_at: null
+      }
+    });
+
+    if(userBookedOnce){
+      throw new HttpException('This class is already booked by you!', HttpStatus.UNPROCESSABLE_ENTITY);
+    }
+
     const waitingInfo: any = await this.waitListDetails(
       classId,
       createBookingDto.studio_id,
