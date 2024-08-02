@@ -73,9 +73,9 @@ export class BookingService {
 
     const userBookedOnce = await this.prismaService.booking.findFirst({
       where: {
-        user_id: createBookingDto.user_id,
+        user_id: userId,
         class_id: classId,
-        deleted_at: null
+        deleted_at: null,        
       }
     });
 
