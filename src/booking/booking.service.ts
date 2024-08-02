@@ -80,7 +80,7 @@ export class BookingService {
     });
 
     if(userBookedOnce){
-      throw new HttpException('This class is already booked by you!', HttpStatus.UNPROCESSABLE_ENTITY);
+      throw new HttpException('You are already booked into this class!', HttpStatus.UNPROCESSABLE_ENTITY);  
     }
 
     const waitingInfo: any = await this.waitListDetails(
