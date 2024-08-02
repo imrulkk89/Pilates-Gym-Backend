@@ -346,6 +346,7 @@ export class ChargebeeService {
       .update_for_items(chargebee_subscription_id, {
         invoice_immediately: true,
         replace_items_list: true,
+        prorate: false,
         end_of_term: applyAtTermEnd,
         subscription_items: subscriptionItems,
       })
@@ -362,6 +363,7 @@ export class ChargebeeService {
       .update_for_items(subscriptionId, {
         invoice_immediately: true,
         replace_items_list: true,
+        prorate: false,
         subscription_items: subscriptionItems,
       })
       .request();

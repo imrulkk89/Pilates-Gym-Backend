@@ -528,11 +528,10 @@ export class SubscriptionsService {
 
     try {
       // Update chargebee
-      const { subscription, invoice } =
-        await this.chargebeeService.updateSubscription(
-          subscriptionData.chargebee_id,
-          subscriptionItems,
-        );
+      const { subscription } = await this.chargebeeService.updateSubscription(
+        subscriptionData.chargebee_id,
+        subscriptionItems,
+      );
 
       const newPriceIds = subscription.subscription_items.map(
         (element: any) => element.item_price_id,
@@ -569,7 +568,6 @@ export class SubscriptionsService {
           renewal_date: userSubscription.end_date,
           membership_start_date: userSubscription.start_date,
           country: userSubscription.user.country.name,
-          pro_rata_fee: invoice.amount_paid / 100,
         },
       );
 
@@ -578,17 +576,6 @@ export class SubscriptionsService {
         plan: userSubscription.chargebee.name,
         all_access: true,
       });
-
-      if (invoice.line_items) {
-        //Create invoice
-        await this.invoiceService.createOrUpdate(invoice);
-        for (const transaction of invoice.linked_payments) {
-          await this.invoiceService.createOrUpdateTransaction(
-            invoice,
-            transaction,
-          );
-        }
-      }
     } catch (error) {
       console.log(error);
       Sentry.captureException(error);
@@ -793,11 +780,11 @@ export class SubscriptionsService {
       item_price_id: priceId,
     }));
 
-    const { subscription, invoice } =
-      await this.chargebeeService.upgradeSubscription(
-        subscriptionData.chargebee_id,
-        subscriptionItems,
-      );
+    // No invoice, since no pro-rata charges yet
+    const { subscription } = await this.chargebeeService.upgradeSubscription(
+      subscriptionData.chargebee_id,
+      subscriptionItems,
+    );
 
     if (subscription && !subscription.has_scheduled_changes) {
       const newPriceIds = [];
@@ -834,7 +821,6 @@ export class SubscriptionsService {
           renewal_date: userSubscription.end_date,
           membership_start_date: userSubscription.start_date,
           country: userSubscription.user.country.name,
-          pro_rata_fee: invoice.amount_paid / 100,
         },
       );
 
@@ -849,15 +835,6 @@ export class SubscriptionsService {
           regular_credits: selectedPlan.total_class,
         },
       });
-
-      //Create invoice
-      await this.invoiceService.createOrUpdate(invoice);
-      for (const transaction of invoice.linked_payments) {
-        await this.invoiceService.createOrUpdateTransaction(
-          invoice,
-          transaction,
-        );
-      }
     } else {
       userSubscription = await this.prismaService.subscription.findUnique({
         where: { user_id: userId },
