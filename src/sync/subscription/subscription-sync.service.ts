@@ -1,32 +1,40 @@
 import { Injectable } from "@nestjs/common";
 import { ChargebeePlanPrice, OrphanUser, SubscriptionList, SubscriptionListItem, UserWithoutSubs } from "../types";
-import { PrismaService } from "src/prisma/prisma.service";
 import { HomeStudio, Survey, Subscription } from "@prisma/client";
+import { PrismaService } from "src/prisma/prisma.service";
+import { AnalyticsService } from "src/segment/analytics.service";
 import { ChargebeeService } from "../../chargebee/chargebee.service";
 import { Subscription as ChargebeeSubscripiton, Item } from 'chargebee-typescript/lib/resources';
 import delay from "src/helpers/delay";
-import { elementAt } from "rxjs";
 
 @Injectable()
 export class SubscriptionSyncService {
 
-    private chargebeeSubs: ChargebeeSubscripiton[] = [];
-    private orphanUserSubs: ChargebeeSubscripiton[] = [];
-    private chargebeePlanPrices: ChargebeePlanPrice[] = [];
-    private survey: Survey;
-    private studio: HomeStudio;
+    private static chargebeeSubs: ChargebeeSubscripiton[] = [];
+    private static orphanUserSubs: ChargebeeSubscripiton[] = [];
+    private static chargebeePlanPrices: ChargebeePlanPrice[] = [];
+    private static survey: Survey;
+    private static studio: HomeStudio;
 
     constructor(
         private readonly prismaService: PrismaService,
-        private readonly chargebeeService: ChargebeeService
+        private readonly chargebeeService: ChargebeeService,
+        private readonly analyticsService: AnalyticsService, 
     ){
         this.init();
     }
 
     private async init(): Promise<void> {
-        this.chargebeePlanPrices = await this.getChargebeePlanPrices();
-        this.survey = await this.getSurvey();
-        this.studio = await this.getStudio();
+        try {
+            const chargebee_plan_price = await this.getChargebeePlanPrices();
+            chargebee_plan_price.forEach(item => {
+                SubscriptionSyncService.chargebeePlanPrices.push(item);
+            });
+            SubscriptionSyncService.survey = await this.getSurvey();
+            SubscriptionSyncService.studio = await this.getStudio();
+        } catch (error) {
+            console.error('Error during SubscriptionSyncService::init:', error);
+        }
     }
 
     public async syncSubscriptions(): Promise<any> {
@@ -59,7 +67,7 @@ export class SubscriptionSyncService {
     }
 
     protected async getChargebeePlanPrices(): Promise<ChargebeePlanPrice[]> {
-        return await this.chargebeeService.findAll();
+        return  await this.chargebeeService.findAll();
     }
 
     private async getChargebeeSubscriptionList(nextOffset: any = null, recordsUpdated: number = 0): Promise<void> {
@@ -73,7 +81,7 @@ export class SubscriptionSyncService {
         const subscriptionList: SubscriptionList = await this.chargebeeService.getChargebeeSubscripitons(options);
 
         subscriptionList.list.forEach((item: SubscriptionListItem ) => {
-            this.chargebeeSubs.push(item.subscription);
+            SubscriptionSyncService.chargebeeSubs.push(item.subscription);
         });
 
         //update subscription
@@ -81,6 +89,7 @@ export class SubscriptionSyncService {
 
         const recordsFetched = recordsUpdated + subscriptionList.list.length;
         console.log(`Updated ${recordsFetched} records`);
+       
 
         if(subscriptionList.next_offset){
             console.log('Waiting 1 second...');
@@ -89,11 +98,16 @@ export class SubscriptionSyncService {
             // Get next page and sync data
             await this.getChargebeeSubscriptionList(subscriptionList.next_offset, recordsFetched);
         }
+      
+        //updating orphan users
+        // creating invoice for orphan users in progress, that's why it's blocked for now and request to review rest of the code.
+        //await this.attachOrphanUserWithSub();
     }
 
     private async updateSubscriptions(): Promise<void> {        
-        while(this.chargebeeSubs.length){
-            const item: ChargebeeSubscripiton = this.chargebeeSubs.pop();
+        while(SubscriptionSyncService.chargebeeSubs.length){
+            const item: ChargebeeSubscripiton = SubscriptionSyncService.chargebeeSubs.pop();
+            console.log(`Remaining ChargebeeSubs:  ${SubscriptionSyncService.chargebeeSubs.length}`);
             const subExists: Subscription = await this.prismaService.subscription.findUnique({
                 where: { chargebee_id: item.id }
             });
@@ -101,12 +115,17 @@ export class SubscriptionSyncService {
             if (subExists) {
                 await this.updateSingleSubscription(item, subExists);
             } else {
-                this.orphanUserSubs.push(item);    
+                SubscriptionSyncService.orphanUserSubs.push(item);    
             }
         }
     }
 
     private async updateSingleSubscription(chargebeeData: ChargebeeSubscripiton, data: Subscription): Promise<void> {
+
+        const isChargebeeSubDataValid = this.validateChargebeeSubData(chargebeeData);
+
+        if(!isChargebeeSubDataValid)
+            return;
 
         if(chargebeeData.current_term_start){
             data.start_date = new Date(chargebeeData.current_term_start * 1000);
@@ -120,6 +139,32 @@ export class SubscriptionSyncService {
             data.end_date = new Date(chargebeeData.current_term_end * 1000);
         }
 
+        const priceIds: string[] = chargebeeData.subscription_items.map(
+            (item: any) => item.item_price_id,
+        );
+
+        const itemPriceId: string = priceIds.find(
+            (item) => !item.includes('Roaming'),
+        );
+
+        const { item_id }: ChargebeePlanPrice = SubscriptionSyncService.chargebeePlanPrices.find(
+            (element: ChargebeePlanPrice) =>
+              element.price_id === itemPriceId,
+        );
+               
+        const allAccessType: string = this.getTypeOfAllAccess(
+            SubscriptionSyncService.chargebeePlanPrices,
+            priceIds,
+        );
+
+        if(chargebeeData?.coupons?.length){
+            data.coupon = chargebeeData.coupons[0].coupon_id;
+        }
+
+        data.item = item_id;
+        data.price_ids = priceIds;
+        data.all_access = allAccessType;
+
         // Update the existing subscription
         await this.prismaService.subscription.update({
             where: { chargebee_id: chargebeeData.id },
@@ -131,37 +176,32 @@ export class SubscriptionSyncService {
     private async attachOrphanUserWithSub(): Promise<void> {
         const usersWithoutSubs: UserWithoutSubs[] = await this.getUsersWithoutSubscription();
 
-        while(this.orphanUserSubs.length){
-            const item: ChargebeeSubscripiton = this.orphanUserSubs.pop();
-            usersWithoutSubs.forEach((element: UserWithoutSubs) => {
+        while(SubscriptionSyncService.orphanUserSubs.length){
+            const item: ChargebeeSubscripiton = SubscriptionSyncService.orphanUserSubs.pop();
+            usersWithoutSubs.forEach(async (element: UserWithoutSubs) => {
                 if(element.chargebee_id === item.customer_id){
-
+                    await this.updateAnOrphanUser(item, element)
                 }
             });
         }
     }
 
-    private validateOrphanUserSubData(chargebeeSub: ChargebeeSubscripiton, userData: UserWithoutSubs): boolean {
-
-        if(!userData.email){
-            console.log(`User email not found! user chargebee_id: ${userData.chargebee_id}`);
-            return false;
-        }
-
+    private validateChargebeeSubData(chargebeeSub: ChargebeeSubscripiton): boolean {
+        
         if(!chargebeeSub || !Array.isArray(chargebeeSub?.subscription_items) || chargebeeSub?.subscription_items.length === 0){
-            console.log( `Invalid chargebee subscription data: Missing or empty subscription_items. user chargebee_id: ${chargebeeSub?.customer_id || userData.chargebee_id}`);
+            console.log( `Invalid chargebee subscription data: Missing or empty subscription_items. user chargebee_id: ${chargebeeSub?.customer_id}`);
             return false;
         }
 
         if(!chargebeeSub.billing_period_unit){
-            console.log(`Invalid chargebee subscription data: Missing billing_period_unit. user chargebee_id: ${chargebeeSub?.customer_id || userData.chargebee_id}`);
+            console.log(`Invalid chargebee subscription data: Missing billing_period_unit. user chargebee_id: ${chargebeeSub?.customer_id}`);
             return false;
         }
 
         const hasInvalidItem = chargebeeSub?.subscription_items.some((item: any) => {
             if (!item?.item_price_id) {
               console.log(
-                `Invalid chargebee subscription data: Missing item_price_id. user chargebee_id: ${chargebeeSub?.customer_id || userData.chargebee_id}`,
+                `Invalid chargebee subscription data: Missing item_price_id. user chargebee_id: ${chargebeeSub?.customer_id}`,
               );
               return true;
             }
@@ -172,20 +212,21 @@ export class SubscriptionSyncService {
             return false;
 
         if(!chargebeeSub?.current_term_start){
-            console.log(`Invalid chargebee subscription data: Missing current_term_start. user chargebee_id: ${chargebeeSub?.customer_id || userData.chargebee_id}`);    
+            console.log(`Invalid chargebee subscription data: Missing current_term_start. user chargebee_id: ${chargebeeSub?.customer_id}`);    
             return false;
         }
 
         if(!chargebeeSub?.current_term_end){
-           console.log(`Invalid chargebee subscription data: Missing current_term_end. user chargebee_id: ${chargebeeSub?.customer_id || userData.chargebee_id}`);
+           console.log(`Invalid chargebee subscription data: Missing current_term_end. user chargebee_id: ${chargebeeSub?.customer_id}`);
            return false; 
         }
 
         if(!chargebeeSub?.next_billing_at){
-           console.log(`Invalid chargebee subscription data: Missing next_billing_at. user chargebee_id: ${chargebeeSub?.customer_id || userData.chargebee_id}`);
+           console.log(`Invalid chargebee subscription data: Missing next_billing_at. user chargebee_id: ${chargebeeSub?.customer_id}`);
+           console.log(`Probably no credit card is added with this subscription.`);
            return false;                 
         }
-
+        
         return true;
     }
 
@@ -210,11 +251,18 @@ export class SubscriptionSyncService {
         }
         return null;
     }
-
     
     private async updateAnOrphanUser(chargebeeSub: ChargebeeSubscripiton, orphanUser: UserWithoutSubs): Promise<void> {
+
+        const isChargebeeSubDataValid = this.validateChargebeeSubData(chargebeeSub);
+
+        if(!isChargebeeSubDataValid)
+            return;
+
         const subscriptionItems = chargebeeSub.subscription_items;
-        
+
+        const billingPeriod: string = chargebeeSub.billing_period_unit;
+
         const priceIds: string[] = subscriptionItems.map(
             (item:any) => item.item_price_id
         );
@@ -235,9 +283,63 @@ export class SubscriptionSyncService {
             (item: any) => !item.include('Roaming')
         );
 
-        const { item_id }: ChargebeePlanPrice = this.chargebeePlanPrices.find(
+        const { item_id }: ChargebeePlanPrice = SubscriptionSyncService.chargebeePlanPrices.find(
             (element: ChargebeePlanPrice) => 
                 element.price_id === itemPriceId
-        );   
+        );
+
+        const allAccessType: string = this.getTypeOfAllAccess(
+            SubscriptionSyncService.chargebeePlanPrices,
+            priceIds,
+        );
+
+        let coupon: string;
+
+        if(chargebeeSub?.coupons?.length){
+            coupon = chargebeeSub.coupons[0].coupon_id;
+        }
+
+        const subscriptionInfo =
+        await this.prismaService.subscription.create({
+          data: {
+            chargebee_id: chargebeeSub.id,
+            survey_id: SubscriptionSyncService.survey.id,
+            studio_id: SubscriptionSyncService.studio.id,
+            user_id: orphanUser.user_id,
+            item: item_id,
+            price_ids: priceIds,
+            all_access: allAccessType,
+            start_date: startDate,
+            end_date: endDate,
+            next_billing_date: nextBillingDate,
+            billing_period: billingPeriod,
+            coupon: coupon ? coupon : null,
+          },
+          include: {
+            studio: true,
+            user: { include: { country: true } },
+            chargebee: true,
+          },
+        });
+
+      const isRoaming = !!allAccessType;
+
+      // Track subscription creation event
+      await this.analyticsService.track(
+        'CREATE_SUB',
+        { userId: subscriptionInfo.user_id },
+        {
+          studio_id: subscriptionInfo.studio_id,
+          studio: subscriptionInfo.studio.name,
+          plan: subscriptionInfo.chargebee.name,
+          plan_cadence: chargebeeSub.billing_period,
+          all_access: isRoaming,
+          create_date: subscriptionInfo.created_at,
+          renewal_date: subscriptionInfo.end_date,
+          membership_start_date: subscriptionInfo.start_date,
+          country: subscriptionInfo.user.country.name,
+        },
+      );
+                
     }
 }

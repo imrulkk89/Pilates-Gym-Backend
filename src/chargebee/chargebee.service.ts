@@ -61,7 +61,7 @@ export class ChargebeeService {
     return await this.chargebee.subscription.list(option).request();
   }
 
-  private getTypeOfAllAccess(
+  /* private getTypeOfAllAccess(
     chargebeeInfo: ChargebeePlanPrice[],
     priceIds: string[],
   ): string {
@@ -81,9 +81,9 @@ export class ChargebeeService {
       return 'purchased';
     }
     return null;
-  }
+  } */
 
-  async updateSubscriptions(
+ /*  async updateSubscriptions(
     nextOffset: any = null,
     recordsUpdated: number = 0,
     subscriptionInfo: SubscriptionCreateInfo = {
@@ -178,7 +178,7 @@ export class ChargebeeService {
 
         } else {
           
-          /* if(usersWithoutSubs.length){
+           if(usersWithoutSubs.length){
             this.orphanUsers = usersWithoutSubs.map((element: UserWithoutSubs) => {
               
               if(element.chargebee_id === subscription?.customer_id){
@@ -188,7 +188,7 @@ export class ChargebeeService {
                 }
               }
             });
-          } */
+          } 
 
           if (!chargebeeInfo.length) {
             return myConsole.log(
@@ -332,9 +332,9 @@ export class ChargebeeService {
         recordsFetched,
       );
     }
-  }
+  } */
 
-  async syncSubscriptions(): Promise<any> {
+/*   async syncSubscriptions(): Promise<any> {
     const myConsole = new console.Console(fs.createWriteStream('./syn_subs.txt'));
     try {
       const usersWithoutSubs: UserWithoutSubs[] = await this.prismaService
@@ -371,7 +371,7 @@ export class ChargebeeService {
       console.log(error);
       Sentry.captureException(error);
     }
-  }
+  } */
 
   async getSubscriptionForCustomer(customerId: string) {
     const subscription = await this.chargebee.subscription

@@ -13,7 +13,8 @@ export class ChargebeeController {
 
   @Get('sync/subscriptions')
   async syncSubscriptions(): Promise<void> {
-    return await this.chargebeeService.syncSubscriptions();
+    //return await this.chargebeeService.syncSubscriptions();
+    return;
   }
 
   @Get('plan-list')
