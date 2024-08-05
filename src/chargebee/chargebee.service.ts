@@ -3,6 +3,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
 import { ChargeBee } from 'chargebee-typescript';
 import { Result } from 'chargebee-typescript/lib/result';
+import { Subscription } from 'chargebee-typescript/lib/resources';
 import { ConfigService } from '@nestjs/config';
 import * as Sentry from '@sentry/nestjs';
 import {
@@ -16,13 +17,19 @@ import {
   ChargebeePlanPrice,
   UserWithoutSubs,
   SubscriptionCreateInfo,
+  OrphanUser,
+  SubscriptionList,
 } from './types';
 import { HomeStudio, Survey } from '@prisma/client';
 import { AnalyticsService } from 'src/segment/analytics.service';
+import * as fs from 'fs';
 
 @Injectable()
 export class ChargebeeService {
+
   private chargebee: ChargeBee;
+  //private orphanUsers: OrphanUser[];
+
   constructor(
     private readonly prismaService: PrismaService,
     private readonly analyticsService: AnalyticsService,
@@ -50,7 +57,11 @@ export class ChargebeeService {
     }
   }
 
-  getTypeOfAllAccess(
+  async getChargebeeSubscripitons(option: any): Promise<SubscriptionList> {
+    return await this.chargebee.subscription.list(option).request();
+  }
+
+  private getTypeOfAllAccess(
     chargebeeInfo: ChargebeePlanPrice[],
     priceIds: string[],
   ): string {
@@ -69,7 +80,7 @@ export class ChargebeeService {
       }
       return 'purchased';
     }
-    return '';
+    return null;
   }
 
   async updateSubscriptions(
@@ -81,6 +92,7 @@ export class ChargebeeService {
       surveyId: '',
       studioId: '',
     },
+    myConsole = console
   ) {
     const options: any = {
       limit: 100, // max
@@ -92,13 +104,27 @@ export class ChargebeeService {
       .list(options)
       .request();
 
+    const { usersWithoutSubs, chargebeeInfo, surveyId, studioId } = subscriptionInfo;
+
     await Promise.all(
       subscriptionsList.list.map(async (element: any) => {
-        const subscription = element.subscription;
+        const subscription: Subscription = element.subscription;
 
         const subExists = await this.prismaService.subscription.findUnique({
           where: { chargebee_id: subscription.id },
         });
+
+        const subscriptionItems = subscription.subscription_items;
+        const hasInvalidItem = subscriptionItems.some((item: any) => {
+          if (!item.item_price_id) {
+            myConsole.log(
+              `Invalid subscription data: Missing item_price_id. user chargebee_id: ${subscription?.customer_id}`,
+            );
+            return true;
+          }
+          return false;
+        });
+
 
         if (subExists) {
           const data: any = {
@@ -114,18 +140,7 @@ export class ChargebeeService {
           if (subscription.current_term_end) {
             data.end_date = new Date(subscription.current_term_end * 1000);
           }
-
-          const subscriptionItems = subscription.subscription_items;
-          const hasInvalidItem = subscriptionItems.some((item: any) => {
-            if (!item.item_price_id) {
-              console.log(
-                `Invalid subscription data: Missing item_price_id. user chargebee_id: ${subscription?.customer_id}`,
-              );
-              return true;
-            }
-            return false;
-          });
-
+          
           // I know, it's a double negative to make an assertive statement. Please ignore it for now.
           if (!hasInvalidItem) {
             const priceIds: string[] = subscriptionItems.map(
@@ -146,21 +161,37 @@ export class ChargebeeService {
               (element: ChargebeePlanPrice) => element.price_id === itemPriceId,
             );
 
-            if (item_id.length) {
+            if (!!item_id) {
               data.item = item_id;
             }
+
+            data.all_access = this.getTypeOfAllAccess(
+              chargebeeInfo,
+              priceIds,
+            );            
           }
 
           await this.prismaService.subscription.update({
             where: { chargebee_id: subscription.id },
             data,
           });
+
         } else {
-          const { usersWithoutSubs, chargebeeInfo, surveyId, studioId } =
-            subscriptionInfo;
+          
+          /* if(usersWithoutSubs.length){
+            this.orphanUsers = usersWithoutSubs.map((element: UserWithoutSubs) => {
+              
+              if(element.chargebee_id === subscription?.customer_id){
+                return {
+                  user: element,
+                  subscription: subscription
+                }
+              }
+            });
+          } */
 
           if (!chargebeeInfo.length) {
-            return console.log(
+            return myConsole.log(
               `Invalid chargebeInfo. user chargebee_id: ${element.chargebee_id}`,
             );
           }
@@ -169,7 +200,7 @@ export class ChargebeeService {
             usersWithoutSubs.map(async (element: UserWithoutSubs) => {
               if (element.chargebee_id === subscription?.customer_id) {
                 if (!element.email) {
-                  return console.log(
+                  return myConsole.log(
                     `User email not found! user chargebee_id: ${element.chargebee_id}`,
                   );
                 }
@@ -179,29 +210,18 @@ export class ChargebeeService {
                   !Array.isArray(subscription.subscription_items) ||
                   subscription.subscription_items.length === 0
                 ) {
-                  return console.log(
+                  return myConsole.log(
                     `Invalid subscription data: Missing or empty subscription_items. user chargebee_id: ${element.chargebee_id}`,
                   );
                 }
 
                 const billingPeriod: string = subscription.billing_period_unit;
                 if (!billingPeriod) {
-                  return console.log(
+                  return myConsole.log(
                     `Invalid subscription data: Missing billing_period_unit. user chargebee_id: ${element.chargebee_id}`,
                   );
                 }
-
-                const subscriptionItems = subscription.subscription_items;
-                const hasInvalidItem = subscriptionItems.some((item: any) => {
-                  if (!item.item_price_id) {
-                    console.log(
-                      `Invalid subscription data: Missing item_price_id. user chargebee_id: ${element.chargebee_id}`,
-                    );
-                    return true;
-                  }
-                  return false;
-                });
-
+               
                 if (hasInvalidItem) {
                   return;
                 }
@@ -211,7 +231,7 @@ export class ChargebeeService {
                 );
 
                 if (!subscription.current_term_start) {
-                  return console.log(
+                  return myConsole.log(
                     `Invalid subscription data: Missing current_term_start. user chargebee_id: ${element.chargebee_id}`,
                   );
                 }
@@ -220,7 +240,7 @@ export class ChargebeeService {
                 );
 
                 if (!subscription.current_term_end) {
-                  return console.log(
+                  return myConsole.log(
                     `Invalid subscription data: Missing current_term_end. user chargebee_id: ${element.chargebee_id}`,
                   );
                 }
@@ -229,7 +249,7 @@ export class ChargebeeService {
                 );
 
                 if (!subscription.next_billing_at) {
-                  return console.log(
+                  return myConsole.log(
                     `Invalid subscription data: Missing next_billing_at. user chargebee_id: ${element.chargebee_id}`,
                   );
                 }
@@ -250,13 +270,7 @@ export class ChargebeeService {
                   chargebeeInfo,
                   priceIds,
                 );
-
-                if (!allAccessType.length) {
-                  return console.log(
-                    `Invalid allAccessType. user chargebee_id: ${element.chargebee_id}`,
-                  );
-                }
-
+                
                 const subscriptionInfo =
                   await this.prismaService.subscription.create({
                     data: {
@@ -272,6 +286,11 @@ export class ChargebeeService {
                       next_billing_date: nextBillingDate,
                       billing_period: billingPeriod,
                     },
+                    include: {
+                      studio: true,
+                      user: { include: { country: true } },
+                      chargebee: true,
+                    },
                   });
 
                 const isRoaming = !!allAccessType;
@@ -282,19 +301,20 @@ export class ChargebeeService {
                   { userId: subscriptionInfo.user_id },
                   {
                     studio_id: subscriptionInfo.studio_id,
-                    studio: subscription.studio.name,
-                    plan: subscription.chargebee.name,
+                    studio: subscriptionInfo.studio.name,
+                    plan: subscriptionInfo.chargebee.name,
                     plan_cadence: subscription.billing_period,
                     all_access: isRoaming,
-                    create_date: subscription.created_at,
-                    renewal_date: subscription.end_date,
-                    membership_start_date: subscription.start_date,
-                    country: subscription.user.country.name,
+                    create_date: subscriptionInfo.created_at,
+                    renewal_date: subscriptionInfo.end_date,
+                    membership_start_date: subscriptionInfo.start_date,
+                    country: subscriptionInfo.user.country.name,
                   },
                 );
               }
             });
           }
+
         }
       }),
     );
@@ -315,6 +335,7 @@ export class ChargebeeService {
   }
 
   async syncSubscriptions(): Promise<any> {
+    const myConsole = new console.Console(fs.createWriteStream('./syn_subs.txt'));
     try {
       const usersWithoutSubs: UserWithoutSubs[] = await this.prismaService
         .$queryRaw`
