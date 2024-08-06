@@ -7,12 +7,11 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import { KisiService } from 'src/kisi/kisi.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
-import { getUnixTime, isBefore } from 'date-fns';
+import { getUnixTime } from 'date-fns';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { SubscriptionStatus } from './types/subscriptionStatus';
 import { plainToInstance } from 'class-transformer';
 import { SubscriptionResponseDto } from './dto/response/subscription-response.dto';
-import { addPeriodToDate } from './helpers';
 
 @Injectable()
 export class SubscriptionsService {
@@ -47,7 +46,8 @@ export class SubscriptionsService {
           end_date: endDate,
           next_billing_date: nextBillingDate,
           billing_period: billingPeriod,
-          coupon: userData?.coupon && userData.coupon.length ? userData.coupon : null,
+          coupon:
+            userData?.coupon && userData.coupon.length ? userData.coupon : null,
         },
         include: {
           studio: true,
@@ -86,7 +86,7 @@ export class SubscriptionsService {
   }
 
   async findByUserId(userId: string): Promise<SubscriptionResponseDto> {
-    let result: any = await this.prismaService.subscription.findUnique({
+    const result: any = await this.prismaService.subscription.findUnique({
       where: { user_id: userId },
       include: {
         studio: {
@@ -107,20 +107,9 @@ export class SubscriptionsService {
       },
     });
 
-    if(result?.coupon?.length){
-      const { coupon_details, created_at } = result;
-      const { period, period_unit } = coupon_details; 
-      const calculatedNextBillingDate = addPeriodToDate(new Date(created_at), period, period_unit );
-      
-      if(isBefore(new Date(), calculatedNextBillingDate)){
-        result = {
-          ...result,
-          next_billing_date: calculatedNextBillingDate
-        }
-      }
-    }    
- 
-    return plainToInstance(SubscriptionResponseDto, result, { excludeExtraneousValues: true });
+    return plainToInstance(SubscriptionResponseDto, result, {
+      excludeExtraneousValues: true,
+    });
   }
 
   async findAll(): Promise<Subscription[]> {
@@ -601,20 +590,9 @@ export class SubscriptionsService {
       },
     });
 
-    if(userSubscription?.coupon?.length){
-      const { coupon_details, created_at } = userSubscription;
-      const { period, period_unit } = coupon_details; 
-      const calculatedNextBillingDate = addPeriodToDate(new Date(created_at), period, period_unit );
-      
-      if(isBefore(new Date(), calculatedNextBillingDate)){
-        userSubscription = {
-          ...userSubscription,
-          next_billing_date: calculatedNextBillingDate
-        }
-      }
-    }    
- 
-    return plainToInstance(SubscriptionResponseDto, userSubscription, { excludeExtraneousValues: true });
+    return plainToInstance(SubscriptionResponseDto, userSubscription, {
+      excludeExtraneousValues: true,
+    });
   }
 
   async removeRoaming(
@@ -636,8 +614,8 @@ export class SubscriptionsService {
           },
           coupon_details: true,
         },
-      });     
-      
+      });
+
     // Throw if the user already removed roaming
     if (
       userSubscription.scheduled_changes.find(
@@ -716,24 +694,13 @@ export class SubscriptionsService {
             chargebee_price: true,
           },
         },
-        coupon_details: true
+        coupon_details: true,
       },
     });
 
-    if(userSubscription?.coupon?.length){
-      const { coupon_details, created_at } = userSubscription;
-      const { period, period_unit } = coupon_details; 
-      const calculatedNextBillingDate = addPeriodToDate(new Date(created_at), period, period_unit );
-      
-      if(isBefore(new Date(), calculatedNextBillingDate)){
-        userSubscription = {
-          ...userSubscription,
-          next_billing_date: calculatedNextBillingDate
-        }
-      }
-    }    
- 
-    return plainToInstance(SubscriptionResponseDto, userSubscription, { excludeExtraneousValues: true });
+    return plainToInstance(SubscriptionResponseDto, userSubscription, {
+      excludeExtraneousValues: true,
+    });
   }
 
   async upgradePlan(
