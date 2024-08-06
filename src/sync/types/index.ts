@@ -1,8 +1,6 @@
 import { Subscription, Customer, Card } from 'chargebee-typescript/lib/resources';
-
-export type Chargebee = {
-  subscription: Subscription;
-};
+import { Prisma } from '@prisma/client';
+import exp from 'constants';
 
 export type UserWithoutSubs = {
   user_id: string;
@@ -46,7 +44,7 @@ export type OrphanUser = {
 export type SubscriptionListItem = {
   customer: Customer;
   subscription:  Subscription;
-  card?: typeof Card;
+  card?: Card;
 }
 
 export type SubscriptionList = {
@@ -54,3 +52,9 @@ export type SubscriptionList = {
   list: SubscriptionListItem[]
 }
 
+
+export type SubscriptionWithUserInfo = Prisma.SubscriptionGetPayload<{
+  include: {
+    user: true
+  }
+}>;

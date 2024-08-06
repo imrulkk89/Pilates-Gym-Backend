@@ -6,10 +6,10 @@ export class SyncController {
   constructor(private readonly syncService: SyncService) {}
 
   @Get('subscription')
-  syncSubscription(){    
-    this.syncService.syncSubscriptions();    
+  async syncSubscription() {
+    await this.syncService.syncSubscriptions();
     return {
-      message: 'Successfully Sync Subscription!'
-    }
+      message: 'Successfully Sync Subscription!',
+    };
   }
 }

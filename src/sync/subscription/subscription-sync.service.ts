@@ -1,11 +1,14 @@
 import { Injectable } from "@nestjs/common";
-import { ChargebeePlanPrice, OrphanUser, SubscriptionList, SubscriptionListItem, UserWithoutSubs } from "../types";
-import { HomeStudio, Survey, Subscription } from "@prisma/client";
+import { HomeStudio, Survey } from "@prisma/client";
+import { Subscription as ChargebeeSubscripiton, Item } from 'chargebee-typescript/lib/resources';
 import { PrismaService } from "src/prisma/prisma.service";
 import { AnalyticsService } from "src/segment/analytics.service";
 import { ChargebeeService } from "../../chargebee/chargebee.service";
-import { Subscription as ChargebeeSubscripiton, Item } from 'chargebee-typescript/lib/resources';
+import { ChargebeePlanPrice, SubscriptionList, SubscriptionListItem, UserWithoutSubs, SubscriptionWithUserInfo } from "../types";
 import delay from "src/helpers/delay";
+import { createObjectCsvWriter } from 'csv-writer'; 
+import { CsvWriter } from 'csv-writer/src/lib/csv-writer';
+
 
 @Injectable()
 export class SubscriptionSyncService {
@@ -15,6 +18,8 @@ export class SubscriptionSyncService {
     private static chargebeePlanPrices: ChargebeePlanPrice[] = [];
     private static survey: Survey;
     private static studio: HomeStudio;
+    private csvWriter: CsvWriter<typeof createObjectCsvWriter>;
+    private records: any[] = [];
 
     constructor(
         private readonly prismaService: PrismaService,
@@ -32,13 +37,40 @@ export class SubscriptionSyncService {
             });
             SubscriptionSyncService.survey = await this.getSurvey();
             SubscriptionSyncService.studio = await this.getStudio();
+
+            this.csvWriter = createObjectCsvWriter({
+                path: 'output.csv',
+                header: [
+                    { id: 'name',    title: 'Name' },
+                    { id: 'email',   title: 'Email'},
+                    { id: 'plan',    title: 'Plan'},
+                    { id: 'roaming', title: 'Roaming'},
+                    { id: 'coupon',  title: 'Coupon'},
+                    { id: 'next_billing_date', title: 'Next Billing Date'}
+                ]
+            });
+
         } catch (error) {
-            console.error('Error during SubscriptionSyncService::init:', error);
+            console.error('Error during SubscriptionSyncService::init', error);
         }
     }
 
-    public async syncSubscriptions(): Promise<any> {
+    public async syncSubscriptions(): Promise<void> {
+
         await this.getChargebeeSubscriptionList();
+
+        //updating orphan users
+        // creating invoice for orphan users in progress, that's why it's blocked for now and request to review rest of the code.
+        //await this.attachOrphanUserWithSub();
+
+        //writing to CVS
+        this.csvWriter.writeRecords(this.records)
+            .then(() => {
+                console.log('CSV file was written successfully');
+            })
+            .catch((error) => {
+                console.error(`Error writing CSV file:`, error);
+            });
     }
 
     protected async getUsersWithoutSubscription(): Promise<UserWithoutSubs[]> {
@@ -78,7 +110,7 @@ export class SubscriptionSyncService {
         if(nextOffset) 
             options.offset = nextOffset;
 
-        const subscriptionList: SubscriptionList = await this.chargebeeService.getChargebeeSubscripitons(options);
+        const subscriptionList: SubscriptionList = await this.chargebeeService.getChargebeeSubscriptions(options);
 
         subscriptionList.list.forEach((item: SubscriptionListItem ) => {
             SubscriptionSyncService.chargebeeSubs.push(item.subscription);
@@ -97,19 +129,18 @@ export class SubscriptionSyncService {
 
             // Get next page and sync data
             await this.getChargebeeSubscriptionList(subscriptionList.next_offset, recordsFetched);
-        }
-      
-        //updating orphan users
-        // creating invoice for orphan users in progress, that's why it's blocked for now and request to review rest of the code.
-        //await this.attachOrphanUserWithSub();
+        }          
     }
 
     private async updateSubscriptions(): Promise<void> {        
         while(SubscriptionSyncService.chargebeeSubs.length){
             const item: ChargebeeSubscripiton = SubscriptionSyncService.chargebeeSubs.pop();
             console.log(`Remaining ChargebeeSubs:  ${SubscriptionSyncService.chargebeeSubs.length}`);
-            const subExists: Subscription = await this.prismaService.subscription.findUnique({
-                where: { chargebee_id: item.id }
+            const subExists: SubscriptionWithUserInfo = await this.prismaService.subscription.findUnique({
+                where: { chargebee_id: item.id },
+                include: {
+                    user: true
+                }
             });
 
             if (subExists) {
@@ -120,31 +151,30 @@ export class SubscriptionSyncService {
         }
     }
 
-    private async updateSingleSubscription(chargebeeData: ChargebeeSubscripiton, data: Subscription): Promise<void> {
+    private async updateSingleSubscription(chargebeeData: ChargebeeSubscripiton, subsWithUserInfo: SubscriptionWithUserInfo): Promise<void> {
 
+      
         const isChargebeeSubDataValid = this.validateChargebeeSubData(chargebeeData);
 
         if(!isChargebeeSubDataValid)
             return;
 
-        if(chargebeeData.current_term_start){
-            data.start_date = new Date(chargebeeData.current_term_start * 1000);
-        }
-
-        if(chargebeeData.next_billing_at){
-            data.next_billing_date = new Date(chargebeeData.next_billing_at * 1000);
-        }
-
-        if(chargebeeData.current_term_end) {
-            data.end_date = new Date(chargebeeData.current_term_end * 1000);
-        }
-
+        subsWithUserInfo.start_date = new Date(chargebeeData.current_term_start * 1000);
+                
+        subsWithUserInfo.next_billing_date = new Date(chargebeeData.next_billing_at * 1000);
+                
+        subsWithUserInfo.end_date = new Date(chargebeeData.current_term_end * 1000);
+        
         const priceIds: string[] = chargebeeData.subscription_items.map(
             (item: any) => item.item_price_id,
         );
 
         const itemPriceId: string = priceIds.find(
             (item) => !item.includes('Roaming'),
+        );
+
+        const addOns: string = priceIds.find(
+            (item: string) => !item.includes('Plan'),
         );
 
         const { item_id }: ChargebeePlanPrice = SubscriptionSyncService.chargebeePlanPrices.find(
@@ -158,20 +188,43 @@ export class SubscriptionSyncService {
         );
 
         if(chargebeeData?.coupons?.length){
-            data.coupon = chargebeeData.coupons[0].coupon_id;
+            subsWithUserInfo.coupon = chargebeeData.coupons[0].coupon_id;
         }
 
-        data.item = item_id;
-        data.price_ids = priceIds;
-        data.all_access = allAccessType;
+        subsWithUserInfo.item = item_id;
+        subsWithUserInfo.price_ids = priceIds;
+        subsWithUserInfo.all_access = allAccessType;
 
+                                       
         // Update the existing subscription
-        await this.prismaService.subscription.update({
+        const updatedSubscription: SubscriptionWithUserInfo  = await this.prismaService.subscription.update({
             where: { chargebee_id: chargebeeData.id },
-            data
+            data: {
+               start_date: subsWithUserInfo.start_date,
+               next_billing_date: subsWithUserInfo.next_billing_date,
+               end_date: subsWithUserInfo.end_date,
+               item: subsWithUserInfo.item,
+               price_ids: subsWithUserInfo.price_ids,
+               all_access: subsWithUserInfo.all_access,
+               coupon: subsWithUserInfo?.coupon ?? null, 
+            },
+            include: {
+                user: true
+            }
         });
-    }
 
+
+        this.records.push(
+            { 
+                name:   `${updatedSubscription.user.first_name} ${updatedSubscription.user.last_name}`,
+                email:   updatedSubscription.user.email,
+                plan:    updatedSubscription.item,
+                roaming: addOns ? 'Yes' : 'No',
+                coupon:  updatedSubscription.coupon,
+                next_billing_date: new Date(updatedSubscription.next_billing_date).toISOString(),
+            },
+        );
+    }
 
     private async attachOrphanUserWithSub(): Promise<void> {
         const usersWithoutSubs: UserWithoutSubs[] = await this.getUsersWithoutSubscription();

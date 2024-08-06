@@ -3,11 +3,15 @@ import { SubscriptionSyncService } from './subscription/subscription-sync.servic
 
 @Injectable()
 export class SyncService {
-    constructor(
-        private readonly subscriptionSyncService: SubscriptionSyncService
-    ){}
+  constructor(
+    private readonly subscriptionSyncService: SubscriptionSyncService,
+  ) {}
 
-    async syncSubscriptions(){
-        await this.subscriptionSyncService.syncSubscriptions();
+  async syncSubscriptions() {
+    try {
+      await this.subscriptionSyncService.syncSubscriptions();
+    } catch (error) {
+      console.log(error);
     }
+  }
 }
