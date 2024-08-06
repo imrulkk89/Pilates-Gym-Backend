@@ -86,6 +86,11 @@ export default async function chargebeeSync(
     });
   }
 
+  const allPrismaCoupons = await prisma.coupon.findMany();
+  const removedCoupons = allPrismaCoupons.filter(
+    (coupon) => !couponList.find((c: any) => c.id === coupon.chargebee_id),
+  );
+
   const coupons = couponList.map((coupon: any) => {
     const applicableItems = [];
 
@@ -119,6 +124,14 @@ export default async function chargebeeSync(
       where: { chargebee_id: coupon.chargebee_id },
       update: coupon,
       create: coupon,
+    });
+  }
+  for (const coupon of removedCoupons) {
+    await prisma.coupon.update({
+      where: { chargebee_id: coupon.chargebee_id },
+      data: {
+        status: 'archived',
+      },
     });
   }
 }
