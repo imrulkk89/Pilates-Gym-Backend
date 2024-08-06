@@ -71,6 +71,18 @@ export class BookingService {
       classId = classInstance.id;
     }
 
+    const userBookedOnce = await this.prismaService.booking.findFirst({
+      where: {
+        user_id: userId,
+        class_id: classId,
+        deleted_at: null,        
+      }
+    });
+
+    if(userBookedOnce){
+      throw new HttpException('You are already booked into this class!', HttpStatus.UNPROCESSABLE_ENTITY);  
+    }
+
     const waitingInfo: any = await this.waitListDetails(
       classId,
       createBookingDto.studio_id,
@@ -399,12 +411,18 @@ export class BookingService {
         event_name: ActivityTypes['booking.cancelled'],
         created_at: new Date(),
         event_data: removedBooking,
+        booking_id: removedBooking.id,
       };
 
-      await this.activityService.update(bookingActivity.id, {
-        ...activity,
-        booking_id: null, // remove association, since booking is deleted
-      });
+      if (!bookingActivity) {
+        // Create it
+        await this.activityService.create(activity);
+      } else {
+        await this.activityService.update(bookingActivity.id, {
+          ...activity,
+          booking_id: null, // remove association, since booking is deleted
+        });
+      }
 
       if (removedBooking.is_waitlist) {
         // Segment call
