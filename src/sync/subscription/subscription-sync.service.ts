@@ -149,7 +149,7 @@ export class SubscriptionSyncService {
       );
       const subExists: SubscriptionWithUserInfo =
         await this.prismaService.subscription.findUnique({
-          where: { chargebee_id: item.id },
+          where: { chargebee_id: item.id ?? '' },
           include: {
             user: true,
           },
@@ -190,10 +190,6 @@ export class SubscriptionSyncService {
       (item) => !item.includes('Roaming'),
     );
 
-    const addOns: string = priceIds.find((item: string) =>
-      item.includes('Roaming'),
-    );
-
     const { item_id }: ChargebeePlanPrice =
       SubscriptionSyncService.chargebeePlanPrices.find(
         (element: ChargebeePlanPrice) => element.price_id === itemPriceId,
@@ -213,33 +209,37 @@ export class SubscriptionSyncService {
     subWithUserInfo.all_access = allAccessType;
 
     // Update the existing subscription
-    const updatedSubscription: SubscriptionWithUserInfo =
-      await this.prismaService.subscription.update({
-        where: { chargebee_id: chargebeeData.id },
-        data: {
-          start_date: subWithUserInfo.start_date,
-          next_billing_date: subWithUserInfo.next_billing_date,
-          end_date: subWithUserInfo.end_date,
-          item: subWithUserInfo.item,
-          price_ids: subWithUserInfo.price_ids,
-          all_access: subWithUserInfo.all_access,
-          coupon: subWithUserInfo?.coupon ?? null,
-        },
-        include: {
-          user: true,
-        },
-      });
+    try {
+      const updatedSubscription: SubscriptionWithUserInfo =
+        await this.prismaService.subscription.update({
+          where: { chargebee_id: chargebeeData.id },
+          data: {
+            start_date: subWithUserInfo.start_date,
+            next_billing_date: subWithUserInfo.next_billing_date,
+            end_date: subWithUserInfo.end_date,
+            item: subWithUserInfo.item,
+            price_ids: subWithUserInfo.price_ids,
+            all_access: subWithUserInfo.all_access,
+            coupon: subWithUserInfo?.coupon ?? null,
+          },
+          include: {
+            user: true,
+          },
+        });
 
-    this.records.push({
-      name: `${updatedSubscription.user.first_name} ${updatedSubscription.user.last_name}`,
-      email: updatedSubscription.user.email,
-      plan: updatedSubscription.item,
-      roaming: addOns ? 'Yes' : 'No',
-      coupon: updatedSubscription.coupon,
-      next_billing_date: new Date(
-        updatedSubscription.next_billing_date,
-      ).toISOString(),
-    });
+      this.records.push({
+        name: `${updatedSubscription.user.first_name} ${updatedSubscription.user.last_name}`,
+        email: updatedSubscription.user.email,
+        plan: updatedSubscription.item,
+        roaming: !!updatedSubscription.all_access,
+        coupon: updatedSubscription.coupon,
+        next_billing_date: new Date(
+          updatedSubscription.next_billing_date,
+        ).toISOString(),
+      });
+    } catch (error) {
+      console.log(error);
+    }
   }
 
   private async attachOrphanUserWithSub(): Promise<void> {
@@ -381,45 +381,49 @@ export class SubscriptionSyncService {
       coupon = chargebeeSub.coupons[0].coupon_id;
     }
 
-    const subscriptionInfo = await this.prismaService.subscription.create({
-      data: {
-        chargebee_id: chargebeeSub.id,
-        survey_id: SubscriptionSyncService.survey.id,
-        studio_id: SubscriptionSyncService.studio.id,
-        user_id: orphanUser.user_id,
-        item: item_id,
-        price_ids: priceIds,
-        all_access: allAccessType,
-        start_date: startDate,
-        end_date: endDate,
-        next_billing_date: nextBillingDate,
-        billing_period: billingPeriod,
-        coupon: coupon ? coupon : null,
-      },
-      include: {
-        studio: true,
-        user: { include: { country: true } },
-        chargebee: true,
-      },
-    });
+    try {
+      const subscriptionInfo = await this.prismaService.subscription.create({
+        data: {
+          chargebee_id: chargebeeSub.id,
+          survey_id: SubscriptionSyncService.survey.id,
+          studio_id: SubscriptionSyncService.studio.id,
+          user_id: orphanUser.user_id,
+          item: item_id,
+          price_ids: priceIds,
+          all_access: allAccessType,
+          start_date: startDate,
+          end_date: endDate,
+          next_billing_date: nextBillingDate,
+          billing_period: billingPeriod,
+          coupon: coupon ? coupon : null,
+        },
+        include: {
+          studio: true,
+          user: { include: { country: true } },
+          chargebee: true,
+        },
+      });
 
-    const isRoaming = !!allAccessType;
+      const isRoaming = !!allAccessType;
 
-    // Track subscription creation event
-    await this.analyticsService.track(
-      'CREATE_SUB',
-      { userId: subscriptionInfo.user_id },
-      {
-        studio_id: subscriptionInfo.studio_id,
-        studio: subscriptionInfo.studio.name,
-        plan: subscriptionInfo.chargebee.name,
-        plan_cadence: chargebeeSub.billing_period,
-        all_access: isRoaming,
-        create_date: subscriptionInfo.created_at,
-        renewal_date: subscriptionInfo.end_date,
-        membership_start_date: subscriptionInfo.start_date,
-        country: subscriptionInfo.user.country.name,
-      },
-    );
+      // Track subscription creation event
+      await this.analyticsService.track(
+        'CREATE_SUB',
+        { userId: subscriptionInfo.user_id },
+        {
+          studio_id: subscriptionInfo.studio_id,
+          studio: subscriptionInfo.studio.name,
+          plan: subscriptionInfo.chargebee.name,
+          plan_cadence: chargebeeSub.billing_period,
+          all_access: isRoaming,
+          create_date: subscriptionInfo.created_at,
+          renewal_date: subscriptionInfo.end_date,
+          membership_start_date: subscriptionInfo.start_date,
+          country: subscriptionInfo.user.country.name,
+        },
+      );
+    } catch (error) {
+      console.log(error);
+    }
   }
 }
