@@ -3,7 +3,6 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
 import { ChargeBee } from 'chargebee-typescript';
 import { Result } from 'chargebee-typescript/lib/result';
-import { Subscription } from 'chargebee-typescript/lib/resources';
 import { ConfigService } from '@nestjs/config';
 import * as Sentry from '@sentry/nestjs';
 import {
@@ -14,7 +13,6 @@ import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
 import chargebeeSync from 'helpers/chargebee-sync';
 import delay from 'src/helpers/delay';
 import { SubscriptionList } from './types';
-import { AnalyticsService } from 'src/segment/analytics.service';
 
 @Injectable()
 export class ChargebeeService {
@@ -22,7 +20,6 @@ export class ChargebeeService {
 
   constructor(
     private readonly prismaService: PrismaService,
-    private readonly analyticsService: AnalyticsService,
     configService: ConfigService,
   ) {
     this.chargebee = new ChargeBee();

@@ -11,12 +11,6 @@ export class ChargebeeController {
     return await this.chargebeeService.sync();
   }
 
-  @Get('sync/subscriptions')
-  async syncSubscriptions(): Promise<void> {
-    //return await this.chargebeeService.syncSubscriptions();
-    return;
-  }
-
   @Get('plan-list')
   async findAllPlans(): Promise<ChargebeeInfo[]> {
     return await this.chargebeeService.findAllPlans();
