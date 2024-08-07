@@ -1,7 +1,13 @@
-import { Subscription } from './subscription';
+import { Subscription, Customer, Card } from 'chargebee-typescript/lib/resources';
 
-export type Chargebee = {
-  subscription: Subscription;
-};
+export type SubscriptionListItem = {
+  customer: Customer;
+  subscription:  Subscription;
+  card?: Card;
+}
 
-export { Subscription };
+export type SubscriptionList = {
+  next_offset: string;
+  list: SubscriptionListItem[]
+}
+
