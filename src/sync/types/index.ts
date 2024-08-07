@@ -58,3 +58,11 @@ export type SubscriptionWithUserInfo = Prisma.SubscriptionGetPayload<{
     user: true
   }
 }>;
+
+export type SubscriptionWithRelationalInfo = Prisma.SubscriptionGetPayload<{
+  include: {
+    studio: true,
+    user: { include: { country: true } },
+    chargebee: true
+  }
+}>;

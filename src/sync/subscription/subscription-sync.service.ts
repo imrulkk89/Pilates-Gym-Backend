@@ -10,6 +10,7 @@ import {
   SubscriptionListItem,
   UserWithoutSubs,
   SubscriptionWithUserInfo,
+  SubscriptionWithRelationalInfo,
 } from '../types';
 import delay from 'src/helpers/delay';
 import { createObjectCsvWriter } from 'csv-writer';
@@ -384,8 +385,10 @@ export class SubscriptionSyncService {
       coupon = chargebeeSub.coupons[0].coupon_id;
     }
 
+    let subscriptionInfo: SubscriptionWithRelationalInfo;
+
     try {
-      const subscriptionInfo = await this.prismaService.subscription.create({
+      subscriptionInfo = await this.prismaService.subscription.create({
         data: {
           chargebee_id: chargebeeSub.id,
           survey_id: SubscriptionSyncService.survey.id,
@@ -406,9 +409,16 @@ export class SubscriptionSyncService {
           chargebee: true,
         },
       });
+    } catch (error) {
+      console.log(
+        `Could not create subscription for the user has email: ${orphanUser.email}, subscription chargebee_id: ${chargebeeSub.id}`,
+      );
+    }
 
+    if (!subscriptionInfo) return;
+
+    try {
       const isRoaming = !!allAccessType;
-
       // Track subscription creation event
       await this.analyticsService.track(
         'CREATE_SUB',
@@ -427,9 +437,8 @@ export class SubscriptionSyncService {
       );
     } catch (error) {
       console.log(
-        `Could not create subscription for the user has email: ${orphanUser.email}, subscription chargebee_id: ${chargebeeSub.id}`,
+        `Segment fails while creating subscription for ${orphanUser.email}`,
       );
-      console.log(error);
     }
   }
 }
