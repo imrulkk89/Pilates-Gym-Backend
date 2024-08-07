@@ -238,6 +238,9 @@ export class SubscriptionSyncService {
         ).toISOString(),
       });
     } catch (error) {
+      console.log(
+        `Could not update the subscription - chargebee_id: ${chargebeeData.id}, DB subscripiton.id: ${subWithUserInfo.id}`,
+      );
       console.log(error);
     }
   }
@@ -423,6 +426,9 @@ export class SubscriptionSyncService {
         },
       );
     } catch (error) {
+      console.log(
+        `Could not create subscription for the user has email: ${orphanUser.email}, subscription chargebee_id: ${chargebeeSub.id}`,
+      );
       console.log(error);
     }
   }
