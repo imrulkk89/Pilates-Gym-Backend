@@ -193,9 +193,11 @@ export class CreditHistoryRepository {
                     CH.reason,
                     CT.name,
                     HS.timezone,
+                    HS.name as studio_name,
                     BK.date,
                     CI.start_time,
                     CI.end_time,
+                    BK.created_at,
                     CH.updated_at
                 FROM
                     public."CreditHistory" AS CH
