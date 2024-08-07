@@ -33,6 +33,8 @@ async function main() {
     const csvData = {
       name: `${sub.user.first_name} ${sub.user.last_name}`,
       email: sub.user.email,
+      subscription_id: sub.chargebee_id,
+      user_id: sub.user.chargebee_id,
       plan: sub.item,
       roaming: !!sub.all_access,
       coupon: sub.coupon,
