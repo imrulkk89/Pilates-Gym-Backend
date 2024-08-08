@@ -69,6 +69,7 @@ enum WaitListStrategy {
 model CapacitySettings {
   id                               String           @id @default(uuid())
   studio_id                        String           @unique
+  is_pre_launch                    Boolean          @default(false)
   is_peak_registration_enabled     Boolean          @default(false)
   is_off_peak_registration_enabled Boolean          @default(false)
   peak_member_limit                Int?
