@@ -75,12 +75,15 @@ export class BookingService {
       where: {
         user_id: userId,
         class_id: classId,
-        deleted_at: null,        
-      }
+        deleted_at: null,
+      },
     });
 
-    if(userBookedOnce){
-      throw new HttpException('You are already booked into this class!', HttpStatus.UNPROCESSABLE_ENTITY);  
+    if (userBookedOnce) {
+      throw new HttpException(
+        'You are already booked into this class!',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
     }
 
     const waitingInfo: any = await this.waitListDetails(
@@ -591,7 +594,7 @@ export class BookingService {
             };
 
             await this.socketLabsService.sendEmail(
-              removedBooking.user.email,
+              promotedBooking.user.email,
               options,
             );
           }
