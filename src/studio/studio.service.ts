@@ -106,6 +106,7 @@ export class StudioService {
         HS.address_1,
         HS.address_2,
         HS.timezone,
+        CS.is_pre_launch,
         CS.peak_member_limit,
         CS.off_peak_member_limit,
         ${countPeakPlanMembers} AS peak_plan_members,
