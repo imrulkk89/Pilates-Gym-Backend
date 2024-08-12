@@ -32,7 +32,6 @@ import { CreateBookingDto } from './dto/create-booking.dto';
 import { WaitlistService } from './waitlist.service';
 import { WaitlistInfo } from './types';
 import { bookingCommonMetrics } from 'src/segment/common/metrics';
-import { CreditHistoryRepository } from 'src/credit-history/credit-history.repository';
 import { BookingHelperService } from './booking-helper.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
 
@@ -47,7 +46,6 @@ export class BookingService {
     private readonly waitlistService: WaitlistService,
     private readonly activityService: ActivityService,
     private readonly analyticsService: AnalyticsService,
-    private readonly creditHistoryRepository: CreditHistoryRepository,
     private readonly bookingHelperService: BookingHelperService,
     private readonly invoiceService: InvoiceService,
   ) {}
@@ -69,6 +67,20 @@ export class BookingService {
       }
 
       classId = classInstance.id;
+    }
+
+    const isClassAvailable = await this.prismaService.classInstance.findFirst({
+      where: {
+        id: classId,
+        is_deleted: false,
+      },
+    });
+
+    if (!isClassAvailable) {
+      throw new HttpException(
+        'This class has been deleted!',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
     }
 
     const userBookedOnce = await this.prismaService.booking.findFirst({
