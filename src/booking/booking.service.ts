@@ -69,14 +69,14 @@ export class BookingService {
 
       classId = classInstance.id;
     } else {
-      classInstance = await this.prismaService.classInstance.findFirst({
+      classInstance = await this.prismaService.classInstance.findUnique({
         where: {
           id: classId,
         },
       });
     }
 
-    if (classInstance && classInstance.is_deleted) {
+    if (classInstance?.is_deleted) {
       throw new HttpException(
         'This class has been deleted!',
         HttpStatus.UNPROCESSABLE_ENTITY,
