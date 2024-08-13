@@ -1,6 +1,6 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Booking, CreditType } from '@prisma/client';
+import { Booking, ClassInstance, CreditType } from '@prisma/client';
 import {
   format,
   differenceInMinutes,
@@ -32,7 +32,6 @@ import { CreateBookingDto } from './dto/create-booking.dto';
 import { WaitlistService } from './waitlist.service';
 import { WaitlistInfo } from './types';
 import { bookingCommonMetrics } from 'src/segment/common/metrics';
-import { CreditHistoryRepository } from 'src/credit-history/credit-history.repository';
 import { BookingHelperService } from './booking-helper.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
 
@@ -47,7 +46,6 @@ export class BookingService {
     private readonly waitlistService: WaitlistService,
     private readonly activityService: ActivityService,
     private readonly analyticsService: AnalyticsService,
-    private readonly creditHistoryRepository: CreditHistoryRepository,
     private readonly bookingHelperService: BookingHelperService,
     private readonly invoiceService: InvoiceService,
   ) {}
@@ -56,10 +54,11 @@ export class BookingService {
     userId: string,
     createBookingDto: CreateBookingDto,
   ): Promise<Booking> {
-    let classId = createBookingDto.class_id;
+    let classId: string = createBookingDto.class_id;
+    let classInstance: ClassInstance;
 
     if (!createBookingDto.instance) {
-      const classInstance = await this.createClassInstance(createBookingDto);
+      classInstance = await this.createClassInstance(createBookingDto);
 
       if (!classInstance) {
         throw new HttpException(
@@ -69,6 +68,19 @@ export class BookingService {
       }
 
       classId = classInstance.id;
+    } else {
+      classInstance = await this.prismaService.classInstance.findUnique({
+        where: {
+          id: classId,
+        },
+      });
+    }
+
+    if (classInstance?.is_deleted) {
+      throw new HttpException(
+        'This class has been deleted!',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
     }
 
     const userBookedOnce = await this.prismaService.booking.findFirst({
@@ -787,7 +799,7 @@ export class BookingService {
     }
 
     // Search for existing class instance
-    // As miliseconds are not set for bookings,
+    // As milliseconds are not set for bookings,
     // we need to search with date range, rather than exact date
     const existingInstance = await this.prismaService.classInstance.findFirst({
       where: {
