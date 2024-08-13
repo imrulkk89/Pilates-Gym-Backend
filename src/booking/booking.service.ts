@@ -1,6 +1,6 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Booking, CreditType } from '@prisma/client';
+import { Booking, ClassInstance, CreditType } from '@prisma/client';
 import {
   format,
   differenceInMinutes,
@@ -54,10 +54,11 @@ export class BookingService {
     userId: string,
     createBookingDto: CreateBookingDto,
   ): Promise<Booking> {
-    let classId = createBookingDto.class_id;
+    let classId: string = createBookingDto.class_id;
+    let classInstance: ClassInstance;
 
     if (!createBookingDto.instance) {
-      const classInstance = await this.createClassInstance(createBookingDto);
+      classInstance = await this.createClassInstance(createBookingDto);
 
       if (!classInstance) {
         throw new HttpException(
@@ -67,16 +68,15 @@ export class BookingService {
       }
 
       classId = classInstance.id;
+    } else {
+      classInstance = await this.prismaService.classInstance.findFirst({
+        where: {
+          id: classId,
+        },
+      });
     }
 
-    const isClassAvailable = await this.prismaService.classInstance.findFirst({
-      where: {
-        id: classId,
-        is_deleted: false,
-      },
-    });
-
-    if (!isClassAvailable) {
+    if (classInstance && classInstance.is_deleted) {
       throw new HttpException(
         'This class has been deleted!',
         HttpStatus.UNPROCESSABLE_ENTITY,
@@ -799,7 +799,7 @@ export class BookingService {
     }
 
     // Search for existing class instance
-    // As miliseconds are not set for bookings,
+    // As milliseconds are not set for bookings,
     // we need to search with date range, rather than exact date
     const existingInstance = await this.prismaService.classInstance.findFirst({
       where: {
