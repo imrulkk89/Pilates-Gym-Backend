@@ -20,25 +20,30 @@ console.log('Prisma started');
 
 async function main() {
   console.log('Processing...');
-  const allSubs = await prisma.subscription.findMany({
+  const allUsers = await prisma.user.findMany({
     include: {
-      user: true,
+      subscription: {
+        include: { studio: true },
+      },
     },
   });
 
   const allCsvRows = [];
 
   // Loop through templates
-  allSubs.map((sub) => {
+  allUsers.map((user) => {
     const csvData = {
-      name: `${sub.user.first_name} ${sub.user.last_name}`,
-      email: sub.user.email,
-      subscription_id: sub.chargebee_id,
-      user_id: sub.user.chargebee_id,
-      plan: sub.item,
-      roaming: !!sub.all_access,
-      coupon: sub.coupon,
-      next_billing_date: sub.next_billing_date.toISOString(),
+      name: `${user.first_name} ${user.last_name}`,
+      email: user.email,
+      subscription_id: user.subscription?.chargebee_id ?? '',
+      user_id: user.chargebee_id,
+      studio_id: user.subscription?.studio_id ?? '',
+      studio: user.subscription?.studio?.name ?? '',
+      plan: user.subscription?.item ?? '',
+      roaming: !!(user.subscription?.all_access ?? ''),
+      coupon: user.subscription?.coupon ?? '',
+      next_billing_date:
+        user.subscription?.next_billing_date?.toISOString() ?? '',
     };
 
     allCsvRows.push(csvData);
