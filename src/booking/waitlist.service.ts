@@ -11,8 +11,11 @@ export class WaitlistService {
 
   addWaitlistBooking(booking_id: string, waitlist_position: number) {
     const newBooking = { booking_id, waitlist_position };
-    this.waitlist.push(newBooking);
-    this.waitlist.sort((a, b) => a.waitlist_position - b.waitlist_position);
+    const tempWaitlist: WaitlistInfo[] = [...this.waitlist, newBooking];
+    tempWaitlist.sort((a, b) => a.waitlist_position - b.waitlist_position);
+    this.waitlist = [];
+    this.waitlist = tempWaitlist.map((item: WaitlistInfo) => { return {...item}});
+    //this.waitlist.sort((a, b) => a.waitlist_position - b.waitlist_position);
     this.updateWaitlistPositions();
   }
 
