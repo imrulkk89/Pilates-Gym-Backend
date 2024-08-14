@@ -54,10 +54,12 @@ class StudioDto {
   @Expose() updated_at: Date;
 
   @Type(() => BookingSettingsDto)
-  @Expose() booking_settings: BookingSettingsDto;
+  @Expose()
+  booking_settings: BookingSettingsDto;
 
   @Type(() => CapacitySettingsDto)
-  @Expose() capacity_settings: CapacitySettingsDto;
+  @Expose()
+  capacity_settings: CapacitySettingsDto;
 }
 
 class BillingAddressDto {
@@ -95,7 +97,8 @@ class UserDto {
   @Expose() updated_at: Date;
 
   @Type(() => BillingAddressDto)
-  @Expose() billing_address: BillingAddressDto;
+  @Expose()
+  billing_address: BillingAddressDto;
 
   @Expose() country_id: string;
   @Expose() deleted_at: Date | null;
@@ -147,60 +150,64 @@ class ChargebeeDto {
   @Expose() updated_at: Date;
 
   @Type(() => MetaDataDto)
-  @Expose() meta_data: MetaDataDto;
+  @Expose()
+  meta_data: MetaDataDto;
 
   @Type(() => ItemDetailsDto)
-  @Expose() item_details: ItemDetailsDto[];
+  @Expose()
+  item_details: ItemDetailsDto[];
 }
 
 class ChargebeeItemDto {
-    @Expose() id: string;                                                  
-    @Expose() order: number;                                                  
-    @Expose() item_id: string;                                             
-    @Expose() name: string;                        
-    @Expose() description: string;                 
-    @Expose() family_id: string;                   
-    @Expose() type: string;                        
-    @Expose() total_class: number;                 
-    @Expose() class_price: number;                 
-    @Expose() status: string;                      
-    @Expose() created_at: Date;                                        
-    @Expose() updated_at: Date;                                        
-    @Expose() meta_data: JSON;                   
+  @Expose() id: string;
+  @Expose() order: number;
+  @Expose() item_id: string;
+  @Expose() name: string;
+  @Expose() description: string;
+  @Expose() family_id: string;
+  @Expose() type: string;
+  @Expose() total_class: number;
+  @Expose() class_price: number;
+  @Expose() status: string;
+  @Expose() created_at: Date;
+  @Expose() updated_at: Date;
+  @Expose() meta_data: JSON;
 }
 
 class ChargebeePriceDto {
-  @Expose() id: string;                        
-  @Expose() item: string;                       
-  @Expose() price_id: string;     
-  @Expose() price: number;                      
-  @Expose() pricing_model: string;              
-  @Expose() country_id: string;                 
-  @Expose() entitlements: string[];      
-  @Expose() state_id: string;                   
-  @Expose() town_id: string;                    
-  @Expose() tax: number;              
-  @Expose() currency: string;                   
-  @Expose() period: number;                     
-  @Expose() period_unit: string;                
-  @Expose() created_at: Date;           
-  @Expose() updated_at: Date;      
+  @Expose() id: string;
+  @Expose() item: string;
+  @Expose() price_id: string;
+  @Expose() price: number;
+  @Expose() pricing_model: string;
+  @Expose() country_id: string;
+  @Expose() entitlements: string[];
+  @Expose() state_id: string;
+  @Expose() town_id: string;
+  @Expose() tax: number;
+  @Expose() currency: string;
+  @Expose() period: number;
+  @Expose() period_unit: string;
+  @Expose() created_at: Date;
+  @Expose() updated_at: Date;
 }
 
-class ScheduleChangesDto {
-    @Expose() id: string;           
-    @Expose() old_item: string;        
-    @Expose() new_item: string;        
-    @Expose() old_price_id: string;    
-    @Expose() new_price_id: string;  
-    @Expose() effective_date: Date;  
-    @Expose() subscription_id: string;
+export class ScheduleChangesDto {
+  @Expose() id: string;
+  @Expose() old_item: string;
+  @Expose() new_item: string;
+  @Expose() old_price_id: string;
+  @Expose() new_price_id: string;
+  @Expose() effective_date: Date;
+  @Expose() subscription_id: string;
 
-    @Type(() => ChargebeeItemDto) 
-    @Expose() chargebee_item: ChargebeeItemDto;
+  @Type(() => ChargebeeItemDto)
+  @Expose()
+  chargebee_item: ChargebeeItemDto;
 
-    @Type(() => ChargebeePriceDto) 
-    @Expose() chargebee_price: ChargebeePriceDto;  
+  @Type(() => ChargebeePriceDto)
+  @Expose()
+  chargebee_price: ChargebeePriceDto;
 }
 
 class CouponDetailsDto {
@@ -219,6 +226,18 @@ class CouponDetailsDto {
   @Expose() invoice_name: string;
   @Expose() period: number;
   @Expose() period_unit: string;
+}
+
+export class BillDetailsDto {
+  @Expose() amount: number;
+  @Expose() period: string;
+  @Expose() isRoaming: boolean;
+  @Expose() isNextRoaming: boolean;
+  @Expose() roamingPrice: number;
+  @Expose() nextBill: number;
+  @Expose() downgradePlan?: ScheduleChangesDto;
+  @Expose() downgradePlanBill?: number;
+  @Expose() discountPrice?: string;
 }
 
 export class SubscriptionResponseDto {
@@ -246,24 +265,33 @@ export class SubscriptionResponseDto {
   @Expose() coupon: string;
 
   @Type(() => ScheduleChangesDto)
-  @Expose() scheduled_changes: ScheduleChangesDto[];
+  @Expose()
+  scheduled_changes: ScheduleChangesDto[];
 
   @Type(() => StudioDto)
-  @Expose() studio: StudioDto;
+  @Expose()
+  studio: StudioDto;
 
   @Type(() => UserDto)
-  @Expose() user: UserDto;
+  @Expose()
+  user: UserDto;
 
   @Type(() => ChargebeeDto)
-  @Expose() chargebee: ChargebeeDto;
+  @Expose()
+  chargebee: ChargebeeDto;
 
   @Type(() => CouponDetailsDto)
-  @Expose() coupon_details: CouponDetailsDto;
+  @Expose()
+  coupon_details: CouponDetailsDto;
+
+  @Type(() => BillDetailsDto)
+  @Expose()
+  bill_details?: BillDetailsDto;
 
   // Exclude sensitive fields
   @Exclude()
   password: string;
-  
+
   // Exclude sensitive fields
   @Exclude()
   refresh_token: string;

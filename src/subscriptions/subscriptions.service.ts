@@ -12,6 +12,7 @@ import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { SubscriptionStatus } from './types/subscriptionStatus';
 import { plainToInstance } from 'class-transformer';
 import { SubscriptionResponseDto } from './dto/response/subscription-response.dto';
+import { getNextBillingAmount } from './helpers';
 
 @Injectable()
 export class SubscriptionsService {
@@ -86,7 +87,7 @@ export class SubscriptionsService {
   }
 
   async findByUserId(userId: string): Promise<SubscriptionResponseDto> {
-    const result: any = await this.prismaService.subscription.findUnique({
+    let result: any = await this.prismaService.subscription.findUnique({
       where: { user_id: userId },
       include: {
         studio: {
@@ -106,6 +107,9 @@ export class SubscriptionsService {
         coupon_details: true,
       },
     });
+
+    const billdetails = getNextBillingAmount(result);
+    result = { ...result, bill_details: billdetails };
 
     return plainToInstance(SubscriptionResponseDto, result, {
       excludeExtraneousValues: true,
@@ -590,6 +594,9 @@ export class SubscriptionsService {
       },
     });
 
+    const billdetails = getNextBillingAmount(userSubscription);
+    userSubscription = { ...userSubscription, bill_details: billdetails };
+
     return plainToInstance(SubscriptionResponseDto, userSubscription, {
       excludeExtraneousValues: true,
     });
@@ -697,6 +704,9 @@ export class SubscriptionsService {
         coupon_details: true,
       },
     });
+
+    const billdetails = getNextBillingAmount(userSubscription);
+    userSubscription = { ...userSubscription, bill_details: billdetails };
 
     return plainToInstance(SubscriptionResponseDto, userSubscription, {
       excludeExtraneousValues: true,
