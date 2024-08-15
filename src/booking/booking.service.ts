@@ -759,15 +759,6 @@ export class BookingService {
   }
 
   private async removeFromWaitlist(removedBooking: Booking) {
-    if (removedBooking.is_waitlist) {
-      await this.prismaService.booking.update({
-        where: { id: removedBooking.id },
-        data: {
-          waitlist_position: null,
-        },
-      });
-    }
-
     const existingWaitlist: WaitlistInfo[] =
       await this.waitlistService.getCurrentWaitlist(
         removedBooking.class_id,
