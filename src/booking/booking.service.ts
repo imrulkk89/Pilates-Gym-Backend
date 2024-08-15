@@ -334,6 +334,13 @@ export class BookingService {
         },
         class: {
           include: {
+            _count: {
+              select: {
+                bookings: {
+                  where: { deleted_at: null },
+                },
+              },
+            },
             class_type: true,
           },
         },
@@ -353,9 +360,18 @@ export class BookingService {
       }
     }
 
-    const bookings = await this.prismaService.booking.findMany(query);
+    const bookings: any[] = await this.prismaService.booking.findMany(query);
 
-    return bookings;
+    // To maintain parity with Offered Classes endpoint
+    const modifiedBookings = bookings.map((booking) => ({
+      ...booking,
+      class: {
+        ...booking.class,
+        booked_slots: booking.class._count.bookings,
+      },
+    }));
+
+    return modifiedBookings;
   }
 
   async findByDay(userId: string, date) {
