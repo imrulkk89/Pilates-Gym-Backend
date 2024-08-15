@@ -12,10 +12,12 @@ import {
 import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
 import chargebeeSync from 'helpers/chargebee-sync';
 import delay from 'src/helpers/delay';
+import { SubscriptionList } from './types';
 
 @Injectable()
 export class ChargebeeService {
   private chargebee: ChargeBee;
+
   constructor(
     private readonly prismaService: PrismaService,
     configService: ConfigService,
@@ -42,74 +44,8 @@ export class ChargebeeService {
     }
   }
 
-  async updateSubscriptions(
-    nextOffset: any = null,
-    recordsUpdated: number = 0,
-  ) {
-    const options: any = {
-      limit: 100, // max
-    };
-
-    if (nextOffset) options.offset = nextOffset;
-
-    const subscriptionsList = await this.chargebee.subscription
-      .list(options)
-      .request();
-
-    await Promise.all(
-      subscriptionsList.list.map(async (element: any) => {
-        const subscription = element.subscription;
-
-        const subExists = await this.prismaService.subscription.findUnique({
-          where: { chargebee_id: subscription.id },
-        });
-
-        if (subExists) {
-          const data: any = {
-            start_date: new Date(subscription.current_term_start * 1000),
-          };
-
-          if (subscription.next_billing_at) {
-            data.next_billing_date = new Date(
-              subscription.next_billing_at * 1000,
-            );
-          }
-
-          if (subscription.current_term_end) {
-            data.end_date = new Date(subscription.current_term_end * 1000);
-          }
-
-          await this.prismaService.subscription.update({
-            where: { chargebee_id: subscription.id },
-            data,
-          });
-        }
-      }),
-    );
-
-    const recordsFetched = recordsUpdated + subscriptionsList.list.length;
-    console.log(`Updated ${recordsFetched} records`);
-
-    if (subscriptionsList.next_offset) {
-      // wait 1 second to avoid rate limits
-      console.log('Waiting 1 second...');
-      await delay(1000);
-      // Get next pages and sync data
-      await this.updateSubscriptions(
-        subscriptionsList.next_offset,
-        recordsFetched,
-      );
-    }
-  }
-
-  async syncSubscriptions(): Promise<any> {
-    try {
-      await this.updateSubscriptions();
-      return { message: 'Succesfully synced Subscriptions from Chargebee.' };
-    } catch (error) {
-      console.log(error);
-      Sentry.captureException(error);
-    }
+  async getChargebeeSubscriptions(options: any): Promise<SubscriptionList> {
+    return await this.chargebee.subscription.list(options).request();
   }
 
   async getSubscriptionForCustomer(customerId: string) {
@@ -117,10 +53,15 @@ export class ChargebeeService {
       .subscriptions_for_customer(customerId)
       .request();
 
-    return subscription.list[0].subscription;
+    if (subscription.list?.length > 0) {
+      return subscription.list[0].subscription;
+    }
+
+    return null;
   }
 
   async getAllUsers(
+    myConsole = console,
     nextOffset: any = null,
     recordsUpdated: number = 0,
   ): Promise<any> {
@@ -134,16 +75,17 @@ export class ChargebeeService {
     const customerList = await this.chargebee.customer.list(options).request();
 
     const recordsFetched = recordsUpdated + customerList.list.length;
-    console.log(`Fetched ${recordsFetched} records`);
+    myConsole.log(`Fetched ${recordsFetched} records`);
 
     allCustomers.push(customerList.list);
 
     if (customerList.next_offset) {
       // wait 1 second to avoid rate limits
-      console.log('Waiting 1 second...');
+      myConsole.log('Waiting 1 second...');
       await delay(1000);
       // Get next pages and sync data
       const nextPage = await this.getAllUsers(
+        myConsole,
         customerList.next_offset,
         recordsFetched,
       );
@@ -340,6 +282,7 @@ export class ChargebeeService {
       .update_for_items(chargebee_subscription_id, {
         invoice_immediately: true,
         replace_items_list: true,
+        prorate: false,
         end_of_term: applyAtTermEnd,
         subscription_items: subscriptionItems,
       })
@@ -356,6 +299,7 @@ export class ChargebeeService {
       .update_for_items(subscriptionId, {
         invoice_immediately: true,
         replace_items_list: true,
+        prorate: false,
         subscription_items: subscriptionItems,
       })
       .request();

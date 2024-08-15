@@ -59,53 +59,54 @@ export class ClassService {
     // endDate === end of selected day converted to UTC
     const endDate = fromZonedTime(endOfDay(selected_date), studio.timezone);
 
-    const classListWithCapacity = await Promise.all(
+    const result = await Promise.all(
       classTemplateList.map(async (classTemplate) => {
-        const classInstance = await this.getClassInstance(
+        const classInstances: any[] = await this.getClassInstances(
           classTemplate,
           startDate,
           endDate,
         );
 
-        let capacityOptions = {};
-
-        if (classInstance) {
-          capacityOptions = {
-            is_class_full:
-              classInstance.booked_slots >= classInstance.class_size,
-            is_waitlist_full:
-              classInstance.booked_slots >=
-              classInstance.class_size + classTemplate.waitlist_seats,
-          };
-        } else {
-          capacityOptions = {
+        if (classInstances.length === 0) {
+          return {
+            ...classTemplate,
             is_class_full: classTemplate.booked_slots >= classTemplate.seats,
             is_waitlist_full:
               classTemplate.booked_slots >=
               classTemplate.seats + classTemplate.waitlist_seats,
+            instance: false,
           };
         }
 
-        if (classInstance) {
-          return {
-            ...classTemplate,
-            ...classInstance,
-            ...capacityOptions,
-            class_template_id: classTemplate.class_id,
-            instance: true,
-          };
+        const classInstance = classInstances.find(
+          (classInstance) => !classInstance.is_deleted,
+        );
+
+        if (!classInstance) {
+          return null;
         }
 
-        return { ...classTemplate, ...capacityOptions, instance: false };
+        const capacityOptions = {
+          is_class_full: classInstance.booked_slots >= classInstance.class_size,
+          is_waitlist_full:
+            classInstance.booked_slots >=
+            classInstance.class_size + classTemplate.waitlist_seats,
+        };
+
+        return {
+          ...classTemplate,
+          ...classInstance,
+          ...capacityOptions,
+          class_template_id: classTemplate.class_id,
+          instance: true,
+        };
       }),
     );
 
-    return classListWithCapacity.filter(
-      (classWithCapacity) => !classWithCapacity.is_deleted,
-    );
+    return result.filter((item) => !!item);
   }
 
-  async getClassInstance(classTemplate: any, startDate: Date, endDate: Date) {
+  async getClassInstances(classTemplate: any, startDate: Date, endDate: Date) {
     const queryString: Prisma.Sql = Prisma.sql`
               SELECT
                 CI.id AS class_id,
@@ -137,16 +138,11 @@ export class ClassService {
                 CI.class_template_id = ${classTemplate.class_id}
                 AND CI.start_date::DATE >= ${Prisma.sql`${startDate}::DATE`}
                 AND CI.end_date::DATE <= ${Prisma.sql`${endDate}::DATE`}
-              LIMIT 1
             `;
 
-    const classInstances: any = await this.prismaService.$queryRaw(queryString);
+    const result: any[] = await this.prismaService.$queryRaw(queryString);
 
-    if (classInstances.length) {
-      return classInstances[0];
-    }
-
-    return null;
+    return result;
   }
 
   async getClassTypes() {

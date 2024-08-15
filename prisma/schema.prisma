@@ -69,6 +69,7 @@ enum WaitListStrategy {
 model CapacitySettings {
   id                               String           @id @default(uuid())
   studio_id                        String           @unique
+  is_pre_launch                    Boolean          @default(false)
   is_peak_registration_enabled     Boolean          @default(false)
   is_off_peak_registration_enabled Boolean          @default(false)
   peak_member_limit                Int?
@@ -213,6 +214,8 @@ model Subscription {
   studio            HomeStudio                    @relation(fields: [studio_id], references: [id])
   user              User                          @relation(fields: [user_id], references: [id])
   scheduled_changes ScheduledSubscriptionChange[]
+  coupon            String? 
+  coupon_details    Coupon?                       @relation(fields: [coupon], references: [chargebee_id])
 }
 
 model ScheduledSubscriptionChange {
@@ -315,6 +318,9 @@ model Coupon {
   created_at       DateTime  @default(now())
   updated_at       DateTime  @updatedAt
   invoice_name     String?
+  period           Int?
+  period_unit      String?
+  subscriptions    Subscription[]
 }
 
 enum Role {

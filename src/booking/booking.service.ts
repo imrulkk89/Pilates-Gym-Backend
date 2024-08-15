@@ -1,6 +1,6 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Booking, CreditType } from '@prisma/client';
+import { Booking, ClassInstance, CreditType } from '@prisma/client';
 import {
   format,
   differenceInMinutes,
@@ -8,6 +8,8 @@ import {
   endOfDay,
   differenceInDays,
   addMinutes,
+  startOfSecond,
+  endOfSecond,
 } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import * as Sentry from '@sentry/nestjs';
@@ -30,7 +32,6 @@ import { CreateBookingDto } from './dto/create-booking.dto';
 import { WaitlistService } from './waitlist.service';
 import { WaitlistInfo } from './types';
 import { bookingCommonMetrics } from 'src/segment/common/metrics';
-import { CreditHistoryRepository } from 'src/credit-history/credit-history.repository';
 import { BookingHelperService } from './booking-helper.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
 
@@ -45,7 +46,6 @@ export class BookingService {
     private readonly waitlistService: WaitlistService,
     private readonly activityService: ActivityService,
     private readonly analyticsService: AnalyticsService,
-    private readonly creditHistoryRepository: CreditHistoryRepository,
     private readonly bookingHelperService: BookingHelperService,
     private readonly invoiceService: InvoiceService,
   ) {}
@@ -54,10 +54,11 @@ export class BookingService {
     userId: string,
     createBookingDto: CreateBookingDto,
   ): Promise<Booking> {
-    let classId = createBookingDto.class_id;
+    let classId: string = createBookingDto.class_id;
+    let classInstance: ClassInstance;
 
     if (!createBookingDto.instance) {
-      const classInstance = await this.createClassInstance(createBookingDto);
+      classInstance = await this.createClassInstance(createBookingDto);
 
       if (!classInstance) {
         throw new HttpException(
@@ -67,6 +68,34 @@ export class BookingService {
       }
 
       classId = classInstance.id;
+    } else {
+      classInstance = await this.prismaService.classInstance.findUnique({
+        where: {
+          id: classId,
+        },
+      });
+    }
+
+    if (classInstance?.is_deleted) {
+      throw new HttpException(
+        'This class has been deleted!',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
+
+    const userBookedOnce = await this.prismaService.booking.findFirst({
+      where: {
+        user_id: userId,
+        class_id: classId,
+        deleted_at: null,
+      },
+    });
+
+    if (userBookedOnce) {
+      throw new HttpException(
+        'You are already booked into this class!',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
     }
 
     const waitingInfo: any = await this.waitListDetails(
@@ -305,6 +334,13 @@ export class BookingService {
         },
         class: {
           include: {
+            _count: {
+              select: {
+                bookings: {
+                  where: { deleted_at: null },
+                },
+              },
+            },
             class_type: true,
           },
         },
@@ -324,9 +360,18 @@ export class BookingService {
       }
     }
 
-    const bookings = await this.prismaService.booking.findMany(query);
+    const bookings: any[] = await this.prismaService.booking.findMany(query);
 
-    return bookings;
+    // To maintain parity with Offered Classes endpoint
+    const modifiedBookings = bookings.map((booking) => ({
+      ...booking,
+      class: {
+        ...booking.class,
+        booked_slots: booking.class._count.bookings,
+      },
+    }));
+
+    return modifiedBookings;
   }
 
   async findByDay(userId: string, date) {
@@ -397,12 +442,18 @@ export class BookingService {
         event_name: ActivityTypes['booking.cancelled'],
         created_at: new Date(),
         event_data: removedBooking,
+        booking_id: removedBooking.id,
       };
 
-      await this.activityService.update(bookingActivity.id, {
-        ...activity,
-        booking_id: null, // remove association, since booking is deleted
-      });
+      if (!bookingActivity) {
+        // Create it
+        await this.activityService.create(activity);
+      } else {
+        await this.activityService.update(bookingActivity.id, {
+          ...activity,
+          booking_id: null, // remove association, since booking is deleted
+        });
+      }
 
       if (removedBooking.is_waitlist) {
         // Segment call
@@ -571,7 +622,7 @@ export class BookingService {
             };
 
             await this.socketLabsService.sendEmail(
-              removedBooking.user.email,
+              promotedBooking.user.email,
               options,
             );
           }
@@ -675,7 +726,6 @@ export class BookingService {
     studioId: string,
     bookingDate: Date,
   ) {
-    const formattedDate = format(bookingDate, 'yyyy-MM-dd');
     const result = await this.prismaService.$queryRaw`
       SELECT 
         BK.id as booking_id,
@@ -696,7 +746,7 @@ export class BookingService {
               WHERE BKT.class_id = ${classId}
                 AND BKT.studio_id = ${studioId}
                 AND BKT.deleted_at IS NULL
-                AND CAST(BKT.date AS DATE) = ${formattedDate}::DATE
+                AND CAST(BKT.date AS DATE) = ${bookingDate}::DATE
             ),
             0
           ) AS INTEGER
@@ -715,7 +765,7 @@ export class BookingService {
         BK.class_id = ${classId} AND
         BK.studio_id = ${studioId} AND
         BK.deleted_at IS NULL AND
-        CAST(BK.date AS DATE) = ${formattedDate}::DATE
+        CAST(BK.date AS DATE) = ${bookingDate}::DATE
       ORDER BY 
         BK.waitlist_position DESC NULLS LAST
       LIMIT 1;
@@ -751,6 +801,8 @@ export class BookingService {
       });
     });
 
+    this.waitlistService.emptyWaitlistStack();
+
     return removedBooking;
   }
 
@@ -758,6 +810,28 @@ export class BookingService {
     const classTemplate = await this.prismaService.classTemplate.findUnique({
       where: { id: createBookingDto.class_id },
     });
+
+    // Throw if no class template
+    if (!classTemplate) {
+      throw new Error('No Class Template found. Cannot create booking');
+    }
+
+    // Search for existing class instance
+    // As milliseconds are not set for bookings,
+    // we need to search with date range, rather than exact date
+    const existingInstance = await this.prismaService.classInstance.findFirst({
+      where: {
+        class_template_id: classTemplate.id,
+        start_date: {
+          gte: startOfSecond(createBookingDto.date), // start of second
+          lte: endOfSecond(createBookingDto.date), // end of second
+        },
+      },
+    });
+
+    if (existingInstance) {
+      return existingInstance;
+    }
 
     const bookingSettings = await this.prismaService.bookingSettings.findUnique(
       {

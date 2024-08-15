@@ -367,116 +367,129 @@ export class WebhookService {
     //   created_at: '2024-05-29T04:53:25Z',
     //   references: []
     // }
-    const user = (await this.userService.findUserByEmail(
-      data.actor_email,
-    )) as any;
-    if (!user) throw new Error('No user found');
+    try {
+      if (!data?.actor_email) {
+        throw new Error('No email on kisi webhook data.');
+      }
 
-    const existingEvent = await this.activityService.findByEventId(data.uuid);
-    if (existingEvent) throw new Error('Event already exists');
+      const user = (await this.userService.findUserByEmail(
+        data.actor_email,
+      )) as any;
+      if (!user) throw new Error('No user found');
 
-    const kisiGroup = await this.kisiService.getPlaceGroup(data.place_id);
-    const studio = await this.studioService.findByKisiGroupId(
-      String(kisiGroup.id),
-    );
+      const existingEvent = await this.activityService.findByEventId(data.uuid);
+      if (existingEvent) throw new Error('Event already exists');
 
-    const status = data.success ? 'success' : 'failed';
-
-    const activity: any = {
-      user_id: user.id,
-      type: `${data.type}.${status}`,
-      status,
-      event_name: ActivityTypes[`${data.type}.${status}`],
-      created_at: data.created_at,
-      event_id: data.uuid,
-      event_data: data,
-    };
-
-    if (studio) {
-      activity.event_data.studio = studio.name;
-      activity.event_data.studio_id = studio.id;
-    }
-
-    // Find bookings by day
-    const bookingsForDay = await this.bookingService.findByDay(
-      user.id,
-      data.created_at,
-    );
-
-    // Filter by class time window
-    // start_time - 60mins < now < end_time
-    const filteredBookings = bookingsForDay.filter((booking) => {
-      // booking.date is already at class start_time
-      const booking_end_time = addMinutes(booking.date, 45);
-
-      return (
-        booking.studio_id === studio.id &&
-        isBefore(subMinutes(booking.date, 60), data.created_at) &&
-        isBefore(data.created_at, booking_end_time)
+      const kisiGroup = await this.kisiService.getPlaceGroup(data.place_id);
+      const studio = await this.studioService.findByKisiGroupId(
+        String(kisiGroup.id),
       );
-    });
 
-    // Take the first booking that matches
-    // Update booking activity to reflect attendance
-    if (filteredBookings.length) {
-      const booking = filteredBookings[0];
-      // Only update successful unlock events
-      if (activity.type === 'lock.unlock.success') {
-        // Update booking activity to booked and attended
-        const bookingActivity = booking.activity.find(
-          (item) => item.type === 'booking.created',
+      const status = data.success ? 'success' : 'failed';
+
+      const activity: any = {
+        user_id: user.id,
+        type: `${data.type}.${status}`,
+        status,
+        event_name: ActivityTypes[`${data.type}.${status}`],
+        created_at: data.created_at,
+        event_id: data.uuid,
+        event_data: data,
+      };
+
+      if (studio) {
+        activity.event_data.studio = studio.name;
+        activity.event_data.studio_id = studio.id;
+      }
+
+      // Find bookings by day
+      const bookingsForDay = await this.bookingService.findByDay(
+        user.id,
+        data.created_at,
+      );
+
+      // Filter by class time window
+      // start_time - 60mins < now < end_time
+      const filteredBookings = bookingsForDay.filter((booking) => {
+        // booking.date is already at class start_time
+        const booking_end_time = addMinutes(booking.date, 45);
+
+        return (
+          booking.studio_id === studio.id &&
+          isBefore(subMinutes(booking.date, 60), data.created_at) &&
+          isBefore(data.created_at, booking_end_time)
         );
+      });
 
-        await this.activityService.update(bookingActivity.id, {
-          ...activity,
-          event_name: ActivityTypes['booking.attended'],
-          type: 'booking.attended',
-        });
+      // Take the first booking that matches
+      // Update booking activity to reflect attendance
+      if (filteredBookings.length) {
+        const booking = filteredBookings[0];
+        // Only update successful unlock events
+        if (activity.type === 'lock.unlock.success') {
+          // Update booking activity to booked and attended
+          const bookingActivity = booking.activity.find(
+            (item) => item.type === 'booking.created',
+          );
+
+          await this.activityService.update(bookingActivity.id, {
+            ...activity,
+            event_name: ActivityTypes['booking.attended'],
+            type: 'booking.attended',
+          });
+        } else {
+          // Create new activity with unlock failed event
+          activity.booking_id = booking.id;
+          await this.activityService.create(activity);
+        }
       } else {
-        // Create new activity with unlock failed event
-        activity.booking_id = booking.id;
+        // Create new activity, without booking
         await this.activityService.create(activity);
       }
-    } else {
-      // Create new activity, without booking
-      await this.activityService.create(activity);
+
+      // Make segment calls
+      const { metrics } = await kisiCommonMetrics(user.email);
+
+      const properties: any = {
+        entry_time: data.created_at,
+        unlock_status: status,
+      };
+
+      if (studio) {
+        properties.studio = studio.name;
+        properties.studio_id = studio.id;
+      }
+
+      if (data.object_type === 'Lock') {
+        properties.door = data.object_name;
+        properties.door_id = data.object_id;
+      }
+
+      let eventName = 'DOOR_UNLOCK';
+
+      if (status === 'failed') {
+        eventName = 'DOOR_UNLOCK_FAILED';
+
+        // Add Kisi failed unlock properties
+        properties.kisi_error_code = data.error_code;
+        properties.kisi_error_code_text = data.error_message;
+      }
+
+      await this.analyticsService.track(
+        eventName,
+        { userId: user.id },
+        {
+          ...metrics,
+          ...properties,
+        },
+      );
+    } catch (error) {
+      console.log(error);
+      Sentry.getCurrentScope()
+        .setTransactionName('Kisi Webhook Error.')
+        .captureException(error);
+
+      return;
     }
-
-    // Make segment calls
-    const { metrics } = await kisiCommonMetrics(user.email);
-
-    const properties: any = {
-      entry_time: data.created_at,
-      unlock_status: status,
-    };
-
-    if (studio) {
-      properties.studio = studio.name;
-      properties.studio_id = studio.id;
-    }
-
-    if (data.object_type === 'Lock') {
-      properties.door = data.object_name;
-      properties.door_id = data.object_id;
-    }
-
-    let eventName = 'DOOR_UNLOCK';
-
-    if (status === 'failed') {
-      eventName = 'DOOR_UNLOCK_FAILED';
-
-      // Add Kisi failed unlock properties
-      properties.kisi_error_code = data.error_code;
-      properties.kisi_error_code_text = data.error_message;
-    }
-
-    await this.analyticsService.track(
-      eventName,
-      { userId: user.id },
-      {
-        ...metrics,
-        ...properties,
-      },
-    );
   }
 }
