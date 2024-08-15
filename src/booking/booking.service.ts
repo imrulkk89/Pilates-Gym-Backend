@@ -801,6 +801,8 @@ export class BookingService {
       });
     });
 
+    this.waitlistService.emptyWaitlistStack();
+
     return removedBooking;
   }
 
