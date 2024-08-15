@@ -763,7 +763,6 @@ export class BookingService {
       await this.prismaService.booking.update({
         where: { id: removedBooking.id },
         data: {
-          is_waitlist: false,
           waitlist_position: null,
         },
       });

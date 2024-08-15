@@ -50,6 +50,7 @@ export class WaitlistService {
                 AND BK.studio_id = ${studioId} 
                 AND CAST(BK.date AS DATE) = ${formattedDate}::DATE
                 AND BK.is_waitlist = true
+                AND BK.deleted_at IS NULL
             ORDER BY 
                 BK.waitlist_position ASC;`;
   }
