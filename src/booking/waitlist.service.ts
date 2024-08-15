@@ -5,28 +5,28 @@ import { WaitlistInfo } from './types';
 
 @Injectable()
 export class WaitlistService {
-  private waitlist: WaitlistInfo[] = [];
+  private waitlistStack: WaitlistInfo[] = [];
 
   constructor(private readonly prismaService: PrismaService) {}
 
   addWaitlistBooking(booking_id: string, waitlist_position: number) {
-    const newBooking = { booking_id, waitlist_position };
-    const tempWaitlist: WaitlistInfo[] = [...this.waitlist, newBooking];
-    tempWaitlist.sort((a, b) => a.waitlist_position - b.waitlist_position);
-    this.waitlist = [];
-    this.waitlist = tempWaitlist.map((item: WaitlistInfo) => { return {...item}});
-    //this.waitlist.sort((a, b) => a.waitlist_position - b.waitlist_position);
+    const newBooking: WaitlistInfo = { booking_id, waitlist_position };
+    this.waitlistStack.push(newBooking);
     this.updateWaitlistPositions();
   }
 
   private updateWaitlistPositions() {
-    for (let i = 0; i < this.waitlist.length; i++) {
-      this.waitlist[i].waitlist_position = i + 1;
+    for (let i = 0; i < this.waitlistStack.length; i++) {
+      this.waitlistStack[i].waitlist_position = i + 1;
     }
   }
 
   getInOrderedWaitlist(): WaitlistInfo[] {
-    return this.waitlist;
+    return this.waitlistStack;
+  }
+
+  emptyWaitlistStack(): void {
+    this.waitlistStack = [];
   }
 
   async getCurrentWaitlist(
