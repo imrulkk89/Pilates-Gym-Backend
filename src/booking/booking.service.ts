@@ -11,7 +11,7 @@ import {
   startOfSecond,
   endOfSecond,
 } from 'date-fns';
-import { toZonedTime } from 'date-fns-tz';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import * as Sentry from '@sentry/nestjs';
 import { PrismaService } from 'src/prisma/prisma.service';
 import {
@@ -523,7 +523,8 @@ export class BookingService {
           });
         }
 
-        const formattedDate = format(removedBooking.date, 'yyyy-MM-dd');
+        const zonedTime = fromZonedTime(removedBooking.date, removedBooking.studio.timezone);
+        const formattedDate = format(zonedTime, 'yyyy-MM-dd');
 
         const deqeueWaitList: Booking[] = await this.prismaService.$queryRaw`
           SELECT 
