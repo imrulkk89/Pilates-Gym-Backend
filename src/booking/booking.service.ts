@@ -523,9 +523,6 @@ export class BookingService {
           });
         }
 
-        const zonedTime = fromZonedTime(removedBooking.date, removedBooking.studio.timezone);
-        const formattedDate = format(zonedTime, 'yyyy-MM-dd');
-
         const deqeueWaitList: Booking[] = await this.prismaService.$queryRaw`
           SELECT 
             id,
@@ -537,7 +534,6 @@ export class BookingService {
             AND deleted_at IS NULL
             AND class_id = ${removedBooking.class_id} 
             AND studio_id = ${removedBooking.studio_id} 
-            AND CAST(date AS DATE) = ${formattedDate}::DATE
           ORDER BY 
             waitlist_position ASC;
         `;
