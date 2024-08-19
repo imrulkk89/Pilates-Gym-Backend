@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { format } from 'date-fns';
 import { WaitlistInfo } from './types';
 
 @Injectable()
@@ -32,9 +31,7 @@ export class WaitlistService {
   async getCurrentWaitlist(
     classId: string,
     studioId: string,
-    bookingDate: Date,
   ): Promise<WaitlistInfo[]> {
-    const formattedDate = format(bookingDate, 'yyyy-MM-dd');
     return await this.prismaService.$queryRaw`
             SELECT 
                 BK.id AS booking_id,        
@@ -48,7 +45,6 @@ export class WaitlistService {
             WHERE
                 BK.class_id = ${classId}
                 AND BK.studio_id = ${studioId} 
-                AND CAST(BK.date AS DATE) = ${formattedDate}::DATE
                 AND BK.is_waitlist = true
                 AND BK.deleted_at IS NULL
             ORDER BY 

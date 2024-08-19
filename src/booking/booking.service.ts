@@ -776,7 +776,6 @@ export class BookingService {
       await this.waitlistService.getCurrentWaitlist(
         removedBooking.class_id,
         removedBooking.studio_id,
-        removedBooking.date,
       );
 
     existingWaitlist.forEach((item: WaitlistInfo) => {
