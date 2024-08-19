@@ -18,6 +18,7 @@ import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
 import { resetPasswordEmail } from 'src/common/constants/email';
+import { getIdentifyMetrics } from 'src/segment/common/metrics';
 
 type Token = {
   accessToken: string;
@@ -63,12 +64,16 @@ export class AuthService {
         await this.analyticsService.alias(newUser.id, createUserDto.segment_id);
       }
 
-      // Re-identify user to add to Klaviyo default email list via Segment
-      await this.analyticsService.identify(newUser.id, {
-        email: newUser.email,
-        firstName: newUser.first_name,
-        lastName: newUser.last_name,
-      });
+      // Fully Identify user on backend to avoid "Do not Track" systems
+      // This will also add to Klaviyo default email list via Segment
+      try {
+        const userDetails = await getIdentifyMetrics(newUser.id);
+        await this.analyticsService.identify(newUser.id, userDetails);
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Segment error')
+          .captureException(error);
+      }
 
       const token: Token = await this.getTokens(newUser.id, newUser.email);
       await this.updateRefreshToken(newUser.id, token.refreshToken);
@@ -110,6 +115,16 @@ export class AuthService {
     await this.updateRefreshToken(user.id, token.refreshToken);
     const subscription: Subscription =
       await this.subscriptionService.findByUserId(user.id);
+
+    // Identify user on login
+    try {
+      const userDetails = await getIdentifyMetrics(user.id);
+      await this.analyticsService.identify(user.id, userDetails);
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Segment error')
+        .captureException(error);
+    }
 
     return {
       ...token,
