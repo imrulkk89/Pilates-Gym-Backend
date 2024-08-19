@@ -523,8 +523,6 @@ export class BookingService {
           });
         }
 
-        const formattedDate = format(removedBooking.date, 'yyyy-MM-dd');
-
         const deqeueWaitList: Booking[] = await this.prismaService.$queryRaw`
           SELECT 
             id,
@@ -536,7 +534,6 @@ export class BookingService {
             AND deleted_at IS NULL
             AND class_id = ${removedBooking.class_id} 
             AND studio_id = ${removedBooking.studio_id} 
-            AND CAST(date AS DATE) = ${formattedDate}::DATE
           ORDER BY 
             waitlist_position ASC;
         `;
@@ -779,7 +776,6 @@ export class BookingService {
       await this.waitlistService.getCurrentWaitlist(
         removedBooking.class_id,
         removedBooking.studio_id,
-        removedBooking.date,
       );
 
     existingWaitlist.forEach((item: WaitlistInfo) => {
