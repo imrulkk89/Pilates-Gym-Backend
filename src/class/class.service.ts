@@ -20,9 +20,10 @@ export class ClassService {
 
     const queryString: Prisma.Sql = Prisma.sql`
               SELECT
-                BS.class_size AS seats,
+                BS.class_size AS class_size,
                 BS.wait_list_spaces AS waitlist_seats,
                 BS.is_wait_list_enabled,
+                0 AS booked_slots,
                 CTE.id AS class_id,
                 CTE.schedule_id AS schedule_id,
                 CTE.week_day AS week_day,
@@ -70,10 +71,11 @@ export class ClassService {
         if (classInstances.length === 0) {
           return {
             ...classTemplate,
-            is_class_full: classTemplate.booked_slots >= classTemplate.seats,
+            is_class_full:
+              classTemplate.booked_slots >= classTemplate.class_size,
             is_waitlist_full:
               classTemplate.booked_slots >=
-              classTemplate.seats + classTemplate.waitlist_seats,
+              classTemplate.class_size + classTemplate.waitlist_seats,
             instance: false,
           };
         }

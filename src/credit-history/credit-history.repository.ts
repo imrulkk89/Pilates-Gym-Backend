@@ -239,7 +239,6 @@ export class CreditHistoryRepository {
                     ABS(SUM(
                         CASE
                         WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason IN ('booking', 'late_cancellation') THEN -1
-                        WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason = 'return' THEN 1
                         ELSE 0
                     END
                     )), 0) AS INTEGER
@@ -250,7 +249,6 @@ export class CreditHistoryRepository {
                     ABS(SUM(
                         CASE
                             WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason IN ('booking', 'late_cancellation') THEN -1
-                            WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason = 'return' THEN 1
                             ELSE 0
                         END
                     )), 0) AS INTEGER

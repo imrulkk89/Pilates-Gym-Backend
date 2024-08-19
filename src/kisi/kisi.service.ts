@@ -5,6 +5,7 @@ import { catchError, firstValueFrom } from 'rxjs';
 import { AxiosError } from 'axios';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { kisiCommonMetrics } from 'src/segment/common/metrics';
+import delay from 'src/helpers/delay';
 
 @Injectable()
 export class KisiService {
@@ -32,7 +33,8 @@ export class KisiService {
       method = 'GET',
       body = null,
       query = null,
-    }: { method?: string; body?: any; query?: any } = {},
+      retryCount = 0,
+    }: { method?: string; body?: any; query?: any; retryCount?: number } = {},
   ): Promise<any> {
     let url = `${this.kisiEndpoint}/${endpoint}`;
 
@@ -58,7 +60,27 @@ export class KisiService {
 
     const { data } = await firstValueFrom(
       this.httpService.request(options).pipe(
-        catchError((error: AxiosError) => {
+        catchError(async (error: AxiosError) => {
+          // Check for rate limit errors
+          // Only retry upto 5 times
+          if (error.response.status === 429 && retryCount <= 5) {
+            // Create longer delays on each retry
+            const newRetryCount = retryCount + 1;
+            const retryAfter = 1000 * newRetryCount;
+
+            console.log(`Retrying Kisi request after ${retryAfter}ms`);
+
+            await delay(retryAfter);
+
+            return this.request(endpoint, {
+              method,
+              body,
+              query,
+              retryCount: newRetryCount,
+            });
+          }
+
+          // If not a rate limit error or over 5 retries, throw error
           console.log('KISI ERROR: ', error);
           const fullError: any = new Error('Request to Kisi Failed.');
 
