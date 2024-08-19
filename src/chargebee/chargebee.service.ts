@@ -96,7 +96,33 @@ export class ChargebeeService {
     return allCustomers.flat();
   }
 
-  async createCustomer(createCustomerDto: CreateUserDto): Promise<any> {
+  async findOrCreateCustomer(createCustomerDto: CreateUserDto): Promise<any> {
+    // Search for customer by email
+    const existingCustomerList = await this.chargebee.customer
+      .list({
+        email: { is: createCustomerDto.email },
+      })
+      .request();
+
+    // If exists, return customer
+    if (existingCustomerList?.list?.length > 0) {
+      const existingCustomer = existingCustomerList.list[0];
+
+      if (existingCustomer?.customer?.email === createCustomerDto.email) {
+        // Update card and return
+        const cardResult = await this.updateUserCard(
+          existingCustomer.customer.id,
+          createCustomerDto,
+        );
+
+        return {
+          customer: existingCustomer.customer,
+          card: cardResult.payment_source.card,
+        };
+      }
+    }
+
+    // Otherwise, create customer
     const billingAddress =
       createCustomerDto.billing_address as BillingAddressDto;
 

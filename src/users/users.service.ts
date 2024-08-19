@@ -38,7 +38,7 @@ export class UsersService {
   async create(createUserDto: CreateUserDto): Promise<User> {
     try {
       const { customer, card: customerCard } =
-        await this.chargebeeService.createCustomer(createUserDto);
+        await this.chargebeeService.findOrCreateCustomer(createUserDto);
 
       if (!customer)
         throw new BadGatewayException(
@@ -182,6 +182,7 @@ export class UsersService {
     } catch (error) {
       console.log(error);
       Sentry.captureException(error);
+      throw error;
     }
   }
 
