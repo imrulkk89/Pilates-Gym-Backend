@@ -6,12 +6,12 @@ export default async function chargebeeSync(
   country: Country,
   prisma: PrismaClient,
 ) {
-  const allItems = await chargebee.item.list({ limit: 50 }).request();
-  const allPrices = await chargebee.item_price.list({ limit: 50 }).request();
+  const allItems = await chargebee.item.list({ limit: 100 }).request();
+  const allPrices = await chargebee.item_price.list({ limit: 100 }).request();
   const allEntitlements = await chargebee.entitlement
-    .list({ limit: 50 })
+    .list({ limit: 100 })
     .request();
-  const allCoupons = await chargebee.coupon.list({ limit: 50 }).request();
+  const allCoupons = await chargebee.coupon.list({ limit: 100 }).request();
 
   const items = allItems.list.map((element: any) => element.item);
   const prices = allPrices.list.map((element: any) => element.item_price);
