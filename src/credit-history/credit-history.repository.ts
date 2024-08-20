@@ -63,7 +63,7 @@ export class CreditHistoryRepository {
             COALESCE(
               ABS(SUM(
                 CASE
-                  WHEN CH.credit_type = 'REGULAR' AND CH.reason IN ('booking', 'late_cancellation') THEN -1                                      
+                  WHEN CH.credit_type = 'REGULAR' AND CH.reason IN ('booking', 'late_cancellation', 'class_deleted') THEN -1                                      
                   WHEN CH.credit_type = 'REGULAR' AND CH.reason = 'return'  THEN  1
                   ELSE 0
                 END
@@ -74,7 +74,7 @@ export class CreditHistoryRepository {
             COALESCE(
               ABS(SUM(
                 CASE
-                  WHEN CH.credit_type = 'REGULAR' AND CH.reason IN ('booking', 'late_cancellation') THEN -1                                      
+                  WHEN CH.credit_type = 'REGULAR' AND CH.reason IN ('booking', 'late_cancellation', 'class_deleted') THEN -1                                      
                   WHEN CH.credit_type = 'REGULAR' AND CH.reason = 'return'  THEN  1
                   ELSE 0
                 END
@@ -193,9 +193,11 @@ export class CreditHistoryRepository {
                     CH.reason,
                     CT.name,
                     HS.timezone,
+                    HS.name as studio_name,
                     BK.date,
                     CI.start_time,
                     CI.end_time,
+                    BK.created_at,
                     CH.updated_at
                 FROM
                     public."CreditHistory" AS CH
@@ -238,7 +240,7 @@ export class CreditHistoryRepository {
                 COALESCE(
                     ABS(SUM(
                         CASE
-                        WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason IN ('booking', 'late_cancellation') THEN -1
+                        WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason IN ('booking', 'late_cancellation', 'class_deleted') THEN -1
                         ELSE 0
                     END
                     )), 0) AS INTEGER
@@ -248,7 +250,7 @@ export class CreditHistoryRepository {
                 COALESCE(
                     ABS(SUM(
                         CASE
-                            WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason IN ('booking', 'late_cancellation') THEN -1
+                            WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason IN ('booking', 'late_cancellation', 'class_deleted') THEN -1
                             ELSE 0
                         END
                     )), 0) AS INTEGER
@@ -281,9 +283,11 @@ export class CreditHistoryRepository {
                     CH.reason,
                     CT.name,
                     HS.timezone,
+                    HS.name as studio_name,
                     BK.date,
                     CI.start_time,
                     CI.end_time,
+                    BK.created_at,
                     CH.updated_at
                 FROM
                     public."CreditHistory" AS CH
