@@ -250,7 +250,7 @@
     emptyStateContainer.style.justifyContent = 'center';
   };
 
-  // Funcion to determine what plans to show
+  // Function to determine what plans to show
   const getPlansToShow = (studio: any) => {
     // Determine whether to show/hide plans
     let showPeakPlans = true;
