@@ -24,8 +24,14 @@
         outline: none;
         border: none;
         cursor: pointer;
-        background-color: #707070;
+        background-color: #c4c4c4;
         transition: background-color ease 0.3s;
+      }
+
+      input[type='checkbox'].pricing-widget-toggle {
+        -webkit-appearance: none;
+        -moz-appearance: none;
+        appearance: none;
       }
 
       .pricing-widget-toggle:before {
@@ -35,7 +41,7 @@
         z-index: 2;
         width: 1.5rem;
         height: 1.5rem;
-        background: #f04c23;
+        background: #ce5d3a;
         left: 0px;
         top: -4px;
         border-radius: 50%;
@@ -52,11 +58,86 @@
       }
 
       .pricing-widget-toggle:checked {
-        background-color: #9ca3af;
+        background-color: #c4c4c4;
       }
 
       .pricing-widget-toggle:checked:before {
         left: 20px;
+      }
+
+      #price-name {
+        text-transform: uppercase;
+        font-family: 'opensans';
+        margin: 0 auto !important;
+      }
+      #price-description {
+        margin: 0 auto !important;
+        max-width: 330px;
+      }
+      #pronto-pricing-list {
+        gap: 0 !important;
+      }
+      #price-item {
+        width: calc(33.3% - 20px) !important;
+        margin: 10px !important;
+        max-width: 100% !important;
+      }
+      #price-cta {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+        border-radius: 10px !important;
+        font-family: 'montserrat';
+      }
+      #price-per-class-cta {
+        font-weight: 300;
+        font-size: 80%;
+      }
+      #price-amount {
+        font-family: 'opensans';
+      }
+      #price-period-toggle {
+        top: -10px;
+      }
+      .page-id-10 #pronto-pricing-toggle {
+        margin-top: 0 !important;
+      }
+      .page-id-42 #content_footer {
+        margin: 0;
+      }
+      @media only screen and (min-width: 1201px) {
+        #post-42 #prices p {
+          margin: 0;
+        }
+        #post-42 #banner-3683 {
+          position: relative;
+          left: -50px;
+          width: calc(100% + 100px);
+          padding-bottom: 20px;
+        }
+      }
+      @media only screen and (max-width: 960px) {
+        body.location h2 {
+          padding-top: 0 !important;
+        }
+        #price-period-toggle {
+          top: -5px;
+        }
+        #pronto-pricing-toggle span {
+          font-size: 15px;
+        }
+        #pronto-pricing-toggle {
+          margin-bottom: 0 !important;
+          margin-top: 0 !important;
+        }
+        #pronto-pricing-list {
+          flex-direction: column;
+        }
+        #price-item {
+          width: 100% !important;
+          margin: 10px auto !important;
+          box-sizing: border-box;
+        }
       }
     </style>
     <script
@@ -80,7 +161,6 @@
         id="pronto-pricing-empty"
         style="margin: 2.5rem auto; text-align: center; display: none"
       ></div>
-
       <div
         id="pronto-pricing-toggle"
         style="
@@ -115,18 +195,17 @@
         </div>
         <div
           style="
-            background-color: #f04c23;
-            padding-left: 0.5rem;
-            padding-right: 0.5rem;
-            padding-top: 0.25rem;
-            padding-bottom: 0.25rem;
+            background-color: #ce5d3a;
+            border-radius: 50px;
+            padding: 10px 18px;
             color: white;
+            text-align: center;
+            font-weight: bold;
           "
         >
-          <span>Get 3 months free with annual pricing!</span>
+          <span>Get 3 Months Free With Annual Pricing!</span>
         </div>
       </div>
-
       <div
         id="pronto-pricing-list"
         style="display: flex; justify-content: space-evenly; gap: 10px"
