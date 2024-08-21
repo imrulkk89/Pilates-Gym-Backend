@@ -38,13 +38,29 @@ export class UsersService {
   async create(createUserDto: CreateUserDto): Promise<User> {
     try {
       const { customer, card: customerCard } =
-        await this.chargebeeService.createCustomer(createUserDto);
+        await this.chargebeeService.findOrCreateCustomer(createUserDto);
+
       if (!customer)
         throw new BadGatewayException(
           'Can not create Customer in ChargeBee Account',
         );
 
       const customerId = customer.id;
+
+      const priceIds = createUserDto.price_ids;
+      const subscriptionItems = priceIds.map((priceId) => ({
+        item_price_id: priceId,
+      }));
+      const couponIds =
+        createUserDto.coupon.length > 0 ? [createUserDto.coupon] : [];
+
+      const { subscription, invoice } =
+        await this.chargebeeService.createSubscription(
+          customerId,
+          subscriptionItems,
+          couponIds,
+        );
+
       const chargebeeInfo = await this.chargebeeService.findAll();
 
       const selectedPlan = chargebeeInfo.find(
@@ -67,6 +83,7 @@ export class UsersService {
         }
       }
 
+      // Create user and subscription after doing so on chargebee
       const user = await this.prismaService.user.create({
         data: {
           first_name: createUserDto.first_name,
@@ -88,20 +105,6 @@ export class UsersService {
           billing_address: createUserDto.billing_address,
         },
       });
-
-      const priceIds = createUserDto.price_ids;
-      const subscriptionItems = priceIds.map((priceId) => ({
-        item_price_id: priceId,
-      }));
-      const couponIds =
-        createUserDto.coupon.length > 0 ? [createUserDto.coupon] : [];
-
-      const { subscription, invoice } =
-        await this.chargebeeService.createSubscription(
-          customerId,
-          subscriptionItems,
-          couponIds,
-        );
 
       const subscriptionId = subscription.id;
       const billingPeriod = createUserDto.billing_period;
@@ -179,6 +182,7 @@ export class UsersService {
     } catch (error) {
       console.log(error);
       Sentry.captureException(error);
+      throw error;
     }
   }
 
