@@ -96,7 +96,10 @@ export class AuthService {
       };
     } catch (error) {
       Sentry.captureException(error);
-      return error;
+      throw new HttpException(
+        error?.message ?? 'Error signing up',
+        HttpStatus.BAD_REQUEST,
+      );
     }
   }
 
