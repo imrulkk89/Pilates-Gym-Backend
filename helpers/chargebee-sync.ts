@@ -1,5 +1,8 @@
 import { PrismaClient, Country } from '@prisma/client';
 import { ChargeBee } from 'chargebee-typescript';
+import delay from 'src/helpers/delay';
+
+const allCouponList: any[] = [];
 
 export default async function chargebeeSync(
   chargebee: ChargeBee,
@@ -11,14 +14,14 @@ export default async function chargebeeSync(
   const allEntitlements = await chargebee.entitlement
     .list({ limit: 100 })
     .request();
-  const allCoupons = await chargebee.coupon.list({ limit: 100 }).request();
+  //const allCoupons = await chargebee.coupon.list({ limit: 100 }).request();
 
   const items = allItems.list.map((element: any) => element.item);
   const prices = allPrices.list.map((element: any) => element.item_price);
   const entitlements = allEntitlements.list.map(
     (element: any) => element.entitlement,
   );
-  const couponList = allCoupons.list.map((element: any) => element.coupon);
+  //const couponList = allCoupons.list.map((element: any) => element.coupon);
 
   const chargebeeInfos = items.map((item: any) => {
     const data: any = {
@@ -86,6 +89,15 @@ export default async function chargebeeSync(
     });
   }
 
+  let couponList: any = [];
+  await getAllChargebeeCoupons(chargebee);
+
+  if (allCouponList.length) {
+    couponList = [...allCouponList];
+  } else {
+    return;
+  }
+
   const allPrismaCoupons = await prisma.coupon.findMany();
   const removedCoupons = allPrismaCoupons.filter(
     (coupon) => !couponList.find((c: any) => c.id === coupon.chargebee_id),
@@ -135,3 +147,35 @@ export default async function chargebeeSync(
     });
   }
 }
+
+const getAllChargebeeCoupons = async (
+  chargebee: ChargeBee,
+  nextOffset: any = null,
+  recordsUpdated: number = 0,
+): Promise<void> => {
+  const options: any = {
+    limit: 100, //max
+  };
+
+  if (nextOffset) options.offset = nextOffset;
+
+  const couponResult = await chargebee.coupon.list(options).request();
+
+  couponResult.list.forEach((element: any) => {
+    allCouponList.push(element.coupon);
+  });
+
+  const recordsFetched = recordsUpdated + couponResult.list.length;
+
+  if (couponResult.next_offset) {
+    console.log('Waiting 1 second...');
+    await delay(1000);
+
+    //Get next page
+    await getAllChargebeeCoupons(
+      chargebee,
+      couponResult.next_offset,
+      recordsFetched,
+    );
+  }
+};
