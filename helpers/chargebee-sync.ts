@@ -2,26 +2,17 @@ import { PrismaClient, Country } from '@prisma/client';
 import { ChargeBee } from 'chargebee-typescript';
 import delay from 'src/helpers/delay';
 
-const allCouponList: any[] = [];
-
 export default async function chargebeeSync(
   chargebee: ChargeBee,
   country: Country,
   prisma: PrismaClient,
 ) {
-  const allItems = await chargebee.item.list({ limit: 100 }).request();
-  const allPrices = await chargebee.item_price.list({ limit: 100 }).request();
-  const allEntitlements = await chargebee.entitlement
-    .list({ limit: 100 })
-    .request();
-  //const allCoupons = await chargebee.coupon.list({ limit: 100 }).request();
-
-  const items = allItems.list.map((element: any) => element.item);
-  const prices = allPrices.list.map((element: any) => element.item_price);
-  const entitlements = allEntitlements.list.map(
-    (element: any) => element.entitlement,
+  const items: any[] = await getAllFromChargebee(chargebee, 'item');
+  const prices: any[] = await getAllFromChargebee(chargebee, 'item_price');
+  const entitlements: any[] = await getAllFromChargebee(
+    chargebee,
+    'entitlement',
   );
-  //const couponList = allCoupons.list.map((element: any) => element.coupon);
 
   const chargebeeInfos = items.map((item: any) => {
     const data: any = {
@@ -89,14 +80,7 @@ export default async function chargebeeSync(
     });
   }
 
-  let couponList: any = [];
-  await getAllChargebeeCoupons(chargebee);
-
-  if (allCouponList.length) {
-    couponList = [...allCouponList];
-  } else {
-    return;
-  }
+  const couponList: any[] = await getAllFromChargebee(chargebee, 'coupon');
 
   const allPrismaCoupons = await prisma.coupon.findMany();
   const removedCoupons = allPrismaCoupons.filter(
@@ -148,34 +132,41 @@ export default async function chargebeeSync(
   }
 }
 
-const getAllChargebeeCoupons = async (
+const getAllFromChargebee = async (
   chargebee: ChargeBee,
+  model: string,
   nextOffset: any = null,
   recordsUpdated: number = 0,
-): Promise<void> => {
+): Promise<any[]> => {
+  const allData = [];
   const options: any = {
     limit: 100, //max
   };
 
   if (nextOffset) options.offset = nextOffset;
 
-  const couponResult = await chargebee.coupon.list(options).request();
+  const result = await chargebee[model].list(options).request();
 
-  couponResult.list.forEach((element: any) => {
-    allCouponList.push(element.coupon);
+  result.list.forEach((element: any) => {
+    allData.push(element[model]);
   });
 
-  const recordsFetched = recordsUpdated + couponResult.list.length;
+  const recordsFetched = recordsUpdated + result.list.length;
 
-  if (couponResult.next_offset) {
+  if (result.next_offset) {
     console.log('Waiting 1 second...');
     await delay(1000);
 
     //Get next page
-    await getAllChargebeeCoupons(
+    const nextPage = await getAllFromChargebee(
       chargebee,
-      couponResult.next_offset,
+      model,
+      result.next_offset,
       recordsFetched,
     );
+
+    allData.push(nextPage.flat());
   }
+
+  return allData.flat();
 };
