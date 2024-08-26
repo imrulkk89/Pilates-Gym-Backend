@@ -103,6 +103,13 @@ export class SubscriptionsController {
   }
 
   @UseGuards(AccessTokenGuard)
+  @Patch('activate-plan')
+  async activatePlan(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
+    const userId = req.user['sub'];
+    return await this.subscriptionsService.activatePlan(userId, body);
+  }
+
+  @UseGuards(AccessTokenGuard)
   @Patch('downgrade-plan')
   async downgradePlan(
     @Req() req: Request,

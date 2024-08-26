@@ -13,6 +13,7 @@ import { SubscriptionStatus } from './types/subscriptionStatus';
 import { plainToInstance } from 'class-transformer';
 import { SubscriptionResponseDto } from './dto/response/subscription-response.dto';
 import { getNextBillingAmount } from './helpers';
+import { ChargebeePlanPrice } from 'src/sync/types';
 
 @Injectable()
 export class SubscriptionsService {
@@ -999,6 +1000,139 @@ export class SubscriptionsService {
               chargebee_price: true,
             },
           },
+        },
+      });
+    }
+
+    return userSubscription;
+  }
+
+  // Activate new plan when subscription is cancelled
+  async activatePlan(userId: string, subscriptionData: UpdateSubscriptionDto) {
+    let userSubscription = await this.prismaService.subscription.findUnique({
+      where: { user_id: userId },
+      include: {
+        studio: true,
+        chargebee: true,
+        user: { include: { country: true } },
+      },
+    });
+
+    const oldPlan = userSubscription.price_ids;
+
+    const priceIds = subscriptionData.price_ids;
+
+    const chargebeeInfo: ChargebeePlanPrice[] =
+      await this.chargebeeService.findAll();
+
+    const selectedPlan = chargebeeInfo.find(
+      (item) =>
+        item.price_id === priceIds.find((price) => !price.includes('Roaming')),
+    );
+
+    const isRoaming =
+      selectedPlan.entitlements.includes('roaming') ||
+      priceIds.find((price) => price.includes('Roaming'));
+
+    let allAccessType = null;
+
+    if (isRoaming) {
+      if (selectedPlan.entitlements.includes('roaming')) {
+        allAccessType = 'included';
+
+        // Remove roaming from priceIds to prevent unnecessary charges
+        const priceIndex = priceIds.findIndex((price) =>
+          price.includes('Roaming'),
+        );
+        if (priceIndex > -1) priceIds.splice(priceIndex, 1);
+      } else {
+        allAccessType = 'purchased';
+      }
+    }
+
+    const subscriptionItems = priceIds.map((priceId) => ({
+      item_price_id: priceId,
+    }));
+
+    const { subscription, invoice } =
+      await this.chargebeeService.activateSubscription(
+        subscriptionData.chargebee_id,
+        subscriptionItems,
+      );
+
+    if (subscription && !subscription.has_scheduled_changes) {
+      const newPriceIds = [];
+      const subscriptionItems = subscription.subscription_items;
+      subscriptionItems.forEach((element: any) => {
+        newPriceIds.push(element.item_price_id);
+      });
+
+      userSubscription = await this.prismaService.subscription.update({
+        where: { user_id: userId },
+        data: {
+          price_ids: newPriceIds,
+          item: subscriptionData.item,
+          all_access: allAccessType,
+          status: SubscriptionStatus.ACTIVE,
+        },
+        include: {
+          studio: true,
+          chargebee: true,
+          user: { include: { country: true } },
+        },
+      });
+
+      if (invoice.line_items) {
+        //Create invoice
+        await this.invoiceService.createOrUpdate(invoice);
+        for (const transaction of invoice.linked_payments) {
+          await this.invoiceService.createOrUpdateTransaction(
+            invoice,
+            transaction,
+          );
+        }
+      }
+
+      try {
+        await this.analyticsService.track(
+          'REACTIVATE_CANCELLED_PLAN',
+          { userId },
+          {
+            old_plan: oldPlan.find((item) => !item.includes('Roaming')),
+            new_plan: newPriceIds.find((item) => !item.includes('Roaming')),
+            studio_id: userSubscription.studio_id,
+            studio: userSubscription.studio.name,
+            plan: userSubscription.chargebee.name,
+            plan_cadence: userSubscription.billing_period,
+            all_access: !!userSubscription.all_access,
+            renewal_date: userSubscription.end_date,
+            membership_start_date: userSubscription.start_date,
+            country: userSubscription.user.country.name,
+          },
+        );
+
+        // Update user-level membership plan in Segment identify
+        await this.analyticsService.identify(userId, {
+          plan: userSubscription.chargebee.name,
+        });
+      } catch (error) {
+        console.log(error);
+        Sentry.captureException(error);
+      }
+
+      await this.prismaService.user.update({
+        where: { id: userId },
+        data: {
+          regular_credits: selectedPlan.total_class,
+        },
+      });
+    } else {
+      userSubscription = await this.prismaService.subscription.findUnique({
+        where: { user_id: userId },
+        include: {
+          studio: true,
+          chargebee: true,
+          user: { include: { country: true } },
         },
       });
     }

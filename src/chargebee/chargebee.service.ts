@@ -332,6 +332,23 @@ export class ChargebeeService {
     return result;
   }
 
+  async activateSubscription(
+    subscriptionId: string,
+    subscriptionItems: any,
+  ): Promise<any> {
+    const result = await this.chargebee.subscription
+      .update_for_items(subscriptionId, {
+        invoice_immediately: true,
+        replace_items_list: true,
+        force_term_reset: true,
+        subscription_items: subscriptionItems,
+        reactivate: true,
+      })
+      .request();
+
+    return result;
+  }
+
   async updateHomeStudioField(
     homeStudio: string,
     {
