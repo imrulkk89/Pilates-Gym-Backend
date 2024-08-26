@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { HttpService } from '@nestjs/axios';
 import { catchError, firstValueFrom } from 'rxjs';
 import { AxiosError } from 'axios';
+import * as Sentry from '@sentry/nestjs';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { kisiCommonMetrics } from 'src/segment/common/metrics';
 import delay from 'src/helpers/delay';
@@ -58,39 +59,47 @@ export class KisiService {
 
     if (body) options.data = body;
 
-    const { data } = await firstValueFrom(
-      this.httpService.request(options).pipe(
-        catchError(async (error: AxiosError) => {
-          // Check for rate limit errors
-          // Only retry upto 5 times
-          if (error.response.status === 429 && retryCount <= 5) {
-            // Create longer delays on each retry
-            const newRetryCount = retryCount + 1;
-            const retryAfter = 1000 * newRetryCount;
+    try {
+      const { data } = await firstValueFrom(
+        this.httpService.request(options).pipe(
+          catchError(async (error: AxiosError) => {
+            // Check for rate limit errors
+            // Only retry upto 5 times
+            if (error.response.status === 429 && retryCount <= 5) {
+              // Create longer delays on each retry
+              const newRetryCount = retryCount + 1;
+              const retryAfter = 1000 * newRetryCount;
 
-            console.log(`Retrying Kisi request after ${retryAfter}ms`);
+              console.log(`Retrying Kisi request after ${retryAfter}ms`);
 
-            await delay(retryAfter);
+              await delay(retryAfter);
 
-            return this.request(endpoint, {
-              method,
-              body,
-              query,
-              retryCount: newRetryCount,
-            });
-          }
+              return this.request(endpoint, {
+                method,
+                body,
+                query,
+                retryCount: newRetryCount,
+              });
+            }
 
-          // If not a rate limit error or over 5 retries, throw error
-          console.log('KISI ERROR: ', error);
-          const fullError: any = new Error('Request to Kisi Failed.');
+            // If not a rate limit error or over 5 retries, throw error
+            console.log('KISI ERROR: ', error);
+            const fullError: any = new Error('Request to Kisi Failed.');
 
-          fullError.original = error;
-          fullError.data = error.response.data;
-          throw fullError;
-        }),
-      ),
-    );
-    return data;
+            fullError.original = error;
+            fullError.data = error.response.data;
+            throw fullError;
+          }),
+        ),
+      );
+
+      return data;
+    } catch (error) {
+      console.error(error);
+      Sentry.getCurrentScope()
+        .setTransactionName('Kisi Request error')
+        .captureException(error);
+    }
   }
 
   async findOrCreateMember(email: string, name: string): Promise<any> {
@@ -101,7 +110,6 @@ export class KisiService {
       }; // Fake Kisi Member ID (for testing only, when Kisi disabled)
 
     // Init Segment metrics
-    const { user, metrics } = await kisiCommonMetrics(email);
     let eventName = 'CREATE_KISI_USER';
 
     // Init Kisi API call data
@@ -132,17 +140,26 @@ export class KisiService {
       });
     }
 
-    await this.analyticsService.track(
-      eventName,
-      { userId: user.id },
-      {
-        ...metrics,
-        send_emails: options.send_emails,
-        confirm: options.confirm,
-        access_enabled: true,
-        password_flow_enabled: true,
-      },
-    );
+    // Segment call
+    try {
+      const { user, metrics } = await kisiCommonMetrics(email);
+
+      await this.analyticsService.track(
+        eventName,
+        { userId: user.id },
+        {
+          ...metrics,
+          send_emails: options.send_emails,
+          confirm: options.confirm,
+          access_enabled: true,
+          password_flow_enabled: true,
+        },
+      );
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Segment error')
+        .captureException(error);
+    }
 
     return kisiMember;
   }
@@ -188,21 +205,27 @@ export class KisiService {
     });
 
     // Segment call
-    const { user, metrics } = await kisiCommonMetrics(
-      kisiRolesAssigned.user.email,
-    );
+    try {
+      const { user, metrics } = await kisiCommonMetrics(
+        kisiRolesAssigned.user.email,
+      );
 
-    await this.analyticsService.track(
-      'USER_ADDED_TO_GROUP',
-      { userId: user.id },
-      {
-        ...metrics,
-        group_id: options.group_id,
-        group_name: kisiRolesAssigned.group.name,
-        timestamp: new Date(),
-        access_enabled: true,
-      },
-    );
+      await this.analyticsService.track(
+        'USER_ADDED_TO_GROUP',
+        { userId: user.id },
+        {
+          ...metrics,
+          group_id: options.group_id,
+          group_name: kisiRolesAssigned.group.name,
+          timestamp: new Date(),
+          access_enabled: true,
+        },
+      );
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Segment error')
+        .captureException(error);
+    }
 
     return kisiRolesAssigned;
   }
@@ -222,31 +245,34 @@ export class KisiService {
     );
 
     if (currentAssignments.length > 0) {
-      // Delete them
+      // Delete existing roles, if any
       await Promise.all(
-        currentAssignments.map(
-          async (role) =>
-            await this.request(`role_assignments/${role.id}`, {
-              method: 'DELETE',
-            }),
-        ),
-      );
+        currentAssignments.map(async (role) => {
+          await this.request(`role_assignments/${role.id}`, {
+            method: 'DELETE',
+          });
 
-      // Segment call
-      const { user, metrics } = await kisiCommonMetrics(
-        currentAssignments[0].user.email,
-      );
+          // Segment call
+          try {
+            const { user, metrics } = await kisiCommonMetrics(role.user.email);
 
-      await this.analyticsService.track(
-        'USER_REMOVED_FROM_GROUP',
-        { userId: user.id },
-        {
-          ...metrics,
-          group_id: currentAssignments[0].group_id,
-          group_name: currentAssignments[0].group.name,
-          timestamp: new Date(),
-          access_enabled: true,
-        },
+            return await this.analyticsService.track(
+              'USER_REMOVED_FROM_GROUP',
+              { userId: user.id },
+              {
+                ...metrics,
+                group_id: role.group_id,
+                group_name: role.group.name,
+                timestamp: new Date(),
+                access_enabled: true,
+              },
+            );
+          } catch (error) {
+            Sentry.getCurrentScope()
+              .setTransactionName('Segment error')
+              .captureException(error);
+          }
+        }),
       );
     }
 

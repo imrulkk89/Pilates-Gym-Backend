@@ -234,19 +234,25 @@ export class BookingService {
       ))
     ) {
       // Segment call
-      const metrics = bookingCommonMetrics(userInfo, booking);
-      const renewalDate = (userInfo as any).subscription.end_date;
+      try {
+        const metrics = bookingCommonMetrics(userInfo, booking);
+        const renewalDate = (userInfo as any).subscription.end_date;
 
-      await this.analyticsService.track(
-        'USED_ALL_CLASS_CREDITS',
-        { userId },
-        {
-          ...metrics,
-          used_last_credit_date: new Date(),
-          renewal_date: renewalDate,
-          days_left_until_renewal: differenceInDays(new Date(), renewalDate),
-        },
-      );
+        await this.analyticsService.track(
+          'USED_ALL_CLASS_CREDITS',
+          { userId },
+          {
+            ...metrics,
+            used_last_credit_date: new Date(),
+            renewal_date: renewalDate,
+            days_left_until_renewal: differenceInDays(new Date(), renewalDate),
+          },
+        );
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Segment error')
+          .captureException(error);
+      }
 
       // Send no credits email
       const options = {
@@ -271,20 +277,26 @@ export class BookingService {
     await this.activityService.create(activity);
 
     // Segment call
-    const metrics: any = bookingCommonMetrics(userInfo, booking);
-    let eventName = 'BOOK_CLASS';
+    try {
+      const metrics: any = bookingCommonMetrics(userInfo, booking);
+      let eventName = 'BOOK_CLASS';
 
-    if (booking.is_waitlist) {
-      eventName = 'JOIN_CLASS_WAITING_LIST';
-      metrics.join_waitinglist_date = booking.created_at;
+      if (booking.is_waitlist) {
+        eventName = 'JOIN_CLASS_WAITING_LIST';
+        metrics.join_waitinglist_date = booking.created_at;
+      }
+
+      if (createBookingDto.credit_type === 'PURCHASED') {
+        eventName = 'BUYS_SINGLE_CLASS';
+        metrics.purchase_date = booking.created_at;
+      }
+
+      await this.analyticsService.track(eventName, { userId }, { ...metrics });
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Segment error')
+        .captureException(error);
     }
-
-    if (createBookingDto.credit_type === 'PURCHASED') {
-      eventName = 'BUYS_SINGLE_CLASS';
-      metrics.purchase_date = booking.created_at;
-    }
-
-    await this.analyticsService.track(eventName, { userId }, { ...metrics });
 
     // Send email
     let options = {};
@@ -457,19 +469,25 @@ export class BookingService {
 
       if (removedBooking.is_waitlist) {
         // Segment call
-        const metrics = bookingCommonMetrics(
-          removedBooking.user,
-          removedBooking,
-        );
+        try {
+          const metrics = bookingCommonMetrics(
+            removedBooking.user,
+            removedBooking,
+          );
 
-        await this.analyticsService.track(
-          'LEAVE_CLASS_WAITING_LIST',
-          { userId: removedBooking.user_id },
-          {
-            ...metrics,
-            left_waitinglist_date: new Date(),
-          },
-        );
+          await this.analyticsService.track(
+            'LEAVE_CLASS_WAITING_LIST',
+            { userId: removedBooking.user_id },
+            {
+              ...metrics,
+              left_waitinglist_date: new Date(),
+            },
+          );
+        } catch (error) {
+          Sentry.getCurrentScope()
+            .setTransactionName('Segment error')
+            .captureException(error);
+        }
 
         return this.removeFromWaitlist(removedBooking);
       }
@@ -589,19 +607,25 @@ export class BookingService {
             await this.removeFromWaitlist(promotedBooking);
 
             // Segment call
-            const metrics = bookingCommonMetrics(
-              promotedBooking.user,
-              promotedBooking,
-            );
+            try {
+              const metrics = bookingCommonMetrics(
+                promotedBooking.user,
+                promotedBooking,
+              );
 
-            await this.analyticsService.track(
-              'PROMOTED_FROM_CLASS_WAITLIST',
-              { userId: promotedBooking.user_id },
-              {
-                ...metrics,
-                promoted_from_waitinglist_date: new Date(),
-              },
-            );
+              await this.analyticsService.track(
+                'PROMOTED_FROM_CLASS_WAITLIST',
+                { userId: promotedBooking.user_id },
+                {
+                  ...metrics,
+                  promoted_from_waitinglist_date: new Date(),
+                },
+              );
+            } catch (error) {
+              Sentry.getCurrentScope()
+                .setTransactionName('Segment error')
+                .captureException(error);
+            }
 
             // Send waitlist promotion email
             const promotedBookingZonedDate = toZonedTime(
@@ -676,16 +700,25 @@ export class BookingService {
       }
 
       // Segment call
-      const metrics = bookingCommonMetrics(removedBooking.user, removedBooking);
+      try {
+        const metrics = bookingCommonMetrics(
+          removedBooking.user,
+          removedBooking,
+        );
 
-      await this.analyticsService.track(
-        'CANCEL_CLASS',
-        { userId: removedBooking.user_id },
-        {
-          ...metrics,
-          ...segmentProps,
-        },
-      );
+        await this.analyticsService.track(
+          'CANCEL_CLASS',
+          { userId: removedBooking.user_id },
+          {
+            ...metrics,
+            ...segmentProps,
+          },
+        );
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Segment error')
+          .captureException(error);
+      }
 
       // Send booking cancellation email
       const removedBookingZonedDate = toZonedTime(

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { HomeStudio, Survey } from '@prisma/client';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
+import * as Sentry from '@sentry/nestjs';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { ChargebeeService } from '../../chargebee/chargebee.service';
@@ -439,6 +440,8 @@ export class SubscriptionSyncService {
       console.log(
         `Segment fails while creating subscription for ${orphanUser.email}`,
       );
+
+      Sentry.captureException(error);
     }
   }
 }

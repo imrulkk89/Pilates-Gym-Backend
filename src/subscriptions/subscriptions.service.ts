@@ -13,6 +13,7 @@ import { SubscriptionStatus } from './types/subscriptionStatus';
 import { plainToInstance } from 'class-transformer';
 import { SubscriptionResponseDto } from './dto/response/subscription-response.dto';
 import { getNextBillingAmount } from './helpers';
+import { ChargebeePlanPrice } from 'src/sync/types';
 
 @Injectable()
 export class SubscriptionsService {
@@ -61,21 +62,27 @@ export class SubscriptionsService {
       const isRoaming = !!allAccessType;
 
       // Track subscription creation event
-      await this.analyticsService.track(
-        'CREATE_SUB',
-        { userId: userData.id },
-        {
-          studio_id: userData.studio_id,
-          studio: subscription.studio.name,
-          plan: subscription.chargebee.name,
-          plan_cadence: subscription.billing_period,
-          all_access: isRoaming,
-          create_date: subscription.created_at,
-          renewal_date: subscription.end_date,
-          membership_start_date: subscription.start_date,
-          country: subscription.user.country.name,
-        },
-      );
+      try {
+        await this.analyticsService.track(
+          'CREATE_SUB',
+          { userId: userData.id },
+          {
+            studio_id: userData.studio_id,
+            studio: subscription.studio.name,
+            plan: subscription.chargebee.name,
+            plan_cadence: subscription.billing_period,
+            all_access: isRoaming,
+            create_date: subscription.created_at,
+            renewal_date: subscription.end_date,
+            membership_start_date: subscription.start_date,
+            country: subscription.user.country.name,
+          },
+        );
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Signup - Segment error')
+          .captureException(error);
+      }
 
       return subscription;
     } catch (error) {
@@ -154,26 +161,30 @@ export class SubscriptionsService {
     } else {
       const isRoaming = !!updatedSubscription?.all_access;
 
-      await this.analyticsService.track(
-        'MEMBER_SCHEDULED_CANCEL',
-        { userId },
-        {
-          studio_id: updatedSubscription.studio_id,
-          studio: updatedSubscription.studio.name,
-          plan: updatedSubscription.chargebee.name,
-          plan_cadence: updatedSubscription.billing_period,
-          all_access: isRoaming,
-          scheduled_cancel_date: updatedSubscription.end_date,
-          membership_end_date: updatedSubscription.end_date,
-          membership_start_date: updatedSubscription.start_date,
-          country: updatedSubscription.user.country.name,
-        },
-      );
+      try {
+        await this.analyticsService.track(
+          'MEMBER_SCHEDULED_CANCEL',
+          { userId },
+          {
+            studio_id: updatedSubscription.studio_id,
+            studio: updatedSubscription.studio.name,
+            plan: updatedSubscription.chargebee.name,
+            plan_cadence: updatedSubscription.billing_period,
+            all_access: isRoaming,
+            scheduled_cancel_date: updatedSubscription.end_date,
+            membership_end_date: updatedSubscription.end_date,
+            membership_start_date: updatedSubscription.start_date,
+            country: updatedSubscription.user.country.name,
+          },
+        );
 
-      // Update user-level membership status in Segment identify
-      await this.analyticsService.identify(userId, {
-        membership_status: SubscriptionStatus.NON_RENEWING,
-      });
+        // Update user-level membership status in Segment identify
+        await this.analyticsService.identify(userId, {
+          membership_status: SubscriptionStatus.NON_RENEWING,
+        });
+      } catch (error) {
+        Sentry.captureException(error);
+      }
     }
 
     return updatedSubscription;
@@ -218,27 +229,31 @@ export class SubscriptionsService {
 
       const isRoaming = !!userSubscription?.all_access;
 
-      await this.analyticsService.track(
-        'PAUSE_SUB',
-        { userId },
-        {
-          studio_id: userSubscription.studio_id,
-          studio: userSubscription.studio.name,
-          plan: userSubscription.chargebee.name,
-          plan_cadence: userSubscription.billing_period,
-          all_access: isRoaming,
-          pause_date: userSubscription.pause_date,
-          resume_date: userSubscription.resume_date,
-          membership_end_date: userSubscription.end_date,
-          membership_start_date: userSubscription.start_date,
-          country: userSubscription.user.country.name,
-        },
-      );
+      try {
+        await this.analyticsService.track(
+          'PAUSE_SUB',
+          { userId },
+          {
+            studio_id: userSubscription.studio_id,
+            studio: userSubscription.studio.name,
+            plan: userSubscription.chargebee.name,
+            plan_cadence: userSubscription.billing_period,
+            all_access: isRoaming,
+            pause_date: userSubscription.pause_date,
+            resume_date: userSubscription.resume_date,
+            membership_end_date: userSubscription.end_date,
+            membership_start_date: userSubscription.start_date,
+            country: userSubscription.user.country.name,
+          },
+        );
 
-      // Update user-level membership status in Segment identify
-      await this.analyticsService.identify(userId, {
-        membership_status: SubscriptionStatus.PAUSED,
-      });
+        // Update user-level membership status in Segment identify
+        await this.analyticsService.identify(userId, {
+          membership_status: SubscriptionStatus.PAUSED,
+        });
+      } catch (error) {
+        Sentry.captureException(error);
+      }
     }
 
     return userSubscription;
@@ -270,28 +285,32 @@ export class SubscriptionsService {
 
       const isRoaming = !!userSubscription?.all_access;
 
-      await this.analyticsService.track(
-        'UNDO_CANCEL_SUB',
-        { userId },
-        {
-          studio_id: userSubscription.studio_id,
-          studio: userSubscription.studio.name,
-          plan: userSubscription.chargebee.name,
-          plan_cadence: userSubscription.billing_period,
-          all_access: isRoaming,
-          // TODO: Track cancel date on Subscription
-          // cancel_date: userSubscription.cancel_date,
-          activated_date: userSubscription.activated_date,
-          membership_end_date: userSubscription.end_date,
-          membership_start_date: userSubscription.start_date,
-          country: userSubscription.user.country.name,
-        },
-      );
+      try {
+        await this.analyticsService.track(
+          'UNDO_CANCEL_SUB',
+          { userId },
+          {
+            studio_id: userSubscription.studio_id,
+            studio: userSubscription.studio.name,
+            plan: userSubscription.chargebee.name,
+            plan_cadence: userSubscription.billing_period,
+            all_access: isRoaming,
+            // TODO: Track cancel date on Subscription
+            // cancel_date: userSubscription.cancel_date,
+            activated_date: userSubscription.activated_date,
+            membership_end_date: userSubscription.end_date,
+            membership_start_date: userSubscription.start_date,
+            country: userSubscription.user.country.name,
+          },
+        );
 
-      // Update user-level membership status in Segment identify
-      await this.analyticsService.identify(userId, {
-        membership_status: SubscriptionStatus.ACTIVE,
-      });
+        // Update user-level membership status in Segment identify
+        await this.analyticsService.identify(userId, {
+          membership_status: SubscriptionStatus.ACTIVE,
+        });
+      } catch (error) {
+        Sentry.captureException(error);
+      }
     } else {
       userSubscription = await this.prismaService.subscription.findUnique({
         where: { user_id: userId },
@@ -327,28 +346,32 @@ export class SubscriptionsService {
 
       const isRoaming = !!userSubscription?.all_access;
 
-      await this.analyticsService.track(
-        'UNDO_PAUSE_SUB',
-        { userId },
-        {
-          studio_id: userSubscription.studio_id,
-          studio: userSubscription.studio.name,
-          plan: userSubscription.chargebee.name,
-          plan_cadence: userSubscription.billing_period,
-          all_access: isRoaming,
-          pause_date: userSubscription.pause_date,
-          resume_date: userSubscription.resume_date,
-          activated_date: userSubscription.activated_date,
-          membership_end_date: userSubscription.end_date,
-          membership_start_date: userSubscription.start_date,
-          country: userSubscription.user.country.name,
-        },
-      );
+      try {
+        await this.analyticsService.track(
+          'UNDO_PAUSE_SUB',
+          { userId },
+          {
+            studio_id: userSubscription.studio_id,
+            studio: userSubscription.studio.name,
+            plan: userSubscription.chargebee.name,
+            plan_cadence: userSubscription.billing_period,
+            all_access: isRoaming,
+            pause_date: userSubscription.pause_date,
+            resume_date: userSubscription.resume_date,
+            activated_date: userSubscription.activated_date,
+            membership_end_date: userSubscription.end_date,
+            membership_start_date: userSubscription.start_date,
+            country: userSubscription.user.country.name,
+          },
+        );
 
-      // Update user-level membership status in Segment identify
-      await this.analyticsService.identify(userId, {
-        membership_status: SubscriptionStatus.ACTIVE,
-      });
+        // Update user-level membership status in Segment identify
+        await this.analyticsService.identify(userId, {
+          membership_status: SubscriptionStatus.ACTIVE,
+        });
+      } catch (error) {
+        Sentry.captureException(error);
+      }
     } else {
       userSubscription = await this.prismaService.subscription.findUnique({
         where: { user_id: userId },
@@ -395,24 +418,47 @@ export class SubscriptionsService {
     };
 
     if (subscriptionData.studio_id) {
+      // Update chargebee custom field
+      await this.chargebeeService.updateHomeStudioField(
+        updatedSubscription.studio.name,
+        {
+          customerId: updatedSubscription.user.chargebee_id,
+          subscriptionId: updatedSubscription.chargebee_id,
+        },
+      );
+
       eventName = 'CHANGE_HOME_STUDIO';
       properties.old_studio = originalsubscription.studio.name;
 
       // Update user-level home studio in Segment identify
-      await this.analyticsService.identify(userId, {
-        home_studio: updatedSubscription.studio.name,
-      });
+      try {
+        await this.analyticsService.identify(userId, {
+          home_studio: updatedSubscription.studio.name,
+        });
+      } catch (error) {
+        Sentry.captureException(error);
+      }
 
       // Update Kisi Group access on studio change (for non-all-access members)
       if (!isRoaming) {
-        await this.kisiService.updateRoles(updatedSubscription.user.kisi_id, {
-          allAccess: false,
-          group_id: parseInt(updatedSubscription.studio.kisi_group_id),
-        });
+        try {
+          await this.kisiService.updateRoles(updatedSubscription.user.kisi_id, {
+            allAccess: false,
+            group_id: parseInt(updatedSubscription.studio.kisi_group_id),
+          });
+        } catch (error) {
+          Sentry.getCurrentScope()
+            .setTransactionName('Update Subscription - Kisi error')
+            .captureException(error);
+        }
       }
     }
 
-    await this.analyticsService.track(eventName, { userId }, properties);
+    try {
+      await this.analyticsService.track(eventName, { userId }, properties);
+    } catch (error) {
+      Sentry.captureException(error);
+    }
 
     return updatedSubscription;
   }
@@ -459,20 +505,24 @@ export class SubscriptionsService {
       const isRoaming = !!userSubscription?.all_access;
 
       // Track event
-      await this.analyticsService.track(
-        'CHANGE_SUB',
-        { userId },
-        {
-          studio_id: userSubscription.studio_id,
-          studio: userSubscription.studio.name,
-          plan: userSubscription.chargebee.name,
-          plan_cadence: userSubscription.billing_period,
-          all_access: isRoaming,
-          renewal_date: userSubscription.end_date,
-          membership_start_date: userSubscription.start_date,
-          country: userSubscription.user.country.name,
-        },
-      );
+      try {
+        await this.analyticsService.track(
+          'CHANGE_SUB',
+          { userId },
+          {
+            studio_id: userSubscription.studio_id,
+            studio: userSubscription.studio.name,
+            plan: userSubscription.chargebee.name,
+            plan_cadence: userSubscription.billing_period,
+            all_access: isRoaming,
+            renewal_date: userSubscription.end_date,
+            membership_start_date: userSubscription.start_date,
+            country: userSubscription.user.country.name,
+          },
+        );
+      } catch (error) {
+        Sentry.captureException(error);
+      }
 
       if (invoice.line_items) {
         //Create invoice
@@ -544,31 +594,41 @@ export class SubscriptionsService {
       });
 
       // Update Kisi access groups to all-access
-      await this.kisiService.updateRoles(userSubscription.user.kisi_id, {
-        allAccess: true,
-      });
+      try {
+        await this.kisiService.updateRoles(userSubscription.user.kisi_id, {
+          allAccess: true,
+        });
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Add Roaming - Kisi error')
+          .captureException(error);
+      }
 
       // Track event
-      await this.analyticsService.track(
-        'ADD_ALL_ACCESS',
-        { userId },
-        {
-          studio_id: userSubscription.studio_id,
-          studio: userSubscription.studio.name,
-          plan: userSubscription.chargebee.name,
-          plan_cadence: userSubscription.billing_period,
-          all_access: false,
-          renewal_date: userSubscription.end_date,
-          membership_start_date: userSubscription.start_date,
-          country: userSubscription.user.country.name,
-        },
-      );
+      try {
+        await this.analyticsService.track(
+          'ADD_ALL_ACCESS',
+          { userId },
+          {
+            studio_id: userSubscription.studio_id,
+            studio: userSubscription.studio.name,
+            plan: userSubscription.chargebee.name,
+            plan_cadence: userSubscription.billing_period,
+            all_access: false,
+            renewal_date: userSubscription.end_date,
+            membership_start_date: userSubscription.start_date,
+            country: userSubscription.user.country.name,
+          },
+        );
 
-      // Update user-level membership plan in Segment identify immediately
-      await this.analyticsService.identify(userId, {
-        plan: userSubscription.chargebee.name,
-        all_access: true,
-      });
+        // Update user-level membership plan in Segment identify immediately
+        await this.analyticsService.identify(userId, {
+          plan: userSubscription.chargebee.name,
+          all_access: true,
+        });
+      } catch (error) {
+        Sentry.captureException(error);
+      }
     } catch (error) {
       console.log(error);
       Sentry.captureException(error);
@@ -674,20 +734,24 @@ export class SubscriptionsService {
     }
 
     // Track event
-    await this.analyticsService.track(
-      'REMOVE_ALL_ACCESS',
-      { userId },
-      {
-        studio_id: userSubscription.studio_id,
-        studio: userSubscription.studio.name,
-        plan: userSubscription.chargebee.name,
-        plan_cadence: userSubscription.billing_period,
-        all_access: false,
-        renewal_date: userSubscription.end_date,
-        membership_start_date: userSubscription.start_date,
-        country: userSubscription.user.country.name,
-      },
-    );
+    try {
+      await this.analyticsService.track(
+        'REMOVE_ALL_ACCESS',
+        { userId },
+        {
+          studio_id: userSubscription.studio_id,
+          studio: userSubscription.studio.name,
+          plan: userSubscription.chargebee.name,
+          plan_cadence: userSubscription.billing_period,
+          all_access: false,
+          renewal_date: userSubscription.end_date,
+          membership_start_date: userSubscription.start_date,
+          country: userSubscription.user.country.name,
+        },
+      );
+    } catch (error) {
+      Sentry.captureException(error);
+    }
 
     userSubscription = await this.prismaService.subscription.findUnique({
       where: { user_id: userId },
@@ -784,27 +848,31 @@ export class SubscriptionsService {
         },
       });
 
-      await this.analyticsService.track(
-        'UPGRADE_PLAN',
-        { userId },
-        {
-          old_plan: oldPlan.find((item) => !item.includes('Roaming')),
-          new_plan: newPriceIds.find((item) => !item.includes('Roaming')),
-          studio_id: userSubscription.studio_id,
-          studio: userSubscription.studio.name,
-          plan: userSubscription.chargebee.name,
-          plan_cadence: userSubscription.billing_period,
-          all_access: !!userSubscription.all_access,
-          renewal_date: userSubscription.end_date,
-          membership_start_date: userSubscription.start_date,
-          country: userSubscription.user.country.name,
-        },
-      );
+      try {
+        await this.analyticsService.track(
+          'UPGRADE_PLAN',
+          { userId },
+          {
+            old_plan: oldPlan.find((item) => !item.includes('Roaming')),
+            new_plan: newPriceIds.find((item) => !item.includes('Roaming')),
+            studio_id: userSubscription.studio_id,
+            studio: userSubscription.studio.name,
+            plan: userSubscription.chargebee.name,
+            plan_cadence: userSubscription.billing_period,
+            all_access: !!userSubscription.all_access,
+            renewal_date: userSubscription.end_date,
+            membership_start_date: userSubscription.start_date,
+            country: userSubscription.user.country.name,
+          },
+        );
 
-      // Update user-level membership plan in Segment identify
-      await this.analyticsService.identify(userId, {
-        plan: userSubscription.chargebee.name,
-      });
+        // Update user-level membership plan in Segment identify
+        await this.analyticsService.identify(userId, {
+          plan: userSubscription.chargebee.name,
+        });
+      } catch (error) {
+        Sentry.captureException(error);
+      }
 
       await this.prismaService.user.update({
         where: { id: userId },
@@ -899,22 +967,26 @@ export class SubscriptionsService {
         },
       });
 
-      await this.analyticsService.track(
-        'DOWNGRADE_PLAN',
-        { userId },
-        {
-          old_plan: oldPriceId,
-          new_plan: switchPlan.price_id,
-          studio_id: userSubscription.studio_id,
-          studio: userSubscription.studio.name,
-          plan: userSubscription.chargebee.name,
-          plan_cadence: userSubscription.billing_period,
-          all_access: !!userSubscription.all_access,
-          scheduled_downgrade_date: userSubscription.end_date,
-          membership_start_date: userSubscription.start_date,
-          country: userSubscription.user.country.name,
-        },
-      );
+      try {
+        await this.analyticsService.track(
+          'DOWNGRADE_PLAN',
+          { userId },
+          {
+            old_plan: oldPriceId,
+            new_plan: switchPlan.price_id,
+            studio_id: userSubscription.studio_id,
+            studio: userSubscription.studio.name,
+            plan: userSubscription.chargebee.name,
+            plan_cadence: userSubscription.billing_period,
+            all_access: !!userSubscription.all_access,
+            scheduled_downgrade_date: userSubscription.end_date,
+            membership_start_date: userSubscription.start_date,
+            country: userSubscription.user.country.name,
+          },
+        );
+      } catch (error) {
+        Sentry.captureException(error);
+      }
     } else {
       userSubscription = await this.prismaService.subscription.findUnique({
         where: { user_id: userId },
@@ -928,6 +1000,139 @@ export class SubscriptionsService {
               chargebee_price: true,
             },
           },
+        },
+      });
+    }
+
+    return userSubscription;
+  }
+
+  // Activate new plan when subscription is cancelled
+  async activatePlan(userId: string, subscriptionData: UpdateSubscriptionDto) {
+    let userSubscription = await this.prismaService.subscription.findUnique({
+      where: { user_id: userId },
+      include: {
+        studio: true,
+        chargebee: true,
+        user: { include: { country: true } },
+      },
+    });
+
+    const oldPlan = userSubscription.price_ids;
+
+    const priceIds = subscriptionData.price_ids;
+
+    const chargebeeInfo: ChargebeePlanPrice[] =
+      await this.chargebeeService.findAll();
+
+    const selectedPlan = chargebeeInfo.find(
+      (item) =>
+        item.price_id === priceIds.find((price) => !price.includes('Roaming')),
+    );
+
+    const isRoaming =
+      selectedPlan.entitlements.includes('roaming') ||
+      priceIds.find((price) => price.includes('Roaming'));
+
+    let allAccessType = null;
+
+    if (isRoaming) {
+      if (selectedPlan.entitlements.includes('roaming')) {
+        allAccessType = 'included';
+
+        // Remove roaming from priceIds to prevent unnecessary charges
+        const priceIndex = priceIds.findIndex((price) =>
+          price.includes('Roaming'),
+        );
+        if (priceIndex > -1) priceIds.splice(priceIndex, 1);
+      } else {
+        allAccessType = 'purchased';
+      }
+    }
+
+    const subscriptionItems = priceIds.map((priceId) => ({
+      item_price_id: priceId,
+    }));
+
+    const { subscription, invoice } =
+      await this.chargebeeService.activateSubscription(
+        subscriptionData.chargebee_id,
+        subscriptionItems,
+      );
+
+    if (subscription && !subscription.has_scheduled_changes) {
+      const newPriceIds = [];
+      const subscriptionItems = subscription.subscription_items;
+      subscriptionItems.forEach((element: any) => {
+        newPriceIds.push(element.item_price_id);
+      });
+
+      userSubscription = await this.prismaService.subscription.update({
+        where: { user_id: userId },
+        data: {
+          price_ids: newPriceIds,
+          item: subscriptionData.item,
+          all_access: allAccessType,
+          status: SubscriptionStatus.ACTIVE,
+        },
+        include: {
+          studio: true,
+          chargebee: true,
+          user: { include: { country: true } },
+        },
+      });
+
+      if (invoice.line_items) {
+        //Create invoice
+        await this.invoiceService.createOrUpdate(invoice);
+        for (const transaction of invoice.linked_payments) {
+          await this.invoiceService.createOrUpdateTransaction(
+            invoice,
+            transaction,
+          );
+        }
+      }
+
+      try {
+        await this.analyticsService.track(
+          'REACTIVATE_CANCELLED_PLAN',
+          { userId },
+          {
+            old_plan: oldPlan.find((item) => !item.includes('Roaming')),
+            new_plan: newPriceIds.find((item) => !item.includes('Roaming')),
+            studio_id: userSubscription.studio_id,
+            studio: userSubscription.studio.name,
+            plan: userSubscription.chargebee.name,
+            plan_cadence: userSubscription.billing_period,
+            all_access: !!userSubscription.all_access,
+            renewal_date: userSubscription.end_date,
+            membership_start_date: userSubscription.start_date,
+            country: userSubscription.user.country.name,
+          },
+        );
+
+        // Update user-level membership plan in Segment identify
+        await this.analyticsService.identify(userId, {
+          plan: userSubscription.chargebee.name,
+        });
+      } catch (error) {
+        console.log(error);
+        Sentry.captureException(error);
+      }
+
+      await this.prismaService.user.update({
+        where: { id: userId },
+        data: {
+          regular_credits: selectedPlan.total_class,
+        },
+      });
+    } else {
+      userSubscription = await this.prismaService.subscription.findUnique({
+        where: { user_id: userId },
+        include: {
+          studio: true,
+          chargebee: true,
+          user: { include: { country: true } },
         },
       });
     }
