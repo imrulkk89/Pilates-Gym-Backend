@@ -417,6 +417,15 @@ export class SubscriptionsService {
     };
 
     if (subscriptionData.studio_id) {
+      // Update chargebee custom field
+      await this.chargebeeService.updateHomeStudioField(
+        updatedSubscription.studio.name,
+        {
+          customerId: updatedSubscription.user.chargebee_id,
+          subscriptionId: updatedSubscription.chargebee_id,
+        },
+      );
+
       eventName = 'CHANGE_HOME_STUDIO';
       properties.old_studio = originalsubscription.studio.name;
 

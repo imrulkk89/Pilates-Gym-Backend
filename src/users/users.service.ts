@@ -37,8 +37,14 @@ export class UsersService {
 
   async create(createUserDto: CreateUserDto): Promise<User> {
     try {
+      const studio = await this.prismaService.homeStudio.findUnique({
+        where: { id: createUserDto.studio_id },
+      });
+
       const { customer, card: customerCard } =
-        await this.chargebeeService.findOrCreateCustomer(createUserDto);
+        await this.chargebeeService.findOrCreateCustomer(createUserDto, {
+          homeStudio: studio.name,
+        });
 
       if (!customer)
         throw new BadGatewayException(
@@ -59,6 +65,7 @@ export class UsersService {
           customerId,
           subscriptionItems,
           couponIds,
+          { homeStudio: studio.name },
         );
 
       const chargebeeInfo = await this.chargebeeService.findAll();

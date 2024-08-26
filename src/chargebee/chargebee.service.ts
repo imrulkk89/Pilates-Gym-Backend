@@ -96,7 +96,10 @@ export class ChargebeeService {
     return allCustomers.flat();
   }
 
-  async findOrCreateCustomer(createCustomerDto: CreateUserDto): Promise<any> {
+  async findOrCreateCustomer(
+    createCustomerDto: CreateUserDto,
+    { homeStudio = null }: { homeStudio?: string } = {},
+  ): Promise<any> {
     // Search for customer by email
     const existingCustomerList = await this.chargebee.customer
       .list({
@@ -114,6 +117,11 @@ export class ChargebeeService {
           existingCustomer.customer.id,
           createCustomerDto,
         );
+
+        // Update HomeStudio - in case user changed studio between signup attempts
+        await this.updateHomeStudioField(homeStudio, {
+          customerId: existingCustomer.customer.id,
+        });
 
         return {
           customer: existingCustomer.customer,
@@ -139,6 +147,9 @@ export class ChargebeeService {
         },
         billing_address: billingAddress,
       })
+      .param({
+        cf_home_studio: homeStudio,
+      })
       .request();
 
     return result;
@@ -148,11 +159,15 @@ export class ChargebeeService {
     chargebee_customer_id: string,
     subscriptionItems: any,
     couponIds: string[],
+    { homeStudio = null }: { homeStudio?: string } = {},
   ): Promise<any> {
     const result = await this.chargebee.subscription
       .create_with_items(chargebee_customer_id, {
         subscription_items: subscriptionItems,
         coupon_ids: couponIds,
+      })
+      .param({
+        cf_home_studio: homeStudio,
       })
       .request();
 
@@ -315,6 +330,34 @@ export class ChargebeeService {
       .request();
 
     return result;
+  }
+
+  async updateHomeStudioField(
+    homeStudio: string,
+    {
+      customerId = null,
+      subscriptionId = null,
+    }: { customerId?: string; subscriptionId?: string } = {},
+  ) {
+    try {
+      if (customerId) {
+        await this.chargebee.customer
+          .update(customerId)
+          .param({ cf_home_studio: homeStudio })
+          .request();
+      }
+
+      if (subscriptionId) {
+        await this.chargebee.subscription
+          .update_for_items(subscriptionId)
+          .param({ cf_home_studio: homeStudio })
+          .request();
+      }
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Chargebee Error: Update home studio')
+        .captureException(error);
+    }
   }
 
   async upgradeSubscription(
