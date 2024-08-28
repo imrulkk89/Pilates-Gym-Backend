@@ -7,6 +7,7 @@ import * as Sentry from '@sentry/nestjs';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { kisiCommonMetrics } from 'src/segment/common/metrics';
 import delay from 'src/helpers/delay';
+import { KISI_NON_STUDIO_GROUPS } from './constants';
 
 @Injectable()
 export class KisiService {
@@ -299,5 +300,29 @@ export class KisiService {
 
     // Return first group
     return kisiGroups[0];
+  }
+
+  async getDoorGroup(doorId: number): Promise<any> {
+    if (this.disableKisi)
+      return {
+        id: 123,
+      }; // Fake Kisi Group ID (for testing only, when Kisi disabled)
+
+    // Kisi '/members' endpoints are deprecated
+    const kisiGroups: any[] = await this.request(`groups?lock_id=${doorId}`);
+
+    // Filter out hard-coded groups
+    const groupsToRemove = [
+      KISI_NON_STUDIO_GROUPS.allAccess,
+      KISI_NON_STUDIO_GROUPS.kisiInstaller,
+      KISI_NON_STUDIO_GROUPS.prontoTeam,
+    ];
+
+    const filteredGroups = kisiGroups.filter(
+      (group) => !groupsToRemove.includes(group.id),
+    );
+
+    // Return first remaining group
+    return filteredGroups[0];
   }
 }

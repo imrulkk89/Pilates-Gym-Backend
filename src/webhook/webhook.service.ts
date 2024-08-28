@@ -451,7 +451,13 @@ export class WebhookService {
       const existingEvent = await this.activityService.findByEventId(data.uuid);
       if (existingEvent) throw new Error('Event already exists');
 
-      const kisiGroup = await this.kisiService.getPlaceGroup(data.place_id);
+      let kisiGroup = await this.kisiService.getPlaceGroup(data.place_id);
+
+      // Fallback to using door ID to get group
+      if (!kisiGroup) {
+        kisiGroup = await this.kisiService.getDoorGroup(data.object_id);
+      }
+
       const studio = await this.studioService.findByKisiGroupId(
         String(kisiGroup?.id),
       );
@@ -480,7 +486,7 @@ export class WebhookService {
       );
 
       // Filter by class time window
-      // start_time - 60mins < now < end_time
+      // (start_time - 60mins) < now < end_time
       const filteredBookings = bookingsForDay.filter((booking) => {
         // booking.date is already at class start_time
         const booking_end_time = addMinutes(booking.date, 45);
