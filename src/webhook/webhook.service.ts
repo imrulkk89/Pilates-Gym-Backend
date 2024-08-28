@@ -237,6 +237,19 @@ export class WebhookService {
 
       const isRoaming = !!subscription?.all_access;
 
+      // Remove Kisi access
+      try {
+        await this.kisiService.updateUserAccess(
+          subscription.user.kisi_id,
+          false,
+        );
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Chargebee Webhook - Kisi error')
+          .captureException(error);
+      }
+
+      // Make Segment call
       try {
         await this.analyticsService.track(
           'SUB_CANCELLED',
@@ -343,6 +356,7 @@ export class WebhookService {
   }
 
   async paymentSucceeded(data: any) {
+    // data.subscription only exists for subscription related (i.e. renewal) payments
     const subscriptionData = data.subscription;
     const invoiceData = data.invoice;
     const transactionData = data.transaction;
@@ -355,7 +369,38 @@ export class WebhookService {
       },
     });
 
-    if (!subscription) return;
+    if (subscription) {
+      // Update Kisi access
+      try {
+        await this.kisiService.updateUserAccess(
+          subscription.user.kisi_id,
+          true,
+        );
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Chargebee Webhook - Kisi error')
+          .captureException(error);
+      }
+
+      // Make segment calls
+      try {
+        const { metrics } = await kisiCommonMetrics(subscription.user.email);
+
+        await this.analyticsService.track(
+          'ENABLE_KISI_INVOICE_PAID',
+          { userId: subscription.user.id },
+          {
+            ...metrics,
+            current_invoice_status: 'paid',
+            access_enabled: true,
+          },
+        );
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Chargebee Webhook - Segment error')
+          .captureException(error);
+      }
+    }
 
     // Save Invoice
     await this.invoiceService.createOrUpdate(invoiceData, transactionData);
@@ -366,34 +411,6 @@ export class WebhookService {
         invoiceData,
         transaction,
       );
-    }
-
-    // Update Kisi access
-    try {
-      await this.kisiService.updateUserAccess(subscription.user.kisi_id, true);
-    } catch (error) {
-      Sentry.getCurrentScope()
-        .setTransactionName('Chargebee Webhook - Kisi error')
-        .captureException(error);
-    }
-
-    // Make segment calls
-    try {
-      const { metrics } = await kisiCommonMetrics(subscription.user.email);
-
-      await this.analyticsService.track(
-        'ENABLE_KISI_INVOICE_PAID',
-        { userId: subscription.user.id },
-        {
-          ...metrics,
-          current_invoice_status: 'paid',
-          access_enabled: true,
-        },
-      );
-    } catch (error) {
-      Sentry.getCurrentScope()
-        .setTransactionName('Chargebee Webhook - Segment error')
-        .captureException(error);
     }
   }
 
@@ -434,7 +451,13 @@ export class WebhookService {
       const existingEvent = await this.activityService.findByEventId(data.uuid);
       if (existingEvent) throw new Error('Event already exists');
 
-      const kisiGroup = await this.kisiService.getPlaceGroup(data.place_id);
+      let kisiGroup = await this.kisiService.getPlaceGroup(data.place_id);
+
+      // Fallback to using door ID to get group
+      if (!kisiGroup) {
+        kisiGroup = await this.kisiService.getDoorGroup(data.object_id);
+      }
+
       const studio = await this.studioService.findByKisiGroupId(
         String(kisiGroup?.id),
       );
@@ -463,7 +486,7 @@ export class WebhookService {
       );
 
       // Filter by class time window
-      // start_time - 60mins < now < end_time
+      // (start_time - 60mins) < now < end_time
       const filteredBookings = bookingsForDay.filter((booking) => {
         // booking.date is already at class start_time
         const booking_end_time = addMinutes(booking.date, 45);

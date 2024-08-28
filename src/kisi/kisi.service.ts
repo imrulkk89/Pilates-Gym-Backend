@@ -7,6 +7,7 @@ import * as Sentry from '@sentry/nestjs';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { kisiCommonMetrics } from 'src/segment/common/metrics';
 import delay from 'src/helpers/delay';
+import { KISI_NON_STUDIO_GROUPS } from './constants';
 
 @Injectable()
 export class KisiService {
@@ -64,11 +65,14 @@ export class KisiService {
         this.httpService.request(options).pipe(
           catchError(async (error: AxiosError) => {
             // Check for rate limit errors
-            // Only retry upto 5 times
-            if (error.response.status === 429 && retryCount <= 5) {
+            // Retry all 429 errors as many times as needed
+            if (error.response.status === 429) {
+              // Add random factor to retry timings
+              const randomizer = Math.ceil(Math.random() * 10);
+
               // Create longer delays on each retry
               const newRetryCount = retryCount + 1;
-              const retryAfter = 1000 * newRetryCount;
+              const retryAfter = 1000 * newRetryCount * randomizer;
 
               console.log(`Retrying Kisi request after ${retryAfter}ms`);
 
@@ -82,7 +86,7 @@ export class KisiService {
               });
             }
 
-            // If not a rate limit error or over 5 retries, throw error
+            // If not a rate limit error, throw error
             console.log('KISI ERROR: ', error);
             const fullError: any = new Error('Request to Kisi Failed.');
 
@@ -296,5 +300,29 @@ export class KisiService {
 
     // Return first group
     return kisiGroups[0];
+  }
+
+  async getDoorGroup(doorId: number): Promise<any> {
+    if (this.disableKisi)
+      return {
+        id: 123,
+      }; // Fake Kisi Group ID (for testing only, when Kisi disabled)
+
+    // Kisi '/members' endpoints are deprecated
+    const kisiGroups: any[] = await this.request(`groups?lock_id=${doorId}`);
+
+    // Filter out hard-coded groups
+    const groupsToRemove = [
+      KISI_NON_STUDIO_GROUPS.allAccess,
+      KISI_NON_STUDIO_GROUPS.kisiInstaller,
+      KISI_NON_STUDIO_GROUPS.prontoTeam,
+    ];
+
+    const filteredGroups = kisiGroups.filter(
+      (group) => !groupsToRemove.includes(group.id),
+    );
+
+    // Return first remaining group
+    return filteredGroups[0];
   }
 }

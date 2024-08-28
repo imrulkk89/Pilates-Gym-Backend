@@ -1093,6 +1093,16 @@ export class SubscriptionsService {
         }
       }
 
+      // Re-instate Kisi access
+      try {
+        await this.kisiService.updateUserAccess(
+          userSubscription.user.kisi_id,
+          true,
+        );
+      } catch (error) {
+        Sentry.captureException(error);
+      }
+
       try {
         await this.analyticsService.track(
           'REACTIVATE_CANCELLED_PLAN',
