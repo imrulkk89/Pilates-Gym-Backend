@@ -64,11 +64,14 @@ export class KisiService {
         this.httpService.request(options).pipe(
           catchError(async (error: AxiosError) => {
             // Check for rate limit errors
-            // Only retry upto 5 times
-            if (error.response.status === 429 && retryCount <= 5) {
+            // Retry all 429 errors as many times as needed
+            if (error.response.status === 429) {
+              // Add random factor to retry timings
+              const randomizer = Math.ceil(Math.random() * 10);
+
               // Create longer delays on each retry
               const newRetryCount = retryCount + 1;
-              const retryAfter = 1000 * newRetryCount;
+              const retryAfter = 1000 * newRetryCount * randomizer;
 
               console.log(`Retrying Kisi request after ${retryAfter}ms`);
 
@@ -82,7 +85,7 @@ export class KisiService {
               });
             }
 
-            // If not a rate limit error or over 5 retries, throw error
+            // If not a rate limit error, throw error
             console.log('KISI ERROR: ', error);
             const fullError: any = new Error('Request to Kisi Failed.');
 
