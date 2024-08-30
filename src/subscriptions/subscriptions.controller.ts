@@ -13,6 +13,7 @@ import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { PauseSubscriptionDto } from './dto/pause-subscription.dto';
 import { ReactivateSubsDto } from './dto/reactivate-cancel-subs.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
+import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -27,9 +28,12 @@ export class SubscriptionsController {
 
   @UseGuards(AccessTokenGuard)
   @Post('cancel')
-  async cancelSubscription(@Req() req: Request) {
+  async cancelSubscription(
+    @Req() req: Request,
+    @Body() body: CancelSubscriptionDto,
+  ) {
     const userId = req.user['sub'];
-    return await this.subscriptionsService.cancelSubscription(userId);
+    return await this.subscriptionsService.cancelSubscription(userId, body);
   }
 
   @UseGuards(AccessTokenGuard)

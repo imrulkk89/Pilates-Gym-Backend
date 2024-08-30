@@ -19,9 +19,11 @@ import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { KisiService } from 'src/kisi/kisi.service';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { addMinutes, addMonths } from 'date-fns';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import delay from 'src/helpers/delay';
+import { emailUpdateKisiEmail } from 'src/common/constants/email';
 
 @Injectable()
 export class UsersService {
@@ -33,6 +35,7 @@ export class UsersService {
     private readonly invoiceService: InvoiceService,
     private readonly schedulerService: SchedulerService,
     private readonly configService: ConfigService,
+    private readonly socketLabsService: SocketlabsService,
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
@@ -402,7 +405,10 @@ export class UsersService {
       data: updateUserDto,
     });
 
-    // If email has changed, create new Kisi account and update user
+    // If email has changed,
+    // create new Kisi account with same access and update user
+    // Update chargebee email
+    // Send user email about Kisi update
     if (updateUserDto.email && originalUser.email !== updateUserDto.email) {
       try {
         const kisiMember = await this.kisiService.findOrCreateMember(
@@ -414,9 +420,48 @@ export class UsersService {
           where: { id: userId },
           data: { kisi_id: kisiMember.id },
         });
+
+        // Assign roles
+        await this.kisiService.duplicateAccessRoles(
+          originalUser.kisi_id,
+          kisiMember.id,
+        );
+
+        // Revoke access on old Kisi account
+        await this.kisiService.updateUserAccess(originalUser.kisi_id, false);
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Update user email - Kisi error')
+          .captureException(error);
+      }
+
+      // Update chargebee email
+      try {
+        await this.chargebeeService.updateCustomer(updatedUser.chargebee_id, {
+          email: updatedUser.email,
+          first_name: updatedUser.first_name,
+          last_name: updatedUser.last_name,
+        });
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Update user email - Chargebee error')
+          .captureException(error);
+      }
+
+      // Send email about new Kisi account
+      try {
+        const options = {
+          ...emailUpdateKisiEmail,
+          mergeData: {
+            member_first_name: updatedUser.first_name,
+            new_email_address: updatedUser.email,
+          },
+        };
+
+        await this.socketLabsService.sendEmail(updatedUser.email, options);
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Update user email - SocketLabs error')
           .captureException(error);
       }
     }

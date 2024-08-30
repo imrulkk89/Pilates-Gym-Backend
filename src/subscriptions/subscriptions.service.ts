@@ -14,6 +14,7 @@ import { plainToInstance } from 'class-transformer';
 import { SubscriptionResponseDto } from './dto/response/subscription-response.dto';
 import { getNextBillingAmount } from './helpers';
 import { ChargebeePlanPrice } from 'src/sync/types';
+import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 
 @Injectable()
 export class SubscriptionsService {
@@ -133,7 +134,10 @@ export class SubscriptionsService {
     });
   }
 
-  async cancelSubscription(userId: string): Promise<Subscription> {
+  async cancelSubscription(
+    userId: string,
+    cancelSubscriptionDto: CancelSubscriptionDto,
+  ): Promise<Subscription> {
     let updatedSubscription = await this.prismaService.subscription.update({
       where: { user_id: userId },
       data: { status: SubscriptionStatus.SCHEDULED_CANCEL },
@@ -175,6 +179,11 @@ export class SubscriptionsService {
             membership_end_date: updatedSubscription.end_date,
             membership_start_date: updatedSubscription.start_date,
             country: updatedSubscription.user.country.name,
+            cancellation_reason: cancelSubscriptionDto.cancellation_reason,
+            cancellation_sub_reason:
+              cancelSubscriptionDto.cancellation_sub_reason,
+            cancellation_free_text:
+              cancelSubscriptionDto.cancellation_free_text,
           },
         );
 
