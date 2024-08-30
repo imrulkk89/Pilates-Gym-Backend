@@ -325,4 +325,27 @@ export class KisiService {
     // Return first remaining group
     return filteredGroups[0];
   }
+
+  async duplicateAccessRoles(
+    originalKisiId: number,
+    newKisiId: number,
+  ): Promise<any> {
+    if (this.disableKisi) return; // Do nothing when kisi disabled
+
+    // Get original account roles
+    const currentAssignments: any[] = await this.request(
+      `role_assignments?user_id=${originalKisiId}&scope=group&role_id=group_basic`,
+    );
+
+    // Copy to new user account
+    if (currentAssignments.length > 0) {
+      await Promise.all(
+        currentAssignments.map(async (role) => {
+          await this.assignRoles(newKisiId, {
+            group_id: role.group.id,
+          });
+        }),
+      );
+    }
+  }
 }

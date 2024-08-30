@@ -155,6 +155,18 @@ export class ChargebeeService {
     return result;
   }
 
+  async updateCustomer(customerId: string, updateCustomerDto: UpdateUserDTO) {
+    const result = await this.chargebee.customer
+      .update(customerId, {
+        email: updateCustomerDto.email,
+        first_name: updateCustomerDto.first_name,
+        last_name: updateCustomerDto.last_name,
+      })
+      .request();
+
+    return result;
+  }
+
   async createSubscription(
     chargebee_customer_id: string,
     subscriptionItems: any,
