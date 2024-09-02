@@ -44,8 +44,8 @@ export class ClassService {
                 public."BookingSettings" AS BS ON BS.studio_id = SCH.studio_id
               WHERE
                 SCH.studio_id = ${studioId}
-                AND SCH.start_date <= ${selected_date}
-                AND (SCH.end_date >= ${selected_date} OR SCH.end_date IS NULL)
+                AND SCH.start_date <= ${selected_date}::DATE
+                AND (SCH.end_date >= ${selected_date}::DATE OR SCH.end_date IS NULL)
                 AND CTE.week_day = ${weekDay}::public."WeekDay"
                 ${filters.length > 0 ? Prisma.sql`AND CTE.class_type_id IN (${Prisma.join(filters, ',')})` : Prisma.empty}
               ORDER BY
