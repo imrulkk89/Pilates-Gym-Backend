@@ -19,9 +19,11 @@ import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { KisiService } from 'src/kisi/kisi.service';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { addMinutes, addMonths } from 'date-fns';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import delay from 'src/helpers/delay';
+import { emailUpdateKisiEmail } from 'src/common/constants/email';
 
 @Injectable()
 export class UsersService {
@@ -33,18 +35,42 @@ export class UsersService {
     private readonly invoiceService: InvoiceService,
     private readonly schedulerService: SchedulerService,
     private readonly configService: ConfigService,
+    private readonly socketLabsService: SocketlabsService,
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
     try {
+      const studio = await this.prismaService.homeStudio.findUnique({
+        where: { id: createUserDto.studio_id },
+      });
+
       const { customer, card: customerCard } =
-        await this.chargebeeService.createCustomer(createUserDto);
+        await this.chargebeeService.findOrCreateCustomer(createUserDto, {
+          homeStudio: studio.name,
+        });
+
       if (!customer)
         throw new BadGatewayException(
           'Can not create Customer in ChargeBee Account',
         );
 
       const customerId = customer.id;
+
+      const priceIds = createUserDto.price_ids;
+      const subscriptionItems = priceIds.map((priceId) => ({
+        item_price_id: priceId,
+      }));
+      const couponIds =
+        createUserDto.coupon.length > 0 ? [createUserDto.coupon] : [];
+
+      const { subscription, invoice } =
+        await this.chargebeeService.createSubscription(
+          customerId,
+          subscriptionItems,
+          couponIds,
+          { homeStudio: studio.name },
+        );
+
       const chargebeeInfo = await this.chargebeeService.findAll();
 
       const selectedPlan = chargebeeInfo.find(
@@ -67,6 +93,7 @@ export class UsersService {
         }
       }
 
+      // Create user and subscription after doing so on chargebee
       const user = await this.prismaService.user.create({
         data: {
           first_name: createUserDto.first_name,
@@ -88,20 +115,6 @@ export class UsersService {
           billing_address: createUserDto.billing_address,
         },
       });
-
-      const priceIds = createUserDto.price_ids;
-      const subscriptionItems = priceIds.map((priceId) => ({
-        item_price_id: priceId,
-      }));
-      const couponIds =
-        createUserDto.coupon.length > 0 ? [createUserDto.coupon] : [];
-
-      const { subscription, invoice } =
-        await this.chargebeeService.createSubscription(
-          customerId,
-          subscriptionItems,
-          couponIds,
-        );
 
       const subscriptionId = subscription.id;
       const billingPeriod = createUserDto.billing_period;
@@ -147,38 +160,45 @@ export class UsersService {
       }
 
       // Create Kisi Member account after user + subscription are created
-      const kisiMember = await this.kisiService.findOrCreateMember(
-        createUserDto.email.toLowerCase(),
-        `${createUserDto.first_name} ${createUserDto.last_name}`,
-      );
+      try {
+        const kisiMember = await this.kisiService.findOrCreateMember(
+          createUserDto.email.toLowerCase(),
+          `${createUserDto.first_name} ${createUserDto.last_name}`,
+        );
 
-      await this.prismaService.user.update({
-        where: { id: user.id },
-        data: {
-          kisi_id: kisiMember.id,
-        },
-      });
-
-      // Assign Kisi Roles after user + subscription are created
-      if (isRoaming) {
-        await this.kisiService.updateRoles(kisiMember.id, {
-          allAccess: true,
-        });
-      } else {
-        const studio = await this.prismaService.homeStudio.findUnique({
-          where: { id: createUserDto.studio_id },
+        await this.prismaService.user.update({
+          where: { id: user.id },
+          data: {
+            kisi_id: kisiMember.id,
+          },
         });
 
-        await this.kisiService.updateRoles(kisiMember.id, {
-          allAccess: false,
-          group_id: parseInt(studio.kisi_group_id),
-        });
+        // Assign Kisi Roles after user + subscription are created
+        if (isRoaming) {
+          await this.kisiService.updateRoles(kisiMember.id, {
+            allAccess: true,
+          });
+        } else {
+          const studio = await this.prismaService.homeStudio.findUnique({
+            where: { id: createUserDto.studio_id },
+          });
+
+          await this.kisiService.updateRoles(kisiMember.id, {
+            allAccess: false,
+            group_id: parseInt(studio.kisi_group_id),
+          });
+        }
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Signup - Kisi error')
+          .captureException(error);
       }
 
       return user;
     } catch (error) {
       console.log(error);
       Sentry.captureException(error);
+      throw error;
     }
   }
 
@@ -288,29 +308,33 @@ export class UsersService {
             name += ` ${chargebeeUser.customer.last_name}`;
           }
 
-          const kisiMember = await this.kisiService.findOrCreateMember(
-            chargebeeUser.customer.email.toLowerCase(),
-            name,
-          );
+          try {
+            const kisiMember = await this.kisiService.findOrCreateMember(
+              chargebeeUser.customer.email.toLowerCase(),
+              name,
+            );
 
-          await this.prismaService.user.update({
-            where: { id: createdUser.id },
-            data: {
-              kisi_id: kisiMember.id,
-            },
-          });
+            await this.prismaService.user.update({
+              where: { id: createdUser.id },
+              data: {
+                kisi_id: kisiMember.id,
+              },
+            });
 
-          // Assign Kisi Roles after user + subscription are created
-          const kisiOptions: any = {};
+            // Assign Kisi Roles after user + subscription are created
+            const kisiOptions: any = {};
 
-          if (isRoaming) {
-            kisiOptions.allAccess = true;
-          } else {
-            kisiOptions.allAccess = true;
-            kisiOptions.group_id = parseInt(studio.kisi_group_id);
+            if (isRoaming) {
+              kisiOptions.allAccess = true;
+            } else {
+              kisiOptions.allAccess = true;
+              kisiOptions.group_id = parseInt(studio.kisi_group_id);
+            }
+
+            await this.kisiService.updateRoles(kisiMember.id, kisiOptions);
+          } catch (error) {
+            Sentry.captureException(error);
           }
-
-          await this.kisiService.updateRoles(kisiMember.id, kisiOptions);
 
           createdUsersList.push(createdUser.email);
 
@@ -381,17 +405,65 @@ export class UsersService {
       data: updateUserDto,
     });
 
-    // If email has changed, create new Kisi account and update user
+    // If email has changed,
+    // create new Kisi account with same access and update user
+    // Update chargebee email
+    // Send user email about Kisi update
     if (updateUserDto.email && originalUser.email !== updateUserDto.email) {
-      const kisiMember = await this.kisiService.findOrCreateMember(
-        updateUserDto.email,
-        `${updateUserDto.first_name} ${updateUserDto.last_name}`,
-      );
+      try {
+        const kisiMember = await this.kisiService.findOrCreateMember(
+          updateUserDto.email,
+          `${updateUserDto.first_name} ${updateUserDto.last_name}`,
+        );
 
-      await this.prismaService.user.update({
-        where: { id: userId },
-        data: { kisi_id: kisiMember.id },
-      });
+        await this.prismaService.user.update({
+          where: { id: userId },
+          data: { kisi_id: kisiMember.id },
+        });
+
+        // Assign roles
+        await this.kisiService.duplicateAccessRoles(
+          originalUser.kisi_id,
+          kisiMember.id,
+        );
+
+        // Revoke access on old Kisi account
+        await this.kisiService.updateUserAccess(originalUser.kisi_id, false);
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Update user email - Kisi error')
+          .captureException(error);
+      }
+
+      // Update chargebee email
+      try {
+        await this.chargebeeService.updateCustomer(updatedUser.chargebee_id, {
+          email: updatedUser.email,
+          first_name: updatedUser.first_name,
+          last_name: updatedUser.last_name,
+        });
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Update user email - Chargebee error')
+          .captureException(error);
+      }
+
+      // Send email about new Kisi account
+      try {
+        const options = {
+          ...emailUpdateKisiEmail,
+          mergeData: {
+            member_first_name: updatedUser.first_name,
+            new_email_address: updatedUser.email,
+          },
+        };
+
+        await this.socketLabsService.sendEmail(updatedUser.email, options);
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Update user email - SocketLabs error')
+          .captureException(error);
+      }
     }
 
     return updatedUser;

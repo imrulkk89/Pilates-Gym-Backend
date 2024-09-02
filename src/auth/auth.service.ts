@@ -61,7 +61,16 @@ export class AuthService {
       // Alias (i.e. merge) Segment IDs from CMS site
       // Alias MUST be called before Identify
       if (createUserDto.segment_id) {
-        await this.analyticsService.alias(newUser.id, createUserDto.segment_id);
+        try {
+          await this.analyticsService.alias(
+            newUser.id,
+            createUserDto.segment_id,
+          );
+        } catch (error) {
+          Sentry.getCurrentScope()
+            .setTransactionName('Segment error')
+            .captureException(error);
+        }
       }
 
       // Fully Identify user on backend to avoid "Do not Track" systems
@@ -96,7 +105,10 @@ export class AuthService {
       };
     } catch (error) {
       Sentry.captureException(error);
-      return error;
+      throw new HttpException(
+        error?.message ?? 'Error signing up',
+        HttpStatus.BAD_REQUEST,
+      );
     }
   }
 

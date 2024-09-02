@@ -128,60 +128,81 @@ export class WebhookService {
           });
         }
 
-        await this.kisiService.updateRoles(subscription.user.kisi_id, {
-          allAccess: false,
-          group_id: parseInt(subscription.studio.kisi_group_id),
-        });
+        try {
+          await this.kisiService.updateRoles(subscription.user.kisi_id, {
+            allAccess: false,
+            group_id: parseInt(subscription.studio.kisi_group_id),
+          });
+        } catch (error) {
+          Sentry.getCurrentScope()
+            .setTransactionName('Chargebee Webhook - Kisi error')
+            .captureException(error);
+        }
       }
 
-      const user: User = await this.prismaService.user.update({
-        where: { chargebee_id: customerData.id },
-        data: {
+      // Update user credits total and card data (if exists)
+      let userUpdateData: any = { regular_credits: selectedPlan.total_class };
+
+      if (cardData) {
+        userUpdateData = {
+          ...userUpdateData,
           card_type: cardData.card_type,
           masked_card_number: cardData.masked_number,
           card_exp_month: cardData.expiry_month,
           card_exp_year: cardData.expiry_year,
-          regular_credits: selectedPlan.total_class,
-        },
+        };
+      }
+
+      const user: User = await this.prismaService.user.update({
+        where: { chargebee_id: customerData.id },
+        data: userUpdateData,
       });
 
-      await this.analyticsService.track(
-        'RENEW_SUB',
-        { userId: user.id },
-        {
-          studio_id: subscription.studio_id,
-          studio: subscription.studio.name,
-          plan: subscription.chargebee.name,
-          plan_cadence: subscription.billing_period,
-          all_access: !!subscription.all_access,
-          activated_date: subscription.activated_date,
-          membership_end_date: subscription.end_date,
-          membership_start_date: subscription.start_date,
-          country: subscription.user.country.name,
-          amount: invoiceData.sub_total,
-          invoice_number: invoiceData.id,
-          member: user.email,
-          products: priceIds,
-        },
-      );
-
-      // Update user-level membership status and plan in Segment identify
-      await this.analyticsService.identify(user.id, {
-        membership_status: SubscriptionStatus.ACTIVE,
-        plan: subscription.chargebee.name,
-        // Handle all-access downgrade
-        all_access: !!subscription.all_access,
-      });
-
-      // Save Invoice
-      await this.invoiceService.createOrUpdate(invoiceData);
-
-      // Save transaction
-      for (const transaction of invoiceData.linked_payments) {
-        await this.invoiceService.createOrUpdateTransaction(
-          invoiceData,
-          transaction,
+      try {
+        await this.analyticsService.track(
+          'RENEW_SUB',
+          { userId: user.id },
+          {
+            studio_id: subscription.studio_id,
+            studio: subscription.studio.name,
+            plan: subscription.chargebee.name,
+            plan_cadence: subscription.billing_period,
+            all_access: !!subscription.all_access,
+            activated_date: subscription.activated_date,
+            membership_end_date: subscription.end_date,
+            membership_start_date: subscription.start_date,
+            country: subscription.user.country.name,
+            amount: invoiceData.sub_total,
+            invoice_number: invoiceData.id,
+            member: user.email,
+            products: priceIds,
+          },
         );
+
+        // Update user-level membership status and plan in Segment identify
+        await this.analyticsService.identify(user.id, {
+          membership_status: SubscriptionStatus.ACTIVE,
+          plan: subscription.chargebee.name,
+          // Handle all-access downgrade
+          all_access: !!subscription.all_access,
+        });
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Chargebee Webhook - Segment error')
+          .captureException(error);
+      }
+
+      if (invoiceData) {
+        // Save Invoice
+        await this.invoiceService.createOrUpdate(invoiceData);
+
+        // Save transaction
+        for (const transaction of invoiceData.linked_payments) {
+          await this.invoiceService.createOrUpdateTransaction(
+            invoiceData,
+            transaction,
+          );
+        }
       }
     } catch (error) {
       console.log(error);
@@ -216,26 +237,45 @@ export class WebhookService {
 
       const isRoaming = !!subscription?.all_access;
 
-      await this.analyticsService.track(
-        'SUB_CANCELLED',
-        { userId: user.id },
-        {
-          studio_id: subscription.studio_id,
-          studio: subscription.studio.name,
-          plan: subscription.chargebee.name,
-          plan_cadence: subscription.billing_period,
-          all_access: isRoaming,
-          cancel_date: new Date(),
-          membership_end_date: subscription.end_date,
-          membership_start_date: subscription.start_date,
-          country: subscription.user.country.name,
-        },
-      );
+      // Remove Kisi access
+      try {
+        await this.kisiService.updateUserAccess(
+          subscription.user.kisi_id,
+          false,
+        );
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Chargebee Webhook - Kisi error')
+          .captureException(error);
+      }
 
-      // Update user-level membership status in Segment identify
-      await this.analyticsService.identify(user.id, {
-        membership_status: SubscriptionStatus.CANCELED,
-      });
+      // Make Segment call
+      try {
+        await this.analyticsService.track(
+          'SUB_CANCELLED',
+          { userId: user.id },
+          {
+            studio_id: subscription.studio_id,
+            studio: subscription.studio.name,
+            plan: subscription.chargebee.name,
+            plan_cadence: subscription.billing_period,
+            all_access: isRoaming,
+            cancel_date: new Date(),
+            membership_end_date: subscription.end_date,
+            membership_start_date: subscription.start_date,
+            country: subscription.user.country.name,
+          },
+        );
+
+        // Update user-level membership status in Segment identify
+        await this.analyticsService.identify(user.id, {
+          membership_status: SubscriptionStatus.CANCELED,
+        });
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Chargebee Webhook - Segment error')
+          .captureException(error);
+      }
 
       return;
     } catch (error) {
@@ -261,20 +301,35 @@ export class WebhookService {
     // If subscription exists carry out renewal failure actions
     if (subscription) {
       // Update Kisi access
-      await this.kisiService.updateUserAccess(subscription.user.kisi_id, false);
+      try {
+        await this.kisiService.updateUserAccess(
+          subscription.user.kisi_id,
+          false,
+        );
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Chargebee Webhook - Kisi error')
+          .captureException(error);
+      }
 
       // Make segment calls
-      const { metrics } = await kisiCommonMetrics(subscription.user.email);
+      try {
+        const { metrics } = await kisiCommonMetrics(subscription.user.email);
 
-      await this.analyticsService.track(
-        'DISABLE_KISI_FAILED_RENEWAL',
-        { userId: subscription.user.id },
-        {
-          ...metrics,
-          current_invoice_status: 'payment_due',
-          access_enabled: false,
-        },
-      );
+        await this.analyticsService.track(
+          'DISABLE_KISI_FAILED_RENEWAL',
+          { userId: subscription.user.id },
+          {
+            ...metrics,
+            current_invoice_status: 'payment_due',
+            access_enabled: false,
+          },
+        );
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Chargebee Webhook - Segment error')
+          .captureException(error);
+      }
 
       // Send payment failed email
       const options = {
@@ -301,6 +356,7 @@ export class WebhookService {
   }
 
   async paymentSucceeded(data: any) {
+    // data.subscription only exists for subscription related (i.e. renewal) payments
     const subscriptionData = data.subscription;
     const invoiceData = data.invoice;
     const transactionData = data.transaction;
@@ -313,7 +369,38 @@ export class WebhookService {
       },
     });
 
-    if (!subscription) return;
+    if (subscription) {
+      // Update Kisi access
+      try {
+        await this.kisiService.updateUserAccess(
+          subscription.user.kisi_id,
+          true,
+        );
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Chargebee Webhook - Kisi error')
+          .captureException(error);
+      }
+
+      // Make segment calls
+      try {
+        const { metrics } = await kisiCommonMetrics(subscription.user.email);
+
+        await this.analyticsService.track(
+          'ENABLE_KISI_INVOICE_PAID',
+          { userId: subscription.user.id },
+          {
+            ...metrics,
+            current_invoice_status: 'paid',
+            access_enabled: true,
+          },
+        );
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Chargebee Webhook - Segment error')
+          .captureException(error);
+      }
+    }
 
     // Save Invoice
     await this.invoiceService.createOrUpdate(invoiceData, transactionData);
@@ -325,22 +412,6 @@ export class WebhookService {
         transaction,
       );
     }
-
-    // Update Kisi access
-    await this.kisiService.updateUserAccess(subscription.user.kisi_id, true);
-
-    // Make segment calls
-    const { metrics } = await kisiCommonMetrics(subscription.user.email);
-
-    await this.analyticsService.track(
-      'ENABLE_KISI_INVOICE_PAID',
-      { userId: subscription.user.id },
-      {
-        ...metrics,
-        current_invoice_status: 'paid',
-        access_enabled: true,
-      },
-    );
   }
 
   async recordKisiActivity(data: any) {
@@ -380,9 +451,15 @@ export class WebhookService {
       const existingEvent = await this.activityService.findByEventId(data.uuid);
       if (existingEvent) throw new Error('Event already exists');
 
-      const kisiGroup = await this.kisiService.getPlaceGroup(data.place_id);
+      let kisiGroup = await this.kisiService.getPlaceGroup(data.place_id);
+
+      // Fallback to using door ID to get group
+      if (!kisiGroup) {
+        kisiGroup = await this.kisiService.getDoorGroup(data.object_id);
+      }
+
       const studio = await this.studioService.findByKisiGroupId(
-        String(kisiGroup.id),
+        String(kisiGroup?.id),
       );
 
       const status = data.success ? 'success' : 'failed';
@@ -409,13 +486,13 @@ export class WebhookService {
       );
 
       // Filter by class time window
-      // start_time - 60mins < now < end_time
+      // (start_time - 60mins) < now < end_time
       const filteredBookings = bookingsForDay.filter((booking) => {
         // booking.date is already at class start_time
         const booking_end_time = addMinutes(booking.date, 45);
 
         return (
-          booking.studio_id === studio.id &&
+          booking.studio_id === studio?.id &&
           isBefore(subMinutes(booking.date, 60), data.created_at) &&
           isBefore(data.created_at, booking_end_time)
         );

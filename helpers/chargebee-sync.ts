@@ -1,24 +1,18 @@
 import { PrismaClient, Country } from '@prisma/client';
 import { ChargeBee } from 'chargebee-typescript';
+import delay from 'src/helpers/delay';
 
 export default async function chargebeeSync(
   chargebee: ChargeBee,
   country: Country,
   prisma: PrismaClient,
 ) {
-  const allItems = await chargebee.item.list({ limit: 100 }).request();
-  const allPrices = await chargebee.item_price.list({ limit: 100 }).request();
-  const allEntitlements = await chargebee.entitlement
-    .list({ limit: 100 })
-    .request();
-  const allCoupons = await chargebee.coupon.list({ limit: 100 }).request();
-
-  const items = allItems.list.map((element: any) => element.item);
-  const prices = allPrices.list.map((element: any) => element.item_price);
-  const entitlements = allEntitlements.list.map(
-    (element: any) => element.entitlement,
+  const items: any[] = await getAllFromChargebee(chargebee, 'item');
+  const prices: any[] = await getAllFromChargebee(chargebee, 'item_price');
+  const entitlements: any[] = await getAllFromChargebee(
+    chargebee,
+    'entitlement',
   );
-  const couponList = allCoupons.list.map((element: any) => element.coupon);
 
   const chargebeeInfos = items.map((item: any) => {
     const data: any = {
@@ -86,6 +80,8 @@ export default async function chargebeeSync(
     });
   }
 
+  const couponList: any[] = await getAllFromChargebee(chargebee, 'coupon');
+
   const allPrismaCoupons = await prisma.coupon.findMany();
   const removedCoupons = allPrismaCoupons.filter(
     (coupon) => !couponList.find((c: any) => c.id === coupon.chargebee_id),
@@ -135,3 +131,42 @@ export default async function chargebeeSync(
     });
   }
 }
+
+const getAllFromChargebee = async (
+  chargebee: ChargeBee,
+  model: string,
+  nextOffset: any = null,
+  recordsUpdated: number = 0,
+): Promise<any[]> => {
+  const allData = [];
+  const options: any = {
+    limit: 100, //max
+  };
+
+  if (nextOffset) options.offset = nextOffset;
+
+  const result = await chargebee[model].list(options).request();
+
+  result.list.forEach((element: any) => {
+    allData.push(element[model]);
+  });
+
+  const recordsFetched = recordsUpdated + result.list.length;
+
+  if (result.next_offset) {
+    console.log('Waiting 1 second...');
+    await delay(1000);
+
+    //Get next page
+    const nextPage = await getAllFromChargebee(
+      chargebee,
+      model,
+      result.next_offset,
+      recordsFetched,
+    );
+
+    allData.push(nextPage.flat());
+  }
+
+  return allData.flat();
+};

@@ -96,7 +96,41 @@ export class ChargebeeService {
     return allCustomers.flat();
   }
 
-  async createCustomer(createCustomerDto: CreateUserDto): Promise<any> {
+  async findOrCreateCustomer(
+    createCustomerDto: CreateUserDto,
+    { homeStudio = null }: { homeStudio?: string } = {},
+  ): Promise<any> {
+    // Search for customer by email
+    const existingCustomerList = await this.chargebee.customer
+      .list({
+        email: { is: createCustomerDto.email },
+      })
+      .request();
+
+    // If exists, return customer
+    if (existingCustomerList?.list?.length > 0) {
+      const existingCustomer = existingCustomerList.list[0];
+
+      if (existingCustomer?.customer?.email === createCustomerDto.email) {
+        // Update card and return
+        const cardResult = await this.updateUserCard(
+          existingCustomer.customer.id,
+          createCustomerDto,
+        );
+
+        // Update HomeStudio - in case user changed studio between signup attempts
+        await this.updateHomeStudioField(homeStudio, {
+          customerId: existingCustomer.customer.id,
+        });
+
+        return {
+          customer: existingCustomer.customer,
+          card: cardResult.payment_source.card,
+        };
+      }
+    }
+
+    // Otherwise, create customer
     const billingAddress =
       createCustomerDto.billing_address as BillingAddressDto;
 
@@ -113,6 +147,21 @@ export class ChargebeeService {
         },
         billing_address: billingAddress,
       })
+      .param({
+        cf_home_studio: homeStudio,
+      })
+      .request();
+
+    return result;
+  }
+
+  async updateCustomer(customerId: string, updateCustomerDto: UpdateUserDTO) {
+    const result = await this.chargebee.customer
+      .update(customerId, {
+        email: updateCustomerDto.email,
+        first_name: updateCustomerDto.first_name,
+        last_name: updateCustomerDto.last_name,
+      })
       .request();
 
     return result;
@@ -122,11 +171,15 @@ export class ChargebeeService {
     chargebee_customer_id: string,
     subscriptionItems: any,
     couponIds: string[],
+    { homeStudio = null }: { homeStudio?: string } = {},
   ): Promise<any> {
     const result = await this.chargebee.subscription
       .create_with_items(chargebee_customer_id, {
         subscription_items: subscriptionItems,
         coupon_ids: couponIds,
+      })
+      .param({
+        cf_home_studio: homeStudio,
       })
       .request();
 
@@ -289,6 +342,51 @@ export class ChargebeeService {
       .request();
 
     return result;
+  }
+
+  async activateSubscription(
+    subscriptionId: string,
+    subscriptionItems: any,
+  ): Promise<any> {
+    const result = await this.chargebee.subscription
+      .update_for_items(subscriptionId, {
+        invoice_immediately: true,
+        replace_items_list: true,
+        force_term_reset: true,
+        subscription_items: subscriptionItems,
+        reactivate: true,
+      })
+      .request();
+
+    return result;
+  }
+
+  async updateHomeStudioField(
+    homeStudio: string,
+    {
+      customerId = null,
+      subscriptionId = null,
+    }: { customerId?: string; subscriptionId?: string } = {},
+  ) {
+    try {
+      if (customerId) {
+        await this.chargebee.customer
+          .update(customerId)
+          .param({ cf_home_studio: homeStudio })
+          .request();
+      }
+
+      if (subscriptionId) {
+        await this.chargebee.subscription
+          .update_for_items(subscriptionId)
+          .param({ cf_home_studio: homeStudio })
+          .request();
+      }
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Chargebee Error: Update home studio')
+        .captureException(error);
+    }
   }
 
   async upgradeSubscription(

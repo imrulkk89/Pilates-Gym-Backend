@@ -1,5 +1,6 @@
 import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import { Invoice, User } from '@prisma/client';
+import * as Sentry from '@sentry/nestjs';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { KisiService } from 'src/kisi/kisi.service';
@@ -195,10 +196,16 @@ export class InvoiceService {
         isRetry: true,
       });
 
-      await this.kisiService.updateUserAccess(
-        updatedInvoice.user.kisi_id,
-        true,
-      );
+      try {
+        await this.kisiService.updateUserAccess(
+          updatedInvoice.user.kisi_id,
+          true,
+        );
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Retry Payment - Kisi error')
+          .captureException(error);
+      }
 
       return updatedInvoice;
     } catch (error) {

@@ -45,3 +45,10 @@ export const resetPasswordEmail = {
   subject: 'Reset your password',
   templateId: 8,
 };
+
+export const emailUpdateKisiEmail = {
+  subject: 'Updated email address in Kisi',
+  templateId: 13,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+};
