@@ -17,6 +17,7 @@ import { ActivityTypes } from 'src/activity/types/activityTypes';
 import { kisiCommonMetrics } from 'src/segment/common/metrics';
 import { addMinutes, isBefore, subMinutes } from 'date-fns';
 import { renewalFailedEmail } from 'src/common/constants/email';
+import { getNextBillingAmount } from 'src/subscriptions/helpers';
 
 @Injectable()
 export class WebhookService {
@@ -110,9 +111,15 @@ export class WebhookService {
         },
         include: {
           studio: true,
-          chargebee: { include: { item_details: true } },
           user: { include: { country: true } },
-          scheduled_changes: true,
+          chargebee: { include: { item_details: true } },
+          scheduled_changes: {
+            include: {
+              chargebee_item: true,
+              chargebee_price: true,
+            },
+          },
+          coupon_details: true,
         },
       });
 
@@ -158,6 +165,8 @@ export class WebhookService {
         data: userUpdateData,
       });
 
+      const billDetails = getNextBillingAmount(subscription);
+
       try {
         await this.analyticsService.track(
           'RENEW_SUB',
@@ -185,6 +194,10 @@ export class WebhookService {
           plan: subscription.chargebee.name,
           // Handle all-access downgrade
           all_access: !!subscription.all_access,
+          home_studio: subscription.studio.name,
+          plan_cadence: subscription.billing_period,
+          renewal_date: subscription.next_billing_date,
+          renewal_amount: billDetails.nextBill,
         });
       } catch (error) {
         Sentry.getCurrentScope()
@@ -325,6 +338,11 @@ export class WebhookService {
             access_enabled: false,
           },
         );
+
+        // Update user-level membership status in Segment identify
+        await this.analyticsService.identify(subscription.user.id, {
+          membership_status: SubscriptionStatus.ACTIVE, // dunning subscriptions are still active
+        });
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Chargebee Webhook - Segment error')
