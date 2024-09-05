@@ -1,6 +1,9 @@
 import { PrismaService } from 'src/prisma/prisma.service';
 
-export const getIdentifyMetrics = async (userId: string) => {
+export const getIdentifyMetrics = async (
+  userId: string,
+  { isSignup = false } = {},
+) => {
   const prismaService = new PrismaService();
 
   const user = await prismaService.user.findUnique({
@@ -37,7 +40,7 @@ export const getIdentifyMetrics = async (userId: string) => {
 
   const nextBill = singleBill + roamingPrice;
 
-  return {
+  const traits: any = {
     card_expiry: user.card_exp_month
       ? `${user.card_exp_month}/${user.card_exp_year}`
       : null,
@@ -46,9 +49,8 @@ export const getIdentifyMetrics = async (userId: string) => {
     email_consent: user.marketing_email,
     email: user.email,
     first_name: user.first_name,
-    first_payment_amount: singleBill + roamingPrice,
     home_studio: user.subscription?.studio.name,
-    membership_status: user.status,
+    membership_status: user.subscription?.status,
     mobile: user.phone,
     plan_cadence: user.subscription?.billing_period,
     plan: user.subscription?.chargebee?.name,
@@ -59,7 +61,22 @@ export const getIdentifyMetrics = async (userId: string) => {
     start_date: user.subscription?.start_date,
     surname: user.last_name,
     region: 'Australia',
+    discount_code: user.subscription?.coupon,
   };
+
+  if (isSignup) {
+    traits.first_payment_amount = singleBill + roamingPrice;
+    traits.join_date = new Date();
+
+    // Get survey data
+    const survey = await prismaService.survey.findUnique({
+      where: { id: user.subscription?.survey_id ?? '' },
+    });
+
+    if (survey) traits.heard_about_us = survey.description;
+  }
+
+  return traits;
 };
 
 export const kisiCommonMetrics = async (email: string) => {

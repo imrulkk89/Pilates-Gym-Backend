@@ -74,7 +74,7 @@ export class SubscriptionsService {
             plan_cadence: subscription.billing_period,
             all_access: isRoaming,
             create_date: subscription.created_at,
-            renewal_date: subscription.end_date,
+            renewal_date: subscription.next_billing_date,
             membership_start_date: subscription.start_date,
             country: subscription.user.country.name,
           },
@@ -421,7 +421,7 @@ export class SubscriptionsService {
       plan: updatedSubscription.chargebee.name,
       plan_cadence: updatedSubscription.billing_period,
       all_access: isRoaming,
-      renewal_date: updatedSubscription.end_date,
+      renewal_date: updatedSubscription.next_billing_date,
       membership_start_date: updatedSubscription.start_date,
       country: updatedSubscription.user.country.name,
     };
@@ -443,6 +443,11 @@ export class SubscriptionsService {
       try {
         await this.analyticsService.identify(userId, {
           home_studio: updatedSubscription.studio.name,
+          membership_status: updatedSubscription.status,
+          plan_cadence: updatedSubscription.billing_period,
+          plan: updatedSubscription.item,
+          renewal_date: updatedSubscription.next_billing_date,
+          all_access: !!updatedSubscription.all_access,
         });
       } catch (error) {
         Sentry.captureException(error);
@@ -524,7 +529,7 @@ export class SubscriptionsService {
             plan: userSubscription.chargebee.name,
             plan_cadence: userSubscription.billing_period,
             all_access: isRoaming,
-            renewal_date: userSubscription.end_date,
+            renewal_date: userSubscription.next_billing_date,
             membership_start_date: userSubscription.start_date,
             country: userSubscription.user.country.name,
           },
@@ -552,6 +557,20 @@ export class SubscriptionsService {
           chargebee: { include: { item_details: true } },
         },
       });
+    }
+
+    // Update user-level home studio in Segment identify
+    try {
+      await this.analyticsService.identify(userId, {
+        home_studio: userSubscription.studio.name,
+        membership_status: userSubscription.status,
+        plan_cadence: userSubscription.billing_period,
+        plan: userSubscription.item,
+        renewal_date: userSubscription.next_billing_date,
+        all_access: !!userSubscription.all_access,
+      });
+    } catch (error) {
+      Sentry.captureException(error);
     }
 
     return userSubscription;
@@ -599,8 +618,18 @@ export class SubscriptionsService {
           studio: true,
           user: { include: { country: true } },
           chargebee: { include: { item_details: true } },
+          scheduled_changes: {
+            include: {
+              chargebee_item: true,
+              chargebee_price: true,
+            },
+          },
+          coupon_details: true,
         },
       });
+
+      const billDetails = getNextBillingAmount(userSubscription);
+      userSubscription = { ...userSubscription, bill_details: billDetails };
 
       // Update Kisi access groups to all-access
       try {
@@ -624,7 +653,7 @@ export class SubscriptionsService {
             plan: userSubscription.chargebee.name,
             plan_cadence: userSubscription.billing_period,
             all_access: false,
-            renewal_date: userSubscription.end_date,
+            renewal_date: userSubscription.next_billing_date,
             membership_start_date: userSubscription.start_date,
             country: userSubscription.user.country.name,
           },
@@ -634,10 +663,19 @@ export class SubscriptionsService {
         await this.analyticsService.identify(userId, {
           plan: userSubscription.chargebee.name,
           all_access: true,
+          home_studio: userSubscription.studio.name,
+          membership_status: userSubscription.status,
+          plan_cadence: userSubscription.billing_period,
+          renewal_date: userSubscription.next_billing_date,
+          renewal_amount: billDetails.nextBill,
         });
       } catch (error) {
         Sentry.captureException(error);
       }
+
+      return plainToInstance(SubscriptionResponseDto, userSubscription, {
+        excludeExtraneousValues: true,
+      });
     } catch (error) {
       console.log(error);
       Sentry.captureException(error);
@@ -646,29 +684,6 @@ export class SubscriptionsService {
 
       throw newError;
     }
-
-    userSubscription = await this.prismaService.subscription.findUnique({
-      where: { user_id: userId },
-      include: {
-        studio: true,
-        user: { include: { country: true } },
-        chargebee: { include: { item_details: true } },
-        scheduled_changes: {
-          include: {
-            chargebee_item: true,
-            chargebee_price: true,
-          },
-        },
-        coupon_details: true,
-      },
-    });
-
-    const billdetails = getNextBillingAmount(userSubscription);
-    userSubscription = { ...userSubscription, bill_details: billdetails };
-
-    return plainToInstance(SubscriptionResponseDto, userSubscription, {
-      excludeExtraneousValues: true,
-    });
   }
 
   async removeRoaming(
@@ -753,7 +768,7 @@ export class SubscriptionsService {
           plan: userSubscription.chargebee.name,
           plan_cadence: userSubscription.billing_period,
           all_access: false,
-          renewal_date: userSubscription.end_date,
+          renewal_date: userSubscription.next_billing_date,
           membership_start_date: userSubscription.start_date,
           country: userSubscription.user.country.name,
         },
@@ -852,10 +867,20 @@ export class SubscriptionsService {
         },
         include: {
           studio: true,
-          chargebee: true,
           user: { include: { country: true } },
+          chargebee: { include: { item_details: true } },
+          scheduled_changes: {
+            include: {
+              chargebee_item: true,
+              chargebee_price: true,
+            },
+          },
+          coupon_details: true,
         },
       });
+
+      const billDetails = getNextBillingAmount(userSubscription);
+      userSubscription = { ...userSubscription, bill_details: billDetails };
 
       try {
         await this.analyticsService.track(
@@ -869,7 +894,7 @@ export class SubscriptionsService {
             plan: userSubscription.chargebee.name,
             plan_cadence: userSubscription.billing_period,
             all_access: !!userSubscription.all_access,
-            renewal_date: userSubscription.end_date,
+            renewal_date: userSubscription.next_billing_date,
             membership_start_date: userSubscription.start_date,
             country: userSubscription.user.country.name,
           },
@@ -878,6 +903,13 @@ export class SubscriptionsService {
         // Update user-level membership plan in Segment identify
         await this.analyticsService.identify(userId, {
           plan: userSubscription.chargebee.name,
+          membership_status: SubscriptionStatus.ACTIVE,
+          // Handle all-access downgrade
+          all_access: !!userSubscription.all_access,
+          home_studio: userSubscription.studio.name,
+          plan_cadence: userSubscription.billing_period,
+          renewal_date: userSubscription.next_billing_date,
+          renewal_amount: billDetails.nextBill,
         });
       } catch (error) {
         Sentry.captureException(error);
@@ -892,6 +924,18 @@ export class SubscriptionsService {
     } else {
       userSubscription = await this.prismaService.subscription.findUnique({
         where: { user_id: userId },
+        include: {
+          studio: true,
+          user: { include: { country: true } },
+          chargebee: { include: { item_details: true } },
+          scheduled_changes: {
+            include: {
+              chargebee_item: true,
+              chargebee_price: true,
+            },
+          },
+          coupon_details: true,
+        },
       });
     }
 
@@ -1018,14 +1062,15 @@ export class SubscriptionsService {
 
   // Activate new plan when subscription is cancelled
   async activatePlan(userId: string, subscriptionData: UpdateSubscriptionDto) {
-    let userSubscription = await this.prismaService.subscription.findUnique({
-      where: { user_id: userId },
-      include: {
-        studio: true,
-        chargebee: true,
-        user: { include: { country: true } },
-      },
-    });
+    let userSubscription: any =
+      await this.prismaService.subscription.findUnique({
+        where: { user_id: userId },
+        include: {
+          studio: true,
+          chargebee: true,
+          user: { include: { country: true } },
+        },
+      });
 
     const oldPlan = userSubscription.price_ids;
 
@@ -1086,10 +1131,20 @@ export class SubscriptionsService {
         },
         include: {
           studio: true,
-          chargebee: true,
           user: { include: { country: true } },
+          chargebee: { include: { item_details: true } },
+          scheduled_changes: {
+            include: {
+              chargebee_item: true,
+              chargebee_price: true,
+            },
+          },
+          coupon_details: true,
         },
       });
+
+      const billDetails = getNextBillingAmount(userSubscription);
+      userSubscription = { ...userSubscription, bill_details: billDetails };
 
       if (invoice.line_items) {
         //Create invoice
@@ -1124,7 +1179,7 @@ export class SubscriptionsService {
             plan: userSubscription.chargebee.name,
             plan_cadence: userSubscription.billing_period,
             all_access: !!userSubscription.all_access,
-            renewal_date: userSubscription.end_date,
+            renewal_date: userSubscription.next_billing_date,
             membership_start_date: userSubscription.start_date,
             country: userSubscription.user.country.name,
           },
@@ -1133,6 +1188,13 @@ export class SubscriptionsService {
         // Update user-level membership plan in Segment identify
         await this.analyticsService.identify(userId, {
           plan: userSubscription.chargebee.name,
+          membership_status: SubscriptionStatus.ACTIVE,
+          // Handle all-access downgrade
+          all_access: !!userSubscription.all_access,
+          home_studio: userSubscription.studio.name,
+          plan_cadence: userSubscription.billing_period,
+          renewal_date: userSubscription.next_billing_date,
+          renewal_amount: billDetails.nextBill,
         });
       } catch (error) {
         console.log(error);
@@ -1150,8 +1212,15 @@ export class SubscriptionsService {
         where: { user_id: userId },
         include: {
           studio: true,
-          chargebee: true,
           user: { include: { country: true } },
+          chargebee: { include: { item_details: true } },
+          scheduled_changes: {
+            include: {
+              chargebee_item: true,
+              chargebee_price: true,
+            },
+          },
+          coupon_details: true,
         },
       });
     }

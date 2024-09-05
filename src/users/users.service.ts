@@ -20,6 +20,7 @@ import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { KisiService } from 'src/kisi/kisi.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { AnalyticsService } from 'src/segment/analytics.service';
 import { addMinutes, addMonths } from 'date-fns';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import delay from 'src/helpers/delay';
@@ -36,6 +37,7 @@ export class UsersService {
     private readonly schedulerService: SchedulerService,
     private readonly configService: ConfigService,
     private readonly socketLabsService: SocketlabsService,
+    private readonly analyticsService: AnalyticsService,
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
@@ -466,6 +468,22 @@ export class UsersService {
       }
     }
 
+    // Update Segment identify metrics
+    try {
+      await this.analyticsService.identify(userId, {
+        first_name: updatedUser.first_name,
+        last_name: updatedUser.last_name,
+        email: updatedUser.email,
+        mobile: updatedUser.phone,
+        email_consent: updatedUser.marketing_email,
+        sms_consent: updatedUser.marketing_sms,
+      });
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Update user - Segment error')
+        .captureException(error);
+    }
+
     return updatedUser;
   }
 
@@ -508,6 +526,18 @@ export class UsersService {
               transaction,
             );
           }
+        }
+
+        // Update Segment identify metrics
+        try {
+          await this.analyticsService.identify(userId, {
+            card_expiry: `${updatedUser.card_exp_month}/${updatedUser.card_exp_year}`,
+            card_last_4_digits: updatedUser.masked_card_number,
+          });
+        } catch (error) {
+          Sentry.getCurrentScope()
+            .setTransactionName('Update user - Segment error')
+            .captureException(error);
         }
 
         return updatedUser;
