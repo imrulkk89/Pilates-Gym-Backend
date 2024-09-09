@@ -543,8 +543,6 @@ export class WebhookService {
       }
 
       // Make segment calls
-      const { metrics } = await kisiCommonMetrics(user.email);
-
       const properties: any = {
         entry_time: data.created_at,
         unlock_status: status,
@@ -569,6 +567,8 @@ export class WebhookService {
         properties.kisi_error_code = data.error_code;
         properties.kisi_error_code_text = data.error_message;
       }
+
+      const { metrics } = await kisiCommonMetrics(user.email);
 
       await this.analyticsService.track(
         eventName,

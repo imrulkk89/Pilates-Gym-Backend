@@ -61,7 +61,7 @@ export class KisiService {
     if (body) options.data = body;
 
     try {
-      const { data } = await firstValueFrom(
+      const result = await firstValueFrom(
         this.httpService.request(options).pipe(
           catchError(async (error: AxiosError) => {
             // Check for rate limit errors
@@ -97,7 +97,12 @@ export class KisiService {
         ),
       );
 
-      return data;
+      // Add logging of the result to be captured in any Sentry errors
+      // in cases where result is undefined
+      if (!result?.data) console.log('Kisi result object: ', result);
+
+      // Kisi DELETE requests return no data
+      return result?.data;
     } catch (error) {
       console.error(error);
       Sentry.getCurrentScope()
@@ -211,7 +216,7 @@ export class KisiService {
     // Segment call
     try {
       const { user, metrics } = await kisiCommonMetrics(
-        kisiRolesAssigned.user.email,
+        kisiRolesAssigned?.user?.email,
       );
 
       await this.analyticsService.track(
