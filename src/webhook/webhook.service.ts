@@ -67,7 +67,7 @@ export class WebhookService {
         );
 
         if (planChange) {
-          subscriptionItem = planChange.newItem;
+          subscriptionItem = planChange.new_item;
 
           await this.prismaService.scheduledSubscriptionChange.delete({
             where: { id: planChange.id },
