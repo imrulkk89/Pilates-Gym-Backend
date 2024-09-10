@@ -10,6 +10,7 @@ import { KisiModule } from 'src/kisi/kisi.module';
 import { InvoiceModule } from 'src/invoice/invoice.module';
 import { SchedulerModule } from 'src/scheduler/scheduler.module';
 import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
+import { AnalyticsModule } from 'src/segment/analytics.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
     InvoiceModule,
     SchedulerModule,
     SocketlabsModule,
+    AnalyticsModule,
   ],
   providers: [UsersService, EmailDomainValidator],
   exports: [UsersService],
