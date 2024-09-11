@@ -133,17 +133,17 @@ export class WebhookService {
           await this.prismaService.scheduledSubscriptionChange.delete({
             where: { id: removeRoamingChange.id },
           });
-        }
 
-        try {
-          await this.kisiService.updateRoles(subscription.user.kisi_id, {
-            allAccess: false,
-            group_id: parseInt(subscription.studio.kisi_group_id),
-          });
-        } catch (error) {
-          Sentry.getCurrentScope()
-            .setTransactionName('Chargebee Webhook - Kisi error')
-            .captureException(error);
+          try {
+            await this.kisiService.updateRoles(subscription.user.kisi_id, {
+              allAccess: false,
+              group_id: parseInt(subscription.studio.kisi_group_id),
+            });
+          } catch (error) {
+            Sentry.getCurrentScope()
+              .setTransactionName('Chargebee Webhook - Kisi error')
+              .captureException(error);
+          }
         }
       }
 
