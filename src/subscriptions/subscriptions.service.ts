@@ -1128,6 +1128,10 @@ export class SubscriptionsService {
           item: subscriptionData.item,
           all_access: allAccessType,
           status: SubscriptionStatus.ACTIVE,
+          start_date: new Date(subscription.current_term_start * 1000),
+          end_date: new Date(subscription.current_term_end * 1000),
+          activated_date: new Date(subscription.activated_at * 1000),
+          next_billing_date: new Date(subscription.next_billing_at * 1000),
         },
         include: {
           studio: true,
@@ -1140,6 +1144,13 @@ export class SubscriptionsService {
             },
           },
           coupon_details: true,
+        },
+      });
+
+      await this.prismaService.user.update({
+        where: { id: userId },
+        data: {
+          regular_credits: selectedPlan.total_class,
         },
       });
 
