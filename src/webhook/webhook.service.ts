@@ -133,17 +133,17 @@ export class WebhookService {
           await this.prismaService.scheduledSubscriptionChange.delete({
             where: { id: removeRoamingChange.id },
           });
-        }
 
-        try {
-          await this.kisiService.updateRoles(subscription.user.kisi_id, {
-            allAccess: false,
-            group_id: parseInt(subscription.studio.kisi_group_id),
-          });
-        } catch (error) {
-          Sentry.getCurrentScope()
-            .setTransactionName('Chargebee Webhook - Kisi error')
-            .captureException(error);
+          try {
+            await this.kisiService.updateRoles(subscription.user.kisi_id, {
+              allAccess: false,
+              group_id: parseInt(subscription.studio.kisi_group_id),
+            });
+          } catch (error) {
+            Sentry.getCurrentScope()
+              .setTransactionName('Chargebee Webhook - Kisi error')
+              .captureException(error);
+          }
         }
       }
 
@@ -504,14 +504,14 @@ export class WebhookService {
       );
 
       // Filter by class time window
-      // (start_time - 60mins) < now < end_time
+      // (start_time - 30mins) < now < end_time
       const filteredBookings = bookingsForDay.filter((booking) => {
         // booking.date is already at class start_time
         const booking_end_time = addMinutes(booking.date, 45);
 
         return (
           booking.studio_id === studio?.id &&
-          isBefore(subMinutes(booking.date, 60), data.created_at) &&
+          isBefore(subMinutes(booking.date, 30), data.created_at) &&
           isBefore(data.created_at, booking_end_time)
         );
       });
@@ -543,8 +543,6 @@ export class WebhookService {
       }
 
       // Make segment calls
-      const { metrics } = await kisiCommonMetrics(user.email);
-
       const properties: any = {
         entry_time: data.created_at,
         unlock_status: status,
@@ -569,6 +567,8 @@ export class WebhookService {
         properties.kisi_error_code = data.error_code;
         properties.kisi_error_code_text = data.error_message;
       }
+
+      const { metrics } = await kisiCommonMetrics(user.email);
 
       await this.analyticsService.track(
         eventName,

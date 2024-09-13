@@ -80,6 +80,9 @@ export const getIdentifyMetrics = async (
 };
 
 export const kisiCommonMetrics = async (email: string) => {
+  if (!email)
+    throw new Error('Kisi: No email specified to get Segment metrics');
+
   const prismaService = new PrismaService();
 
   const user = await prismaService.user.findUnique({
@@ -97,7 +100,7 @@ export const kisiCommonMetrics = async (email: string) => {
       plan: user.subscription.chargebee.name,
       plan_cadence: user.subscription.billing_period,
       all_access: !!user.subscription.all_access,
-      renewal_date: user.subscription.end_date,
+      renewal_date: user.subscription.next_billing_date,
     },
   };
 };
