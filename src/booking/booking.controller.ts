@@ -31,6 +31,8 @@ export class BookingController {
     @Query('limit') limit?: number,
     @Query('order') order?: string,
     @Query('active') active?: boolean,
+    @Query('start_date') startDate?: string,
+    @Query('end_date') endDate?: string,
   ) {
     const userId = req.user['sub'];
     const options: any = {};
@@ -39,7 +41,10 @@ export class BookingController {
     if (order) options.order = order;
     // Active is a boolean, so we'd like to know if it is false as well
     if (active !== null && active !== undefined) options.active = active;
-
+    if (startDate && endDate) {
+      options.startDate = startDate;
+      options.endDate = endDate;
+    }
     return this.bookingService.findAll(userId, options);
   }
 
