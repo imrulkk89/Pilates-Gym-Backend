@@ -288,6 +288,7 @@ model Invoice {
   price_ids          String[]
   sub_total          Int
   refunded_amount    Int           @default(0)
+  written_off_amount Int           @default(0)
   masked_card_number String?
   currency_code      String
   date_from          DateTime
