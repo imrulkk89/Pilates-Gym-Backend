@@ -333,7 +333,13 @@ export class BookingService {
 
   async findAll(
     userId: string,
-    options: { limit?: number; order?: string; active?: boolean } = null,
+    options: {
+      limit?: number;
+      order?: string;
+      active?: boolean;
+      startDate?: string;
+      endDate?: string;
+    } = null,
   ): Promise<Booking[]> {
     const query: any = {
       where: {
@@ -358,6 +364,31 @@ export class BookingService {
         },
       },
     };
+
+    if (options?.startDate && options?.endDate) {
+      const userSubscriptionInfo =
+        await this.prismaService.subscription.findFirst({
+          where: {
+            user: {
+              id: userId,
+            },
+          },
+          include: {
+            studio: true,
+          },
+        });
+
+      const zonedStatDate: Date = toZonedTime(
+        new Date(options.startDate),
+        userSubscriptionInfo.studio.timezone,
+      );
+
+      const zonedEndDate: Date = toZonedTime(
+        new Date(options.endDate),
+        userSubscriptionInfo.studio.timezone,
+      );
+      query.where.date = { gte: zonedStatDate, lte: zonedEndDate };
+    }
 
     if (options?.limit) query.take = options.limit;
     if (options?.order) query.orderBy = { date: options.order };
