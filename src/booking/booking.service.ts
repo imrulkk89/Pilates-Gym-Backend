@@ -394,6 +394,7 @@ export class BookingService {
       const bookingsForDay = await this.prismaService.booking.findMany({
         where: {
           user_id: userId,
+          deleted_at: null,
           date: {
             gt: dayStart,
             lt: dayEnd,
