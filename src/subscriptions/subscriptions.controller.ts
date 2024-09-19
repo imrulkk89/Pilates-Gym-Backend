@@ -14,10 +14,14 @@ import { PauseSubscriptionDto } from './dto/pause-subscription.dto';
 import { ReactivateSubsDto } from './dto/reactivate-cancel-subs.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
+import { PauseService } from './pause';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
-  constructor(private readonly subscriptionsService: SubscriptionsService) {}
+  constructor(
+    private readonly subscriptionsService: SubscriptionsService,
+    private readonly pauseService: PauseService,
+  ) {}
 
   @UseGuards(AccessTokenGuard)
   @Get()
@@ -43,10 +47,11 @@ export class SubscriptionsController {
     @Body() body: PauseSubscriptionDto,
   ) {
     const userId = req.user['sub'];
-    return await this.subscriptionsService.pauseSubscription(
+    /* return await this.subscriptionsService.pauseSubscription(
       userId,
       body.resume_date,
-    );
+    ); */
+    return await this.pauseService.pauseSubscription(userId, body);
   }
 
   @UseGuards(AccessTokenGuard)
