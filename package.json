@@ -46,6 +46,7 @@
     "@socketlabs/email": "^1.4.4",
     "@types/node-cron": "^3.0.11",
     "@types/papaparse": "^5.3.14",
+    "@webquarx/design-patterns": "^1.1.6",
     "argon2": "^0.31.2",
     "axios": "^1.7.2",
     "batch-promises": "^0.0.3",

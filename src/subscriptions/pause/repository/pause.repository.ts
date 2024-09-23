@@ -1,0 +1,59 @@
+import { Injectable } from '@nestjs/common';
+import { User } from '@prisma/client';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
+
+@Injectable()
+export class PauseRepository {
+  constructor(private readonly prismaService: PrismaService) {}
+
+  async getSubscription(userId: string): Promise<SubscriptionDetails> {
+    return await this.prismaService.subscription.findUnique({
+      where: { user_id: userId },
+      include: {
+        studio: true,
+        user: { include: { country: true } },
+        chargebee: { include: { item_details: true } },
+      },
+    });
+  }
+
+  async updateSubscription(
+    chargebeeSubscription: ChargebeeSubscription,
+  ): Promise<SubscriptionDetails> {
+    return await this.prismaService.subscription.update({
+      where: { chargebee_id: chargebeeSubscription.id },
+      data: {
+        pause_date: new Date(chargebeeSubscription.pause_date * 1000),
+        resume_date: new Date(chargebeeSubscription.resume_date * 1000),
+        activated_date: new Date(chargebeeSubscription.activated_at * 1000),
+        next_billing_date: new Date(
+          chargebeeSubscription.next_billing_at * 1000,
+        ),
+        status: SubscriptionStatus.PAUSED,
+      },
+      include: {
+        studio: true,
+        user: { include: { country: true } },
+        chargebee: { include: { item_details: true } },
+      },
+    });
+  }
+
+  async getUserDetails(userId: string): Promise<User> {
+    return await this.prismaService.user.findUnique({ where: { id: userId } });
+  }
+
+  async getDoorAccessId(userId: string): Promise<number> {
+    const user: User = await this.getUserDetails(userId);
+    return user.kisi_id;
+  }
+
+  async getSubscriptionStatus(userId: string): Promise<string> {
+    const subscription: SubscriptionDetails =
+      await this.getSubscription(userId);
+    return subscription.status;
+  }
+}

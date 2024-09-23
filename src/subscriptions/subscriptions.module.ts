@@ -6,25 +6,17 @@ import { AnalyticsModule } from 'src/segment/analytics.module';
 import { KisiModule } from 'src/kisi/kisi.module';
 import { InvoiceModule } from 'src/invoice/invoice.module';
 import { SubscriptionsController } from './subscriptions.controller';
-import { PauseService } from './pause';
-import PauseFactory from './pause/factory/pause.factory';
-import InstantPauseManager from './pause/factory/instant-pause.manager';
-import SchedulePauseManager from './pause/factory/schedule-pause.manager';
+import { PauseModule } from './pause/pause.module';
 
 @Module({
-  providers: [
-    SubscriptionsService,
-    PauseService,
-    PauseFactory,
-    InstantPauseManager,
-    SchedulePauseManager,
-  ],
+  providers: [SubscriptionsService],
   imports: [
     PrismaModule,
     ChargebeeModule,
     AnalyticsModule,
     KisiModule,
     InvoiceModule,
+    PauseModule,
   ],
   exports: [SubscriptionsService],
   controllers: [SubscriptionsController],
