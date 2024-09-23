@@ -9,6 +9,10 @@ import { PushBackRenewalHandler } from './handler/pushback-renewal.handler';
 import { PauseSubscriptionHandler } from './handler/pause-subscription.handler';
 import { AnalyticsHandler } from './handler/analytics.handler';
 import { UpdateSubscriptionHandler } from './handler/update-subscription.handler';
+import { RevokeDoorAccessHandler } from './handler/revoke-door-access.handler';
+import { CancelScheduledClassHandler } from './handler/cancel-scheduled-class.handler';
+import { BookingModule } from 'src/booking/booking.module';
+import { PauseStatusGuard } from './guards/pause-status.guard';
 
 @Module({
   providers: [
@@ -16,10 +20,19 @@ import { UpdateSubscriptionHandler } from './handler/update-subscription.handler
     PauseRepository,
     PushBackRenewalHandler,
     PauseSubscriptionHandler,
+    RevokeDoorAccessHandler,
     UpdateSubscriptionHandler,
+    CancelScheduledClassHandler,
     AnalyticsHandler,
+    PauseStatusGuard,
   ],
-  imports: [PrismaModule, ChargebeeModule, AnalyticsModule, KisiModule],
-  exports: [PauseService],
+  imports: [
+    PrismaModule,
+    ChargebeeModule,
+    AnalyticsModule,
+    KisiModule,
+    BookingModule,
+  ],
+  exports: [PauseService, PauseStatusGuard, PauseRepository],
 })
 export class PauseModule {}
