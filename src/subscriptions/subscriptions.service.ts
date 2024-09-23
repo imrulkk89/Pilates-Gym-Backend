@@ -64,21 +64,44 @@ export class SubscriptionsService {
 
       // Track subscription creation event
       try {
+        const properties: any = {
+          studio_id: userData.studio_id,
+          studio: subscription.studio.name,
+          plan: subscription.chargebee.name,
+          plan_cadence: subscription.billing_period,
+          all_access: isRoaming,
+          create_date: subscription.created_at,
+          renewal_date: subscription.next_billing_date,
+          membership_start_date: subscription.start_date,
+          country: subscription.user.country.name,
+        };
+
         await this.analyticsService.track(
           'CREATE_SUB',
           { userId: userData.id },
-          {
-            studio_id: userData.studio_id,
-            studio: subscription.studio.name,
-            plan: subscription.chargebee.name,
-            plan_cadence: subscription.billing_period,
-            all_access: isRoaming,
-            create_date: subscription.created_at,
-            renewal_date: subscription.next_billing_date,
-            membership_start_date: subscription.start_date,
-            country: subscription.user.country.name,
-          },
+          properties,
         );
+
+        if (userData?.coupon?.length) {
+          // Add coupon event properties
+          if (subscription.coupon_details.period) {
+            const duration = subscription.coupon_details.period;
+            properties.coupon_duration_in_months =
+              subscription.coupon_details.period_unit === 'month'
+                ? duration
+                : duration * 12;
+          }
+
+          await this.analyticsService.track(
+            'COUPON_APPLIED_ON_SIGNUP',
+            { userId: userData.id },
+            {
+              ...properties,
+              coupon_ID: subscription.coupon_details.chargebee_id,
+              percentage_discount: subscription.coupon_details.discount_value,
+            },
+          );
+        }
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Signup - Segment error')

@@ -68,6 +68,8 @@ export const getIdentifyMetrics = async (
     traits.first_payment_amount = singleBill + roamingPrice;
     traits.join_date = new Date();
 
+    traits.sign_up_coupon = user.subscription?.coupon ?? null;
+
     // Get survey data
     const survey = await prismaService.survey.findUnique({
       where: { id: user.subscription?.survey_id ?? '' },
