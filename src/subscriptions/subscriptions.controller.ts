@@ -14,7 +14,9 @@ import { PauseSubscriptionDto } from './dto/pause-subscription.dto';
 import { ReactivateSubsDto } from './dto/reactivate-cancel-subs.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
-import { PauseService } from './pause';
+import { PauseService } from './pause/pause.service';
+import { DateValidationPipe } from './pause/pipe/date-validation.pipe';
+import { PauseStatusGuard } from './pause/guards/pause-status.guard';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -40,18 +42,18 @@ export class SubscriptionsController {
     return await this.subscriptionsService.cancelSubscription(userId, body);
   }
 
-  @UseGuards(AccessTokenGuard)
+  @UseGuards(AccessTokenGuard, PauseStatusGuard)
   @Post('pause')
   async pauseSubscription(
     @Req() req: Request,
-    @Body() body: PauseSubscriptionDto,
+    @Body(new DateValidationPipe()) body: PauseSubscriptionDto,
   ) {
     const userId = req.user['sub'];
     /* return await this.subscriptionsService.pauseSubscription(
       userId,
       body.resume_date,
     ); */
-    return await this.pauseService.pauseSubscription(userId, body);
+    return await this.pauseService.activatePause(userId, body);
   }
 
   @UseGuards(AccessTokenGuard)
