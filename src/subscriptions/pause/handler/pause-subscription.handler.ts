@@ -34,7 +34,9 @@ export class PauseSubscriptionHandler extends ChainOfResponsibilityStep {
     context: PauseContext,
   ): Promise<PauseContext> {
     const { pauseInfo, subscriptionDetails } = context;
-    const subscriptionResumeAt: number = getUnixTime(pauseInfo.resume_date);
+    const subscriptionResumeAt: number = getUnixTime(
+      new Date(pauseInfo.resume_date),
+    );
 
     context.chargebeeSubscription =
       await this.chargebeeService.pauseSubscriptionInstantly(
