@@ -22,9 +22,9 @@ export class CancelScheduledClassHandler extends ChainOfResponsibilityStep {
     );
 
     if (allScheduledClasses.length) {
-      allScheduledClasses.forEach(async (bookedClass: Booking) => {
+      for (const bookedClass of allScheduledClasses) {
         await this.bookingService.remove(bookedClass.id);
-      });
+      }
     }
 
     return await super.execute(context);
