@@ -46,7 +46,7 @@ export class PauseRepository {
     return await this.prismaService.user.findUnique({ where: { id: userId } });
   }
 
-  async getDoorAccessId(userId: string): Promise<number> {
+  async getMemberKisiId(userId: string): Promise<number> {
     const user: User = await this.getUserDetails(userId);
     return user.kisi_id;
   }

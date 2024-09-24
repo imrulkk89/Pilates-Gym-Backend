@@ -5,7 +5,7 @@ import { ChargebeeModule } from 'src/chargebee/chargebee.module';
 import { AnalyticsModule } from 'src/segment/analytics.module';
 import { KisiModule } from 'src/kisi/kisi.module';
 import { PauseRepository } from './repository/pause.repository';
-import { PushBackRenewalHandler } from './handler/pushback-renewal.handler';
+import { RenewalDateHandler } from './handler/renewal-date.handler';
 import { PauseSubscriptionHandler } from './handler/pause-subscription.handler';
 import { AnalyticsHandler } from './handler/analytics.handler';
 import { UpdateSubscriptionHandler } from './handler/update-subscription.handler';
@@ -18,7 +18,7 @@ import { PauseStatusGuard } from './guards/pause-status.guard';
   providers: [
     PauseService,
     PauseRepository,
-    PushBackRenewalHandler,
+    RenewalDateHandler,
     PauseSubscriptionHandler,
     RevokeDoorAccessHandler,
     UpdateSubscriptionHandler,

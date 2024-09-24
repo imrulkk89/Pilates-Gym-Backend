@@ -9,7 +9,7 @@ import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.d
 import { PauseType } from 'src/subscriptions/types/pauseType';
 
 @Injectable()
-export class PushBackRenewalHandler extends ChainOfResponsibilityStep {
+export class RenewalDateHandler extends ChainOfResponsibilityStep {
   constructor(private readonly chargebeeService: ChargebeeService) {
     super();
   }
@@ -43,10 +43,10 @@ export class PushBackRenewalHandler extends ChainOfResponsibilityStep {
     const resumeDate: Date = new Date(pauseInfo.resume_date);
     const totalPauseDays: number = differenceInDays(resumeDate, pauseDate);
 
-    const presentRenewalDate: Date = new Date(
+    const currentRenewalDate: Date = new Date(
       cbSubscription.next_billing_at * 1000,
     );
-    const newRenewalDate: Date = addDays(presentRenewalDate, totalPauseDays);
+    const newRenewalDate: Date = addDays(currentRenewalDate, totalPauseDays);
 
     return getUnixTime(newRenewalDate);
   }
