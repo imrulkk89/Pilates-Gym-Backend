@@ -30,16 +30,14 @@ export class PauseStatusGuard implements CanActivate {
     const CAN_NOT_PAUSE: boolean = true;
     const CAN_PAUSE: boolean = false;
 
-    switch (status) {
-      case SubscriptionStatus.PAUSED:
-      case SubscriptionStatus.CANCELED:
-      case SubscriptionStatus.SCHEDULED_CANCEL:
-        return CAN_NOT_PAUSE;
-      case SubscriptionStatus.ACTIVE:
-      case SubscriptionStatus.NON_RENEWING:
-        return CAN_PAUSE;
-      default:
-        return CAN_NOT_PAUSE;
-    }
+    const canPause = {
+      [SubscriptionStatus.PAUSED]: CAN_NOT_PAUSE,
+      [SubscriptionStatus.CANCELED]: CAN_NOT_PAUSE,
+      [SubscriptionStatus.SCHEDULED_CANCEL]: CAN_NOT_PAUSE,
+      [SubscriptionStatus.ACTIVE]: CAN_PAUSE,
+      [SubscriptionStatus.NON_RENEWING]: CAN_PAUSE,
+    };
+
+    return canPause[status] ?? CAN_NOT_PAUSE;
   }
 }
