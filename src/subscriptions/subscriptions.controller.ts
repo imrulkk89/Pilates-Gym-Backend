@@ -14,13 +14,9 @@ import { PauseSubscriptionDto } from './dto/pause-subscription.dto';
 import { ReactivateSubsDto } from './dto/reactivate-cancel-subs.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
-<<<<<<< HEAD
 import { PauseService } from './pause/pause.service';
 import { DateValidationPipe } from './pause/pipe/date-validation.pipe';
 import { PauseStatusGuard } from './pause/guards/pause-status.guard';
-=======
-import { PauseService } from './pause';
->>>>>>> e48e0ce (PPD-913 - basic workflow implemented to manage pause)
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -57,11 +53,7 @@ export class SubscriptionsController {
       userId,
       body.resume_date,
     ); */
-<<<<<<< HEAD
     return await this.pauseService.activatePause(userId, body);
-=======
-    return await this.pauseService.pauseSubscription(userId, body);
->>>>>>> e48e0ce (PPD-913 - basic workflow implemented to manage pause)
   }
 
   @UseGuards(AccessTokenGuard)
