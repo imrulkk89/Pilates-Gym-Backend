@@ -3,6 +3,7 @@ import { ChainOfResponsibilityStep } from '@webquarx/design-patterns';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { PauseContext } from './context/pause-context';
 import { PauseRepository } from '../repository/pause.repository';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 @Injectable()
 export class UpdateSubscriptionHandler extends ChainOfResponsibilityStep {
@@ -28,7 +29,6 @@ export class UpdateSubscriptionHandler extends ChainOfResponsibilityStep {
   }
 
   protected isNotPaused(cbSubscription: ChargebeeSubscription): boolean {
-    if (cbSubscription.status !== 'paused') return true;
-    return false;
+    return cbSubscription.status !== SubscriptionStatus.PAUSED;
   }
 }

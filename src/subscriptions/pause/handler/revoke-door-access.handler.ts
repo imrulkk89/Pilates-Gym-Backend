@@ -17,17 +17,17 @@ export class RevokeDoorAccessHandler extends ChainOfResponsibilityStep {
 
   async execute(context: PauseContext): Promise<PauseContext> {
     const { subscriptionDetails, chargebeeSubscription } = context;
-    const memberDoorAccessId: number =
-      await this.pauseRepository.getDoorAccessId(subscriptionDetails.user_id);
+    const memberKisiId: number = await this.pauseRepository.getMemberKisiId(
+      subscriptionDetails.user_id,
+    );
 
     if (this.isPaused(chargebeeSubscription))
-      await this.kisiService.updateUserAccess(memberDoorAccessId, false);
+      await this.kisiService.updateUserAccess(memberKisiId, false);
 
     return await super.execute(context);
   }
 
   protected isPaused(cbSubscription: ChargebeeSubscription): boolean {
-    if (cbSubscription.status === SubscriptionStatus.PAUSED) return true;
-    return false;
+    return cbSubscription.status === SubscriptionStatus.PAUSED;
   }
 }
