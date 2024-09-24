@@ -7,9 +7,8 @@ export class SyncController {
 
   @Get('subscription')
   async syncSubscription() {
-    await this.syncService.syncSubscriptions();
     return {
-      message: 'Successfully Sync Subscription!',
+      message: 'This sync has been deprecated.',
     };
   }
 }
