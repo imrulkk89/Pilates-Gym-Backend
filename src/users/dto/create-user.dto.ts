@@ -181,4 +181,8 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   @IsOptional()
   @IsString()
   segment_id?: string;
+
+  @IsOptional()
+  @IsArray()
+  expo_tokens?: string[] = [];
 }
