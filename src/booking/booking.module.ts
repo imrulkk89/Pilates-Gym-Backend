@@ -13,6 +13,7 @@ import { CreditHistoryRepository } from 'src/credit-history/credit-history.repos
 import { BookingHelperService } from './booking-helper.service';
 import { PrismaBookingRepository } from './repository/prisma-booking.repository';
 import { BOOKING_REPOSITORY } from './repository/constants';
+import { BookGuard } from './guards/book.guard';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { BOOKING_REPOSITORY } from './repository/constants';
       provide: BOOKING_REPOSITORY,
       useClass: PrismaBookingRepository,
     },
+    BookGuard,
   ],
   exports: [BookingService],
 })
