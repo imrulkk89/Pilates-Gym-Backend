@@ -18,26 +18,26 @@ export class PauseStatusGuard implements CanActivate {
     const subscriptionStatus: string =
       await this.pauseRepository.getSubscriptionStatus(userId);
 
-    if (this.userCanNotPause(subscriptionStatus)) {
+    if (this.userIsNoAllowed(subscriptionStatus)) {
       throw new ForbiddenException(
-        'Only Active or Non-Renewal subscription can activate pause!',
+        'You are not allowed to perform this action!',
       );
     }
     return true;
   }
 
-  protected userCanNotPause(status: string): boolean {
-    const CAN_NOT_PAUSE: boolean = true;
-    const CAN_PAUSE: boolean = false;
+  protected userIsNoAllowed(status: string): boolean {
+    const NOT_ALLOWED: boolean = true;
+    const ALLOWED: boolean = false;
 
-    const canPause = {
-      [SubscriptionStatus.PAUSED]: CAN_NOT_PAUSE,
-      [SubscriptionStatus.CANCELED]: CAN_NOT_PAUSE,
-      [SubscriptionStatus.SCHEDULED_CANCEL]: CAN_NOT_PAUSE,
-      [SubscriptionStatus.ACTIVE]: CAN_PAUSE,
-      [SubscriptionStatus.NON_RENEWING]: CAN_PAUSE,
+    const canPerformAction = {
+      [SubscriptionStatus.PAUSED]: NOT_ALLOWED,
+      [SubscriptionStatus.CANCELED]: NOT_ALLOWED,
+      [SubscriptionStatus.SCHEDULED_CANCEL]: NOT_ALLOWED,
+      [SubscriptionStatus.ACTIVE]: ALLOWED,
+      [SubscriptionStatus.NON_RENEWING]: ALLOWED,
     };
 
-    return canPause[status] ?? CAN_NOT_PAUSE;
+    return canPerformAction[status] ?? NOT_ALLOWED;
   }
 }
