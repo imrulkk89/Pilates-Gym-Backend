@@ -11,6 +11,8 @@ import { BookingController } from './booking.controller';
 import { WaitlistService } from './waitlist.service';
 import { CreditHistoryRepository } from 'src/credit-history/credit-history.repository';
 import { BookingHelperService } from './booking-helper.service';
+import { PrismaBookingRepository } from './repository/prisma-booking.repository';
+import { BOOKING_REPOSITORY } from './repository/constants';
 
 @Module({
   imports: [
@@ -28,6 +30,10 @@ import { BookingHelperService } from './booking-helper.service';
     WaitlistService,
     CreditHistoryRepository,
     BookingHelperService,
+    {
+      provide: BOOKING_REPOSITORY,
+      useClass: PrismaBookingRepository,
+    },
   ],
   exports: [BookingService],
 })
