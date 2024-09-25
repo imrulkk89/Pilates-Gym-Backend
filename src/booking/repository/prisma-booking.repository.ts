@@ -7,11 +7,14 @@ import { BookingRepository } from './interfaces';
 export class PrismaBookingRepository implements BookingRepository {
   constructor(private readonly prismaService: PrismaService) {}
 
+  async getSubscription(userId: string): Promise<Subscription> {
+    return await this.prismaService.subscription.findUnique({
+      where: { user_id: userId },
+    });
+  }
+
   async getSubscriptionStatus(userId: string): Promise<string> {
-    const subscription: Subscription =
-      await this.prismaService.subscription.findFirst({
-        where: { user_id: userId },
-      });
+    const subscription: Subscription = await this.getSubscription(userId);
     return subscription.status;
   }
 }
