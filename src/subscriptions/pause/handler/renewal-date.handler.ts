@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { ChainOfResponsibilityStep } from '@webquarx/design-patterns';
 import { addDays, differenceInDays, getUnixTime } from 'date-fns';
 import { Result } from 'chargebee-typescript/lib/result';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
@@ -7,13 +6,21 @@ import { PauseContext } from './context/pause-context';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
 import { PauseType } from 'src/subscriptions/types/pauseType';
+import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
+
+type PrevContext = {
+  prevChargebeeState: ChargebeeSubscription;
+};
 
 @Injectable()
-export class RenewalDateHandler extends ChainOfResponsibilityStep {
+export class RenewalDateHandler extends RollbackChainHandler<
+  PauseContext,
+  PrevContext
+> {
   constructor(private readonly chargebeeService: ChargebeeService) {
     super();
   }
-  async execute(context: PauseContext): Promise<PauseContext> {
+  protected async execute(context: PauseContext): Promise<PauseContext> {
     const { pauseInfo, chargebeeSubscription } = context;
 
     const nextBillingDate: number = this.calculateNextBillingDate(
@@ -29,7 +36,21 @@ export class RenewalDateHandler extends ChainOfResponsibilityStep {
 
     context.chargebeeSubscription = updatedChargebeeSubscription;
 
-    return await super.execute(context);
+    return context;
+  }
+
+  cloneContext(context: PauseContext): PrevContext {
+    return {
+      prevChargebeeState: context.chargebeeSubscription,
+    };
+  }
+
+  async rollback(prevContext: PrevContext): Promise<void> {
+    const { prevChargebeeState } = prevContext;
+    await this.chargebeeService.updateNextBillingDate(
+      prevChargebeeState.id,
+      prevChargebeeState.next_billing_at,
+    );
   }
 
   protected calculateNextBillingDate(

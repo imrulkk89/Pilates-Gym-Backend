@@ -21,7 +21,7 @@ export class PauseRepository {
   }
 
   async updateSubscription(
-    chargebeeSubscription: ChargebeeSubscription,
+    chargebeeSubscription: Partial<ChargebeeSubscription>,
   ): Promise<SubscriptionDetails> {
     return await this.prismaService.subscription.update({
       where: { chargebee_id: chargebeeSubscription.id },

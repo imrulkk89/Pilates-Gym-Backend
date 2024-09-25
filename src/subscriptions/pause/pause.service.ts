@@ -50,7 +50,7 @@ export class PauseService {
       .setNext(this.cancelScheduledClassHandler)
       .setNext(this.analyticsHandler);
 
-    const finalContext = await this.renewalDateHandler.execute(context);
+    const finalContext = await this.renewalDateHandler.handle(context);
 
     return finalContext.subscriptionDetails;
   }

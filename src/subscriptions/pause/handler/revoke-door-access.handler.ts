@@ -1,13 +1,20 @@
 import { Injectable } from '@nestjs/common';
-import { ChainOfResponsibilityStep } from '@webquarx/design-patterns';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { PauseContext } from './context/pause-context';
 import { PauseRepository } from '../repository/pause.repository';
 import { KisiService } from 'src/kisi/kisi.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
+
+type PrevContext = {
+  userId: string;
+};
 
 @Injectable()
-export class RevokeDoorAccessHandler extends ChainOfResponsibilityStep {
+export class RevokeDoorAccessHandler extends RollbackChainHandler<
+  PauseContext,
+  PrevContext
+> {
   constructor(
     private readonly pauseRepository: PauseRepository,
     private readonly kisiService: KisiService,
@@ -24,7 +31,20 @@ export class RevokeDoorAccessHandler extends ChainOfResponsibilityStep {
     if (this.isPaused(chargebeeSubscription))
       await this.kisiService.updateUserAccess(memberKisiId, false);
 
-    return await super.execute(context);
+    return context;
+  }
+
+  cloneContext(context: PauseContext): PrevContext {
+    return {
+      userId: context.subscriptionDetails.user_id,
+    };
+  }
+
+  async rollback(context: PrevContext): Promise<void> {
+    const { userId } = context;
+    const memberKisiId: number =
+      await this.pauseRepository.getMemberKisiId(userId);
+    await this.kisiService.updateUserAccess(memberKisiId, true);
   }
 
   protected isPaused(cbSubscription: ChargebeeSubscription): boolean {

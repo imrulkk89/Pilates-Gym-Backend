@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { ChainOfResponsibilityStep } from '@webquarx/design-patterns';
 import { PauseContext } from './context/pause-context';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
 
 @Injectable()
-export class AnalyticsHandler extends ChainOfResponsibilityStep {
+export class AnalyticsHandler extends BaseChainHandler<PauseContext> {
   constructor(private readonly analyticsService: AnalyticsService) {
     super();
   }
@@ -37,6 +37,6 @@ export class AnalyticsHandler extends ChainOfResponsibilityStep {
       membership_status: SubscriptionStatus.PAUSED,
     });
 
-    return await super.execute(context);
+    return context;
   }
 }

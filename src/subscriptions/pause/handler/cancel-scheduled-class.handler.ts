@@ -1,24 +1,29 @@
 import { Injectable } from '@nestjs/common';
-import { ChainOfResponsibilityStep } from '@webquarx/design-patterns';
-import { Booking } from '@prisma/client';
+import { Booking, CreditType } from '@prisma/client';
 import { PauseContext } from './context/pause-context';
 import { BookingService } from 'src/booking/booking.service';
+import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
+import { CreateBookingDto } from 'src/booking/dto/create-booking.dto';
 
+export type PrevContext = {
+  allBookedClass: Booking[];
+};
 @Injectable()
-export class CancelScheduledClassHandler extends ChainOfResponsibilityStep {
+export class CancelScheduledClassHandler extends RollbackChainHandler<
+  PauseContext,
+  PrevContext
+> {
   constructor(private readonly bookingService: BookingService) {
     super();
   }
 
   async execute(context: PauseContext): Promise<PauseContext> {
     const { pauseInfo, subscriptionDetails } = context;
-    const searchOptions = {
-      startDate: pauseInfo.pause_date,
-      endDate: pauseInfo.resume_date,
-    };
-    const allScheduledClasses: Booking[] = await this.bookingService.findAll(
+
+    const allScheduledClasses: Booking[] = await this.findAllBookedClass(
       subscriptionDetails.user_id,
-      searchOptions,
+      pauseInfo.pause_date,
+      pauseInfo.resume_date,
     );
 
     if (allScheduledClasses.length) {
@@ -27,6 +32,49 @@ export class CancelScheduledClassHandler extends ChainOfResponsibilityStep {
       }
     }
 
-    return await super.execute(context);
+    return context;
+  }
+
+  async cloneContext(context: PauseContext): Promise<PrevContext> {
+    const { pauseInfo, subscriptionDetails } = context;
+    const allScheduledClasses: Booking[] = await this.findAllBookedClass(
+      subscriptionDetails.user_id,
+      pauseInfo.pause_date,
+      pauseInfo.resume_date,
+    );
+
+    return {
+      allBookedClass: allScheduledClasses,
+    };
+  }
+  async rollback(context: PrevContext): Promise<void> {
+    const { allBookedClass } = context;
+
+    const createBookingArr: CreateBookingDto[] = allBookedClass.map(
+      (bookedClass: Booking) => ({
+        class_id: bookedClass.class_id,
+        studio_id: bookedClass.studio_id,
+        user_id: bookedClass.user_id,
+        credit_history_id: bookedClass.credit_history_id,
+        date: bookedClass.date,
+        credit_type: CreditType.REGULAR,
+      }),
+    );
+
+    for (const bookedClass of createBookingArr) {
+      await this.bookingService.create(bookedClass.user_id, bookedClass);
+    }
+  }
+
+  protected async findAllBookedClass(
+    userId: string,
+    startDate: string,
+    endDate: string,
+  ): Promise<Booking[]> {
+    const searchOptions = {
+      startDate,
+      endDate,
+    };
+    return await this.bookingService.findAll(userId, searchOptions);
   }
 }

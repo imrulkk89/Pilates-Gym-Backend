@@ -1,17 +1,26 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { ChainOfResponsibilityStep } from '@webquarx/design-patterns';
 import { getUnixTime } from 'date-fns';
+import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
 import { PauseContext } from './context/pause-context';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PauseType } from 'src/subscriptions/types/pauseType';
 
+type PrevContext = {
+  prevChargebeeState: ChargebeeSubscription;
+};
+
 @Injectable()
-export class PauseSubscriptionHandler extends ChainOfResponsibilityStep {
+export class PauseSubscriptionHandler extends RollbackChainHandler<
+  PauseContext,
+  PrevContext
+> {
   constructor(private readonly chargebeeService: ChargebeeService) {
     super();
   }
 
-  async execute(context: PauseContext): Promise<PauseContext> {
+  protected async execute(context: PauseContext): Promise<PauseContext> {
     const { pauseInfo } = context;
 
     switch (pauseInfo.pause_type) {
@@ -27,7 +36,20 @@ export class PauseSubscriptionHandler extends ChainOfResponsibilityStep {
           HttpStatus.BAD_REQUEST,
         );
     }
-    return await super.execute(context);
+    return context;
+  }
+
+  cloneContext(context: PauseContext): PrevContext {
+    return {
+      prevChargebeeState: context.chargebeeSubscription,
+    };
+  }
+
+  async rollback(context: PrevContext): Promise<void> {
+    const { prevChargebeeState } = context;
+    if (prevChargebeeState.status === SubscriptionStatus.ACTIVE) {
+      await this.chargebeeService.reactivatePausedSubs(prevChargebeeState.id);
+    }
   }
 
   protected async activateInstantPause(
