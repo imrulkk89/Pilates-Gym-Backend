@@ -27,7 +27,7 @@ import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { ActivityService } from 'src/activity/activity.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
-import { ActivityTypes } from 'src/activity/types/activityTypes';
+import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { WaitlistService } from './waitlist.service';
 import { WaitlistInfo } from './types';
@@ -269,8 +269,8 @@ export class BookingService {
     const activity: any = {
       user_id: userId,
       booking_id: booking.id,
-      type: 'booking.created',
-      event_name: ActivityTypes['booking.created'],
+      type: ActivityType.BOOKING_CREATED,
+      event_name: ActivityTypes[ActivityType.BOOKING_CREATED],
       created_at: booking.created_at,
     };
 
@@ -482,8 +482,8 @@ export class BookingService {
       );
       const activity: any = {
         user_id: removedBooking.user_id,
-        type: 'booking.cancelled',
-        event_name: ActivityTypes['booking.cancelled'],
+        type: ActivityType.BOOKING_CANCELLED,
+        event_name: ActivityTypes[ActivityType.BOOKING_CANCELLED],
         created_at: new Date(),
         event_data: removedBooking,
         booking_id: removedBooking.id,
