@@ -13,7 +13,7 @@ import { InvoiceService } from 'src/invoice/invoice.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
-import { ActivityTypes } from 'src/activity/types/activityTypes';
+import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
 import { kisiCommonMetrics } from 'src/segment/common/metrics';
 import { addMinutes, isBefore, subMinutes } from 'date-fns';
 import { renewalFailedEmail } from 'src/common/constants/email';
@@ -521,17 +521,24 @@ export class WebhookService {
       if (filteredBookings.length) {
         const booking = filteredBookings[0];
         // Only update successful unlock events
-        if (activity.type === 'lock.unlock.success') {
+        if (activity.type === ActivityType.LOCK_UNLOCK_SUCCESS) {
           // Update booking activity to booked and attended
           const bookingActivity = booking.activity.find(
-            (item) => item.type === 'booking.created',
+            (item) =>
+              item.type === ActivityType.BOOKING_CREATED ||
+              item.type === ActivityType.BOOKING_ATTENDED,
           );
 
-          await this.activityService.update(bookingActivity.id, {
-            ...activity,
-            event_name: ActivityTypes['booking.attended'],
-            type: 'booking.attended',
-          });
+          if (
+            bookingActivity &&
+            bookingActivity.type === ActivityType.BOOKING_CREATED
+          ) {
+            await this.activityService.update(bookingActivity.id, {
+              ...activity,
+              event_name: ActivityTypes[ActivityType.BOOKING_ATTENDED],
+              type: ActivityType.BOOKING_ATTENDED,
+            });
+          }
         } else {
           // Create new activity with unlock failed event
           activity.booking_id = booking.id;
