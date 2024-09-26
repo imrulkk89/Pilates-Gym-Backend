@@ -84,6 +84,10 @@ export class WebhookService {
           priceIds.find((price) => !price.includes('Roaming')),
       );
 
+      if (selectedPlan.item_id !== subscriptionItem) {
+        subscriptionItem = selectedPlan.item_id;
+      }
+
       const isRoaming =
         selectedPlan.entitlements.includes('roaming') ||
         priceIds.find((price) => price.includes('Roaming'));
@@ -103,11 +107,13 @@ export class WebhookService {
         data: {
           item: subscriptionItem,
           price_ids: priceIds,
+          billing_period: selectedPlan.period_unit,
           start_date: new Date(subscriptionData.current_term_start * 1000),
           end_date: new Date(subscriptionData.current_term_end * 1000),
           activated_date: new Date(subscriptionData.activated_at * 1000),
           next_billing_date: new Date(subscriptionData.next_billing_at * 1000),
           all_access: allAccessType,
+          coupon: subscriptionData.coupon,
         },
         include: {
           studio: true,
