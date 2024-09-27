@@ -103,8 +103,8 @@ const affectedUsers = [
   },
   {
     email: 'nicolaguysilver@gmail.com',
-    start_date: '2024-08-27 3:05:57',
-    end_date: '2024-09-27 3:05:57',
+    start_date: '2024-09-27 3:05:57',
+    end_date: '2024-10-27 3:05:57',
   },
   {
     email: 'olivialadd4@gmail.com',
@@ -133,8 +133,8 @@ const affectedUsers = [
   },
   {
     email: 'saramillenbach@hotmail.com',
-    start_date: '2024-08-24 23:50:32',
-    end_date: '2024-09-24 23:50:32',
+    start_date: '2024-09-24 23:50:32',
+    end_date: '2024-10-24 23:50:32',
   },
   {
     email: 'skeihani@hotmail.com',
