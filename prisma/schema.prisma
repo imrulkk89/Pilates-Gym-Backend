@@ -186,7 +186,7 @@ model User {
   interactions          Interaction[]
   credit_history        CreditHistory[]
   activity              Activity[]
-  notifications         Notification[]
+  notfications          Notification[]
 }
 
 model Subscription {
@@ -546,5 +546,3 @@ model Notification {
   created_at  DateTime @default(now())
   user        User     @relation(fields: [user_id], references: [id])
 }
-
-
