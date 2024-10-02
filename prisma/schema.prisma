@@ -172,20 +172,21 @@ model User {
   regular_credits       Int             @default(0)
   non_expiring_credits  Int             @default(0)
   has_late_cancellation Boolean         @default(false)
+  tokens                Json?
   created_at            DateTime        @default(now())
   updated_at            DateTime        @updatedAt
+  deleted_at            DateTime?
   billing_address       Json?
   country_id            String?
   invoice               Invoice[]
-  waitlist              StudioWaitlist?
+  waitlist              StudioWaitlist? 
   subscription          Subscription?
   country               Country?        @relation(fields: [country_id], references: [id])
   Booking               Booking[]
   interactions          Interaction[]
   credit_history        CreditHistory[]
   activity              Activity[]
-  tokens                Json?
-  deleted_at            DateTime?
+  notfications          Notification[]
 }
 
 model Subscription {
@@ -517,3 +518,14 @@ model ScheduledJob {
   is_active  Boolean          @default(false)
   created_at DateTime         @default(now())
 }
+
+model Notification {
+  id          String   @id @default(uuid())
+  user_id     String   
+  title       String
+  description String
+  is_read     Boolean  @default(false)
+  created_at  DateTime @default(now())
+  user        User     @relation(fields: [user_id], references: [id])
+}
+
