@@ -25,6 +25,8 @@ import { addMinutes, addMonths } from 'date-fns';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import delay from 'src/helpers/delay';
 import { emailUpdateKisiEmail } from 'src/common/constants/email';
+import { UserTokenDto } from './dto/user-token.dto';
+import { PushToken } from './types';
 
 @Injectable()
 export class UsersService {
@@ -546,6 +548,42 @@ export class UsersService {
           where: { id: userId },
         });
       }
+    } catch (error) {
+      Sentry.captureException(error);
+      throw new HttpException(error, HttpStatus.NOT_ACCEPTABLE);
+    }
+  }
+
+  async updateTokens(
+    userId: string,
+    userTokenDto: UserTokenDto,
+  ): Promise<User> {
+    try {
+      const member = await this.prismaService.user.findUniqueOrThrow({
+        where: {
+          id: userId,
+        },
+      });
+
+      let tokens: PushToken = {};
+
+      if (member.tokens) {
+        tokens = JSON.parse(member.tokens as string);
+      }
+
+      tokens[userTokenDto.device_id] = {
+        expo_push_token: userTokenDto.expo_push_token,
+        device_native_token: userTokenDto.device_native_token,
+      };
+
+      const updatedUser = await this.prismaService.user.update({
+        where: { id: userId },
+        data: {
+          tokens: JSON.stringify(tokens),
+        },
+      });
+
+      return updatedUser;
     } catch (error) {
       Sentry.captureException(error);
       throw new HttpException(error, HttpStatus.NOT_ACCEPTABLE);
