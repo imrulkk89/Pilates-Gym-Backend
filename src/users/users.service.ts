@@ -591,9 +591,26 @@ export class UsersService {
   }
 
   async removeUser(userId: string): Promise<User> {
+    const user = await this.prismaService.user.findUnique({
+      where: { id: userId },
+      include: { subscription: true },
+    });
+
+    const deleteCount = await this.prismaService.user.count({
+      where: {
+        email: {
+          contains: user.email,
+        },
+      },
+    });
+
+    // Cancel chargebee sub
+    await this.chargebeeService.instantCancelSubscription(user.subscription.id);
+
     return this.prismaService.user.update({
       where: { id: userId },
       data: {
+        email: `${user.email}_DELETED_${deleteCount}`,
         deleted_at: new Date(),
       },
     });

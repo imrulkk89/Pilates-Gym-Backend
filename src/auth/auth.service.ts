@@ -268,6 +268,7 @@ export class AuthService {
   }
 
   async removeUser(userId: string) {
+    // Set deleted_at flag on user + cancel chargebee sub
     const removedUser = await this.usersService.removeUser(userId);
 
     if (!removedUser.deleted_at)
