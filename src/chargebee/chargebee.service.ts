@@ -293,6 +293,19 @@ export class ChargebeeService {
     return result.subscription;
   }
 
+  async instantCancelSubscription(
+    chargebee_subscription_id: string,
+  ): Promise<any> {
+    const result = await this.chargebee.subscription
+      .cancel_for_items(chargebee_subscription_id, {
+        end_of_term: false,
+        credit_option_for_current_term_charges: 'prorate',
+      })
+      .request();
+
+    return result.subscription;
+  }
+
   async pauseSubscription(
     chargebee_subscription_id: string,
     resumeDate: number,
