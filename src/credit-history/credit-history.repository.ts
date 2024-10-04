@@ -1,14 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { CreditHistory } from './types';
+import { CreditHistory, CreditStatus, NonExpiryCreditStatus } from './types';
 import { format } from 'date-fns';
 import * as Sentry from '@sentry/nestjs';
+import { CreditRepository } from './interfaces/credit-history.interface';
 
 @Injectable()
-export class CreditHistoryRepository {
+export class CreditHistoryRepository implements CreditRepository {
   constructor(private readonly prismaService: PrismaService) {}
-  async creditStatus(userId: string, period: 'current' | 'next') {
+  async creditStatus(
+    userId: string,
+    period: 'current' | 'next',
+  ): Promise<CreditStatus> {
     try {
       let dateCondition: Prisma.Sql;
       let planName: Prisma.Sql;
@@ -144,7 +148,8 @@ export class CreditHistoryRepository {
       `;
 
       // Combine the main query and the fallback query
-      let result: any[] = await this.prismaService.$queryRaw(mainQuery);
+      let result: CreditStatus[] =
+        await this.prismaService.$queryRaw(mainQuery);
 
       if (!result.length) {
         result = await this.prismaService.$queryRaw(fallbackQuery);
@@ -231,7 +236,9 @@ export class CreditHistoryRepository {
     }
   }
 
-  async nonExpiringCreditStatus(userId: string) {
+  async nonExpiringCreditStatus(
+    userId: string,
+  ): Promise<NonExpiryCreditStatus> {
     try {
       const queryString: Prisma.Sql = Prisma.sql`
         SELECT             
@@ -267,7 +274,8 @@ export class CreditHistoryRepository {
             U.non_expiring_credits;
       `;
 
-      const result = await this.prismaService.$queryRaw(queryString);
+      const result: NonExpiryCreditStatus =
+        await this.prismaService.$queryRaw(queryString);
       return result[0];
     } catch (error) {
       console.log(error);
@@ -275,7 +283,7 @@ export class CreditHistoryRepository {
     }
   }
 
-  async nonExpiringCreditHistory(userId: string) {
+  async nonExpiringCreditHistory(userId: string): Promise<CreditHistory[]> {
     try {
       const queryString: Prisma.Sql = Prisma.sql`
                 SELECT 

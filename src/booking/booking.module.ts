@@ -9,8 +9,10 @@ import { InvoiceModule } from 'src/invoice/invoice.module';
 import { BookingService } from './booking.service';
 import { BookingController } from './booking.controller';
 import { WaitlistService } from './waitlist.service';
-import { CreditHistoryRepository } from 'src/credit-history/credit-history.repository';
+// import { CreditHistoryRepository } from 'src/credit-history/credit-history.repository';
 import { BookingHelperService } from './booking-helper.service';
+import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
+import { NewCreditHistoryRepository } from 'src/credit-history/credit-history-new.repository';
 
 @Module({
   imports: [
@@ -26,7 +28,11 @@ import { BookingHelperService } from './booking-helper.service';
   providers: [
     BookingService,
     WaitlistService,
-    CreditHistoryRepository,
+    {
+      provide: CREDIT_HISTORY_REPOSITORY,
+      // useClass: CreditHistoryRepository,
+      useClass: NewCreditHistoryRepository,
+    },
     BookingHelperService,
   ],
   exports: [BookingService],

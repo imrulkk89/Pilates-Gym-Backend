@@ -55,7 +55,7 @@ export const getIdentifyMetrics = async (
     plan_cadence: user.subscription?.billing_period,
     plan: user.subscription?.chargebee?.name,
     renewal_amount: nextBill,
-    renewal_date: user.subscription?.end_date,
+    renewal_date: user.subscription?.next_billing_date,
     all_access: !!roamingType,
     sms_consent: user.marketing_sms,
     start_date: user.subscription?.start_date,

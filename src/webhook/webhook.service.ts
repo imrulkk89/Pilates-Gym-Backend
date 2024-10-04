@@ -15,7 +15,7 @@ import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
 import { kisiCommonMetrics } from 'src/segment/common/metrics';
-import { addMinutes, isBefore, subMinutes } from 'date-fns';
+import { addMinutes, addMonths, isBefore, subMinutes } from 'date-fns';
 import { renewalFailedEmail } from 'src/common/constants/email';
 import { getNextBillingAmount } from 'src/subscriptions/helpers';
 
@@ -110,6 +110,13 @@ export class WebhookService {
           billing_period: selectedPlan.period_unit,
           start_date: new Date(subscriptionData.current_term_start * 1000),
           end_date: new Date(subscriptionData.current_term_end * 1000),
+          credit_start_date: new Date(
+            subscriptionData.current_term_start * 1000,
+          ),
+          credit_end_date: addMonths(
+            new Date(subscriptionData.current_term_start * 1000),
+            1,
+          ),
           activated_date: new Date(subscriptionData.activated_at * 1000),
           next_billing_date: new Date(subscriptionData.next_billing_at * 1000),
           all_access: allAccessType,

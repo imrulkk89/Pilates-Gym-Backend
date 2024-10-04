@@ -19,7 +19,7 @@ export class TaskService {
     if (!subscription) return nextScheduleDate;
 
     if (subscription.billing_period === 'year') {
-      const nextRenewStartDate: Date = subscription.end_date;
+      const nextRenewStartDate: Date = subscription.credit_end_date;
       const nextRenewEndDate: Date = addMonths(nextRenewStartDate, 1);
 
       /* Chargebee hook will renew the subscription
@@ -33,8 +33,8 @@ export class TaskService {
       await this.prisma.subscription.update({
         where: { id: subscription.id },
         data: {
-          start_date: nextRenewStartDate,
-          end_date: nextRenewEndDate,
+          credit_start_date: nextRenewStartDate,
+          credit_end_date: nextRenewEndDate,
         },
       });
 
