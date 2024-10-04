@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Inject } from '@nestjs/common';
 import { CreateCreditHistoryDto } from './dto/create-credit-history.dto';
 import { UpdateCreditHistoryDto } from './dto/update-credit-history.dto';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -6,13 +6,15 @@ import { addDays, addMonths } from 'date-fns';
 import { CreditType } from '@prisma/client';
 import { CreditHistory } from './types';
 import { bookingReasonPoint } from 'src/helpers/index';
-import { CreditHistoryRepository } from './credit-history.repository';
+import { CreditRepository } from './interfaces/credit-history.interface';
+import { CREDIT_HISTORY_REPOSITORY } from './constants';
 
 @Injectable()
 export class CreditHistoryService {
   constructor(
     private readonly prismaService: PrismaService,
-    private readonly creditHistoryRepository: CreditHistoryRepository,
+    @Inject(CREDIT_HISTORY_REPOSITORY)
+    private readonly creditHistoryRepository: CreditRepository,
   ) {}
 
   async create(createCreditHistoryDto: CreateCreditHistoryDto) {
@@ -37,8 +39,8 @@ export class CreditHistoryService {
       await this.creditHistoryRepository.creditHistory(
         userId,
         'current',
-        currentCreditDetails.end_date,
-        currentCreditDetails.start_date,
+        currentCreditDetails.end_date.toISOString(),
+        currentCreditDetails.start_date.toISOString(),
       );
 
     let currentRunningBalance = currentCreditDetails.allotted_credits;
@@ -65,7 +67,7 @@ export class CreditHistoryService {
         await this.creditHistoryRepository.creditHistory(
           userId,
           'next',
-          nextMonthCreditDetails.end_date,
+          nextMonthCreditDetails.end_date.toISOString(),
         );
 
       let nextRunningBalance = nextMonthCreditDetails.allotted_credits;
