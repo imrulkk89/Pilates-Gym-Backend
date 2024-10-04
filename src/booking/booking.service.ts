@@ -236,7 +236,7 @@ export class BookingService {
       // Segment call
       try {
         const metrics = bookingCommonMetrics(userInfo, booking);
-        const renewalDate = (userInfo as any).subscription.end_date;
+        const renewalDate = userInfo.subscription.credit_end_date;
 
         await this.analyticsService.track(
           'USED_ALL_CLASS_CREDITS',

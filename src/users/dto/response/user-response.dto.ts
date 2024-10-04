@@ -19,6 +19,8 @@ class SubscriptionDto {
   @Expose() all_access: string;
   @Expose() start_date: Date;
   @Expose() end_date: Date;
+  @Expose() credit_start_date: Date;
+  @Expose() credit_end_date: Date;
   @Expose() activated_date: Date | null;
   @Expose() pause_date: Date | null;
   @Expose() resume_date: Date | null;
@@ -61,19 +63,21 @@ export class UserResponseDto {
   @Expose() has_late_cancellation: boolean;
   @Expose() created_at: Date;
   @Expose() updated_at: Date;
-  
+
   @Type(() => BillingAddressDto)
-  @Expose() billing_address: BillingAddressDto;
+  @Expose()
+  billing_address: BillingAddressDto;
 
   @Expose() country_id: string;
   @Expose() deleted_at: Date | null;
 
   @Type(() => SubscriptionDto)
-  @Expose() subscription: SubscriptionDto;
+  @Expose()
+  subscription: SubscriptionDto;
 
   @Exclude()
   password: string;
-  
+
   @Exclude()
   refresh_token: string;
 }

@@ -1,23 +1,31 @@
-import { Injectable } from '@nestjs/common';
-import { CreditHistoryRepository } from 'src/credit-history/credit-history.repository';
+import { Inject, Injectable } from '@nestjs/common';
 import { isWithinInterval, isAfter } from 'date-fns';
+import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
+import { CreditRepository } from 'src/credit-history/interfaces/credit-history.interface';
 
 @Injectable()
 export class BookingHelperService {
   constructor(
-    private readonly creditHistoryRepository: CreditHistoryRepository
+    @Inject(CREDIT_HISTORY_REPOSITORY)
+    private readonly creditHistoryRepository: CreditRepository,
   ) {}
 
-  async isCreditAvailable(userId: string, creditType: string = 'REGULAR', date: Date | null): Promise<boolean> {
+  async isCreditAvailable(
+    userId: string,
+    creditType: string = 'REGULAR',
+    date: Date | null,
+  ): Promise<boolean> {
     if (!date) {
       return false;
     }
 
     const checkRegularCredits = async (): Promise<boolean> => {
       const currentDate = new Date(date);
-      const currentMonthCreditStatus = await this.creditHistoryRepository.creditStatus(userId, 'current');
+      const currentMonthCreditStatus =
+        await this.creditHistoryRepository.creditStatus(userId, 'current');
 
-      const { start_date, end_date, remaining_credits } = currentMonthCreditStatus;
+      const { start_date, end_date, remaining_credits } =
+        currentMonthCreditStatus;
 
       const isWithinCurrentMonth = isWithinInterval(currentDate, {
         start: new Date(start_date),
@@ -31,7 +39,8 @@ export class BookingHelperService {
       const isAfterCurrentMonth = isAfter(currentDate, new Date(end_date));
 
       if (isAfterCurrentMonth) {
-        const nextMonthCreditStatus = await this.creditHistoryRepository.creditStatus(userId, 'next');
+        const nextMonthCreditStatus =
+          await this.creditHistoryRepository.creditStatus(userId, 'next');
         return nextMonthCreditStatus.remaining_credits > 0;
       }
 
@@ -39,7 +48,8 @@ export class BookingHelperService {
     };
 
     const checkNonExpiringCredits = async (): Promise<boolean> => {
-      const nonExpCreditStatus = await this.creditHistoryRepository.nonExpiringCreditStatus(userId);
+      const nonExpCreditStatus =
+        await this.creditHistoryRepository.nonExpiringCreditStatus(userId);
       return nonExpCreditStatus.remaining_credits > 0;
     };
 
