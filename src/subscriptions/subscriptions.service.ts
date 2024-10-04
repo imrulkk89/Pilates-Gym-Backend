@@ -7,7 +7,7 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import { KisiService } from 'src/kisi/kisi.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
-import { getUnixTime } from 'date-fns';
+import { addMonths, endOfDay, getUnixTime, startOfDay } from 'date-fns';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { SubscriptionStatus } from './types/subscriptionStatus';
 import { plainToInstance } from 'class-transformer';
@@ -15,6 +15,7 @@ import { SubscriptionResponseDto } from './dto/response/subscription-response.dt
 import { getNextBillingAmount } from './helpers';
 import { ChargebeePlanPrice } from 'src/sync/types';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 
 @Injectable()
 export class SubscriptionsService {
@@ -33,6 +34,8 @@ export class SubscriptionsService {
     endDate: Date,
     nextBillingDate: Date,
     allAccessType: string | null,
+    creditStartDate: Date,
+    creditEndDate: Date,
     userData: Partial<CreateUserDto>,
   ): Promise<Subscription> {
     try {
@@ -47,6 +50,8 @@ export class SubscriptionsService {
           all_access: allAccessType,
           start_date: startDate,
           end_date: endDate,
+          credit_start_date: creditStartDate,
+          credit_end_date: creditEndDate,
           next_billing_date: nextBillingDate,
           billing_period: billingPeriod,
           coupon:
@@ -1144,6 +1149,22 @@ export class SubscriptionsService {
         newPriceIds.push(element.item_price_id);
       });
 
+      const timezone = userSubscription.studio.timezone;
+
+      const creditStartStudioTimezone = toZonedTime(
+        new Date(subscription.current_term_start * 1000),
+        timezone,
+      );
+
+      const creditStartDate = fromZonedTime(
+        startOfDay(creditStartStudioTimezone),
+        timezone,
+      );
+      const creditEndDate = fromZonedTime(
+        addMonths(endOfDay(creditStartStudioTimezone), 1),
+        timezone,
+      );
+
       userSubscription = await this.prismaService.subscription.update({
         where: { user_id: userId },
         data: {
@@ -1153,6 +1174,8 @@ export class SubscriptionsService {
           status: SubscriptionStatus.ACTIVE,
           start_date: new Date(subscription.current_term_start * 1000),
           end_date: new Date(subscription.current_term_end * 1000),
+          credit_start_date: creditStartDate,
+          credit_end_date: creditEndDate,
           activated_date: new Date(subscription.activated_at * 1000),
           next_billing_date: new Date(subscription.next_billing_at * 1000),
         },
