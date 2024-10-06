@@ -22,6 +22,7 @@ import { ActivityModule } from './activity/activity.module';
 import { ShopModule } from './shop/shop.module';
 import { SchedulerModule } from './scheduler/scheduler.module';
 import { SyncModule } from './sync/sync.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { SyncModule } from './sync/sync.module';
     ShopModule,
     SchedulerModule,
     SyncModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
