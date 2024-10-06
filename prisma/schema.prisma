@@ -523,7 +523,7 @@ model ScheduledJob {
   created_at DateTime         @default(now())
 }
 
-<<<<<<< HEAD
+
 
 enum PauseType {
   INSTANT 
@@ -537,7 +537,7 @@ model PausePeriod {
   start_date      DateTime      @default(now())
   end_date        DateTime      @default(now())
 }
-=======
+
 model Notification {
   id          String   @id @default(uuid())
   user_id     String   
@@ -548,4 +548,4 @@ model Notification {
   user        User     @relation(fields: [user_id], references: [id])
 }
 
->>>>>>> e1a8298 (PPD-951: Notifications list web (#411))
+
