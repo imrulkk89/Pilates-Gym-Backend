@@ -621,7 +621,9 @@ export class UsersService {
     });
 
     // Cancel chargebee sub
-    await this.chargebeeService.instantCancelSubscription(user.subscription.id);
+    await this.chargebeeService.instantCancelSubscription(
+      user.subscription.chargebee_id,
+    );
 
     return this.prismaService.user.update({
       where: { id: userId },

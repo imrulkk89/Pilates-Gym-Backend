@@ -1,4 +1,5 @@
-import { add } from 'date-fns';
+import { Coupon } from '@prisma/client';
+import { add, differenceInMonths } from 'date-fns';
 import {
   ScheduleChangesDto,
   SubscriptionResponseDto,
@@ -17,8 +18,8 @@ export const addPeriodToDate = (
   // If no period, return existing date
   if (!period) return date;
 
-  // If not 100% discount, show next month value
-  if (discount_type === 'percentage' && discount_value !== 100) return date;
+  // If is 100% discount, show next month value
+  if (discount_type === 'percentage' && discount_value === 100) return date;
 
   return add(date, { [`${periodUnit}s`]: period });
 };
@@ -47,11 +48,47 @@ const getDowngradeRoaming = (
   return !downgradePlan?.chargebee_price.entitlements.includes('roaming');
 };
 
-const getDiscountPrice = (originalPrice: number, discount = 0): number => {
+const calculateDiscount = (originalPrice: number, discount = 0): number => {
   if (originalPrice) {
     return ((100 - discount) / 100) * originalPrice;
   }
   return 0;
+};
+
+const getDiscountPrice = (
+  originalPrice: number,
+  coupon: Coupon,
+  subscription: SubscriptionResponseDto,
+): number => {
+  // We only calculate discounts for percentage costs
+  if (coupon?.discount_type !== 'percentage') return undefined;
+
+  if (coupon.duration_type === 'limited_period') {
+    // Check if next bill falls within coupon duration
+    let couponEndDate = new Date();
+
+    if (coupon.period) {
+      couponEndDate = addPeriodToDate(
+        subscription.created_at,
+        coupon.period,
+        coupon.period_unit,
+        {
+          discount_type: coupon.discount_type,
+          discount_value: coupon.discount_value,
+        },
+      );
+    }
+
+    if (coupon.valid_till) couponEndDate = coupon.valid_till;
+
+    if (differenceInMonths(couponEndDate, subscription.next_billing_date) < 1) {
+      return undefined;
+    }
+  }
+
+  const discountPrice = calculateDiscount(originalPrice, coupon.discount_value);
+
+  return parseFloat(discountPrice.toFixed(2));
 };
 
 export const getNextBillingAmount = (
@@ -84,17 +121,13 @@ export const getNextBillingAmount = (
       ? singleBill + roamingPrice
       : singleBill;
 
-  let discountPrice: number;
-
   const couponDetails = subscription.coupon_details;
 
-  if (couponDetails?.discount_type === 'percentage') {
-    discountPrice = getDiscountPrice(
-      downgradePlan ? downgradePlanBill : nextBill,
-      couponDetails.discount_value,
-    );
-    discountPrice = parseFloat(discountPrice.toFixed(2));
-  }
+  const discountPrice = getDiscountPrice(
+    downgradePlan ? downgradePlanBill : nextBill,
+    couponDetails,
+    subscription,
+  );
 
   return {
     amount: singleBill,

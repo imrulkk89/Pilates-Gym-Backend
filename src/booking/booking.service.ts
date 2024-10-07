@@ -301,6 +301,8 @@ export class BookingService {
     // Send email
     let options = {};
     const zonedTime = toZonedTime(booking.date, booking.studio.timezone);
+    const formattedDate = `${format(zonedTime, 'iiii do MMMM')} at ${format(zonedTime, 'p')}`;
+    const fullStudioAddress = `${booking.studio.address_1}, ${booking.studio.address_2}`;
 
     if (booking.is_waitlist) {
       // Send waitlist confirm email
@@ -309,7 +311,9 @@ export class BookingService {
         mergeData: {
           member_first_name: userInfo.first_name,
           event_name: `${booking.class.class_type.name} Class`,
-          event_start: `${format(zonedTime, 'do iiii')} at ${format(zonedTime, 'p')}`,
+          event_start: formattedDate,
+          studio_name: booking.studio.name,
+          studio_address: fullStudioAddress,
         },
       };
     } else {
@@ -321,7 +325,9 @@ export class BookingService {
           member_first_name: userInfo.first_name,
           cta_link: `${this.configService.get('CLIENT_URL')}/my-classes`,
           event_name: `${booking.class.class_type.name} Class`,
-          event_start: `${format(zonedTime, 'do iiii')} at ${format(zonedTime, 'p')}`,
+          event_start: formattedDate,
+          studio_name: booking.studio.name,
+          studio_address: fullStudioAddress,
         },
       };
     }
