@@ -302,6 +302,7 @@ export class BookingService {
     let options = {};
     const zonedTime = toZonedTime(booking.date, booking.studio.timezone);
     const formattedDate = `${format(zonedTime, 'iiii do MMMM')} at ${format(zonedTime, 'p')}`;
+    const fullStudioAddress = `${booking.studio.address_1}, ${booking.studio.address_2}`;
 
     if (booking.is_waitlist) {
       // Send waitlist confirm email
@@ -312,7 +313,7 @@ export class BookingService {
           event_name: `${booking.class.class_type.name} Class`,
           event_start: formattedDate,
           studio_name: booking.studio.name,
-          studio_address: booking.studio.address_1,
+          studio_address: fullStudioAddress,
         },
       };
     } else {
@@ -326,7 +327,7 @@ export class BookingService {
           event_name: `${booking.class.class_type.name} Class`,
           event_start: formattedDate,
           studio_name: booking.studio.name,
-          studio_address: booking.studio.address_1,
+          studio_address: fullStudioAddress,
         },
       };
     }
