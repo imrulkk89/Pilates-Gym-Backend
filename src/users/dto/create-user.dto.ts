@@ -184,5 +184,5 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
 
   @IsOptional()
   @IsArray()
-  expo_tokens?: string[] = [];
+  tokens?: Prisma.JsonValue | null;
 }
