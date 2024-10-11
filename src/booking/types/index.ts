@@ -26,3 +26,10 @@ export type BookingDetails = Prisma.BookingGetPayload<{
     credit_record: true;
   };
 }>;
+
+export type BookingWithClassAndStudio = Prisma.BookingGetPayload<{
+  include: {
+    class: { include: { class_type: true } };
+    studio: { include: { booking_settings: true } };
+  };
+}>;
