@@ -239,6 +239,7 @@ export class BillDetailsDto {
   @Expose() downgradePlan?: ScheduleChangesDto;
   @Expose() downgradePlanBill?: number;
   @Expose() discountPrice?: string;
+  @Expose() couponEndDate?: Date;
 }
 
 export class SubscriptionResponseDto {
