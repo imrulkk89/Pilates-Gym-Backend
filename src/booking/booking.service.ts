@@ -76,7 +76,7 @@ export class BookingService {
       });
     }
 
-    if (classInstance?.is_deleted) {
+    if (classInstance.is_deleted) {
       throw new HttpException(
         'This class has been deleted!',
         HttpStatus.UNPROCESSABLE_ENTITY,
