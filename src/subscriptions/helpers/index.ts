@@ -52,6 +52,8 @@ const getCouponEndDate = (
   coupon: Coupon,
   subscription: SubscriptionResponseDto,
 ): Date => {
+  if (!coupon) return null;
+
   if (coupon.duration_type === 'forever') return null;
 
   let couponEndDate = new Date();
@@ -74,6 +76,8 @@ const getDiscountPrice = (
   coupon: Coupon,
   subscription: SubscriptionResponseDto,
 ): number => {
+  if (!coupon) return undefined;
+
   // We only calculate discounts for percentage costs
   if (coupon?.discount_type !== 'percentage') return undefined;
 
