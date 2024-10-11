@@ -48,6 +48,27 @@ const calculateDiscount = (originalPrice: number, discount = 0): number => {
   return 0;
 };
 
+const getCouponEndDate = (
+  coupon: Coupon,
+  subscription: SubscriptionResponseDto,
+): Date => {
+  if (coupon.duration_type === 'forever') return null;
+
+  let couponEndDate = new Date();
+
+  if (coupon.period) {
+    couponEndDate = addPeriodToDate(
+      subscription.created_at,
+      coupon.period,
+      coupon.period_unit,
+    );
+  }
+
+  if (coupon.valid_till) couponEndDate = coupon.valid_till;
+
+  return couponEndDate;
+};
+
 const getDiscountPrice = (
   originalPrice: number,
   coupon: Coupon,
@@ -58,17 +79,7 @@ const getDiscountPrice = (
 
   if (coupon.duration_type === 'limited_period') {
     // Check if next bill falls within coupon duration
-    let couponEndDate = new Date();
-
-    if (coupon.period) {
-      couponEndDate = addPeriodToDate(
-        subscription.created_at,
-        coupon.period,
-        coupon.period_unit,
-      );
-    }
-
-    if (coupon.valid_till) couponEndDate = coupon.valid_till;
+    const couponEndDate = getCouponEndDate(coupon, subscription);
 
     if (differenceInMonths(couponEndDate, subscription.next_billing_date) < 1) {
       return undefined;
@@ -118,6 +129,9 @@ export const getNextBillingAmount = (
     subscription,
   );
 
+  // Get coupon end date to display
+  const couponEndDate = getCouponEndDate(couponDetails, subscription);
+
   return {
     amount: singleBill,
     period: subscription.billing_period,
@@ -128,5 +142,6 @@ export const getNextBillingAmount = (
     downgradePlan,
     downgradePlanBill,
     discountPrice: discountPrice?.toString(), // converted to string, since 0 is a valid value
+    couponEndDate,
   };
 };
