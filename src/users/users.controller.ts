@@ -11,7 +11,7 @@ import { Request } from 'express';
 import { UsersService } from './users.service';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { UpdateUserDTO } from './dto/update-user.dto';
-import { User, Notification } from '@prisma/client';
+import { User } from '@prisma/client';
 import { UserResponseDto } from './dto/response/user-response.dto';
 import { plainToInstance } from 'class-transformer';
 import { UserTokenDto } from './dto/user-token.dto';
