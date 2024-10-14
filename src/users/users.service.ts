@@ -606,6 +606,39 @@ export class UsersService {
     }
   }
 
+  async removePushToken(userId: string, device_id: string): Promise<User> {
+    try {
+      const member = await this.prismaService.user.findUniqueOrThrow({
+        where: {
+          id: userId,
+        },
+      });
+
+      let tokens: PushToken = {};
+
+      if (member.tokens) tokens = JSON.parse(member.tokens as string);
+
+      if (tokens[device_id]) {
+        delete tokens[device_id];
+
+        const updatedUser = await this.prismaService.user.update({
+          where: { id: userId },
+          data: {
+            tokens: JSON.stringify(tokens),
+          },
+        });
+
+        return updatedUser;
+      }
+
+      // If nothing to update, return member
+      return member;
+    } catch (error) {
+      Sentry.captureException(error);
+      throw new HttpException(error, HttpStatus.NOT_ACCEPTABLE);
+    }
+  }
+
   async removeUser(userId: string): Promise<User> {
     const user = await this.prismaService.user.findUnique({
       where: { id: userId },
