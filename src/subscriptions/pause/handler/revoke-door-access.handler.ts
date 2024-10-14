@@ -5,6 +5,7 @@ import { PauseRepository } from '../repository/pause.repository';
 import { KisiService } from 'src/kisi/kisi.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
+import { exponentialBackoff } from 'src/helpers/exp-backoff';
 
 type PrevContext = {
   userId: string;
@@ -29,7 +30,9 @@ export class RevokeDoorAccessHandler extends RollbackChainHandler<
     );
 
     if (this.isPaused(chargebeeSubscription))
-      await this.kisiService.updateUserAccess(memberKisiId, false);
+      await exponentialBackoff(() =>
+        this.kisiService.updateUserAccess(memberKisiId, false),
+      );
 
     return context;
   }

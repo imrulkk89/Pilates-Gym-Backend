@@ -7,6 +7,7 @@ import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
 import { PauseType } from 'src/subscriptions/types/pauseType';
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
+import { exponentialBackoff } from 'src/helpers/exp-backoff';
 
 type PrevContext = {
   prevChargebeeState: ChargebeeSubscription;
@@ -29,9 +30,11 @@ export class RenewalDateHandler extends RollbackChainHandler<
     );
 
     const { subscription: updatedChargebeeSubscription }: Result =
-      await this.chargebeeService.updateNextBillingDate(
-        chargebeeSubscription.id,
-        nextBillingDate,
+      await exponentialBackoff(() =>
+        this.chargebeeService.updateNextBillingDate(
+          chargebeeSubscription.id,
+          nextBillingDate,
+        ),
       );
 
     context.chargebeeSubscription = updatedChargebeeSubscription;

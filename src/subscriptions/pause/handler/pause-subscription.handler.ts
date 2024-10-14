@@ -1,11 +1,11 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { getUnixTime } from 'date-fns';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
-import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
 import { PauseContext } from './context/pause-context';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PauseType } from 'src/subscriptions/types/pauseType';
+import { exponentialBackoff } from 'src/helpers/exp-backoff';
 
 type PrevContext = {
   prevChargebeeState: ChargebeeSubscription;
@@ -47,9 +47,7 @@ export class PauseSubscriptionHandler extends RollbackChainHandler<
 
   async rollback(context: PrevContext): Promise<void> {
     const { prevChargebeeState } = context;
-    if (prevChargebeeState.status === SubscriptionStatus.ACTIVE) {
-      await this.chargebeeService.reactivatePausedSubs(prevChargebeeState.id);
-    }
+    await this.chargebeeService.reactivatePausedSubs(prevChargebeeState.id);
   }
 
   protected async activateInstantPause(
@@ -60,11 +58,12 @@ export class PauseSubscriptionHandler extends RollbackChainHandler<
       new Date(pauseInfo.resume_date),
     );
 
-    context.chargebeeSubscription =
-      await this.chargebeeService.pauseSubscriptionInstantly(
+    context.chargebeeSubscription = await exponentialBackoff(() =>
+      this.chargebeeService.pauseSubscriptionInstantly(
         subscriptionDetails.chargebee_id,
         subscriptionResumeAt,
-      );
+      ),
+    );
 
     return context;
   }
