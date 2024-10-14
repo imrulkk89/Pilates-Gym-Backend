@@ -16,9 +16,6 @@ import { BOOKING_REPOSITORY } from './repository/constants';
 import { BookGuard } from './guards/book.guard';
 import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
 import { NewCreditHistoryRepository } from 'src/credit-history/credit-history-new.repository';
-import { PrismaBookingRepository } from './repository/prisma-booking.repository';
-import { BOOKING_REPOSITORY } from './repository/constants';
-import { BookGuard } from './guards/book.guard';
 
 @Module({
   imports: [

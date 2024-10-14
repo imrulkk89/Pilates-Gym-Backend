@@ -30,7 +30,7 @@ import { InvoiceService } from 'src/invoice/invoice.service';
 import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { WaitlistService } from './waitlist.service';
-import { WaitlistInfo } from './types';
+import { BookingDetails, WaitlistInfo } from './types';
 import { bookingCommonMetrics } from 'src/segment/common/metrics';
 import { BookingHelperService } from './booking-helper.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
@@ -340,7 +340,7 @@ export class BookingService {
       startDate?: string;
       endDate?: string;
     } = null,
-  ): Promise<Booking[]> {
+  ): Promise<BookingDetails[]> {
     const query: any = {
       where: {
         user_id: userId,
@@ -362,6 +362,7 @@ export class BookingService {
             class_type: true,
           },
         },
+        credit_record: true,
       },
     };
 

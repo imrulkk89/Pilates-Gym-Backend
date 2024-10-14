@@ -523,12 +523,11 @@ model ScheduledJob {
   created_at DateTime         @default(now())
 }
 
-
-
 enum PauseType {
   INSTANT 
   SCHEDULED
 }
+
 model PausePeriod {
   id              String        @id @default(uuid())
   pause_type      PauseType     @default(INSTANT)

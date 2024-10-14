@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { Booking, CreditType } from '@prisma/client';
 import { PauseContext } from './context/pause-context';
 import { BookingService } from 'src/booking/booking.service';
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
 import { CreateBookingDto } from 'src/booking/dto/create-booking.dto';
+import { BookingDetails } from 'src/booking/types';
 
 export type PrevContext = {
-  allBookedClass: Booking[];
+  allBookedClasses: BookingDetails[];
 };
 @Injectable()
 export class CancelScheduledClassHandler extends RollbackChainHandler<
@@ -20,7 +20,7 @@ export class CancelScheduledClassHandler extends RollbackChainHandler<
   async execute(context: PauseContext): Promise<PauseContext> {
     const { pauseInfo, subscriptionDetails } = context;
 
-    const allScheduledClasses: Booking[] = await this.findAllBookedClass(
+    const allScheduledClasses: BookingDetails[] = await this.findAllBookedClass(
       subscriptionDetails.user_id,
       pauseInfo.pause_date,
       pauseInfo.resume_date,
@@ -37,27 +37,27 @@ export class CancelScheduledClassHandler extends RollbackChainHandler<
 
   async cloneContext(context: PauseContext): Promise<PrevContext> {
     const { pauseInfo, subscriptionDetails } = context;
-    const allScheduledClasses: Booking[] = await this.findAllBookedClass(
+    const allScheduledClasses = await this.findAllBookedClass(
       subscriptionDetails.user_id,
       pauseInfo.pause_date,
       pauseInfo.resume_date,
     );
 
     return {
-      allBookedClass: allScheduledClasses,
+      allBookedClasses: allScheduledClasses,
     };
   }
   async rollback(context: PrevContext): Promise<void> {
-    const { allBookedClass } = context;
+    const { allBookedClasses } = context;
 
-    const createBookingArr: CreateBookingDto[] = allBookedClass.map(
-      (bookedClass: Booking) => ({
+    const createBookingArr: CreateBookingDto[] = allBookedClasses.map(
+      (bookedClass: BookingDetails) => ({
         class_id: bookedClass.class_id,
         studio_id: bookedClass.studio_id,
         user_id: bookedClass.user_id,
         credit_history_id: bookedClass.credit_history_id,
         date: bookedClass.date,
-        credit_type: CreditType.REGULAR,
+        credit_type: bookedClass.credit_record.credit_type,
       }),
     );
 
@@ -70,7 +70,7 @@ export class CancelScheduledClassHandler extends RollbackChainHandler<
     userId: string,
     startDate: string,
     endDate: string,
-  ): Promise<Booking[]> {
+  ): Promise<BookingDetails[]> {
     const searchOptions = {
       startDate,
       endDate,

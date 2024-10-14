@@ -1,12 +1,28 @@
+import { Prisma } from '@prisma/client';
+
 export type WaitlistInfo = {
-    booking_id: string;
-    waitlist_position: number;
-    class_id?: string;
-    studio_id?: string;
-    user_id?: string;
-    is_wait_list_enabled?: boolean;
-    wait_list_spaces?: number;
-    class_size?: number;
-    is_waitlist?: boolean;
-    date?: Date;
-}
+  booking_id: string;
+  waitlist_position: number;
+  class_id?: string;
+  studio_id?: string;
+  user_id?: string;
+  is_wait_list_enabled?: boolean;
+  wait_list_spaces?: number;
+  class_size?: number;
+  is_waitlist?: boolean;
+  date?: Date;
+};
+
+export type BookingDetails = Prisma.BookingGetPayload<{
+  include: {
+    studio: {
+      include: { booking_settings: true };
+    };
+    class: {
+      include: {
+        class_type: true;
+      };
+    };
+    credit_record: true;
+  };
+}>;

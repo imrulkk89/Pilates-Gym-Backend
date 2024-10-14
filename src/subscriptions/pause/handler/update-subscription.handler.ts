@@ -56,6 +56,7 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
       status: SubscriptionStatus.ACTIVE,
     };
   }
+
   async rollback(context: PrevContext): Promise<void> {
     await this.pauseRepository.updateSubscription(context);
   }
