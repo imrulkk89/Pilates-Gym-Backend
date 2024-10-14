@@ -21,10 +21,13 @@ import { InvoiceService } from 'src/invoice/invoice.service';
 import { KisiService } from 'src/kisi/kisi.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
-import { addMinutes, addMonths } from 'date-fns';
+import { addMinutes, addMonths, endOfDay, startOfDay } from 'date-fns';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import delay from 'src/helpers/delay';
 import { emailUpdateKisiEmail } from 'src/common/constants/email';
+import { UserTokenDto } from './dto/user-token.dto';
+import { PushToken } from './types';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 
 @Injectable()
 export class UsersService {
@@ -121,8 +124,21 @@ export class UsersService {
       const subscriptionId = subscription.id;
       const billingPeriod = createUserDto.billing_period;
       const startDate = new Date(subscription.current_term_start * 1000);
-      const endDate = addMonths(startDate, 1);
+      const endDate = new Date(subscription.current_term_end * 1000);
       const nextBillingDate = new Date(subscription.next_billing_at * 1000);
+
+      // Credit dates are start and end of day
+      const timezone = studio.timezone;
+
+      const startDateStudioTimeZone = toZonedTime(startDate, timezone);
+      const creditStartDate = fromZonedTime(
+        startOfDay(startDateStudioTimeZone),
+        timezone,
+      );
+      const creditEndDate = fromZonedTime(
+        addMonths(endOfDay(startDateStudioTimeZone), 1),
+        timezone,
+      );
 
       const newSubscription: Subscription =
         await this.subscriptionService.create(
@@ -132,11 +148,13 @@ export class UsersService {
           endDate,
           nextBillingDate,
           allAccessType,
+          creditStartDate,
+          creditEndDate,
           { ...createUserDto, id: user.id },
         );
 
       if (newSubscription.billing_period === 'year') {
-        let executeAt: Date = newSubscription.end_date;
+        let executeAt: Date = newSubscription.credit_end_date;
 
         if (user.email.includes('prontotest.com')) {
           executeAt = addMinutes(new Date(), 10);
@@ -552,10 +570,98 @@ export class UsersService {
     }
   }
 
+  async updateTokens(
+    userId: string,
+    userTokenDto: UserTokenDto,
+  ): Promise<User> {
+    try {
+      const member = await this.prismaService.user.findUniqueOrThrow({
+        where: {
+          id: userId,
+        },
+      });
+
+      let tokens: PushToken = {};
+
+      if (member.tokens) {
+        tokens = JSON.parse(member.tokens as string);
+      }
+
+      tokens[userTokenDto.device_id] = {
+        expo_push_token: userTokenDto.expo_push_token,
+        device_native_token: userTokenDto.device_native_token,
+      };
+
+      const updatedUser = await this.prismaService.user.update({
+        where: { id: userId },
+        data: {
+          tokens: JSON.stringify(tokens),
+        },
+      });
+
+      return updatedUser;
+    } catch (error) {
+      Sentry.captureException(error);
+      throw new HttpException(error, HttpStatus.NOT_ACCEPTABLE);
+    }
+  }
+
+  async removePushToken(userId: string, device_id: string): Promise<User> {
+    try {
+      const member = await this.prismaService.user.findUniqueOrThrow({
+        where: {
+          id: userId,
+        },
+      });
+
+      let tokens: PushToken = {};
+
+      if (member.tokens) tokens = JSON.parse(member.tokens as string);
+
+      if (tokens[device_id]) {
+        delete tokens[device_id];
+
+        const updatedUser = await this.prismaService.user.update({
+          where: { id: userId },
+          data: {
+            tokens: JSON.stringify(tokens),
+          },
+        });
+
+        return updatedUser;
+      }
+
+      // If nothing to update, return member
+      return member;
+    } catch (error) {
+      Sentry.captureException(error);
+      throw new HttpException(error, HttpStatus.NOT_ACCEPTABLE);
+    }
+  }
+
   async removeUser(userId: string): Promise<User> {
+    const user = await this.prismaService.user.findUnique({
+      where: { id: userId },
+      include: { subscription: true },
+    });
+
+    const deleteCount = await this.prismaService.user.count({
+      where: {
+        email: {
+          contains: user.email,
+        },
+      },
+    });
+
+    // Cancel chargebee sub
+    await this.chargebeeService.instantCancelSubscription(
+      user.subscription.chargebee_id,
+    );
+
     return this.prismaService.user.update({
       where: { id: userId },
       data: {
+        email: `${user.email}_DELETED_${deleteCount}`,
         deleted_at: new Date(),
       },
     });

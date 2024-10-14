@@ -27,7 +27,7 @@ import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { ActivityService } from 'src/activity/activity.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
-import { ActivityTypes } from 'src/activity/types/activityTypes';
+import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { WaitlistService } from './waitlist.service';
 import { WaitlistInfo } from './types';
@@ -76,7 +76,7 @@ export class BookingService {
       });
     }
 
-    if (classInstance?.is_deleted) {
+    if (classInstance.is_deleted) {
       throw new HttpException(
         'This class has been deleted!',
         HttpStatus.UNPROCESSABLE_ENTITY,
@@ -236,7 +236,7 @@ export class BookingService {
       // Segment call
       try {
         const metrics = bookingCommonMetrics(userInfo, booking);
-        const renewalDate = (userInfo as any).subscription.end_date;
+        const renewalDate = userInfo.subscription.credit_end_date;
 
         await this.analyticsService.track(
           'USED_ALL_CLASS_CREDITS',
@@ -269,8 +269,8 @@ export class BookingService {
     const activity: any = {
       user_id: userId,
       booking_id: booking.id,
-      type: 'booking.created',
-      event_name: ActivityTypes['booking.created'],
+      type: ActivityType.BOOKING_CREATED,
+      event_name: ActivityTypes[ActivityType.BOOKING_CREATED],
       created_at: booking.created_at,
     };
 
@@ -301,6 +301,7 @@ export class BookingService {
     // Send email
     let options = {};
     const zonedTime = toZonedTime(booking.date, booking.studio.timezone);
+    const formattedDate = `${format(zonedTime, 'iiii do MMMM')} at ${format(zonedTime, 'p')}`;
 
     if (booking.is_waitlist) {
       // Send waitlist confirm email
@@ -309,7 +310,9 @@ export class BookingService {
         mergeData: {
           member_first_name: userInfo.first_name,
           event_name: `${booking.class.class_type.name} Class`,
-          event_start: `${format(zonedTime, 'do iiii')} at ${format(zonedTime, 'p')}`,
+          event_start: formattedDate,
+          studio_name: booking.studio.name,
+          studio_address: booking.studio.address_1,
         },
       };
     } else {
@@ -321,7 +324,9 @@ export class BookingService {
           member_first_name: userInfo.first_name,
           cta_link: `${this.configService.get('CLIENT_URL')}/my-classes`,
           event_name: `${booking.class.class_type.name} Class`,
-          event_start: `${format(zonedTime, 'do iiii')} at ${format(zonedTime, 'p')}`,
+          event_start: formattedDate,
+          studio_name: booking.studio.name,
+          studio_address: booking.studio.address_1,
         },
       };
     }
@@ -451,8 +456,8 @@ export class BookingService {
       );
       const activity: any = {
         user_id: removedBooking.user_id,
-        type: 'booking.cancelled',
-        event_name: ActivityTypes['booking.cancelled'],
+        type: ActivityType.BOOKING_CANCELLED,
+        event_name: ActivityTypes[ActivityType.BOOKING_CANCELLED],
         created_at: new Date(),
         event_data: removedBooking,
         booking_id: removedBooking.id,

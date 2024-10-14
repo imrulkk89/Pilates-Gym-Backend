@@ -24,7 +24,7 @@
     "migrate:reset:dev": "npx prisma migrate reset --skip-seed --force",
     "migrate:dev": "npx prisma migrate dev",
     "migrate:deploy": "npx prisma migrate deploy",
-    "script:custom": "node dist/scripts/annual-member-dates.js",
+    "script:custom": "node dist/scripts/set-credit-dates.js",
     "script:undo": "echo \"No undo script\"  && exit 1"
   },
   "dependencies": {
@@ -83,6 +83,7 @@
     "eslint-config-prettier": "^9.0.0",
     "eslint-plugin-prettier": "^5.0.0",
     "jest": "^29.5.0",
+    "jest-mock-extended": "^4.0.0-beta1",
     "prettier": "^3.0.0",
     "source-map-support": "^0.5.21",
     "supertest": "^6.3.3",
@@ -99,6 +100,11 @@
       "ts"
     ],
     "rootDir": "src",
+    "moduleNameMapper": {
+      "^src/(.*)$": "<rootDir>/$1",
+      "^helpers/(.*)$": "<rootDir>/../helpers/$1",
+      "^test/(.*)$": "<rootDir>/../test/$1"
+    },
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"

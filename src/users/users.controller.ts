@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Patch, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { Request } from 'express';
 import { UsersService } from './users.service';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
@@ -6,6 +14,7 @@ import { UpdateUserDTO } from './dto/update-user.dto';
 import { User } from '@prisma/client';
 import { UserResponseDto } from './dto/response/user-response.dto';
 import { plainToInstance } from 'class-transformer';
+import { UserTokenDto } from './dto/user-token.dto';
 
 @Controller('users')
 export class UsersController {
@@ -16,7 +25,9 @@ export class UsersController {
   async findUser(@Req() req: Request): Promise<UserResponseDto> {
     const userId: string = req.user['sub'];
     const result: User = await this.usersService.findUserById(userId);
-    return plainToInstance(UserResponseDto, result, { excludeExtraneousValues: true });
+    return plainToInstance(UserResponseDto, result, {
+      excludeExtraneousValues: true,
+    });
   }
 
   @Get('sync/chargebee')
@@ -34,7 +45,9 @@ export class UsersController {
     body.birth_date = new Date(body.birth_date);
 
     const result: User = await this.usersService.update(userId, body);
-    return plainToInstance(UserResponseDto, result, { excludeExtraneousValues: true });      
+    return plainToInstance(UserResponseDto, result, {
+      excludeExtraneousValues: true,
+    });
   }
 
   @UseGuards(AccessTokenGuard)
@@ -45,5 +58,25 @@ export class UsersController {
   ): Promise<User> {
     const userId = req.user['sub'];
     return await this.usersService.updateUserCard(userId, body);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Post('/push-token')
+  async updateToken(
+    @Req() req: Request,
+    @Body() body: UserTokenDto,
+  ): Promise<User> {
+    const userId = req.user['sub'];
+    return await this.usersService.updateTokens(userId, body);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Post('/push-token/remove')
+  async removePushToken(
+    @Req() req: Request,
+    @Body() body: { device_id: string },
+  ): Promise<User> {
+    const userId = req.user['sub'];
+    return await this.usersService.removePushToken(userId, body.device_id);
   }
 }

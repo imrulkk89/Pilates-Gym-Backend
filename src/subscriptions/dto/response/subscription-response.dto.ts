@@ -238,6 +238,7 @@ export class BillDetailsDto {
   @Expose() downgradePlan?: ScheduleChangesDto;
   @Expose() downgradePlanBill?: number;
   @Expose() discountPrice?: string;
+  @Expose() couponEndDate?: Date;
 }
 
 export class SubscriptionResponseDto {
@@ -257,6 +258,8 @@ export class SubscriptionResponseDto {
   @Expose() pause_date: Date | null;
   @Expose() resume_date: Date | null;
   @Expose() next_billing_date: Date;
+  @Expose() credit_start_date: Date | null;
+  @Expose() credit_end_date: Date | null;
   @Expose() meta_data: string | null;
   @Expose() status: string;
   @Expose() created_at: Date;
