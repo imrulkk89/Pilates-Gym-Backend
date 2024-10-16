@@ -42,7 +42,7 @@ async function main() {
           data: {
             credit_start_date: fromZonedTime(startOfDay(creditStart), timezone),
             credit_end_date: fromZonedTime(
-              subDays(endOfDay(creditEnd), 1),
+              endOfDay(subDays(creditEnd, 1)),
               timezone,
             ),
           },
