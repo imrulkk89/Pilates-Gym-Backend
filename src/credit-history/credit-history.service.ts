@@ -85,7 +85,7 @@ export class CreditHistoryService {
         detail: {
           ...nextMonthCreditDetails,
           start_date: addDays(nextMonthCreditDetails.end_date, 1),
-          end_date: addDays(addMonths(nextMonthCreditDetails.end_date, 1), 1),
+          end_date: addMonths(nextMonthCreditDetails.end_date, 1),
           inactive_until: addDays(nextMonthCreditDetails.end_date, 1),
           description:
             'This credit pack will be used for bookings you make after your upcoming renewal date.',
