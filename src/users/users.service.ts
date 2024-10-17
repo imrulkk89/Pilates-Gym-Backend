@@ -208,6 +208,9 @@ export class UsersService {
             group_id: parseInt(studio.kisi_group_id),
           });
         }
+
+        // Re-instate Kisi access, in case user is signing up again
+        await this.kisiService.updateUserAccess(kisiMember.id, true);
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Signup - Kisi error')
@@ -653,15 +656,42 @@ export class UsersService {
       },
     });
 
+    const newUserEmail = `DELETED_${deleteCount}_${user.email}`;
+    let newKisiId = null;
+
     // Cancel chargebee sub
     await this.chargebeeService.instantCancelSubscription(
       user.subscription.chargebee_id,
     );
 
+    // Change chargebee email
+    await this.chargebeeService.updateCustomer(user.chargebee_id, {
+      email: newUserEmail,
+    });
+
+    // Change Kisi email + suspend kisi access
+    try {
+      const kisiMember = await this.kisiService.findOrCreateMember(
+        newUserEmail,
+        `${user.first_name} ${user.last_name}`,
+      );
+
+      newKisiId = kisiMember.id;
+
+      // Revoke access both Kisi accounts
+      await this.kisiService.updateUserAccess(user.kisi_id, false);
+      await this.kisiService.updateUserAccess(newKisiId, false);
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Soft-delete user - Kisi error')
+        .captureException(error);
+    }
+
     return this.prismaService.user.update({
       where: { id: userId },
       data: {
-        email: `${user.email}_DELETED_${deleteCount}`,
+        email: newUserEmail,
+        kisi_id: newKisiId,
         deleted_at: new Date(),
       },
     });
