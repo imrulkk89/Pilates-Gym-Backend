@@ -21,7 +21,7 @@ import { InvoiceService } from 'src/invoice/invoice.service';
 import { KisiService } from 'src/kisi/kisi.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
-import { addMinutes, addMonths, endOfDay, startOfDay } from 'date-fns';
+import { addMinutes, addMonths, endOfDay, startOfDay, subDays } from 'date-fns';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import delay from 'src/helpers/delay';
 import { emailUpdateKisiEmail } from 'src/common/constants/email';
@@ -68,11 +68,21 @@ export class UsersService {
       const couponIds =
         createUserDto.coupon.length > 0 ? [createUserDto.coupon] : [];
 
+      // Set subscription start dates as start of signup date
+      const timezone = studio.timezone;
+
+      const currentDateStudioTimeZone = toZonedTime(new Date(), timezone);
+      const subStartDate = fromZonedTime(
+        startOfDay(currentDateStudioTimeZone),
+        timezone,
+      );
+
       const { subscription, invoice } =
         await this.chargebeeService.createSubscription(
           customerId,
           subscriptionItems,
           couponIds,
+          subStartDate,
           { homeStudio: studio.name },
         );
 
@@ -128,15 +138,13 @@ export class UsersService {
       const nextBillingDate = new Date(subscription.next_billing_at * 1000);
 
       // Credit dates are start and end of day
-      const timezone = studio.timezone;
-
       const startDateStudioTimeZone = toZonedTime(startDate, timezone);
       const creditStartDate = fromZonedTime(
         startOfDay(startDateStudioTimeZone),
         timezone,
       );
       const creditEndDate = fromZonedTime(
-        addMonths(endOfDay(startDateStudioTimeZone), 1),
+        addMonths(endOfDay(subDays(startDateStudioTimeZone, 1)), 1),
         timezone,
       );
 
@@ -208,6 +216,9 @@ export class UsersService {
             group_id: parseInt(studio.kisi_group_id),
           });
         }
+
+        // Re-instate Kisi access, in case user is signing up again
+        await this.kisiService.updateUserAccess(kisiMember.id, true);
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Signup - Kisi error')
@@ -653,15 +664,42 @@ export class UsersService {
       },
     });
 
+    const newUserEmail = `DELETED_${deleteCount}_${user.email}`;
+    let newKisiId = null;
+
     // Cancel chargebee sub
     await this.chargebeeService.instantCancelSubscription(
       user.subscription.chargebee_id,
     );
 
+    // Change chargebee email
+    await this.chargebeeService.updateCustomer(user.chargebee_id, {
+      email: newUserEmail,
+    });
+
+    // Change Kisi email + suspend kisi access
+    try {
+      const kisiMember = await this.kisiService.findOrCreateMember(
+        newUserEmail,
+        `${user.first_name} ${user.last_name}`,
+      );
+
+      newKisiId = kisiMember.id;
+
+      // Revoke access both Kisi accounts
+      await this.kisiService.updateUserAccess(user.kisi_id, false);
+      await this.kisiService.updateUserAccess(newKisiId, false);
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Soft-delete user - Kisi error')
+        .captureException(error);
+    }
+
     return this.prismaService.user.update({
       where: { id: userId },
       data: {
-        email: `${user.email}_DELETED_${deleteCount}`,
+        email: newUserEmail,
+        kisi_id: newKisiId,
         deleted_at: new Date(),
       },
     });
