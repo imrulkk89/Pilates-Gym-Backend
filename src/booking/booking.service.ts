@@ -54,6 +54,19 @@ export class BookingService {
     userId: string,
     createBookingDto: CreateBookingDto,
   ): Promise<Booking> {
+    const isClassAfterSubscriptionEnd =
+      await this.bookingHelperService.isClassAfterSubscriptionEndDate(
+        userId,
+        createBookingDto.date,
+      );
+
+    if (isClassAfterSubscriptionEnd) {
+      throw new HttpException(
+        'Booking not possible for classes after subscription end date!',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
+
     let classId: string = createBookingDto.class_id;
     let classInstance: ClassInstance;
 
@@ -548,19 +561,19 @@ export class BookingService {
         }
 
         const deqeueWaitList: Booking[] = await this.prismaService.$queryRaw`
-          SELECT 
-            id,
-            user_id
-          FROM 
-            public."Booking"
-          WHERE
-            is_waitlist = true
-            AND deleted_at IS NULL
-            AND class_id = ${removedBooking.class_id} 
-            AND studio_id = ${removedBooking.studio_id} 
-          ORDER BY 
-            waitlist_position ASC;
-        `;
+         SELECT
+           id,
+           user_id
+         FROM
+           public."Booking"
+         WHERE
+           is_waitlist = true
+           AND deleted_at IS NULL
+           AND class_id = ${removedBooking.class_id}
+           AND studio_id = ${removedBooking.studio_id}
+         ORDER BY
+           waitlist_position ASC;
+       `;
 
         // remove from waitlist and assign in that class
         if (deqeueWaitList.length) {
@@ -763,49 +776,49 @@ export class BookingService {
     bookingDate: Date,
   ) {
     const result = await this.prismaService.$queryRaw`
-      SELECT 
-        BK.id as booking_id,
-        BK.class_id,
-        BK.studio_id,
-        BK.user_id,
-        BS.is_wait_list_enabled,
-        BS.wait_list_spaces,
-        CI.class_size,
-        BK.is_waitlist,
-        BK.waitlist_position,
-        BK.date,
-        CAST(
-          COALESCE(
-            (
-              SELECT COUNT(*)
-              FROM public."Booking" AS BKT
-              WHERE BKT.class_id = ${classId}
-                AND BKT.studio_id = ${studioId}
-                AND BKT.deleted_at IS NULL
-                AND CAST(BKT.date AS DATE) = ${bookingDate}::DATE
-            ),
-            0
-          ) AS INTEGER
-        ) AS booked_slots
-      FROM 
-        public."Booking" AS BK
-      JOIN
-        public."BookingSettings" AS BS
-      ON 
-        BS.studio_id = BK.studio_id
-      JOIN
-        public."ClassInstance" AS CI
-      ON 
-        CI.id = BK.class_id
-      WHERE
-        BK.class_id = ${classId} AND
-        BK.studio_id = ${studioId} AND
-        BK.deleted_at IS NULL AND
-        CAST(BK.date AS DATE) = ${bookingDate}::DATE
-      ORDER BY 
-        BK.waitlist_position DESC NULLS LAST
-      LIMIT 1;
-      `;
+     SELECT
+       BK.id as booking_id,
+       BK.class_id,
+       BK.studio_id,
+       BK.user_id,
+       BS.is_wait_list_enabled,
+       BS.wait_list_spaces,
+       CI.class_size,
+       BK.is_waitlist,
+       BK.waitlist_position,
+       BK.date,
+       CAST(
+         COALESCE(
+           (
+             SELECT COUNT(*)
+             FROM public."Booking" AS BKT
+             WHERE BKT.class_id = ${classId}
+               AND BKT.studio_id = ${studioId}
+               AND BKT.deleted_at IS NULL
+               AND CAST(BKT.date AS DATE) = ${bookingDate}::DATE
+           ),
+           0
+         ) AS INTEGER
+       ) AS booked_slots
+     FROM
+       public."Booking" AS BK
+     JOIN
+       public."BookingSettings" AS BS
+     ON
+       BS.studio_id = BK.studio_id
+     JOIN
+       public."ClassInstance" AS CI
+     ON
+       CI.id = BK.class_id
+     WHERE
+       BK.class_id = ${classId} AND
+       BK.studio_id = ${studioId} AND
+       BK.deleted_at IS NULL AND
+       CAST(BK.date AS DATE) = ${bookingDate}::DATE
+     ORDER BY
+       BK.waitlist_position DESC NULLS LAST
+     LIMIT 1;
+     `;
 
     return result[0];
   }
