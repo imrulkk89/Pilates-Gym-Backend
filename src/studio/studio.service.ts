@@ -97,7 +97,7 @@ export class StudioService {
 			    WHERE 
 			   		studio_id = HS.id 
 			   		AND item IN ('Casual-Plan', 'Lifestyle-Plan', 'Enthusiast-Plan') 
-			   		AND status != 'canceled'
+			   		AND status != ${SubscriptionStatus.CANCELED}
 			  )
 			) AS INTEGER			
     )`;
@@ -105,7 +105,7 @@ export class StudioService {
     const countOffPeakPlanMembers = Prisma.sql`
       CAST(
         COALESCE(
-          (SELECT COUNT(id) FROM public."Subscription" WHERE studio_id = HS.id AND item = 'Off-Peak-Plan' AND status != 'canceled')
+          (SELECT COUNT(id) FROM public."Subscription" WHERE studio_id = HS.id AND item = 'Off-Peak-Plan' AND status != ${SubscriptionStatus.CANCELED})
         ) AS INTEGER			
       )`;
 
