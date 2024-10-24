@@ -25,6 +25,7 @@ export class StudioService {
           where: {
             studio_id: studio.id,
             item: { not: { contains: 'Off-Peak' } },
+            status: { not: { contains: 'canceled' } },
           },
         });
 
@@ -32,6 +33,7 @@ export class StudioService {
           where: {
             studio_id: studio.id,
             item: { contains: 'Off-Peak' },
+            status: { not: { contains: 'canceled' } },
           },
         });
 
@@ -61,6 +63,7 @@ export class StudioService {
         where: {
           studio_id: studio.id,
           item: { not: { contains: 'Off-Peak' } },
+          status: { not: { contains: 'canceled' } },
         },
       });
 
@@ -68,6 +71,7 @@ export class StudioService {
         where: {
           studio_id: studio.id,
           item: { contains: 'Off-Peak' },
+          status: { not: { contains: 'canceled' } },
         },
       });
 
@@ -85,15 +89,22 @@ export class StudioService {
   async findAllByState(state_id: string) {
     const countPeakPlanMembers = Prisma.sql`
       CAST(
-        COALESCE(
-          (SELECT COUNT(id) FROM public."Subscription" WHERE studio_id = HS.id AND item IN ('Casual-Plan', 'Lifestyle-Plan', 'Enthusiast-Plan'))
-        ) AS INTEGER			
+			COALESCE(
+			  (SELECT 
+			   		COUNT(id) 
+			   FROM public."Subscription" 
+			   WHERE 
+			   		studio_id = HS.id 
+			   		AND item IN ('Casual-Plan', 'Lifestyle-Plan', 'Enthusiast-Plan') 
+			   		AND status != 'canceled'
+			  )
+			 ) AS INTEGER			
       )`;
 
     const countOffPeakPlanMembers = Prisma.sql`
       CAST(
         COALESCE(
-          (SELECT COUNT(id) FROM public."Subscription" WHERE studio_id = HS.id AND item = 'Off-Peak-Plan')
+          (SELECT COUNT(id) FROM public."Subscription" WHERE studio_id = HS.id AND item = 'Off-Peak-Plan' AND status != 'canceled')
         ) AS INTEGER			
       )`;
 
