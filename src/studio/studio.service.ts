@@ -25,7 +25,7 @@ export class StudioService {
           where: {
             studio_id: studio.id,
             item: { not: { contains: 'Off-Peak' } },
-            status: { not: { contains: 'canceled' } },
+            status: { not: { equals: 'canceled' } },
           },
         });
 
@@ -33,7 +33,7 @@ export class StudioService {
           where: {
             studio_id: studio.id,
             item: { contains: 'Off-Peak' },
-            status: { not: { contains: 'canceled' } },
+            status: { not: { equals: 'canceled' } },
           },
         });
 
@@ -63,7 +63,7 @@ export class StudioService {
         where: {
           studio_id: studio.id,
           item: { not: { contains: 'Off-Peak' } },
-          status: { not: { contains: 'canceled' } },
+          status: { not: { equals: 'canceled' } },
         },
       });
 
@@ -71,7 +71,7 @@ export class StudioService {
         where: {
           studio_id: studio.id,
           item: { contains: 'Off-Peak' },
-          status: { not: { contains: 'canceled' } },
+          status: { not: { equals: 'canceled' } },
         },
       });
 
