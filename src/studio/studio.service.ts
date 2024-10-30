@@ -3,6 +3,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateWaitlistDto } from './dto/create-waitlist.dto';
 import { Prisma } from '@prisma/client';
 import { LogExecutionTime } from 'src/decorators/performance.decorator';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 @Injectable()
 export class StudioService {
@@ -25,6 +26,7 @@ export class StudioService {
           where: {
             studio_id: studio.id,
             item: { not: { contains: 'Off-Peak' } },
+            status: { not: { equals: SubscriptionStatus.CANCELED } },
           },
         });
 
@@ -32,6 +34,7 @@ export class StudioService {
           where: {
             studio_id: studio.id,
             item: { contains: 'Off-Peak' },
+            status: { not: { equals: SubscriptionStatus.CANCELED } },
           },
         });
 
@@ -61,6 +64,7 @@ export class StudioService {
         where: {
           studio_id: studio.id,
           item: { not: { contains: 'Off-Peak' } },
+          status: { not: { equals: SubscriptionStatus.CANCELED } },
         },
       });
 
@@ -68,6 +72,7 @@ export class StudioService {
         where: {
           studio_id: studio.id,
           item: { contains: 'Off-Peak' },
+          status: { not: { equals: SubscriptionStatus.CANCELED } },
         },
       });
 
@@ -84,16 +89,23 @@ export class StudioService {
   @LogExecutionTime()
   async findAllByState(state_id: string) {
     const countPeakPlanMembers = Prisma.sql`
-      CAST(
-        COALESCE(
-          (SELECT COUNT(id) FROM public."Subscription" WHERE studio_id = HS.id AND item IN ('Casual-Plan', 'Lifestyle-Plan', 'Enthusiast-Plan'))
-        ) AS INTEGER			
-      )`;
+    CAST(
+			COALESCE(
+			  (SELECT 
+            COUNT(id) 
+			    FROM public."Subscription" 
+			    WHERE 
+			   		studio_id = HS.id 
+			   		AND item IN ('Casual-Plan', 'Lifestyle-Plan', 'Enthusiast-Plan') 
+			   		AND status != ${SubscriptionStatus.CANCELED}
+			  )
+			) AS INTEGER			
+    )`;
 
     const countOffPeakPlanMembers = Prisma.sql`
       CAST(
         COALESCE(
-          (SELECT COUNT(id) FROM public."Subscription" WHERE studio_id = HS.id AND item = 'Off-Peak-Plan')
+          (SELECT COUNT(id) FROM public."Subscription" WHERE studio_id = HS.id AND item = 'Off-Peak-Plan' AND status != ${SubscriptionStatus.CANCELED})
         ) AS INTEGER			
       )`;
 

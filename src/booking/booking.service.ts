@@ -8,10 +8,8 @@ import {
   endOfDay,
   differenceInDays,
   addMinutes,
-  startOfSecond,
-  endOfSecond,
 } from 'date-fns';
-import { toZonedTime } from 'date-fns-tz';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import * as Sentry from '@sentry/nestjs';
 import { PrismaService } from 'src/prisma/prisma.service';
 import {
@@ -876,6 +874,11 @@ export class BookingService {
   private async createClassInstance(createBookingDto: CreateBookingDto) {
     const classTemplate = await this.prismaService.classTemplate.findUnique({
       where: { id: createBookingDto.class_id },
+      include: {
+        schedule: {
+          include: { studio: true },
+        },
+      },
     });
 
     // Throw if no class template
@@ -884,14 +887,19 @@ export class BookingService {
     }
 
     // Search for existing class instance
-    // As milliseconds are not set for bookings,
-    // we need to search with date range, rather than exact date
+    // As class templates and instances are set once per week,
+    // we need to search whether one exists in the selected day - zoned to studio
+    const timezone = classTemplate.schedule.studio.timezone;
+    const zonedBookingDate = toZonedTime(createBookingDto.date, timezone);
+    const startTimeZoned = startOfDay(zonedBookingDate);
+    const endTimeZoned = endOfDay(zonedBookingDate);
+
     const existingInstance = await this.prismaService.classInstance.findFirst({
       where: {
         class_template_id: classTemplate.id,
         start_date: {
-          gte: startOfSecond(createBookingDto.date), // start of second
-          lte: endOfSecond(createBookingDto.date), // end of second
+          gte: fromZonedTime(startTimeZoned, timezone), // start of day in UTC
+          lte: fromZonedTime(endTimeZoned, timezone), // end of day in UTC
         },
       },
     });

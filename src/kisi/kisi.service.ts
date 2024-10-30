@@ -87,7 +87,6 @@ export class KisiService {
             }
 
             // If not a rate limit error, throw error
-            console.log('KISI ERROR: ', error);
             const fullError: any = new Error('Request to Kisi Failed.');
 
             fullError.original = error;
@@ -99,7 +98,9 @@ export class KisiService {
 
       // Add logging of the result to be captured in any Sentry errors
       // in cases where result is undefined
-      if (!result?.data) console.log('Kisi result object: ', result);
+      if (!result?.data && result.status !== 204) {
+        console.log('Kisi result object: ', result);
+      }
 
       // Kisi DELETE requests return no data
       return result?.data;
@@ -132,7 +133,7 @@ export class KisiService {
 
     // Search for member on Kisi, if they already exist. Returns an array
     const existingMembers = await this.request('users', {
-      query: { query: email },
+      query: { email },
     });
 
     if (existingMembers.length > 0) {

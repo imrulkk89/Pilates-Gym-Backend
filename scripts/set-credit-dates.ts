@@ -1,8 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import * as batchPromises from 'batch-promises';
-import { endOfDay, startOfDay } from 'date-fns';
-import { fromZonedTime, toZonedTime } from 'date-fns-tz';
+import { subDays } from 'date-fns';
 
 console.log('Script started');
 
@@ -31,17 +30,11 @@ async function main() {
     async (subscription: SubscriptionWithStudioType) => {
       console.log(`Setting credit dates for Sub ID: ${subscription.id}`);
 
-      const timezone = subscription.studio.timezone;
-
-      const creditStart = toZonedTime(subscription.start_date, timezone);
-      const creditEnd = toZonedTime(subscription.end_date, timezone);
-
       try {
         await prisma.subscription.update({
           where: { id: subscription.id },
           data: {
-            credit_start_date: fromZonedTime(startOfDay(creditStart), timezone),
-            credit_end_date: fromZonedTime(endOfDay(creditEnd), timezone),
+            credit_end_date: subDays(subscription.credit_end_date, 1),
           },
         });
       } catch (error) {

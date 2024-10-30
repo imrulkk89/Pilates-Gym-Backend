@@ -186,7 +186,7 @@ model User {
   interactions          Interaction[]
   credit_history        CreditHistory[]
   activity              Activity[]
-  notfications          Notification[]
+  notifications         Notification[]
 }
 
 model Subscription {
