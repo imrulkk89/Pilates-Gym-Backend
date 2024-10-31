@@ -8,6 +8,6 @@ import { InvoiceModule } from 'src/invoice/invoice.module';
 @Module({
   providers: [SchedulerService, TaskService],
   imports: [PrismaModule, ChargebeeModule, InvoiceModule],
-  exports: [SchedulerService],
+  exports: [SchedulerService, TaskService],
 })
 export class SchedulerModule {}

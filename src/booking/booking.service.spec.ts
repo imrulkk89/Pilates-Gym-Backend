@@ -12,26 +12,29 @@ import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 import { ActivityModule } from 'src/activity/activity.module';
 import { AnalyticsModule } from 'src/segment/analytics.module';
 import { InvoiceModule } from 'src/invoice/invoice.module';
+import { SchedulerModule } from 'src/scheduler/scheduler.module';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { mockInstance, mockDeletedInstance } from 'test/mocks/class-instance';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { AnalyticsService } from 'src/segment/analytics.service';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
+import { NewCreditHistoryRepository } from 'src/credit-history/credit-history-new.repository';
 import {
   mockBooking,
   mockFullBooking,
   mockNewBooking,
 } from 'test/mocks/booking';
-import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
-import { NewCreditHistoryRepository } from 'src/credit-history/credit-history-new.repository';
+import { mockInstance, mockDeletedInstance } from 'test/mocks/class-instance';
 import { mockUserWithSubscription } from 'test/mocks/user';
 import { mockCreditStatus, mockCreditTransaction } from 'test/mocks/credits';
 import { mockActivity } from 'test/mocks/activity';
-import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
-import { AnalyticsService } from 'src/segment/analytics.service';
-import { SchedulerModule } from 'src/scheduler/scheduler.module';
+import { mockScheduledJob } from 'test/mocks/scheduled-job';
 
 describe('BookingService', () => {
   let service: BookingService;
   let prisma: DeepMockProxy<PrismaClient>;
   let socketLabs: SocketlabsService;
+  let scheduler: SchedulerService;
   let analyticsService: AnalyticsService;
 
   beforeEach(async () => {
@@ -65,6 +68,7 @@ describe('BookingService', () => {
     service = module.get<BookingService>(BookingService);
     prisma = module.get<DeepMockProxy<PrismaClient>>(PrismaService);
     socketLabs = module.get<SocketlabsService>(SocketlabsService);
+    scheduler = module.get<SchedulerService>(SchedulerService);
     analyticsService = module.get<AnalyticsService>(AnalyticsService);
   });
 
@@ -138,6 +142,9 @@ describe('BookingService', () => {
       prisma.activity.create.mockResolvedValueOnce(mockActivity);
       socketLabs.sendEmail = jest.fn().mockResolvedValueOnce({});
       analyticsService.track = jest.fn().mockResolvedValueOnce({});
+      scheduler.createOrUpdateSchedule = jest
+        .fn()
+        .mockResolvedValueOnce(mockScheduledJob);
 
       await expect(
         service.create(mockNewBooking.user_id, mockNewBooking),
