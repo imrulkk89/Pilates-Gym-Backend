@@ -543,4 +543,20 @@ export class ChargebeeService {
 
     return result;
   }
+
+  async createNoShowCharge(customerId: string) {
+    const result: Result = await this.chargebee.invoice
+      .create_for_charge_items_and_charges({
+        customer_id: customerId,
+        item_prices: [
+          {
+            item_price_id: 'No-Show-Fee-AUD',
+          },
+        ],
+        auto_collection: 'on',
+      })
+      .request();
+
+    return result;
+  }
 }

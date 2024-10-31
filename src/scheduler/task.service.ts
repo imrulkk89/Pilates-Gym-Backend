@@ -1,10 +1,18 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from 'src/prisma/prisma.service';
 import { addMonths, subMinutes, isSameDay } from 'date-fns';
+import * as Sentry from '@sentry/nestjs';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { InvoiceService } from 'src/invoice/invoice.service';
+import { ActivityType } from 'src/activity/types/activityTypes';
 
 @Injectable()
 export class TaskService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly chargebeeService: ChargebeeService,
+    private readonly invoiceService: InvoiceService,
+  ) {}
 
   async renewYearlySubsCredit(data: any): Promise<Date> {
     let nextScheduleDate: Date = subMinutes(new Date(), 10); //default value to stop the scheduler
@@ -42,5 +50,58 @@ export class TaskService {
     }
 
     return nextScheduleDate;
+  }
+
+  async checkNoShowFee(data: any): Promise<any> {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: data.booking_id },
+      include: {
+        activity: true,
+        user: true,
+        studio: { include: { booking_settings: true } },
+      },
+    });
+
+    // If booking cancelled for any reason, do not charge no show fee
+    if (booking.deleted_at) return;
+
+    // If studio does not charge no show fee, do not charge
+    if (!booking.studio.booking_settings.is_no_show_charged) return;
+
+    const attendedActivity = booking.activity.find(
+      (a) => a.type === ActivityType.BOOKING_ATTENDED,
+    );
+
+    // Early return if member has attended the booking
+    if (attendedActivity) return;
+
+    // If not, charge no show fee + save invoice
+    try {
+      // Invoice is always returned for this chargebee endpoint
+      const { invoice } = await this.chargebeeService.createNoShowCharge(
+        booking.user.chargebee_id,
+      );
+
+      await this.invoiceService.createOrUpdate(invoice);
+
+      // Save transaction
+      for (const transaction of invoice.linked_payments) {
+        await this.invoiceService.createOrUpdateTransaction(
+          invoice,
+          transaction,
+          {
+            isAutomatic: true,
+            transactionType: 'charge',
+          },
+        );
+      }
+    } catch (e) {
+      Sentry.getCurrentScope()
+        .setTransactionName('No Show Fee Cron')
+        .captureException(e);
+
+      // Depending on how we handle these crons, we may want to throw this instead
+      return;
+    }
   }
 }

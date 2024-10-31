@@ -43,6 +43,10 @@ export class SchedulerService implements OnModuleInit {
         case ScheduledJobType.DEFAULT:
           console.log(`Default Schedule job executed.`);
           break;
+        case ScheduledJobType.BOOKING_NO_SHOW:
+          await this.task.checkNoShowFee(data);
+
+          break;
         case ScheduledJobType.ANNUAL_SUBS_CREDIT_RENEW:
           nextScheduleDate = await this.task.renewYearlySubsCredit(data);
 

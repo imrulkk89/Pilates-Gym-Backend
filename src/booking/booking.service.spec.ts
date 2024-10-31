@@ -26,6 +26,7 @@ import { mockCreditStatus, mockCreditTransaction } from 'test/mocks/credits';
 import { mockActivity } from 'test/mocks/activity';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
+import { SchedulerModule } from 'src/scheduler/scheduler.module';
 
 describe('BookingService', () => {
   let service: BookingService;
@@ -44,6 +45,7 @@ describe('BookingService', () => {
         AnalyticsModule,
         InvoiceModule,
         ConfigModule,
+        SchedulerModule,
       ],
       providers: [
         BookingService,
