@@ -286,7 +286,7 @@ export class BookingService {
       this.schedulerService.createOrUpdateSchedule(
         booking.class.end_date,
         ScheduledJobType.BOOKING_NO_SHOW,
-        false,
+        true, // if not becomes is_active: false and does not restart on server restart
         {
           booking_id: booking.id,
         },
@@ -461,6 +461,8 @@ export class BookingService {
           invoice: true,
         },
       });
+
+      // TODO: Remove cron for no show fee
 
       // Init segment properties
       const segmentProps: any = {

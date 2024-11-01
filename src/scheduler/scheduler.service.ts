@@ -1,7 +1,8 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
+import { SchedulerRegistry } from '@nestjs/schedule';
+import { CronJob } from 'cron';
 import { ScheduledJob, ScheduledJobType } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
-import * as cron from 'node-cron';
 import { TaskService } from './task.service';
 
 @Injectable()
@@ -9,6 +10,7 @@ export class SchedulerService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly task: TaskService,
+    private readonly schedulerRegistry: SchedulerRegistry,
   ) {}
 
   //this function will be triggered when application starts
@@ -34,8 +36,9 @@ export class SchedulerService implements OnModuleInit {
     data: any,
   ) {
     const cronString = `${date.getSeconds()} ${date.getMinutes()} ${date.getHours()} ${date.getDate()} ${date.getMonth() + 1} *`;
+    const jobName = `${jobType}-${schedule_id}`; // Used to identify a job for editing etc. later
 
-    const job = cron.schedule(`${cronString}`, async () => {
+    const job = new CronJob(`${cronString}`, async () => {
       let nextScheduleDate: Date = date;
       let persist: boolean = false;
 
@@ -45,6 +48,10 @@ export class SchedulerService implements OnModuleInit {
           break;
         case ScheduledJobType.BOOKING_NO_SHOW:
           await this.task.checkNoShowFee(data);
+
+          console.log(
+            `No Show Fee Job executed for booking id: ${data.booking_id}`,
+          );
 
           break;
         case ScheduledJobType.ANNUAL_SUBS_CREDIT_RENEW:
@@ -68,7 +75,10 @@ export class SchedulerService implements OnModuleInit {
       );
     });
 
+    this.schedulerRegistry.addCronJob(jobName, job);
     job.start();
+
+    console.log(`Cron: Job ${jobName} added for execution on ${date}.`);
   }
 
   async createOrUpdateSchedule(
