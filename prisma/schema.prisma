@@ -535,6 +535,8 @@ model PausePeriod {
   subscription    Subscription  @relation(fields: [subscription_id], references: [id])
   start_date      DateTime      @default(now())
   end_date        DateTime      @default(now())
+  created_at      DateTime      @default(now())
+  updated_at      DateTime      @updatedAt
 }
 
 model Notification {
