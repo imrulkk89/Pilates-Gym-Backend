@@ -391,7 +391,10 @@ export class BookingService {
         new Date(options.endDate),
         userSubscriptionInfo.studio.timezone,
       );
-      query.where.date = { gte: zonedStatDate, lte: zonedEndDate };
+      query.where.date = {
+        gte: startOfDay(zonedStatDate),
+        lte: endOfDay(zonedEndDate),
+      };
     }
 
     if (options?.limit) query.take = options.limit;
