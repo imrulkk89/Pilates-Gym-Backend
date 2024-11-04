@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { User } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
+import {
+  CreditPackDate,
+  SubscriptionDetails,
+} from 'src/subscriptions/types/subscription';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 
@@ -22,6 +25,7 @@ export class PauseRepository {
 
   async updateSubscription(
     chargebeeSubscription: Partial<ChargebeeSubscription>,
+    creditPackDates?: CreditPackDate,
   ): Promise<SubscriptionDetails> {
     return await this.prismaService.subscription.update({
       where: { chargebee_id: chargebeeSubscription.id },
@@ -32,6 +36,12 @@ export class PauseRepository {
         next_billing_date: new Date(
           chargebeeSubscription.next_billing_at * 1000,
         ),
+        credit_start_date: creditPackDates?.credit_start_date
+          ? creditPackDates.credit_start_date
+          : undefined, // This will skip updating if undefined
+        credit_end_date: creditPackDates?.credit_end_date
+          ? creditPackDates.credit_end_date
+          : undefined, // This will skip updating if undefined
         status: SubscriptionStatus.PAUSED,
       },
       include: {

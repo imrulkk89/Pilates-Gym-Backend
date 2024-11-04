@@ -5,6 +5,8 @@ import { PauseRepository } from '../repository/pause.repository';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
 import { getUnixTime } from 'date-fns';
+import { CreditPackDate } from 'src/subscriptions/types/subscription';
+import { calculateCreditPackDates } from 'src/subscriptions/helpers';
 
 export type PrevContext = {
   chargebee_id: string;
@@ -25,7 +27,7 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
   }
 
   async execute(context: PauseContext): Promise<PauseContext> {
-    const { chargebeeSubscription } = context;
+    const { chargebeeSubscription, subscriptionDetails } = context;
 
     if (this.isNotPaused(chargebeeSubscription)) {
       throw new HttpException(
@@ -34,8 +36,18 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
       );
     }
 
+    const cbNextBillingDate: Date = new Date(
+      chargebeeSubscription.next_billing_at * 1000,
+    );
+
+    const updatedCreditPackDates: CreditPackDate = calculateCreditPackDates(
+      subscriptionDetails.studio.timezone,
+      cbNextBillingDate,
+    );
+
     context.subscriptionDetails = await this.pauseRepository.updateSubscription(
       context.chargebeeSubscription,
+      updatedCreditPackDates,
     );
 
     return context;
