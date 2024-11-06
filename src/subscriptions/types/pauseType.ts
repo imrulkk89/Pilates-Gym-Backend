@@ -1,4 +1,4 @@
 export enum PauseType {
-  INSTANT = 'instant',
-  SCHEDULED = 'scheduled',
+  INSTANT = 'INSTANT',
+  SCHEDULED = 'SCHEDULED',
 }

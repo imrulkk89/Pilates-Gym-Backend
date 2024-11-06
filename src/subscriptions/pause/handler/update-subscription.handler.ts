@@ -47,7 +47,7 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
     );
 
     const pauseTypeEnum: PauseType =
-      pauseInfo.pause_type == 'instant'
+      pauseInfo.pause_type == 'INSTANT'
         ? PauseType.INSTANT
         : PauseType.SCHEDULED;
 
@@ -74,7 +74,7 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
       ),
       status: SubscriptionStatus.ACTIVE,
       pause_type:
-        pauseInfo.pause_type == 'instant'
+        pauseInfo.pause_type == 'INSTANT'
           ? PauseType.INSTANT
           : PauseType.SCHEDULED,
     };
