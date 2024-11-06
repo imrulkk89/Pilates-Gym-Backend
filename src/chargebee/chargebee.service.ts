@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
 import { ChargeBee } from 'chargebee-typescript';
+import { Subscription } from 'chargebee-typescript/lib/resources';
 import { Result } from 'chargebee-typescript/lib/result';
 import { ConfigService } from '@nestjs/config';
 import * as Sentry from '@sentry/nestjs';
@@ -186,6 +187,69 @@ export class ChargebeeService {
     return result;
   }
 
+  async findOrCreateSubscription(
+    chargebee_customer_id: string,
+    subscriptionItems: any,
+    couponIds: string[],
+    { homeStudio = null }: { homeStudio?: string } = {},
+  ): Promise<any> {
+    // Search for subscription by customer ID
+    const existingSubscriptionList: SubscriptionList =
+      await this.chargebee.subscription
+        .list({
+          customer_id: { is: chargebee_customer_id },
+        })
+        .request();
+
+    // If exists, return customer
+    if (existingSubscriptionList?.list?.length > 0) {
+      // Loop through existing subs looking for active one
+      let activeSubscription: null | Subscription = null;
+      let index = 0;
+
+      while (
+        !activeSubscription &&
+        index < existingSubscriptionList?.list?.length
+      ) {
+        const existingSubscription =
+          existingSubscriptionList.list[index].subscription;
+
+        if (existingSubscription.status === 'active') {
+          activeSubscription = existingSubscription;
+        }
+
+        index++;
+      }
+
+      if (activeSubscription) {
+        // Update HomeStudio - in case user changed studio between signup attempts
+        await this.updateHomeStudioField(homeStudio, {
+          subscriptionId: activeSubscription.id,
+        });
+
+        // Find invoice
+        const invoice = await this.getLatestSubscriptionInvoice(
+          activeSubscription.id,
+        );
+
+        return {
+          subscription: activeSubscription,
+          invoice,
+        };
+      }
+    }
+
+    // Otherwise, create subscription
+    const result = await this.createSubscription(
+      chargebee_customer_id,
+      subscriptionItems,
+      couponIds,
+      { homeStudio },
+    );
+
+    return result;
+  }
+
   async findAll(): Promise<any[]> {
     return await this.prismaService.$queryRaw`
     SELECT 
@@ -268,6 +332,22 @@ export class ChargebeeService {
     const result = await this.chargebee.invoice.retrieve(invoiceId).request();
 
     return result.invoice;
+  }
+
+  async getLatestSubscriptionInvoice(subscriptionId: string): Promise<any> {
+    const result = await this.chargebee.invoice
+      .list({
+        limit: 1,
+        subscription_id: { is: subscriptionId },
+        'sort_by[desc]': 'date',
+      })
+      .request();
+
+    if (result?.list?.length !== 0) {
+      return result.list[0].invoice;
+    }
+
+    return null;
   }
 
   private async updateOrCreateMany(

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
@@ -21,8 +21,13 @@ export class AccessTokenStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
   }
 
-  async validate(payload: JwtPayload) {
-    //return this.usersService.findUserById(payload);
+  async validate(payload) {
+    const user = await this.usersService.findUserByEmail(payload.email);
+
+    if (!user) {
+      throw new UnauthorizedException();
+    }
+
     return payload;
   }
 }
