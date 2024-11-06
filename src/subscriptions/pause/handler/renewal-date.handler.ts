@@ -5,7 +5,6 @@ import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/
 import { PauseContext } from './context/pause-context';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
-import { PauseType } from 'src/subscriptions/types/pauseType';
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
 import { exponentialBackoff } from 'src/helpers/exp-backoff';
 
@@ -60,12 +59,10 @@ export class RenewalDateHandler extends RollbackChainHandler<
     pauseInfo: PauseSubscriptionDto,
     cbSubscription: ChargebeeSubscription,
   ): number {
-    let pauseDate: Date = new Date();
-    if (pauseInfo.pause_type === PauseType.SCHEDULED)
-      pauseDate = new Date(pauseInfo.pause_date);
-
-    const resumeDate: Date = new Date(pauseInfo.resume_date);
-    const totalPauseDays: number = differenceInDays(resumeDate, pauseDate);
+    const totalPauseDays: number = differenceInDays(
+      pauseInfo.resume_date,
+      pauseInfo.pause_date,
+    );
 
     const currentRenewalDate: Date = new Date(
       cbSubscription.next_billing_at * 1000,

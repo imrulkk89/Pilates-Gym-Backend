@@ -7,8 +7,3 @@ export type SubscriptionDetails = Prisma.SubscriptionGetPayload<{
     chargebee: { include: { item_details: true } };
   };
 }>;
-
-export type CreditPackDate = {
-  credit_start_date: Date;
-  credit_end_date: Date;
-};

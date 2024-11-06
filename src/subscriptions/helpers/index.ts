@@ -5,9 +5,6 @@ import {
   SubscriptionResponseDto,
   BillDetailsDto,
 } from '../dto/response/subscription-response.dto';
-import { addMonths, endOfDay, startOfDay, subDays } from 'date-fns';
-import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import { CreditPackDate } from '../types/subscription';
 
 export const addPeriodToDate = (
   date: Date,
@@ -151,24 +148,4 @@ export const getNextBillingAmount = (
     discountPrice: discountPrice?.toString(), // converted to string, since 0 is a valid value
     couponEndDate,
   };
-};
-
-export const calculateCreditPackDates = (
-  studioTimezone: string,
-  chargebeeNextBillingDate: Date,
-): CreditPackDate => {
-  const startDateStudioTimeZone = toZonedTime(
-    chargebeeNextBillingDate,
-    studioTimezone,
-  );
-  const credit_start_date = fromZonedTime(
-    startOfDay(startDateStudioTimeZone),
-    studioTimezone,
-  );
-  const credit_end_date = fromZonedTime(
-    addMonths(endOfDay(subDays(startDateStudioTimeZone, 1)), 1),
-    studioTimezone,
-  );
-
-  return { credit_start_date, credit_end_date };
 };

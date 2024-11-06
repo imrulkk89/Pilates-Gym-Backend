@@ -4,9 +4,8 @@ import { PauseContext } from './context/pause-context';
 import { PauseRepository } from '../repository/pause.repository';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
-import { getUnixTime } from 'date-fns';
-import { CreditPackDate } from 'src/subscriptions/types/subscription';
-import { calculateCreditPackDates } from 'src/subscriptions/helpers';
+import { addDays, differenceInDays, endOfDay, getUnixTime } from 'date-fns';
+import { fromZonedTime } from 'date-fns-tz';
 
 export type PrevContext = {
   chargebee_id: string;
@@ -27,7 +26,7 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
   }
 
   async execute(context: PauseContext): Promise<PauseContext> {
-    const { chargebeeSubscription, subscriptionDetails } = context;
+    const { pauseInfo, chargebeeSubscription, subscriptionDetails } = context;
 
     if (this.isNotPaused(chargebeeSubscription)) {
       throw new HttpException(
@@ -36,18 +35,20 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
       );
     }
 
-    const cbNextBillingDate: Date = new Date(
-      chargebeeSubscription.next_billing_at * 1000,
+    const totalPauseDays: number = differenceInDays(
+      pauseInfo.resume_date,
+      pauseInfo.pause_date,
     );
 
-    const updatedCreditPackDates: CreditPackDate = calculateCreditPackDates(
+    const newCreditEndDate: Date = this.calculateCreditEndDate(
+      totalPauseDays,
+      subscriptionDetails.credit_end_date,
       subscriptionDetails.studio.timezone,
-      cbNextBillingDate,
     );
 
     context.subscriptionDetails = await this.pauseRepository.updateSubscription(
       context.chargebeeSubscription,
-      updatedCreditPackDates,
+      newCreditEndDate,
     );
 
     return context;
@@ -80,4 +81,17 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
   protected convertToChargebeeTime(originalTime: Date): number {
     return getUnixTime(originalTime) / 1000;
   }
+
+  protected calculateCreditEndDate = (
+    totalPauseDays: number,
+    oldCreditEndDate: Date,
+    studioTimezone: string,
+  ): Date => {
+    const creditEndDate: Date = fromZonedTime(
+      endOfDay(addDays(new Date(oldCreditEndDate), totalPauseDays)),
+      studioTimezone,
+    );
+
+    return creditEndDate;
+  };
 }
