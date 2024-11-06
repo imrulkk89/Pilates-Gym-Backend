@@ -69,7 +69,7 @@ export class UsersService {
         createUserDto.coupon.length > 0 ? [createUserDto.coupon] : [];
 
       const { subscription, invoice } =
-        await this.chargebeeService.createSubscription(
+        await this.chargebeeService.findOrCreateSubscription(
           customerId,
           subscriptionItems,
           couponIds,
