@@ -11,8 +11,9 @@ export abstract class BaseChainHandler<T> implements Handler<T> {
   public async handle(context: T): Promise<T> {
     context = await this.execute(context);
     if (this.nextHandler) {
-      return this.nextHandler.handle(context);
+      await this.nextHandler.handle(context);
     }
+    return context;
   }
 
   protected abstract execute(context: T): Promise<T>;
