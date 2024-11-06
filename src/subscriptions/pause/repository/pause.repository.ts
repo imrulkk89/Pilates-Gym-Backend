@@ -33,7 +33,7 @@ export class PauseRepository {
         next_billing_date: new Date(
           chargebeeSubscription.next_billing_at * 1000,
         ),
-        credit_end_date: creditEndDate ? creditEndDate : undefined, // This will skip updating if undefined
+        credit_end_date: creditEndDate ?? undefined, // This will skip updating if undefined
         status: SubscriptionStatus.PAUSED,
       },
       include: {

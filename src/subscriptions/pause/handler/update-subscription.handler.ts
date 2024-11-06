@@ -5,7 +5,6 @@ import { PauseRepository } from '../repository/pause.repository';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
 import { addDays, differenceInDays, endOfDay, getUnixTime } from 'date-fns';
-import { fromZonedTime } from 'date-fns-tz';
 
 export type PrevContext = {
   chargebee_id: string;
@@ -43,7 +42,6 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
     const newCreditEndDate: Date = this.calculateCreditEndDate(
       totalPauseDays,
       subscriptionDetails.credit_end_date,
-      subscriptionDetails.studio.timezone,
     );
 
     context.subscriptionDetails = await this.pauseRepository.updateSubscription(
@@ -85,11 +83,9 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
   protected calculateCreditEndDate = (
     totalPauseDays: number,
     oldCreditEndDate: Date,
-    studioTimezone: string,
   ): Date => {
-    const creditEndDate: Date = fromZonedTime(
-      endOfDay(addDays(new Date(oldCreditEndDate), totalPauseDays)),
-      studioTimezone,
+    const creditEndDate: Date = endOfDay(
+      addDays(oldCreditEndDate, totalPauseDays),
     );
 
     return creditEndDate;
