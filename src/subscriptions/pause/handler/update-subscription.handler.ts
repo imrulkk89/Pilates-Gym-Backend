@@ -5,6 +5,7 @@ import { PauseRepository } from '../repository/pause.repository';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
 import { addDays, differenceInDays, endOfDay, getUnixTime } from 'date-fns';
+import { PauseType } from '@prisma/client';
 
 export type PrevContext = {
   chargebee_id: string;
@@ -13,6 +14,7 @@ export type PrevContext = {
   activated_at: number;
   next_billing_at: number;
   status: string;
+  pause_type: PauseType;
 };
 
 @Injectable()
@@ -44,8 +46,14 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
       subscriptionDetails.credit_end_date,
     );
 
+    const pauseTypeEnum: PauseType =
+      pauseInfo.pause_type == 'instant'
+        ? PauseType.INSTANT
+        : PauseType.SCHEDULED;
+
     context.subscriptionDetails = await this.pauseRepository.updateSubscription(
       context.chargebeeSubscription,
+      pauseTypeEnum,
       newCreditEndDate,
     );
 
@@ -53,7 +61,7 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
   }
 
   cloneContext(context: PauseContext): PrevContext {
-    const { subscriptionDetails } = context;
+    const { pauseInfo, subscriptionDetails } = context;
     return {
       chargebee_id: subscriptionDetails.chargebee_id,
       pause_date: null,
@@ -65,11 +73,16 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
         subscriptionDetails.next_billing_date,
       ),
       status: SubscriptionStatus.ACTIVE,
+      pause_type:
+        pauseInfo.pause_type == 'instant'
+          ? PauseType.INSTANT
+          : PauseType.SCHEDULED,
     };
   }
 
   async rollback(context: PrevContext): Promise<void> {
-    await this.pauseRepository.updateSubscription(context);
+    const pauseType: PauseType = context.pause_type;
+    await this.pauseRepository.updateSubscription(context, pauseType);
   }
 
   protected isNotPaused(cbSubscription: ChargebeeSubscription): boolean {
