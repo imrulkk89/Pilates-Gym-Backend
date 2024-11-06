@@ -54,7 +54,12 @@ const getCouponEndDate = (
 ): Date => {
   if (!coupon) return null;
 
-  if (coupon.duration_type === 'forever') return null;
+  if (
+    coupon.duration_type === 'forever' ||
+    coupon.duration_type === 'one_time'
+  ) {
+    return null;
+  }
 
   let couponEndDate = new Date();
 
@@ -80,6 +85,8 @@ const getDiscountPrice = (
 
   // We only calculate discounts for percentage costs
   if (coupon?.discount_type !== 'percentage') return undefined;
+
+  if (coupon.duration_type === 'one_time') return undefined;
 
   if (coupon.duration_type === 'limited_period') {
     // Check if next bill falls within coupon duration
