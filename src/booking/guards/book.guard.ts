@@ -45,8 +45,6 @@ export class BookGuard implements CanActivate {
       end: subscription.resume_date,
     });
 
-    if (isDuringPause) return true;
-
-    return false;
+    return isDuringPause;
   }
 }
