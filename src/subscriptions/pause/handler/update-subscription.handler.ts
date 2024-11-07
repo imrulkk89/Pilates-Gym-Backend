@@ -7,7 +7,7 @@ import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handle
 import { addDays, differenceInDays, endOfDay, getUnixTime } from 'date-fns';
 import { PauseType } from '@prisma/client';
 
-export type PrevContext = {
+type PrevContext = {
   chargebee_id: string;
   pause_date: number;
   resume_date: number;
@@ -29,7 +29,10 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
   async execute(context: PauseContext): Promise<PauseContext> {
     const { pauseInfo, chargebeeSubscription, subscriptionDetails } = context;
 
-    if (this.isNotPaused(chargebeeSubscription)) {
+    if (
+      pauseInfo.pause_type === PauseType.INSTANT &&
+      this.isNotPaused(chargebeeSubscription)
+    ) {
       throw new HttpException(
         'subscription did not pause in Chargebee!',
         HttpStatus.EXPECTATION_FAILED,

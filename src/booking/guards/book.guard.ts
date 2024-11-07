@@ -24,14 +24,14 @@ export class BookGuard implements CanActivate {
     const userId: string = request.user['sub'];
     const requestBody: CreateBookingDto = request.body;
 
-    if (await this.userIsNoAllowed(userId, requestBody.date)) {
+    if (await this.isBookingWithinPausePeriod(userId, requestBody.date)) {
       throw new ForbiddenException('You can not book a class during pause!');
     }
 
     return true;
   }
 
-  protected async userIsNoAllowed(
+  protected async isBookingWithinPausePeriod(
     userId: string,
     bookingDate: Date,
   ): Promise<boolean> {

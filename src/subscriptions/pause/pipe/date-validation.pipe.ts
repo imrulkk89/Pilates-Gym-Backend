@@ -5,9 +5,7 @@ import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.d
 @Injectable()
 export class DateValidationPipe implements PipeTransform {
   transform(value: PauseSubscriptionDto) {
-    const pauseDate: Date = value.pause_date
-      ? new Date(value.pause_date)
-      : new Date();
+    const pauseDate: Date = new Date(value.pause_date);
     const resumeDate: Date = new Date(value.resume_date);
 
     if (isBefore(resumeDate, pauseDate)) {

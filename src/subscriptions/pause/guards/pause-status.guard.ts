@@ -18,7 +18,7 @@ export class PauseStatusGuard implements CanActivate {
     const subscriptionStatus: string =
       await this.pauseRepository.getSubscriptionStatus(userId);
 
-    if (this.userIsNoAllowed(subscriptionStatus)) {
+    if (this.userIsNotAllowed(subscriptionStatus)) {
       throw new ForbiddenException(
         'You are not allowed to perform this action!',
       );
@@ -26,14 +26,13 @@ export class PauseStatusGuard implements CanActivate {
     return true;
   }
 
-  protected userIsNoAllowed(status: string): boolean {
+  protected userIsNotAllowed(status: string): boolean {
     const NOT_ALLOWED: boolean = true;
     const ALLOWED: boolean = false;
 
     const canPerformAction = {
       [SubscriptionStatus.PAUSED]: NOT_ALLOWED,
       [SubscriptionStatus.CANCELED]: NOT_ALLOWED,
-      [SubscriptionStatus.SCHEDULED_CANCEL]: NOT_ALLOWED,
       [SubscriptionStatus.ACTIVE]: ALLOWED,
       [SubscriptionStatus.NON_RENEWING]: ALLOWED,
     };
