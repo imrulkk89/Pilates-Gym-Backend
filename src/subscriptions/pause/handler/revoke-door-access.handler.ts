@@ -5,7 +5,7 @@ import { PauseRepository } from '../repository/pause.repository';
 import { KisiService } from 'src/kisi/kisi.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
-import { exponentialBackoff } from 'src/helpers/exp-backoff';
+import { PauseType } from 'src/subscriptions/types/pauseType';
 
 type PrevContext = {
   userId: string;
@@ -24,15 +24,16 @@ export class RevokeDoorAccessHandler extends RollbackChainHandler<
   }
 
   async execute(context: PauseContext): Promise<PauseContext> {
-    const { subscriptionDetails, chargebeeSubscription } = context;
+    const { pauseInfo, subscriptionDetails, chargebeeSubscription } = context;
+
+    if (pauseInfo.pause_type === PauseType.SCHEDULED) return context;
+
     const memberKisiId: number = await this.pauseRepository.getMemberKisiId(
       subscriptionDetails.user_id,
     );
 
     if (this.isPaused(chargebeeSubscription))
-      await exponentialBackoff(() =>
-        this.kisiService.updateUserAccess(memberKisiId, false),
-      );
+      await this.kisiService.updateUserAccess(memberKisiId, false);
 
     return context;
   }
