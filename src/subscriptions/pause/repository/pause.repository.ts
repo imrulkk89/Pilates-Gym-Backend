@@ -30,13 +30,15 @@ export class PauseRepository {
       data: {
         pause_date: new Date(chargebeeSubscription.pause_date * 1000),
         resume_date: new Date(chargebeeSubscription.resume_date * 1000),
-        activated_date: new Date(chargebeeSubscription.activated_at * 1000),
         next_billing_date: new Date(
           chargebeeSubscription.next_billing_at * 1000,
         ),
         credit_end_date: creditEndDate ?? undefined, // This will skip updating if undefined
         pause_type: pauseType ?? null,
-        status: SubscriptionStatus.PAUSED,
+        status:
+          pauseType === PauseType.INSTANT
+            ? SubscriptionStatus.PAUSED
+            : SubscriptionStatus.ACTIVE,
       },
       include: {
         studio: true,
