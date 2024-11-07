@@ -370,30 +370,9 @@ export class BookingService {
     };
 
     if (options?.startDate && options?.endDate) {
-      const userSubscriptionInfo =
-        await this.prismaService.subscription.findFirst({
-          where: {
-            user: {
-              id: userId,
-            },
-          },
-          include: {
-            studio: true,
-          },
-        });
-
-      const zonedStatDate: Date = toZonedTime(
-        new Date(options.startDate),
-        userSubscriptionInfo.studio.timezone,
-      );
-
-      const zonedEndDate: Date = toZonedTime(
-        new Date(options.endDate),
-        userSubscriptionInfo.studio.timezone,
-      );
       query.where.date = {
-        gte: startOfDay(zonedStatDate),
-        lte: endOfDay(zonedEndDate),
+        gte: startOfDay(new Date(options.startDate)),
+        lte: endOfDay(new Date(options.endDate)),
       };
     }
 
