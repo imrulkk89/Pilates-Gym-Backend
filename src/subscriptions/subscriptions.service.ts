@@ -7,7 +7,13 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import { KisiService } from 'src/kisi/kisi.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
-import { addMonths, endOfDay, getUnixTime, startOfDay } from 'date-fns';
+import {
+  addMonths,
+  endOfDay,
+  getUnixTime,
+  startOfDay,
+  subDays,
+} from 'date-fns';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { SubscriptionStatus } from './types/subscriptionStatus';
 import { plainToInstance } from 'class-transformer';
@@ -1161,7 +1167,7 @@ export class SubscriptionsService {
         timezone,
       );
       const creditEndDate = fromZonedTime(
-        addMonths(endOfDay(creditStartStudioTimezone), 1),
+        addMonths(endOfDay(subDays(creditStartStudioTimezone, 1)), 1),
         timezone,
       );
 

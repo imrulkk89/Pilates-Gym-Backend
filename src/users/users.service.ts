@@ -78,7 +78,7 @@ export class UsersService {
       );
 
       const { subscription, invoice } =
-        await this.chargebeeService.createSubscription(
+        await this.chargebeeService.findOrCreateSubscription(
           customerId,
           subscriptionItems,
           couponIds,
