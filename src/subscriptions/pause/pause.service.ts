@@ -45,9 +45,9 @@ export class PauseService {
 
     this.renewalDateHandler
       .setNext(this.pauseSubscriptionHandler)
-      .setNext(this.revokeDoorAccessHandler)
       .setNext(this.updateSubscriptionHandler)
       .setNext(this.cancelScheduledClassHandler)
+      .setNext(this.revokeDoorAccessHandler)
       .setNext(this.analyticsHandler);
 
     const finalContext = await this.renewalDateHandler.handle(context);
