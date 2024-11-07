@@ -1,5 +1,5 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { getUnixTime } from 'date-fns';
+import { getUnixTime, startOfDay } from 'date-fns';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
 import { PauseContext } from './context/pause-context';
@@ -28,7 +28,10 @@ export class PauseSubscriptionHandler extends RollbackChainHandler<
         context = await this.activateInstantPause(context);
         break;
       case PauseType.SCHEDULED:
-        console.log();
+        throw new HttpException(
+          'Not fully implemented yet!',
+          HttpStatus.NOT_IMPLEMENTED,
+        );
         break;
       default:
         throw new HttpException(
@@ -54,9 +57,9 @@ export class PauseSubscriptionHandler extends RollbackChainHandler<
     context: PauseContext,
   ): Promise<PauseContext> {
     const { pauseInfo, subscriptionDetails } = context;
-    const subscriptionResumeAt: number = getUnixTime(
-      new Date(pauseInfo.resume_date),
-    );
+
+    const resumeDate: Date = startOfDay(new Date(pauseInfo.resume_date));
+    const subscriptionResumeAt: number = getUnixTime(resumeDate);
 
     context.chargebeeSubscription = await exponentialBackoff(() =>
       this.chargebeeService.pauseSubscriptionInstantly(
