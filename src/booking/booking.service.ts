@@ -28,7 +28,7 @@ import { InvoiceService } from 'src/invoice/invoice.service';
 import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { WaitlistService } from './waitlist.service';
-import { WaitlistInfo } from './types';
+import { BookingDetails, WaitlistInfo } from './types';
 import { bookingCommonMetrics } from 'src/segment/common/metrics';
 import { BookingHelperService } from './booking-helper.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
@@ -336,8 +336,14 @@ export class BookingService {
 
   async findAll(
     userId: string,
-    options: { limit?: number; order?: string; active?: boolean } = null,
-  ): Promise<Booking[]> {
+    options: {
+      limit?: number;
+      order?: string;
+      active?: boolean;
+      startDate?: string;
+      endDate?: string;
+    } = null,
+  ): Promise<BookingDetails[]> {
     const query: any = {
       where: {
         user_id: userId,
@@ -359,8 +365,39 @@ export class BookingService {
             class_type: true,
           },
         },
+        credit_record: true,
       },
     };
+
+    if (options?.startDate && options?.endDate) {
+      const userSubscriptionInfo =
+        await this.prismaService.subscription.findFirst({
+          where: {
+            user: {
+              id: userId,
+            },
+          },
+          include: {
+            studio: true,
+          },
+        });
+
+      const timezone = userSubscriptionInfo.studio.timezone;
+
+      const zonedStatDate: Date = toZonedTime(
+        new Date(options.startDate),
+        timezone,
+      );
+
+      const zonedEndDate: Date = toZonedTime(
+        new Date(options.endDate),
+        timezone,
+      );
+      query.where.date = {
+        gte: fromZonedTime(startOfDay(zonedStatDate), timezone),
+        lte: fromZonedTime(endOfDay(zonedEndDate), timezone),
+      };
+    }
 
     if (options?.limit) query.take = options.limit;
     if (options?.order) query.orderBy = { date: options.order };

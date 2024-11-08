@@ -1,7 +1,17 @@
-import { IsNotEmpty, IsString } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { PauseType } from '../types/pauseType';
+import { format } from 'date-fns';
 
 export class PauseSubscriptionDto {
   @IsNotEmpty()
   @IsString()
   resume_date: string;
+
+  @IsOptional()
+  @IsString()
+  pause_date?: string = format(new Date(), 'yyyy-MM-dd').toString();
+
+  @IsNotEmpty()
+  @IsString()
+  pause_type: PauseType = PauseType.INSTANT;
 }

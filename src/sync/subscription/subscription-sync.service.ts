@@ -440,7 +440,6 @@ export class SubscriptionSyncService {
       console.log(
         `Segment fails while creating subscription for ${orphanUser.email}`,
       );
-
       Sentry.captureException(error);
     }
   }

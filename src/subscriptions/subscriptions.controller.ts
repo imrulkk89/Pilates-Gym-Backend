@@ -14,10 +14,16 @@ import { PauseSubscriptionDto } from './dto/pause-subscription.dto';
 import { ReactivateSubsDto } from './dto/reactivate-cancel-subs.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
+import { PauseService } from './pause/pause.service';
+import { DateValidationPipe } from './pause/pipe/date-validation.pipe';
+import { PauseStatusGuard } from './pause/guards/pause-status.guard';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
-  constructor(private readonly subscriptionsService: SubscriptionsService) {}
+  constructor(
+    private readonly subscriptionsService: SubscriptionsService,
+    private readonly pauseService: PauseService,
+  ) {}
 
   @UseGuards(AccessTokenGuard)
   @Get()
@@ -36,17 +42,18 @@ export class SubscriptionsController {
     return await this.subscriptionsService.cancelSubscription(userId, body);
   }
 
-  @UseGuards(AccessTokenGuard)
+  @UseGuards(AccessTokenGuard, PauseStatusGuard)
   @Post('pause')
   async pauseSubscription(
     @Req() req: Request,
-    @Body() body: PauseSubscriptionDto,
+    @Body(new DateValidationPipe()) body: PauseSubscriptionDto,
   ) {
     const userId = req.user['sub'];
-    return await this.subscriptionsService.pauseSubscription(
+    /* return await this.subscriptionsService.pauseSubscription(
       userId,
       body.resume_date,
-    );
+    ); */
+    return await this.pauseService.activatePause(userId, body);
   }
 
   @UseGuards(AccessTokenGuard)
@@ -75,28 +82,28 @@ export class SubscriptionsController {
     );
   }
 
-  @UseGuards(AccessTokenGuard)
+  @UseGuards(AccessTokenGuard, PauseStatusGuard)
   @Patch()
   async udpate(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
     const userId = req.user['sub'];
     return await this.subscriptionsService.update(userId, body);
   }
 
-  @UseGuards(AccessTokenGuard)
+  @UseGuards(AccessTokenGuard, PauseStatusGuard)
   @Patch('update-items')
   async updateItems(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
     const userId = req.user['sub'];
     return await this.subscriptionsService.updateItems(userId, body);
   }
 
-  @UseGuards(AccessTokenGuard)
+  @UseGuards(AccessTokenGuard, PauseStatusGuard)
   @Patch('roaming/add')
   async addRoaming(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
     const userId = req.user['sub'];
     return await this.subscriptionsService.addRoaming(userId, body);
   }
 
-  @UseGuards(AccessTokenGuard)
+  @UseGuards(AccessTokenGuard, PauseStatusGuard)
   @Patch('roaming/remove')
   async removeRoaming(
     @Req() req: Request,
@@ -113,7 +120,7 @@ export class SubscriptionsController {
     return await this.subscriptionsService.activatePlan(userId, body);
   }
 
-  @UseGuards(AccessTokenGuard)
+  @UseGuards(AccessTokenGuard, PauseStatusGuard)
   @Patch('downgrade-plan')
   async downgradePlan(
     @Req() req: Request,
@@ -123,7 +130,7 @@ export class SubscriptionsController {
     return await this.subscriptionsService.downgradePlan(userId, body);
   }
 
-  @UseGuards(AccessTokenGuard)
+  @UseGuards(AccessTokenGuard, PauseStatusGuard)
   @Patch('upgrade-plan')
   async updatePlan(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
     const userId = req.user['sub'];
