@@ -35,6 +35,7 @@ export class PauseStatusGuard implements CanActivate {
       [SubscriptionStatus.CANCELED]: NOT_ALLOWED,
       [SubscriptionStatus.ACTIVE]: ALLOWED,
       [SubscriptionStatus.NON_RENEWING]: ALLOWED,
+      [SubscriptionStatus.SCHEDULED_CANCEL]: ALLOWED,
     };
 
     return canPerformAction[status] ?? NOT_ALLOWED;
