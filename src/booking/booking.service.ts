@@ -382,18 +382,20 @@ export class BookingService {
           },
         });
 
+      const timezone = userSubscriptionInfo.studio.timezone;
+
       const zonedStatDate: Date = toZonedTime(
         new Date(options.startDate),
-        userSubscriptionInfo.studio.timezone,
+        timezone,
       );
 
       const zonedEndDate: Date = toZonedTime(
         new Date(options.endDate),
-        userSubscriptionInfo.studio.timezone,
+        timezone,
       );
       query.where.date = {
-        gte: startOfDay(zonedStatDate),
-        lte: endOfDay(zonedEndDate),
+        gte: fromZonedTime(startOfDay(zonedStatDate), timezone),
+        lte: fromZonedTime(endOfDay(zonedEndDate), timezone),
       };
     }
 
