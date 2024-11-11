@@ -107,7 +107,7 @@ export class SocketlabsService {
           friendlyName: 'Pronto Pilates Support',
         },
         subject,
-        apiTemplate: 1, // Welcome email template on SocketLabs designer
+        apiTemplate: 17, // Welcome email template on SocketLabs designer
         messageType: 'bulk',
         globalMergeData,
       };
