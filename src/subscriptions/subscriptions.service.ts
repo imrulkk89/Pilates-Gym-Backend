@@ -1138,17 +1138,17 @@ export class SubscriptionsService {
       }
     }
 
-    const subscriptionItems = priceIds.map((priceId) => ({
-      item_price_id: priceId,
-    }));
+    try {
+      const newChargebeePriceIds = priceIds.map((priceId) => ({
+        item_price_id: priceId,
+      }));
 
-    const { subscription, invoice } =
-      await this.chargebeeService.activateSubscription(
-        subscriptionData.chargebee_id,
-        subscriptionItems,
-      );
+      const { subscription, invoice } =
+        await this.chargebeeService.activateSubscription(
+          subscriptionData.chargebee_id,
+          newChargebeePriceIds,
+        );
 
-    if (subscription && !subscription.has_scheduled_changes) {
       const newPriceIds = [];
       const subscriptionItems = subscription.subscription_items;
       subscriptionItems.forEach((element: any) => {
@@ -1264,30 +1264,14 @@ export class SubscriptionsService {
         Sentry.captureException(error);
       }
 
-      await this.prismaService.user.update({
-        where: { id: userId },
-        data: {
-          regular_credits: selectedPlan.total_class,
-        },
-      });
-    } else {
-      userSubscription = await this.prismaService.subscription.findUnique({
-        where: { user_id: userId },
-        include: {
-          studio: true,
-          user: { include: { country: true } },
-          chargebee: { include: { item_details: true } },
-          scheduled_changes: {
-            include: {
-              chargebee_item: true,
-              chargebee_price: true,
-            },
-          },
-          coupon_details: true,
-        },
-      });
-    }
+      return userSubscription;
+    } catch (error) {
+      console.log(error);
+      Sentry.getCurrentScope()
+        .setTransactionName('Reactivate Subscription')
+        .captureException(error);
 
-    return userSubscription;
+      throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
+    }
   }
 }
