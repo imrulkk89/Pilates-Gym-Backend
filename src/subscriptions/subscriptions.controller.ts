@@ -17,6 +17,7 @@ import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { PauseService } from './pause/pause.service';
 import { DateValidationPipe } from './pause/pipe/date-validation.pipe';
 import { PauseStatusGuard } from './pause/guards/pause-status.guard';
+import { TokenAuthGuard } from 'src/auth/guards/tokenAuthGuard';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -42,7 +43,7 @@ export class SubscriptionsController {
     return await this.subscriptionsService.cancelSubscription(userId, body);
   }
 
-  @UseGuards(AccessTokenGuard, PauseStatusGuard)
+  @UseGuards(AccessTokenGuard, TokenAuthGuard, PauseStatusGuard)
   @Post('pause')
   async pauseSubscription(
     @Req() req: Request,
