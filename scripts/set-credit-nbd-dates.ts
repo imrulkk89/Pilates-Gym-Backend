@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import * as batchPromises from 'batch-promises';
-import { differenceInDays, endOfDay, subDays } from 'date-fns';
+import { differenceInMilliseconds, endOfDay, subDays } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
@@ -18,6 +18,8 @@ Sentry.getCurrentScope().setTransactionName('Set Credit Dates script');
 
 const prisma = new PrismaClient();
 console.log('Prisma started');
+
+const MILISECONDS_IN_A_DAY = 24 * 60 * 60 * 1000;
 
 async function main() {
   // Find subscriptions where
@@ -38,13 +40,13 @@ async function main() {
     10,
     allSubscriptions,
     async (subscription: SubscriptionWithStudioType) => {
-      const dateDiff = differenceInDays(
+      const dateDiff = differenceInMilliseconds(
         subscription.next_billing_date,
         subscription.credit_end_date,
       );
 
       // Check for differences in either direction
-      if (Math.abs(dateDiff) > 1) {
+      if (Math.abs(dateDiff) > MILISECONDS_IN_A_DAY) {
         console.log(`Setting credit dates for Sub ID: ${subscription.id}`);
 
         const timezone = subscription.studio.timezone;

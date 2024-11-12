@@ -2,7 +2,7 @@ import { Injectable, Inject } from '@nestjs/common';
 import { CreateCreditHistoryDto } from './dto/create-credit-history.dto';
 import { UpdateCreditHistoryDto } from './dto/update-credit-history.dto';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { addDays, addMonths } from 'date-fns';
+import { addMonths, addSeconds } from 'date-fns';
 import { CreditType } from '@prisma/client';
 import { CreditHistory } from './types';
 import { bookingReasonPoint } from 'src/helpers/index';
@@ -84,9 +84,9 @@ export class CreditHistoryService {
       nextMonthData = {
         detail: {
           ...nextMonthCreditDetails,
-          start_date: addDays(nextMonthCreditDetails.end_date, 1),
+          start_date: addSeconds(nextMonthCreditDetails.end_date, 1),
           end_date: addMonths(nextMonthCreditDetails.end_date, 1),
-          inactive_until: addDays(nextMonthCreditDetails.end_date, 1),
+          inactive_until: addSeconds(nextMonthCreditDetails.end_date, 1),
           description:
             'This credit pack will be used for bookings you make after your upcoming renewal date.',
         },
