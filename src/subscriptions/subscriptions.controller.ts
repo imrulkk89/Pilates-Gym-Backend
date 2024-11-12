@@ -70,7 +70,7 @@ export class SubscriptionsController {
     );
   }
 
-  @UseGuards(AccessTokenGuard)
+  @UseGuards(JwtOrTokenAuthGuard)
   @Post('reactivate-pause')
   async reactivatePauseSubs(
     @Req() req: Request,
