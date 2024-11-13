@@ -4,8 +4,9 @@ import { PauseContext } from './context/pause-context';
 import { PauseRepository } from '../repository/pause.repository';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
-import { addDays, differenceInDays, endOfDay, getUnixTime } from 'date-fns';
+import { addDays, differenceInDays, getUnixTime } from 'date-fns';
 import { PauseType } from '@prisma/client';
+import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
 
 type PrevContext = {
   chargebee_id: string;
@@ -39,13 +40,8 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
       );
     }
 
-    const totalPauseDays: number = differenceInDays(
-      pauseInfo.resume_date,
-      pauseInfo.pause_date,
-    );
-
-    const newCreditEndDate: Date = this.calculateCreditEndDate(
-      totalPauseDays,
+    const newCreditEndDate: Date = this.calculateNewCreditEndDate(
+      pauseInfo,
       subscriptionDetails.credit_end_date,
     );
 
@@ -96,14 +92,14 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
     return getUnixTime(originalTime) / 1000;
   }
 
-  protected calculateCreditEndDate = (
-    totalPauseDays: number,
+  protected calculateNewCreditEndDate = (
+    pauseInfo: PauseSubscriptionDto,
     oldCreditEndDate: Date,
   ): Date => {
-    const creditEndDate: Date = endOfDay(
-      addDays(oldCreditEndDate, totalPauseDays),
+    const totalPauseDays: number = differenceInDays(
+      pauseInfo.resume_date,
+      pauseInfo.pause_date,
     );
-
-    return creditEndDate;
+    return addDays(oldCreditEndDate, totalPauseDays);
   };
 }
