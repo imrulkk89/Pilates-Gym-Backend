@@ -30,6 +30,7 @@ export class PauseRepository {
       data: {
         pause_date: new Date(chargebeeSubscription.pause_date * 1000),
         resume_date: new Date(chargebeeSubscription.resume_date * 1000),
+        end_date: new Date(chargebeeSubscription.current_term_end * 1000),
         next_billing_date: new Date(
           chargebeeSubscription.next_billing_at * 1000,
         ),
