@@ -7,7 +7,6 @@ import {
 } from '@nestjs/common';
 import { Subscription } from '@prisma/client';
 import { isWithinInterval } from 'date-fns';
-import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { BookingRepository } from '../repository/interfaces';
 import { BOOKING_REPOSITORY } from '../repository/constants';
 import { CreateBookingDto } from '../dto/create-booking.dto';
@@ -38,13 +37,9 @@ export class BookGuard implements CanActivate {
     const subscription: Subscription =
       await this.bookingRepository.getSubscription(userId);
 
-    if (subscription.status === SubscriptionStatus.PAUSED) return true;
-
-    const isDuringPause: boolean = isWithinInterval(bookingDate, {
+    return isWithinInterval(bookingDate, {
       start: subscription.pause_date,
       end: subscription.resume_date,
     });
-
-    return isDuringPause;
   }
 }
