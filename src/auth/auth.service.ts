@@ -97,7 +97,7 @@ export class AuthService {
       await this.socketlabsService.sendWelcomeEmail(newUser.email, {
         mergeData: {
           studio: subscription.studio.name,
-          firstName: newUser.first_name,
+          member_first_name: newUser.first_name,
         },
       });
 
