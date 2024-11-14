@@ -12,6 +12,12 @@ export class AnalyticsHandler extends BaseChainHandler<PauseContext> {
   }
 
   async execute(context: PauseContext): Promise<PauseContext> {
+    const { pauseInfo } = context;
+
+    if (pauseInfo.is_admin_action) {
+      return context;
+    }
+
     const { subscriptionDetails } = context;
     const userId: string = subscriptionDetails.user_id;
     const isRoaming: boolean = !!subscriptionDetails.all_access;
