@@ -17,7 +17,7 @@ import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { PauseService } from './pause/pause.service';
 import { DateValidationPipe } from './pause/pipe/date-validation.pipe';
 import { PauseStatusGuard } from './pause/guards/pause-status.guard';
-import { JwtOrTokenAuthGuard } from 'src/auth/guards/jwtOrTokenAuthGuard';
+import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 
 @Controller('subscriptions')
 export class SubscriptionsController {

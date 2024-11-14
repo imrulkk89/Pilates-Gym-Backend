@@ -8,7 +8,6 @@ import { UsersModule } from 'src/users/users.module';
 import { SubscriptionsModule } from 'src/subscriptions/subscriptions.module';
 import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 import { AnalyticsModule } from 'src/segment/analytics.module';
-import { JwtOrTokenAuthGuard } from './guards/jwtOrTokenAuthGuard';
 
 @Module({
   imports: [
@@ -23,7 +22,6 @@ import { JwtOrTokenAuthGuard } from './guards/jwtOrTokenAuthGuard';
     AuthService,
     AccessTokenStrategy,
     RefreshTokenStrategy,
-    JwtOrTokenAuthGuard,
   ],
 })
 export class AuthModule {}

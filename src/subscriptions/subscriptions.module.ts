@@ -8,9 +8,11 @@ import { InvoiceModule } from 'src/invoice/invoice.module';
 import { SubscriptionsController } from './subscriptions.controller';
 import { PauseModule } from './pause/pause.module';
 import { PauseStatusGuard } from './pause/guards/pause-status.guard';
+import { JwtModule } from '@nestjs/jwt';
+import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 
 @Module({
-  providers: [SubscriptionsService, PauseStatusGuard],
+  providers: [SubscriptionsService, PauseStatusGuard, JwtOrTokenAuthGuard],
   imports: [
     PrismaModule,
     ChargebeeModule,
@@ -18,6 +20,7 @@ import { PauseStatusGuard } from './pause/guards/pause-status.guard';
     KisiModule,
     InvoiceModule,
     PauseModule,
+    JwtModule,
   ],
   exports: [SubscriptionsService],
   controllers: [SubscriptionsController],
