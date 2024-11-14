@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { PauseType } from '../types/pauseType';
 import { format } from 'date-fns';
 
@@ -14,4 +14,8 @@ export class PauseSubscriptionDto {
   @IsNotEmpty()
   @IsString()
   pause_type: PauseType = PauseType.INSTANT;
+
+  @IsOptional()
+  @IsBoolean()
+  is_admin_action?: boolean = false;
 }
