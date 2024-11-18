@@ -1,4 +1,5 @@
 import { PrismaService } from 'src/prisma/prisma.service';
+import { Invoice } from '@prisma/client';
 import { BookingWithClassAndStudio } from 'src/booking/types';
 import { UserWithSubscription } from 'src/users/types';
 
@@ -127,5 +128,27 @@ export const bookingCommonMetrics = (
     class_type: booking.class.class_type.name,
     booking_date: booking.created_at,
     num_reformers: booking.class.class_size,
+  };
+};
+
+export const invoiceCommonMetrics = (invoice: Invoice, subscription?: any) => {
+  return {
+    invoice_id: invoice.id,
+    invoice_no: invoice.chargebee_id,
+    studio: subscription?.studio?.name ?? null,
+    studio_id: subscription?.studio_id ?? null,
+    date: invoice.created_at,
+    paid_date: invoice.paid_date,
+    date_from: invoice.date_from,
+    date_to: invoice.date_to,
+    revenue: invoice.sub_total, // Segment reserved property. Added to test effect in MixPanel
+    amount: invoice.sub_total,
+    refunded_amount: invoice.refunded_amount,
+    currency_code: invoice.currency_code,
+    currency: invoice.currency_code, // Segment reserved property. Added to test effect in MixPanel
+    written_off_amount: invoice.written_off_amount,
+    tax: invoice.tax,
+    status: invoice.status,
+    price_ids: invoice.price_ids,
   };
 };

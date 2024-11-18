@@ -74,6 +74,12 @@ export class InvoiceService {
       where: { chargebee_id: invoice.customer_id },
     });
 
+    if (!user) {
+      throw new Error(
+        `No user (chargebee_id: ${invoice.customer_id}) found. Invoice not saved.`,
+      );
+    }
+
     // Price IDs can be retrieved from invoice.line_items.entity_id
     // entity_id can be null for adhoc charges
     const priceIds: string[] = invoice.line_items
