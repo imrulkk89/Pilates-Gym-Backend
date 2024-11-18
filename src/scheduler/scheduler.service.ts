@@ -4,6 +4,8 @@ import { CronJob } from 'cron';
 import { ScheduledJob, ScheduledJobType } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { TaskService } from './task.service';
+import { Queue } from 'bullmq';
+import { InjectQueue } from '@nestjs/bullmq';
 
 @Injectable()
 export class SchedulerService implements OnModuleInit {
@@ -11,6 +13,7 @@ export class SchedulerService implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly task: TaskService,
     private readonly schedulerRegistry: SchedulerRegistry,
+    @InjectQueue('crons') private cronQueue: Queue,
   ) {}
 
   //this function will be triggered when application starts
@@ -47,7 +50,14 @@ export class SchedulerService implements OnModuleInit {
           console.log(`Default Schedule job executed.`);
           break;
         case ScheduledJobType.BOOKING_NO_SHOW:
-          await this.task.checkNoShowFee(data);
+          await this.cronQueue.add(ScheduledJobType.BOOKING_NO_SHOW, data, {
+            jobId: schedule_id,
+            attempts: 3,
+            backoff: {
+              type: 'exponential',
+              delay: 1000,
+            },
+          });
 
           console.log(
             `No Show Fee Job executed for booking id: ${data.booking_id}`,

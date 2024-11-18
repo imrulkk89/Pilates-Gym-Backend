@@ -5,14 +5,31 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { ActivityType } from 'src/activity/types/activityTypes';
+import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { Job } from 'bullmq';
+import { ScheduledJobType } from '@prisma/client';
 
 @Injectable()
-export class TaskService {
+@Processor('crons')
+export class TaskService extends WorkerHost {
   constructor(
     private readonly prisma: PrismaService,
     private readonly chargebeeService: ChargebeeService,
     private readonly invoiceService: InvoiceService,
-  ) {}
+  ) {
+    super();
+  }
+
+  async process(job: Job<any, any, string>): Promise<any> {
+    switch (job.name) {
+      case ScheduledJobType.BOOKING_NO_SHOW: {
+        return await this.checkNoShowFee(job.data);
+      }
+      case ScheduledJobType.ANNUAL_SUBS_CREDIT_RENEW: {
+        return await this.renewYearlySubsCredit(job.data);
+      }
+    }
+  }
 
   async renewYearlySubsCredit(data: any): Promise<Date> {
     let nextScheduleDate: Date = subMinutes(new Date(), 10); //default value to stop the scheduler

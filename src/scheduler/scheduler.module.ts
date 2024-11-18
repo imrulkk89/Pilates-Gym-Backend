@@ -4,10 +4,18 @@ import { PrismaModule } from 'src/prisma/prisma.module';
 import { TaskService } from './task.service';
 import { ChargebeeModule } from 'src/chargebee/chargebee.module';
 import { InvoiceModule } from 'src/invoice/invoice.module';
+import { BullModule } from '@nestjs/bullmq';
 
 @Module({
   providers: [SchedulerService, TaskService],
-  imports: [PrismaModule, ChargebeeModule, InvoiceModule],
+  imports: [
+    PrismaModule,
+    ChargebeeModule,
+    InvoiceModule,
+    BullModule.registerQueue({
+      name: 'crons',
+    }),
+  ],
   exports: [SchedulerService, TaskService],
 })
 export class SchedulerModule {}
