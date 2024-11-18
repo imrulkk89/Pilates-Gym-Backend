@@ -1,7 +1,7 @@
 import { PrismaService } from 'src/prisma/prisma.service';
-import { Invoice } from '@prisma/client';
 import { BookingWithClassAndStudio } from 'src/booking/types';
 import { UserWithSubscription } from 'src/users/types';
+import { InvoiceWithUserSubscription } from 'src/invoice/types';
 
 export const getIdentifyMetrics = async (
   userId: string,
@@ -131,18 +131,18 @@ export const bookingCommonMetrics = (
   };
 };
 
-export const invoiceCommonMetrics = (invoice: Invoice, subscription?: any) => {
+export const invoiceCommonMetrics = (invoice: InvoiceWithUserSubscription) => {
   return {
     invoice_id: invoice.id,
     invoice_no: invoice.chargebee_id,
-    studio: subscription?.studio?.name ?? null,
-    studio_id: subscription?.studio_id ?? null,
+    studio: invoice.user.subscription.studio.name ?? null,
+    studio_id: invoice.user.subscription.studio_id ?? null,
     date: invoice.created_at,
     paid_date: invoice.paid_date,
     date_from: invoice.date_from,
     date_to: invoice.date_to,
-    revenue: invoice.sub_total, // Segment reserved property. Added to test effect in MixPanel
-    amount: invoice.sub_total,
+    revenue: invoice.sub_total + invoice.tax, // Segment reserved property. Added to test effect in MixPanel
+    amount: invoice.sub_total + invoice.tax,
     refunded_amount: invoice.refunded_amount,
     currency_code: invoice.currency_code,
     currency: invoice.currency_code, // Segment reserved property. Added to test effect in MixPanel

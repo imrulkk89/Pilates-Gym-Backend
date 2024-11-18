@@ -4,8 +4,7 @@ import * as Sentry from '@sentry/nestjs';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { KisiService } from 'src/kisi/kisi.service';
-/* import { CreateInvoiceDto } from './dto/create-invoice.dto'; 
-import { UpdateInvoiceDto } from './dto/update-invoice.dto'; */
+import { InvoiceWithUserSubscription } from './types';
 
 @Injectable()
 export class InvoiceService {
@@ -69,7 +68,10 @@ export class InvoiceService {
    * @param {any} invoice - the invoice object from Chargebee
    * @param {any} transaction - [Optional] the transaction object from Chargebee
    */
-  async createOrUpdate(invoice: any, transaction: any = null) {
+  async createOrUpdate(
+    invoice: any,
+    transaction: any = null,
+  ): Promise<InvoiceWithUserSubscription> {
     const user: User = await this.prismaService.user.findUnique({
       where: { chargebee_id: invoice.customer_id },
     });
@@ -116,7 +118,15 @@ export class InvoiceService {
         chargebee_id: invoice.id,
         ...commonData,
       },
-      include: { user: true },
+      include: {
+        user: {
+          include: {
+            subscription: {
+              include: { studio: true },
+            },
+          },
+        },
+      },
     });
   }
 

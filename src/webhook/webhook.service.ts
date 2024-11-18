@@ -219,7 +219,8 @@ export class WebhookService {
             membership_end_date: subscription.end_date,
             membership_start_date: subscription.start_date,
             country: subscription.user.country.name,
-            amount: invoiceData.sub_total,
+            amount: invoiceData.sub_total + invoiceData.tax,
+            tax: invoiceData.tax,
             invoice_number: invoiceData.id,
             member: user.email,
             products: priceIds,
@@ -420,7 +421,7 @@ export class WebhookService {
 
       // Record invoice payment
       try {
-        const metrics: any = invoiceCommonMetrics(invoice, subscription);
+        const metrics: any = invoiceCommonMetrics(invoice);
 
         if (subscription) {
           metrics.item = isSameDay(new Date(), subscription.created_at)
@@ -523,7 +524,7 @@ export class WebhookService {
 
       // Record invoice payment
       try {
-        const metrics: any = invoiceCommonMetrics(invoice, subscription);
+        const metrics: any = invoiceCommonMetrics(invoice);
 
         if (subscription) {
           metrics.item = isSameDay(new Date(), subscription.created_at)
@@ -594,7 +595,7 @@ export class WebhookService {
 
       // Record invoice payment
       try {
-        const metrics: any = invoiceCommonMetrics(invoice, subscription);
+        const metrics: any = invoiceCommonMetrics(invoice);
 
         if (subscription) {
           metrics.item = isSameDay(new Date(), subscription.created_at)
