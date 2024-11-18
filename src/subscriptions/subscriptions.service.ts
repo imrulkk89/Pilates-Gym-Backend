@@ -1106,6 +1106,14 @@ export class SubscriptionsService {
         },
       });
 
+    const timezone = userSubscription.studio.timezone;
+
+    const currentDateStudioTimeZone = toZonedTime(new Date(), timezone);
+    const subStartDate = fromZonedTime(
+      startOfDay(currentDateStudioTimeZone),
+      timezone,
+    );
+
     const oldPlan = userSubscription.price_ids;
 
     const priceIds = subscriptionData.price_ids;
@@ -1147,6 +1155,7 @@ export class SubscriptionsService {
         await this.chargebeeService.activateSubscription(
           subscriptionData.chargebee_id,
           newChargebeePriceIds,
+          subStartDate,
         );
 
       const newPriceIds = [];
