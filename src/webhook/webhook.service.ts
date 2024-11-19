@@ -23,6 +23,7 @@ import {
   addMonths,
   endOfDay,
   isBefore,
+  isSameSecond,
   isSameDay,
   startOfDay,
   subDays,
@@ -31,6 +32,10 @@ import {
 import { renewalFailedEmail } from 'src/common/constants/email';
 import { getNextBillingAmount } from 'src/subscriptions/helpers';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
+import {
+  fromTimestampInSeconds,
+  toTimestampInSeconds,
+} from 'src/helpers/date-converters';
 import { InvoiceType } from 'src/segment/types/invoiceType';
 
 @Injectable()
@@ -56,13 +61,6 @@ export class WebhookService {
       const cardData = data.card;
       const invoiceData = data.invoice;
 
-      const subscriptionItems = subscriptionData.subscription_items;
-      const priceIds: string[] = [];
-
-      subscriptionItems.forEach((item: any) => {
-        priceIds.push(item.item_price_id);
-      });
-
       let subscription: any = await this.prismaService.subscription.findUnique({
         where: { chargebee_id: subscriptionData.id },
         include: {
@@ -71,7 +69,14 @@ export class WebhookService {
         },
       });
 
-      if (!subscription) return;
+      if (!subscription) return; // early return, if no matching subscription
+
+      const subscriptionItems = subscriptionData.subscription_items;
+      const priceIds: string[] = [];
+
+      subscriptionItems.forEach((item: any) => {
+        priceIds.push(item.item_price_id);
+      });
 
       // Check if subscription plan is changing
       let subscriptionItem = subscription.item;
@@ -118,8 +123,10 @@ export class WebhookService {
       }
 
       const timezone = subscription.studio.timezone;
+
+      // Calculate new Credit dates
       const startDateStudioTimeZone = toZonedTime(
-        new Date(subscriptionData.current_term_start * 1000),
+        fromTimestampInSeconds(subscriptionData.current_term_start),
         timezone,
       );
 
@@ -132,18 +139,44 @@ export class WebhookService {
         timezone,
       );
 
+      // Check NBD and update to start of day, if needed
+      let endDate = fromTimestampInSeconds(subscriptionData.current_term_end);
+      let nextBillingDate = fromTimestampInSeconds(
+        subscriptionData.next_billing_at,
+      );
+      const nbdStudioTimezone = toZonedTime(nextBillingDate, timezone);
+      const adjustedNbd = fromZonedTime(
+        startOfDay(nbdStudioTimezone),
+        timezone,
+      );
+
+      if (!isSameSecond(nextBillingDate, adjustedNbd)) {
+        const { subscription: updatedChargebeeSub } =
+          await this.chargebeeService.updateNextBillingDate(
+            subscription.chargebee_id,
+            toTimestampInSeconds(adjustedNbd),
+          );
+
+        nextBillingDate = fromTimestampInSeconds(
+          updatedChargebeeSub.next_billing_at,
+        );
+        endDate = fromTimestampInSeconds(updatedChargebeeSub.current_term_end);
+      }
+
       subscription = await this.prismaService.subscription.update({
         where: { chargebee_id: subscriptionData.id },
         data: {
           item: subscriptionItem,
           price_ids: priceIds,
           billing_period: selectedPlan.period_unit,
-          start_date: new Date(subscriptionData.current_term_start * 1000),
-          end_date: new Date(subscriptionData.current_term_end * 1000),
+          start_date: fromTimestampInSeconds(
+            subscriptionData.current_term_start,
+          ),
+          end_date: endDate,
           credit_start_date: creditStartDate,
           credit_end_date: creditEndDate,
-          activated_date: new Date(subscriptionData.activated_at * 1000),
-          next_billing_date: new Date(subscriptionData.next_billing_at * 1000),
+          activated_date: fromTimestampInSeconds(subscriptionData.activated_at),
+          next_billing_date: nextBillingDate,
           all_access: allAccessType,
           coupon: subscriptionData.coupon,
         },
