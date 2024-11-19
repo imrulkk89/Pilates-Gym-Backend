@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PauseType } from '../types/pauseType';
 import { PauseSubscriptionDto } from '../dto/pause-subscription.dto';
 import { PauseContext } from './handler/context/pause-context';
 import { PauseRepository } from './repository/pause.repository';
@@ -11,12 +12,11 @@ import { AnalyticsHandler } from './handler/analytics.handler';
 import { UpdateSubscriptionHandler } from './handler/update-subscription.handler';
 import { RevokeDoorAccessHandler } from './handler/revoke-door-access.handler';
 import { CancelScheduledClassHandler } from './handler/cancel-scheduled-class.handler';
-import { PauseType } from '../types/pauseType';
 import { UnpauseSubscriptionHandler } from './handler/unpause-subscription.handler';
-import { format } from 'date-fns';
 import { UnpauseRenewalDateHandler } from './handler/unpause-renewal-date.handler';
 import { AllowDoorAccessHandler } from './handler/allow-door-access.handler';
 import { UnpauseAnalyticsHandler } from './handler/unpause-analytics.handler';
+import { UnpauseUpdateSubscriptionHandler } from './handler/unpause-update-subscription.handler';
 
 @Injectable()
 export class PauseService {
@@ -33,6 +33,7 @@ export class PauseService {
     private readonly unpauseRenewalDateHandler: UnpauseRenewalDateHandler,
     private readonly allowDoorAccessHandler: AllowDoorAccessHandler,
     private readonly unpauseAnalyticsHandler: UnpauseAnalyticsHandler,
+    private readonly unpauseUpdateSubscriptionHandler: UnpauseUpdateSubscriptionHandler,
   ) {}
 
   async activatePause(
@@ -78,7 +79,7 @@ export class PauseService {
       pause_type:
         PauseType[subscriptionDetails.pause_type as keyof typeof PauseType],
       pause_date: String(subscriptionDetails.pause_date),
-      resume_date: format(new Date(), 'dd-MM-yyyy'),
+      resume_date: String(subscriptionDetails.resume_date),
     };
 
     const context = new PauseContext(
@@ -89,7 +90,7 @@ export class PauseService {
 
     this.unpauseSubscriptionHandler
       .setNext(this.unpauseRenewalDateHandler)
-      .setNext(this.unpauseSubscriptionHandler)
+      .setNext(this.unpauseUpdateSubscriptionHandler)
       .setNext(this.allowDoorAccessHandler)
       .setNext(this.unpauseAnalyticsHandler);
 

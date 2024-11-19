@@ -12,7 +12,7 @@ export class UnpauseRenewalDateHandler extends RenewalDateHandler {
   ): number {
     const totalPauseDays: number = differenceInDays(
       pauseInfo.resume_date,
-      pauseInfo.pause_date,
+      new Date(),
     );
 
     const currentRenewalDate: Date = new Date(

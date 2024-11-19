@@ -1,3 +1,4 @@
+import { Injectable } from '@nestjs/common';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
@@ -8,6 +9,7 @@ type PrevContext = {
   prevChargebeeState: ChargebeeSubscription;
 };
 
+@Injectable()
 export class UnpauseSubscriptionHandler extends RollbackChainHandler<
   PauseContext,
   PrevContext
@@ -18,7 +20,9 @@ export class UnpauseSubscriptionHandler extends RollbackChainHandler<
 
   protected async execute(context: PauseContext): Promise<PauseContext> {
     const { subscriptionDetails } = context;
-    await this.resumeSubscription(subscriptionDetails.chargebee_id);
+    context.chargebeeSubscription = await this.resumeSubscription(
+      subscriptionDetails.chargebee_id,
+    );
     return context;
   }
 
@@ -29,14 +33,16 @@ export class UnpauseSubscriptionHandler extends RollbackChainHandler<
   }
 
   async rollback(context: PrevContext): Promise<void> {
-    console.log(context);
+    console.log('method not implemented yet!', context);
     // const { prevChargebeeState } = context;
     // await this.chargebeeService.
   }
 
-  protected async resumeSubscription(chargebeeId: string): Promise<void> {
-    await exponentialBackoff(() =>
-      this.chargebeeService.reactivateCanceledSubs(chargebeeId),
+  protected async resumeSubscription(
+    chargebeeId: string,
+  ): Promise<ChargebeeSubscription> {
+    return await exponentialBackoff(() =>
+      this.chargebeeService.reactivatePausedSubs(chargebeeId),
     );
   }
 }

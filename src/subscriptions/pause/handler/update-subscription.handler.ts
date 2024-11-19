@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { PauseContext } from './context/pause-context';
 import { PauseRepository } from '../repository/pause.repository';
@@ -12,6 +12,7 @@ type PrevContext = {
   chargebee_id: string;
   pause_date: number;
   resume_date: number;
+  current_term_end: number;
   activated_at: number;
   next_billing_at: number;
   status: string;
@@ -28,27 +29,14 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
   }
 
   async execute(context: PauseContext): Promise<PauseContext> {
-    const { pauseInfo, chargebeeSubscription, subscriptionDetails } = context;
-
-    if (
-      pauseInfo.pause_type === PauseType.INSTANT &&
-      this.isNotPaused(chargebeeSubscription)
-    ) {
-      throw new HttpException(
-        'subscription did not pause in Chargebee!',
-        HttpStatus.EXPECTATION_FAILED,
-      );
-    }
+    const { pauseInfo, subscriptionDetails } = context;
 
     const newCreditEndDate: Date = this.calculateNewCreditEndDate(
       pauseInfo,
       subscriptionDetails.credit_end_date,
     );
 
-    const pauseTypeEnum: PauseType =
-      pauseInfo.pause_type == 'INSTANT'
-        ? PauseType.INSTANT
-        : PauseType.SCHEDULED;
+    const pauseTypeEnum: PauseType = this.getPauseType(pauseInfo);
 
     context.subscriptionDetails = await this.pauseRepository.updateSubscription(
       context.chargebeeSubscription,
@@ -61,10 +49,13 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
 
   cloneContext(context: PauseContext): PrevContext {
     const { pauseInfo, subscriptionDetails } = context;
-    return {
+    const prevSubscriptionState: PrevContext = {
       chargebee_id: subscriptionDetails.chargebee_id,
       pause_date: null,
       resume_date: null,
+      current_term_end: this.convertToChargebeeTime(
+        subscriptionDetails.end_date,
+      ),
       activated_at: this.convertToChargebeeTime(
         subscriptionDetails.activated_date,
       ),
@@ -77,6 +68,8 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
           ? PauseType.INSTANT
           : PauseType.SCHEDULED,
     };
+
+    return prevSubscriptionState;
   }
 
   async rollback(context: PrevContext): Promise<void> {
@@ -89,7 +82,7 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
   }
 
   protected convertToChargebeeTime(originalTime: Date): number {
-    return getUnixTime(originalTime) / 1000;
+    return getUnixTime(originalTime);
   }
 
   protected calculateNewCreditEndDate = (
@@ -102,4 +95,10 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
     );
     return addDays(oldCreditEndDate, totalPauseDays);
   };
+
+  protected getPauseType(pauseInfo?: PauseSubscriptionDto): PauseType | null {
+    return pauseInfo.pause_type == 'INSTANT'
+      ? PauseType.INSTANT
+      : PauseType.SCHEDULED;
+  }
 }
