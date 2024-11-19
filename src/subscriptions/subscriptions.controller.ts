@@ -50,11 +50,14 @@ export class SubscriptionsController {
     @Body(new DateValidationPipe()) body: PauseSubscriptionDto,
   ) {
     const userId = req.user['sub'];
-    /* return await this.subscriptionsService.pauseSubscription(
-      userId,
-      body.resume_date,
-    ); */
     return await this.pauseService.activatePause(userId, body);
+  }
+
+  @UseGuards(JwtOrTokenAuthGuard)
+  @Post('unpause')
+  async unpauseSubscription(@Req() req: Request) {
+    const userId: string = req.user['sub'];
+    return await this.pauseService.endPause(userId);
   }
 
   @UseGuards(AccessTokenGuard)
@@ -70,7 +73,7 @@ export class SubscriptionsController {
     );
   }
 
-  @UseGuards(JwtOrTokenAuthGuard)
+  /* @UseGuards(JwtOrTokenAuthGuard)
   @Post('reactivate-pause')
   async reactivatePauseSubs(
     @Req() req: Request,
@@ -81,7 +84,7 @@ export class SubscriptionsController {
       userId,
       body.chargebee_id,
     );
-  }
+  } */
 
   @UseGuards(AccessTokenGuard, PauseStatusGuard)
   @Patch()
