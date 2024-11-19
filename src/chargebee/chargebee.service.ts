@@ -172,11 +172,13 @@ export class ChargebeeService {
     chargebee_customer_id: string,
     subscriptionItems: any,
     couponIds: string[],
+    startDate: Date = new Date(),
     { homeStudio = null }: { homeStudio?: string } = {},
   ): Promise<any> {
     const result = await this.chargebee.subscription
       .create_with_items(chargebee_customer_id, {
         subscription_items: subscriptionItems,
+        start_date: startDate.getTime() / 1000, // timestamp(UTC) in seconds
         coupon_ids: couponIds,
       })
       .param({
