@@ -444,6 +444,7 @@ export class ChargebeeService {
   async activateSubscription(
     subscriptionId: string,
     subscriptionItems: any,
+    startDate: Date = new Date(),
   ): Promise<any> {
     const result = await this.chargebee.subscription
       .update_for_items(subscriptionId, {
@@ -452,6 +453,7 @@ export class ChargebeeService {
         force_term_reset: true,
         subscription_items: subscriptionItems,
         reactivate: true,
+        reactivate_from: startDate.getTime() / 1000, // timestamp(UTC) in seconds
       })
       .request();
 
@@ -626,5 +628,17 @@ export class ChargebeeService {
       .request();
 
     return result;
+  }
+
+  async updateNextBillingDate(
+    subscriptionId: string,
+    nextBillingDate: number,
+  ): Promise<Result> {
+    return await this.chargebee.subscription
+      .change_term_end(subscriptionId, {
+        term_ends_at: nextBillingDate,
+        prorate: false,
+      })
+      .request();
   }
 }
