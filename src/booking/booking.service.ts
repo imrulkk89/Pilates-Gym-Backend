@@ -597,7 +597,7 @@ export class BookingService {
                 credit_history_id: creditTransaction.id,
               },
               include: {
-                studio: true,
+                studio: { include: { booking_settings: true } },
                 user: {
                   include: { subscription: { include: { chargebee: true } } },
                 },
