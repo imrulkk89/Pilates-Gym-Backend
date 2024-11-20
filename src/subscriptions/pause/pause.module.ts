@@ -13,6 +13,11 @@ import { RevokeDoorAccessHandler } from './handler/revoke-door-access.handler';
 import { CancelScheduledClassHandler } from './handler/cancel-scheduled-class.handler';
 import { BookingModule } from 'src/booking/booking.module';
 import { PauseStatusGuard } from './guards/pause-status.guard';
+import { UnpauseSubscriptionHandler } from './handler/unpause-subscription.handler';
+import { UnpauseRenewalDateHandler } from './handler/unpause-renewal-date.handler';
+import { AllowDoorAccessHandler } from './handler/allow-door-access.handler';
+import { UnpauseAnalyticsHandler } from './handler/unpause-analytics.handler';
+import { UnpauseUpdateSubscriptionHandler } from './handler/unpause-update-subscription.handler';
 
 @Module({
   providers: [
@@ -25,6 +30,11 @@ import { PauseStatusGuard } from './guards/pause-status.guard';
     CancelScheduledClassHandler,
     AnalyticsHandler,
     PauseStatusGuard,
+    UnpauseSubscriptionHandler,
+    UnpauseRenewalDateHandler,
+    AllowDoorAccessHandler,
+    UnpauseAnalyticsHandler,
+    UnpauseUpdateSubscriptionHandler,
   ],
   imports: [
     PrismaModule,

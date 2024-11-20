@@ -28,12 +28,18 @@ export class PauseRepository {
     return await this.prismaService.subscription.update({
       where: { chargebee_id: chargebeeSubscription.id },
       data: {
-        pause_date: new Date(chargebeeSubscription.pause_date * 1000),
-        resume_date: new Date(chargebeeSubscription.resume_date * 1000),
-        end_date: new Date(chargebeeSubscription.current_term_end * 1000),
-        next_billing_date: new Date(
-          chargebeeSubscription.next_billing_at * 1000,
-        ),
+        pause_date: chargebeeSubscription?.pause_date
+          ? new Date(chargebeeSubscription.pause_date * 1000)
+          : null,
+        resume_date: chargebeeSubscription?.resume_date
+          ? new Date(chargebeeSubscription.resume_date * 1000)
+          : null,
+        end_date: chargebeeSubscription?.current_term_end
+          ? new Date(chargebeeSubscription.current_term_end * 1000)
+          : undefined,
+        next_billing_date: chargebeeSubscription?.next_billing_at
+          ? new Date(chargebeeSubscription.next_billing_at * 1000)
+          : undefined,
         credit_end_date: creditEndDate ?? undefined, // This will skip updating if undefined
         pause_type: pauseType ?? null,
         status:

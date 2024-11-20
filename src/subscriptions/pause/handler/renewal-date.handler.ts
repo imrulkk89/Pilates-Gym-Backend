@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { addDays, differenceInDays, getUnixTime } from 'date-fns';
+import { addDays, differenceInDays, getUnixTime, startOfDay } from 'date-fns';
 import { Result } from 'chargebee-typescript/lib/result';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { PauseContext } from './context/pause-context';
@@ -8,6 +8,7 @@ import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.d
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
 import { exponentialBackoff } from 'src/helpers/exp-backoff';
 import { PauseType } from 'src/subscriptions/types/pauseType';
+import { toZonedTime } from 'date-fns-tz';
 
 type PrevContext = {
   prevChargebeeState: ChargebeeSubscription;
@@ -21,14 +22,18 @@ export class RenewalDateHandler extends RollbackChainHandler<
   constructor(private readonly chargebeeService: ChargebeeService) {
     super();
   }
+
   protected async execute(context: PauseContext): Promise<PauseContext> {
-    const { pauseInfo, chargebeeSubscription } = context;
+    const { pauseInfo, chargebeeSubscription, subscriptionDetails } = context;
 
     if (pauseInfo.pause_type === PauseType.SCHEDULED) return context;
+
+    const studioTimezone = subscriptionDetails.studio.timezone;
 
     const nextBillingDate: number = this.calculateNextBillingDate(
       pauseInfo,
       chargebeeSubscription,
+      studioTimezone,
     );
 
     const { subscription: updatedChargebeeSubscription }: Result =
@@ -60,10 +65,11 @@ export class RenewalDateHandler extends RollbackChainHandler<
   protected calculateNextBillingDate(
     pauseInfo: PauseSubscriptionDto,
     cbSubscription: ChargebeeSubscription,
+    studioTimezone: string,
   ): number {
     const totalPauseDays: number = differenceInDays(
-      pauseInfo.resume_date,
-      pauseInfo.pause_date,
+      startOfDay(toZonedTime(pauseInfo.resume_date, studioTimezone)),
+      startOfDay(toZonedTime(pauseInfo.pause_date, studioTimezone)),
     );
 
     const currentRenewalDate: Date = new Date(
