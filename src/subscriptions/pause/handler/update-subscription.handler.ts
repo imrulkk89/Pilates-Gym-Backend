@@ -24,6 +24,33 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
   PauseContext,
   PrevContext
 > {
+  //Overload method signature
+  protected calculateNewCreditEndDate(
+    pauseInfo: PauseSubscriptionDto,
+    oldCreditEndDate: Date,
+  ): Date;
+
+  protected calculateNewCreditEndDate(
+    pauseInfo: PauseSubscriptionDto,
+    oldCreditEndDate: Date,
+    studioTimezone?: string,
+  ): Date;
+
+  protected calculateNewCreditEndDate(
+    pauseInfo: PauseSubscriptionDto,
+    oldCreditEndDate: Date,
+    studioTimezone?: string,
+  ): Date {
+    // eslint-disable-next-line: studioTimezone is intentionally unused here.
+    studioTimezone;
+
+    const totalPauseDays: number = differenceInDays(
+      pauseInfo.resume_date,
+      pauseInfo.pause_date,
+    );
+    return addDays(oldCreditEndDate, totalPauseDays);
+  }
+
   constructor(private readonly pauseRepository: PauseRepository) {
     super();
   }
@@ -31,9 +58,12 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
   async execute(context: PauseContext): Promise<PauseContext> {
     const { pauseInfo, subscriptionDetails } = context;
 
+    const studioTimezone = subscriptionDetails.studio.timezone;
+
     const newCreditEndDate: Date = this.calculateNewCreditEndDate(
       pauseInfo,
       subscriptionDetails.credit_end_date,
+      studioTimezone,
     );
 
     const pauseTypeEnum: PauseType = this.getPauseType(pauseInfo);
@@ -85,20 +115,12 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
     return getUnixTime(originalTime);
   }
 
-  protected calculateNewCreditEndDate = (
-    pauseInfo: PauseSubscriptionDto,
-    oldCreditEndDate: Date,
-  ): Date => {
-    const totalPauseDays: number = differenceInDays(
-      pauseInfo.resume_date,
-      pauseInfo.pause_date,
-    );
-    return addDays(oldCreditEndDate, totalPauseDays);
-  };
-
   protected getPauseType(pauseInfo?: PauseSubscriptionDto): PauseType | null {
-    return pauseInfo.pause_type == 'INSTANT'
-      ? PauseType.INSTANT
-      : PauseType.SCHEDULED;
+    if (pauseInfo)
+      return pauseInfo.pause_type == 'INSTANT'
+        ? PauseType.INSTANT
+        : PauseType.SCHEDULED;
+
+    return null;
   }
 }

@@ -18,17 +18,55 @@ export class RenewalDateHandler extends RollbackChainHandler<
   PauseContext,
   PrevContext
 > {
+  //Overload method signature
+  protected calculateNextBillingDate(
+    pauseInfo: PauseSubscriptionDto,
+    cbSubscription: ChargebeeSubscription,
+  ): number;
+
+  protected calculateNextBillingDate(
+    pauseInfo: PauseSubscriptionDto,
+    cbSubscription: ChargebeeSubscription,
+    studioTimezone: string,
+  ): number;
+
+  // Implementation of the method must follow the overloads directly
+  protected calculateNextBillingDate(
+    pauseInfo: PauseSubscriptionDto,
+    cbSubscription: ChargebeeSubscription,
+    studioTimezone?: string,
+  ): number {
+    // eslint-disable-next-line: studioTimezone is intentionally unused here.
+    studioTimezone;
+
+    const totalPauseDays: number = differenceInDays(
+      pauseInfo.resume_date,
+      pauseInfo.pause_date,
+    );
+
+    const currentRenewalDate: Date = new Date(
+      cbSubscription.next_billing_at * 1000,
+    );
+    const newRenewalDate: Date = addDays(currentRenewalDate, totalPauseDays);
+
+    return getUnixTime(newRenewalDate);
+  }
+
   constructor(private readonly chargebeeService: ChargebeeService) {
     super();
   }
+
   protected async execute(context: PauseContext): Promise<PauseContext> {
-    const { pauseInfo, chargebeeSubscription } = context;
+    const { pauseInfo, chargebeeSubscription, subscriptionDetails } = context;
 
     if (pauseInfo.pause_type === PauseType.SCHEDULED) return context;
+
+    const studioTimezone = subscriptionDetails.studio.timezone;
 
     const nextBillingDate: number = this.calculateNextBillingDate(
       pauseInfo,
       chargebeeSubscription,
+      studioTimezone,
     );
 
     const { subscription: updatedChargebeeSubscription }: Result =
@@ -55,22 +93,5 @@ export class RenewalDateHandler extends RollbackChainHandler<
       prevChargebeeState.id,
       prevChargebeeState.next_billing_at,
     );
-  }
-
-  protected calculateNextBillingDate(
-    pauseInfo: PauseSubscriptionDto,
-    cbSubscription: ChargebeeSubscription,
-  ): number {
-    const totalPauseDays: number = differenceInDays(
-      pauseInfo.resume_date,
-      pauseInfo.pause_date,
-    );
-
-    const currentRenewalDate: Date = new Date(
-      cbSubscription.next_billing_at * 1000,
-    );
-    const newRenewalDate: Date = addDays(currentRenewalDate, totalPauseDays);
-
-    return getUnixTime(newRenewalDate);
   }
 }

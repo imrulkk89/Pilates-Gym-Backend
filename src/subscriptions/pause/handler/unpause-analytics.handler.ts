@@ -42,7 +42,7 @@ export class UnpauseAnalyticsHandler extends BaseChainHandler<PauseContext> {
 
       // Update user-level membership status in Segment identify
       await this.analyticsService.identify(userId, {
-        membership_status: SubscriptionStatus.PAUSED,
+        membership_status: SubscriptionStatus.ACTIVE,
       });
     } catch (error) {
       console.log(error);
