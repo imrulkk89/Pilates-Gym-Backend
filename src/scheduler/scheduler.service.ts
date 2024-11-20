@@ -74,7 +74,6 @@ export class SchedulerService implements OnModuleInit {
           await this.cronQueue.add(ScheduledJobType.BOOKING_NO_SHOW, data, {
             jobId: schedule_id,
             attempts: 3,
-            removeOnComplete: true,
             backoff: {
               type: 'exponential',
               delay: 1000,
