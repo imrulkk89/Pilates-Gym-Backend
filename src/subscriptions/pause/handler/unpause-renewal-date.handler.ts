@@ -13,8 +13,8 @@ export class UnpauseRenewalDateHandler extends RenewalDateHandler {
     studioTimezone?: string,
   ): number {
     const totalPauseDays: number = differenceInDays(
-      toZonedTime(startOfDay(pauseInfo.resume_date), studioTimezone),
-      toZonedTime(startOfDay(new Date()), studioTimezone),
+      startOfDay(toZonedTime(pauseInfo.resume_date, studioTimezone)),
+      startOfDay(toZonedTime(new Date(), studioTimezone)),
     );
 
     const currentRenewalDate: Date = new Date(

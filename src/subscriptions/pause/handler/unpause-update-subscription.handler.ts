@@ -12,11 +12,11 @@ export class UnpauseUpdateSubscriptionHandler extends UpdateSubscriptionHandler 
     oldCreditEndDate: Date,
     studioTimezone?: string,
   ): Date => {
-    const totalPauseDays: number = differenceInDays(
-      toZonedTime(startOfDay(pauseInfo.resume_date), studioTimezone),
-      toZonedTime(startOfDay(new Date()), studioTimezone),
+    const remainingPauseDays: number = differenceInDays(
+      startOfDay(toZonedTime(pauseInfo.resume_date, studioTimezone)),
+      startOfDay(toZonedTime(new Date(), studioTimezone)),
     );
-    const newCreditEndDate = subDays(oldCreditEndDate, totalPauseDays);
+    const newCreditEndDate = subDays(oldCreditEndDate, remainingPauseDays);
     return newCreditEndDate;
   };
 

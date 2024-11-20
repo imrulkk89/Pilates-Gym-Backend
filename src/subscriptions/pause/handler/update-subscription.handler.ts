@@ -4,9 +4,10 @@ import { PauseContext } from './context/pause-context';
 import { PauseRepository } from '../repository/pause.repository';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
-import { addDays, differenceInDays, getUnixTime } from 'date-fns';
+import { addDays, differenceInDays, getUnixTime, startOfDay } from 'date-fns';
 import { PauseType } from '@prisma/client';
 import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
+import { toZonedTime } from 'date-fns-tz';
 
 type PrevContext = {
   chargebee_id: string;
@@ -24,33 +25,6 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
   PauseContext,
   PrevContext
 > {
-  //Overload method signature
-  protected calculateNewCreditEndDate(
-    pauseInfo: PauseSubscriptionDto,
-    oldCreditEndDate: Date,
-  ): Date;
-
-  protected calculateNewCreditEndDate(
-    pauseInfo: PauseSubscriptionDto,
-    oldCreditEndDate: Date,
-    studioTimezone?: string,
-  ): Date;
-
-  protected calculateNewCreditEndDate(
-    pauseInfo: PauseSubscriptionDto,
-    oldCreditEndDate: Date,
-    studioTimezone?: string,
-  ): Date {
-    // eslint-disable-next-line: studioTimezone is intentionally unused here.
-    studioTimezone;
-
-    const totalPauseDays: number = differenceInDays(
-      pauseInfo.resume_date,
-      pauseInfo.pause_date,
-    );
-    return addDays(oldCreditEndDate, totalPauseDays);
-  }
-
   constructor(private readonly pauseRepository: PauseRepository) {
     super();
   }
@@ -113,6 +87,18 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
 
   protected convertToChargebeeTime(originalTime: Date): number {
     return getUnixTime(originalTime);
+  }
+
+  protected calculateNewCreditEndDate(
+    pauseInfo: PauseSubscriptionDto,
+    oldCreditEndDate: Date,
+    studioTimezone: string,
+  ): Date {
+    const totalPauseDays: number = differenceInDays(
+      startOfDay(toZonedTime(pauseInfo.resume_date, studioTimezone)),
+      startOfDay(toZonedTime(pauseInfo.pause_date, studioTimezone)),
+    );
+    return addDays(oldCreditEndDate, totalPauseDays);
   }
 
   protected getPauseType(pauseInfo?: PauseSubscriptionDto): PauseType | null {

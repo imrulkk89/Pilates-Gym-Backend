@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { addDays, differenceInDays, getUnixTime } from 'date-fns';
+import { addDays, differenceInDays, getUnixTime, startOfDay } from 'date-fns';
 import { Result } from 'chargebee-typescript/lib/result';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { PauseContext } from './context/pause-context';
@@ -8,6 +8,7 @@ import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.d
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
 import { exponentialBackoff } from 'src/helpers/exp-backoff';
 import { PauseType } from 'src/subscriptions/types/pauseType';
+import { toZonedTime } from 'date-fns-tz';
 
 type PrevContext = {
   prevChargebeeState: ChargebeeSubscription;
@@ -18,40 +19,6 @@ export class RenewalDateHandler extends RollbackChainHandler<
   PauseContext,
   PrevContext
 > {
-  //Overload method signature
-  protected calculateNextBillingDate(
-    pauseInfo: PauseSubscriptionDto,
-    cbSubscription: ChargebeeSubscription,
-  ): number;
-
-  protected calculateNextBillingDate(
-    pauseInfo: PauseSubscriptionDto,
-    cbSubscription: ChargebeeSubscription,
-    studioTimezone: string,
-  ): number;
-
-  // Implementation of the method must follow the overloads directly
-  protected calculateNextBillingDate(
-    pauseInfo: PauseSubscriptionDto,
-    cbSubscription: ChargebeeSubscription,
-    studioTimezone?: string,
-  ): number {
-    // eslint-disable-next-line: studioTimezone is intentionally unused here.
-    studioTimezone;
-
-    const totalPauseDays: number = differenceInDays(
-      pauseInfo.resume_date,
-      pauseInfo.pause_date,
-    );
-
-    const currentRenewalDate: Date = new Date(
-      cbSubscription.next_billing_at * 1000,
-    );
-    const newRenewalDate: Date = addDays(currentRenewalDate, totalPauseDays);
-
-    return getUnixTime(newRenewalDate);
-  }
-
   constructor(private readonly chargebeeService: ChargebeeService) {
     super();
   }
@@ -93,5 +60,23 @@ export class RenewalDateHandler extends RollbackChainHandler<
       prevChargebeeState.id,
       prevChargebeeState.next_billing_at,
     );
+  }
+
+  protected calculateNextBillingDate(
+    pauseInfo: PauseSubscriptionDto,
+    cbSubscription: ChargebeeSubscription,
+    studioTimezone: string,
+  ): number {
+    const totalPauseDays: number = differenceInDays(
+      startOfDay(toZonedTime(pauseInfo.resume_date, studioTimezone)),
+      startOfDay(toZonedTime(pauseInfo.pause_date, studioTimezone)),
+    );
+
+    const currentRenewalDate: Date = new Date(
+      cbSubscription.next_billing_at * 1000,
+    );
+    const newRenewalDate: Date = addDays(currentRenewalDate, totalPauseDays);
+
+    return getUnixTime(newRenewalDate);
   }
 }

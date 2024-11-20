@@ -36,10 +36,10 @@ export class PauseRepository {
           : null,
         end_date: chargebeeSubscription?.current_term_end
           ? new Date(chargebeeSubscription.current_term_end * 1000)
-          : null,
+          : undefined,
         next_billing_date: chargebeeSubscription?.next_billing_at
           ? new Date(chargebeeSubscription.next_billing_at * 1000)
-          : null,
+          : undefined,
         credit_end_date: creditEndDate ?? undefined, // This will skip updating if undefined
         pause_type: pauseType ?? null,
         status:
