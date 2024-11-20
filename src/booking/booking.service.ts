@@ -462,7 +462,22 @@ export class BookingService {
         },
       });
 
-      // TODO: Remove cron for no show fee
+      const scheduledJob = await this.prismaService.scheduledJob.findFirst({
+        where: {
+          meta_data: {
+            path: ['booking_id'],
+            equals: removedBooking.id,
+          },
+        },
+      });
+
+      if (scheduledJob) {
+        console.log(`Removing scheduled cron - ${scheduledJob.id}`);
+        await this.schedulerService.removeScheduledJob(
+          scheduledJob.id,
+          `${ScheduledJobType.BOOKING_NO_SHOW}-${scheduledJob.id}`,
+        );
+      }
 
       // Init segment properties
       const segmentProps: any = {

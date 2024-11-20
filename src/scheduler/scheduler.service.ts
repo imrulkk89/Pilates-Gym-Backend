@@ -156,4 +156,14 @@ export class SchedulerService implements OnModuleInit {
 
     return scheduleInfo;
   }
+
+  async removeScheduledJob(schedule_id: string, jobName: string) {
+    if (this.schedulerRegistry.doesExist('cron', jobName)) {
+      this.schedulerRegistry.deleteCronJob(jobName);
+    }
+
+    await this.prisma.scheduledJob.delete({
+      where: { id: schedule_id },
+    });
+  }
 }
