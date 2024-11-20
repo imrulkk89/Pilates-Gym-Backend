@@ -90,7 +90,10 @@ export class TaskService extends WorkerHost {
     );
 
     // Early return if member has attended the booking
-    if (attendedActivity) return;
+    if (attendedActivity) {
+      console.log('Class attended. Skipping No show fee.');
+      return;
+    }
 
     // If not, charge no show fee + save invoice
     try {

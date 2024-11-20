@@ -6,15 +6,22 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { TaskService } from './task.service';
 import { Queue } from 'bullmq';
 import { InjectQueue } from '@nestjs/bullmq';
+import { addSeconds, isBefore } from 'date-fns';
+import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class SchedulerService implements OnModuleInit {
+  private isDev: boolean;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly task: TaskService,
     private readonly schedulerRegistry: SchedulerRegistry,
+    configService: ConfigService,
     @InjectQueue('crons') private cronQueue: Queue,
-  ) {}
+  ) {
+    this.isDev = configService.get<string>('CURRENT_ENV') === 'development';
+  }
 
   //this function will be triggered when application starts
   async onModuleInit() {
@@ -38,11 +45,25 @@ export class SchedulerService implements OnModuleInit {
     jobType: ScheduledJobType,
     data: any,
   ) {
-    const cronString = `${date.getSeconds()} ${date.getMinutes()} ${date.getHours()} ${date.getDate()} ${date.getMonth() + 1} *`;
+    // Mostly for dev only. Delete past scheduled job from DB and do not set cron
+    if (isBefore(date, new Date())) {
+      await this.prisma.scheduledJob.delete({ where: { id: schedule_id } });
+      console.log(`Scheduled job ${schedule_id} in the past. Record deleted.`);
+      return;
+    }
+
+    // Override execution date for development
+    let executionDate = date;
+
+    if (this.isDev && jobType === ScheduledJobType.BOOKING_NO_SHOW) {
+      executionDate = addSeconds(new Date(), 10);
+    }
+
+    const cronString = `${executionDate.getSeconds()} ${executionDate.getMinutes()} ${executionDate.getHours()} ${executionDate.getDate()} ${executionDate.getMonth() + 1} *`;
     const jobName = `${jobType}-${schedule_id}`; // Used to identify a job for editing etc. later
 
     const job = new CronJob(`${cronString}`, async () => {
-      let nextScheduleDate: Date = date;
+      let nextScheduleDate: Date = executionDate;
       let persist: boolean = false;
 
       switch (jobType) {
@@ -53,6 +74,7 @@ export class SchedulerService implements OnModuleInit {
           await this.cronQueue.add(ScheduledJobType.BOOKING_NO_SHOW, data, {
             jobId: schedule_id,
             attempts: 3,
+            removeOnComplete: true,
             backoff: {
               type: 'exponential',
               delay: 1000,
@@ -76,19 +98,33 @@ export class SchedulerService implements OnModuleInit {
           break;
       }
 
-      await this.createOrUpdateSchedule(
-        nextScheduleDate,
-        jobType,
-        persist,
-        data,
-        schedule_id,
-      );
+      // In order to persist the cron and start it again, delete it if it does exist
+      if (this.schedulerRegistry.doesExist('cron', jobName)) {
+        this.schedulerRegistry.deleteCronJob(jobName);
+      }
+
+      if (persist) {
+        console.log('Setting new Cron');
+        await this.createOrUpdateSchedule(
+          nextScheduleDate,
+          jobType,
+          persist,
+          data,
+          schedule_id,
+        );
+      } else {
+        await this.prisma.scheduledJob.delete({
+          where: { id: schedule_id },
+        });
+      }
     });
 
     this.schedulerRegistry.addCronJob(jobName, job);
     job.start();
 
-    console.log(`Cron: Job ${jobName} added for execution on ${date}.`);
+    console.log(
+      `Cron: Job ${jobName} added for execution on ${executionDate}.`,
+    );
   }
 
   async createOrUpdateSchedule(
