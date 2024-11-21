@@ -17,6 +17,7 @@ import { UnpauseRenewalDateHandler } from './handler/unpause-renewal-date.handle
 import { AllowDoorAccessHandler } from './handler/allow-door-access.handler';
 import { UnpauseAnalyticsHandler } from './handler/unpause-analytics.handler';
 import { UnpauseUpdateSubscriptionHandler } from './handler/unpause-update-subscription.handler';
+import { formatISO } from 'date-fns';
 
 @Injectable()
 export class PauseService {
@@ -78,8 +79,8 @@ export class PauseService {
     const pauseInfo: PauseSubscriptionDto = {
       pause_type:
         PauseType[subscriptionDetails.pause_type as keyof typeof PauseType],
-      pause_date: String(subscriptionDetails.pause_date),
-      resume_date: String(subscriptionDetails.resume_date),
+      pause_date: formatISO(subscriptionDetails.pause_date),
+      resume_date: formatISO(subscriptionDetails.resume_date),
     };
 
     const context = new PauseContext(
