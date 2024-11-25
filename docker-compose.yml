@@ -1,0 +1,9 @@
+# Set the version of docker compose to use
+version: '3.9'
+
+# The containers that compose the project
+services:
+  redis:
+    image: redis:8.0-M02-alpine
+    ports:
+      - '6379:6379'
