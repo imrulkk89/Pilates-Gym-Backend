@@ -510,6 +510,7 @@ model Activity {
 enum ScheduledJobType {
   DEFAULT
   ANNUAL_SUBS_CREDIT_RENEW
+  BOOKING_NO_SHOW
 }
 
 model ScheduledJob {
