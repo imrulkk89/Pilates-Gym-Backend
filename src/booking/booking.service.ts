@@ -286,7 +286,7 @@ export class BookingService {
       this.schedulerService.createOrUpdateSchedule(
         booking.class.end_date,
         ScheduledJobType.BOOKING_NO_SHOW,
-        false,
+        true, // if not becomes is_active: false and does not restart on server restart
         {
           booking_id: booking.id,
         },
@@ -461,6 +461,23 @@ export class BookingService {
           invoice: true,
         },
       });
+
+      const scheduledJob = await this.prismaService.scheduledJob.findFirst({
+        where: {
+          meta_data: {
+            path: ['booking_id'],
+            equals: removedBooking.id,
+          },
+        },
+      });
+
+      if (scheduledJob) {
+        console.log(`Removing scheduled cron - ${scheduledJob.id}`);
+        await this.schedulerService.removeScheduledJob(
+          scheduledJob.id,
+          `${ScheduledJobType.BOOKING_NO_SHOW}-${scheduledJob.id}`,
+        );
+      }
 
       // Init segment properties
       const segmentProps: any = {
