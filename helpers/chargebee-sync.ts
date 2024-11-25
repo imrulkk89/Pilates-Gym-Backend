@@ -1,6 +1,6 @@
 import { PrismaClient, Country } from '@prisma/client';
 import { ChargeBee } from 'chargebee-typescript';
-import delay from 'src/helpers/delay';
+import delay from '../src/helpers/delay';
 
 export default async function chargebeeSync(
   chargebee: ChargeBee,

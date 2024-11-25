@@ -68,11 +68,21 @@ export class UsersService {
       const couponIds =
         createUserDto.coupon.length > 0 ? [createUserDto.coupon] : [];
 
+      // Set subscription start dates as start of signup date
+      const timezone = studio.timezone;
+
+      const currentDateStudioTimeZone = toZonedTime(new Date(), timezone);
+      const subStartDate = fromZonedTime(
+        startOfDay(currentDateStudioTimeZone),
+        timezone,
+      );
+
       const { subscription, invoice } =
-        await this.chargebeeService.createSubscription(
+        await this.chargebeeService.findOrCreateSubscription(
           customerId,
           subscriptionItems,
           couponIds,
+          subStartDate,
           { homeStudio: studio.name },
         );
 
@@ -128,8 +138,6 @@ export class UsersService {
       const nextBillingDate = new Date(subscription.next_billing_at * 1000);
 
       // Credit dates are start and end of day
-      const timezone = studio.timezone;
-
       const startDateStudioTimeZone = toZonedTime(startDate, timezone);
       const creditStartDate = fromZonedTime(
         startOfDay(startDateStudioTimeZone),

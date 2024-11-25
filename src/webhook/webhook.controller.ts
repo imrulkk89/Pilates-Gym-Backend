@@ -24,6 +24,9 @@ export class WebhookController {
       case 'payment_succeeded':
         this.webhookService.paymentSucceeded(body.content);
         return { message: 'accepted' };
+      case 'payment_refunded':
+        this.webhookService.paymentRefunded(body.content);
+        return { message: 'accepted' };
     }
     return;
   }

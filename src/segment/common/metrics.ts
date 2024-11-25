@@ -1,4 +1,7 @@
 import { PrismaService } from 'src/prisma/prisma.service';
+import { BookingWithClassAndStudio } from 'src/booking/types';
+import { UserWithSubscription } from 'src/users/types';
+import { InvoiceWithUserSubscription } from 'src/invoice/types';
 
 export const getIdentifyMetrics = async (
   userId: string,
@@ -107,7 +110,10 @@ export const kisiCommonMetrics = async (email: string) => {
   };
 };
 
-export const bookingCommonMetrics = (user: any, booking: any) => {
+export const bookingCommonMetrics = (
+  user: UserWithSubscription,
+  booking: Partial<BookingWithClassAndStudio>,
+) => {
   return {
     member_id: user.id,
     member_email: user.email,
@@ -121,5 +127,28 @@ export const bookingCommonMetrics = (user: any, booking: any) => {
     class_end_time: booking.class.end_time,
     class_type: booking.class.class_type.name,
     booking_date: booking.created_at,
+    num_reformers: booking.class.class_size,
+  };
+};
+
+export const invoiceCommonMetrics = (invoice: InvoiceWithUserSubscription) => {
+  return {
+    invoice_id: invoice.id,
+    invoice_no: invoice.chargebee_id,
+    studio: invoice.user.subscription.studio.name ?? null,
+    studio_id: invoice.user.subscription.studio_id ?? null,
+    date: invoice.created_at,
+    paid_date: invoice.paid_date,
+    date_from: invoice.date_from,
+    date_to: invoice.date_to,
+    revenue: invoice.sub_total + invoice.tax, // Segment reserved property. Added to test effect in MixPanel
+    amount: invoice.sub_total + invoice.tax,
+    refunded_amount: invoice.refunded_amount,
+    currency_code: invoice.currency_code,
+    currency: invoice.currency_code, // Segment reserved property. Added to test effect in MixPanel
+    written_off_amount: invoice.written_off_amount,
+    tax: invoice.tax,
+    status: invoice.status,
+    price_ids: invoice.price_ids,
   };
 };
