@@ -16,6 +16,7 @@ import { BOOKING_REPOSITORY } from './repository/constants';
 import { BookGuard } from './guards/book.guard';
 import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
 import { NewCreditHistoryRepository } from 'src/credit-history/credit-history-new.repository';
+import { SchedulerModule } from 'src/scheduler/scheduler.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { NewCreditHistoryRepository } from 'src/credit-history/credit-history-ne
     ActivityModule,
     AnalyticsModule,
     InvoiceModule,
+    SchedulerModule,
   ],
   controllers: [BookingController],
   providers: [

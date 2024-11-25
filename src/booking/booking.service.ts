@@ -1,6 +1,11 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Booking, ClassInstance, CreditType } from '@prisma/client';
+import {
+  Booking,
+  ClassInstance,
+  CreditType,
+  ScheduledJobType,
+} from '@prisma/client';
 import {
   format,
   differenceInMinutes,
@@ -25,6 +30,7 @@ import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { ActivityService } from 'src/activity/activity.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { WaitlistService } from './waitlist.service';
@@ -46,6 +52,7 @@ export class BookingService {
     private readonly analyticsService: AnalyticsService,
     private readonly bookingHelperService: BookingHelperService,
     private readonly invoiceService: InvoiceService,
+    private readonly schedulerService: SchedulerService,
   ) {}
 
   async create(
@@ -274,6 +281,18 @@ export class BookingService {
 
     await this.activityService.create(activity);
 
+    // Set cron for No Show Fee after class ends if studio charges this fee
+    if (booking.studio.booking_settings.is_no_show_charged) {
+      this.schedulerService.createOrUpdateSchedule(
+        booking.class.end_date,
+        ScheduledJobType.BOOKING_NO_SHOW,
+        true, // if not becomes is_active: false and does not restart on server restart
+        {
+          booking_id: booking.id,
+        },
+      );
+    }
+
     // Segment call
     try {
       const metrics: any = bookingCommonMetrics(userInfo, booking);
@@ -479,6 +498,23 @@ export class BookingService {
           invoice: true,
         },
       });
+
+      const scheduledJob = await this.prismaService.scheduledJob.findFirst({
+        where: {
+          meta_data: {
+            path: ['booking_id'],
+            equals: removedBooking.id,
+          },
+        },
+      });
+
+      if (scheduledJob) {
+        console.log(`Removing scheduled cron - ${scheduledJob.id}`);
+        await this.schedulerService.removeScheduledJob(
+          scheduledJob.id,
+          `${ScheduledJobType.BOOKING_NO_SHOW}-${scheduledJob.id}`,
+        );
+      }
 
       // Init segment properties
       const segmentProps: any = {
