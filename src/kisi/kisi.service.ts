@@ -38,6 +38,8 @@ export class KisiService {
       retryCount = 0,
     }: { method?: string; body?: any; query?: any; retryCount?: number } = {},
   ): Promise<any> {
+    if (this.disableKisi) return { id: 123 };
+
     let url = `${this.kisiEndpoint}/${endpoint}`;
 
     if (query) {
@@ -196,8 +198,6 @@ export class KisiService {
       group_id = null,
     }: { allAccess?: boolean; group_id?: number } = {},
   ): Promise<any> {
-    if (this.disableKisi) return { id: 0 }; // Fake Kisi role assignment ID (for testing only, when Kisi disabled)
-
     const options: any = {
       user_id: kisi_user_id,
       role_id: 'group_basic',
@@ -247,8 +247,6 @@ export class KisiService {
       group_id = null,
     }: { allAccess?: boolean; group_id?: number } = {},
   ): Promise<any> {
-    if (this.disableKisi) return { id: 0 }; // Fake Kisi role assignment ID (for testing only, when Kisi disabled)
-
     // Get existing role_assignments
     const currentAssignments: any[] = await this.request(
       `role_assignments?user_id=${kisi_user_id}&scope=group&role_id=group_basic`,
@@ -296,11 +294,6 @@ export class KisiService {
   }
 
   async getPlaceGroup(placeId: number): Promise<any> {
-    if (this.disableKisi)
-      return {
-        id: 123,
-      }; // Fake Kisi Group ID (for testing only, when Kisi disabled)
-
     // Kisi '/members' endpoints are deprecated
     const kisiGroups = await this.request(`groups?place_id=${placeId}`);
 
@@ -309,11 +302,6 @@ export class KisiService {
   }
 
   async getDoorGroup(doorId: number): Promise<any> {
-    if (this.disableKisi)
-      return {
-        id: 123,
-      }; // Fake Kisi Group ID (for testing only, when Kisi disabled)
-
     // Kisi '/members' endpoints are deprecated
     const kisiGroups: any[] = await this.request(`groups?lock_id=${doorId}`);
 
