@@ -647,6 +647,18 @@ export class BookingService {
               },
             });
 
+            // Set No show cron for promoted booking if studio charges this fee
+            if (promotedBooking.studio.booking_settings.is_no_show_charged) {
+              this.schedulerService.createOrUpdateSchedule(
+                promotedBooking.class.end_date,
+                ScheduledJobType.BOOKING_NO_SHOW,
+                true, // if not becomes is_active: false and does not restart on server restart
+                {
+                  booking_id: promotedBooking.id,
+                },
+              );
+            }
+
             // Update waitlist for other members
             await this.removeFromWaitlist(promotedBooking);
 
