@@ -14,6 +14,7 @@ import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
 import chargebeeSync from 'helpers/chargebee-sync';
 import delay from 'src/helpers/delay';
 import { SubscriptionList } from './types';
+import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 
 @Injectable()
 export class ChargebeeService {
@@ -395,6 +396,20 @@ export class ChargebeeService {
   ): Promise<any> {
     const result = await this.chargebee.subscription
       .pause(chargebee_subscription_id, {
+        pause_option: 'immediately',
+        resume_date: resumeDate,
+      })
+      .request();
+
+    return result.subscription;
+  }
+
+  async pauseSubscriptionInstantly(
+    subscriptionId: string,
+    resumeDate: number,
+  ): Promise<ChargebeeSubscription> {
+    const result: Result = await this.chargebee.subscription
+      .pause(subscriptionId, {
         pause_option: 'immediately',
         resume_date: resumeDate,
       })

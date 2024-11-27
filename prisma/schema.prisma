@@ -220,6 +220,8 @@ model Subscription {
   scheduled_changes ScheduledSubscriptionChange[]
   coupon            String? 
   coupon_details    Coupon?                       @relation(fields: [coupon], references: [chargebee_id])
+  pause_type        PauseType?                    
+  pause_period      PausePeriod[]                   
 }
 
 model ScheduledSubscriptionChange {
@@ -520,6 +522,22 @@ model ScheduledJob {
   meta_data  Json?
   is_active  Boolean          @default(false)
   created_at DateTime         @default(now())
+}
+
+enum PauseType {
+  INSTANT 
+  SCHEDULED
+}
+
+model PausePeriod {
+  id              String        @id @default(uuid())
+  pause_type      PauseType     @default(INSTANT)
+  subscription_id String
+  subscription    Subscription  @relation(fields: [subscription_id], references: [id])
+  start_date      DateTime      @default(now())
+  end_date        DateTime      @default(now())
+  created_at      DateTime      @default(now())
+  updated_at      DateTime      @updatedAt
 }
 
 model Notification {
