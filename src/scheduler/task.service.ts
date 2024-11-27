@@ -82,6 +82,9 @@ export class TaskService extends WorkerHost {
     // If booking cancelled for any reason, do not charge no show fee
     if (booking.deleted_at) return;
 
+    // Safeguard against waitlist bookings being charged
+    if (booking.is_waitlist) return;
+
     // If studio does not charge no show fee, do not charge
     if (!booking.studio.booking_settings.is_no_show_charged) return;
 
