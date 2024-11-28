@@ -13,6 +13,7 @@ import { WaitlistService } from './waitlist.service';
 import { BookingHelperService } from './booking-helper.service';
 import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
 import { NewCreditHistoryRepository } from 'src/credit-history/credit-history-new.repository';
+import { SchedulerModule } from 'src/scheduler/scheduler.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { NewCreditHistoryRepository } from 'src/credit-history/credit-history-ne
     ActivityModule,
     AnalyticsModule,
     InvoiceModule,
+    SchedulerModule,
   ],
   controllers: [BookingController],
   providers: [
