@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { isAfter } from 'date-fns';
-import { toZonedTime } from 'date-fns-tz';
 import { PauseContext } from './context/pause-context';
 import { BookingService } from 'src/booking/booking.service';
 import { BookingDetails } from 'src/booking/types';
@@ -43,14 +42,8 @@ export class CancelScheduledClassHandler extends BaseChainHandler<PauseContext> 
       },
     );
 
-    const studioTimezone = subscriptionDetails.studio.timezone;
-
-    const zonedTime = toZonedTime(new Date(), studioTimezone);
-
-    allScheduledClasses.filter((classes: BookingDetails) =>
-      isAfter(classes.date, zonedTime),
+    return allScheduledClasses.filter((bookedClass: BookingDetails) =>
+      isAfter(bookedClass.date, new Date()),
     );
-
-    return allScheduledClasses;
   }
 }
