@@ -43,11 +43,12 @@ export class CancelScheduledClassHandler extends BaseChainHandler<PauseContext> 
       },
     );
 
-    const timezone = subscriptionDetails.studio.timezone;
-    const currentZonedTime = toZonedTime(new Date(), timezone);
-
     return allScheduledClasses.filter((bookedClass: BookingDetails) => {
+      const timezone = bookedClass.studio.timezone;
+
+      const currentZonedTime = toZonedTime(new Date(), timezone);
       const zonedBookingDate = toZonedTime(bookedClass.date, timezone);
+
       return isAfter(zonedBookingDate, currentZonedTime);
     });
   }
