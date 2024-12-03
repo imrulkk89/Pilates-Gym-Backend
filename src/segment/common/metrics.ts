@@ -62,7 +62,7 @@ export const getIdentifyMetrics = async (
     all_access: !!roamingType,
     sms_consent: user.marketing_sms,
     start_date: user.subscription?.start_date,
-    surname: user.last_name,
+    last_name: user.last_name,
     region: 'Australia',
     discount_code: user.subscription?.coupon,
   };
