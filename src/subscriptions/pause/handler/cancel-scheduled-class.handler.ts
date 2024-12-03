@@ -6,6 +6,7 @@ import { BookingDetails } from 'src/booking/types';
 import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
 import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
 import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
+import { toZonedTime } from 'date-fns-tz';
 
 @Injectable()
 export class CancelScheduledClassHandler extends BaseChainHandler<PauseContext> {
@@ -42,8 +43,11 @@ export class CancelScheduledClassHandler extends BaseChainHandler<PauseContext> 
       },
     );
 
+    const timezone = subscriptionDetails.studio.timezone;
+    const studioZonedTime = toZonedTime(new Date(), timezone);
+
     return allScheduledClasses.filter((bookedClass: BookingDetails) =>
-      isAfter(bookedClass.date, new Date()),
+      isAfter(bookedClass.date, studioZonedTime),
     );
   }
 }
