@@ -1,8 +1,12 @@
 import { Injectable } from '@nestjs/common';
+import { isAfter } from 'date-fns';
+import { toZonedTime } from 'date-fns-tz';
+import { BookingDetails } from 'src/booking/types';
 import { PauseContext } from './context/pause-context';
 import { BookingService } from 'src/booking/booking.service';
-import { BookingDetails } from 'src/booking/types';
 import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
+import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
+import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
 
 @Injectable()
 export class CancelScheduledClassHandler extends BaseChainHandler<PauseContext> {
@@ -14,9 +18,8 @@ export class CancelScheduledClassHandler extends BaseChainHandler<PauseContext> 
     const { pauseInfo, subscriptionDetails } = context;
 
     const allScheduledClasses: BookingDetails[] = await this.findAllBookedClass(
-      subscriptionDetails.user_id,
-      pauseInfo.pause_date,
-      pauseInfo.resume_date,
+      subscriptionDetails,
+      pauseInfo,
     );
 
     if (allScheduledClasses.length) {
@@ -29,13 +32,24 @@ export class CancelScheduledClassHandler extends BaseChainHandler<PauseContext> 
   }
 
   protected async findAllBookedClass(
-    userId: string,
-    startDate: string,
-    endDate: string,
+    subscriptionDetails: SubscriptionDetails,
+    pauseInfo: PauseSubscriptionDto,
   ): Promise<BookingDetails[]> {
-    return await this.bookingService.findAll(userId, {
-      startDate,
-      endDate,
+    const allScheduledClasses = await this.bookingService.findAll(
+      subscriptionDetails.user_id,
+      {
+        startDate: pauseInfo.pause_date,
+        endDate: pauseInfo.resume_date,
+      },
+    );
+
+    return allScheduledClasses.filter((bookedClass: BookingDetails) => {
+      const timezone = bookedClass.studio.timezone;
+
+      const currentZonedTime = toZonedTime(new Date(), timezone);
+      const zonedBookingDate = toZonedTime(bookedClass.date, timezone);
+
+      return isAfter(zonedBookingDate, currentZonedTime);
     });
   }
 }
