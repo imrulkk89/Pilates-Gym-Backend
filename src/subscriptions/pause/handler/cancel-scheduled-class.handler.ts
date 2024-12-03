@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { isAfter } from 'date-fns';
+import { toZonedTime } from 'date-fns-tz';
+import { BookingDetails } from 'src/booking/types';
 import { PauseContext } from './context/pause-context';
 import { BookingService } from 'src/booking/booking.service';
-import { BookingDetails } from 'src/booking/types';
 import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
 import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
 import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
-import { toZonedTime } from 'date-fns-tz';
 
 @Injectable()
 export class CancelScheduledClassHandler extends BaseChainHandler<PauseContext> {
@@ -44,10 +44,11 @@ export class CancelScheduledClassHandler extends BaseChainHandler<PauseContext> 
     );
 
     const timezone = subscriptionDetails.studio.timezone;
-    const studioZonedTime = toZonedTime(new Date(), timezone);
+    const currentZonedTime = toZonedTime(new Date(), timezone);
 
-    return allScheduledClasses.filter((bookedClass: BookingDetails) =>
-      isAfter(bookedClass.date, studioZonedTime),
-    );
+    return allScheduledClasses.filter((bookedClass: BookingDetails) => {
+      const zonedBookingDate = toZonedTime(bookedClass.date, timezone);
+      return isAfter(zonedBookingDate, currentZonedTime);
+    });
   }
 }
