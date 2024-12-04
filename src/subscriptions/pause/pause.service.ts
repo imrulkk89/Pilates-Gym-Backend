@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PauseType } from '../types/pauseType';
+import { PauseActivationStrategy, PauseType } from '../types/pauseType';
 import { PauseSubscriptionDto } from '../dto/pause-subscription.dto';
 import { PauseContext } from './handler/context/pause-context';
 import { PauseRepository } from './repository/pause.repository';
@@ -18,9 +18,14 @@ import { AllowDoorAccessHandler } from './handler/allow-door-access.handler';
 import { UnpauseAnalyticsHandler } from './handler/unpause-analytics.handler';
 import { UnpauseUpdateSubscriptionHandler } from './handler/unpause-update-subscription.handler';
 import { formatISO } from 'date-fns';
+import { InstantPauseStrategy } from './strategy/instant-pause.strategy';
+import { ScheduledPauseStrategy } from './strategy/scheduled-pause.strategy';
+import { ScheduledPauseUpdateSubscriptionHandler } from './handler/schedule-pause-update-subscription.handler';
 
 @Injectable()
 export class PauseService {
+  private strategies: { [key in PauseType]: PauseActivationStrategy };
+
   constructor(
     private readonly pauseRepository: PauseRepository,
     private readonly chargebeeService: ChargebeeService,
@@ -35,12 +40,29 @@ export class PauseService {
     private readonly allowDoorAccessHandler: AllowDoorAccessHandler,
     private readonly unpauseAnalyticsHandler: UnpauseAnalyticsHandler,
     private readonly unpauseUpdateSubscriptionHandler: UnpauseUpdateSubscriptionHandler,
-  ) {}
+    private readonly schedulePauseUpdateHandler: ScheduledPauseUpdateSubscriptionHandler,
+  ) {
+    this.strategies = {
+      [PauseType.INSTANT]: new InstantPauseStrategy(
+        renewalDateHandler,
+        pauseSubscriptionHandler,
+        updateSubscriptionHandler,
+        cancelScheduledClassHandler,
+        revokeDoorAccessHandler,
+        analyticsHandler,
+      ),
+      [PauseType.SCHEDULED]: new ScheduledPauseStrategy(
+        pauseSubscriptionHandler,
+        schedulePauseUpdateHandler,
+        cancelScheduledClassHandler,
+        analyticsHandler,
+      ),
+    };
+  }
 
-  async activatePause(
+  protected async getUserInfo(
     userId: string,
-    pauseInfo: PauseSubscriptionDto,
-  ): Promise<SubscriptionDetails> {
+  ): Promise<[SubscriptionDetails, ChargebeeSubscription]> {
     const subscriptionDetails: SubscriptionDetails =
       await this.pauseRepository.getSubscription(userId);
 
@@ -48,6 +70,16 @@ export class PauseService {
       await this.chargebeeService.getSubscriptionForCustomer(
         subscriptionDetails.user.chargebee_id,
       );
+
+    return [subscriptionDetails, chargebeeSubscription];
+  }
+
+  async activatePause(
+    userId: string,
+    pauseInfo: PauseSubscriptionDto,
+  ): Promise<SubscriptionDetails> {
+    const [subscriptionDetails, chargebeeSubscription] =
+      await this.getUserInfo(userId);
 
     const context = new PauseContext(
       pauseInfo,
@@ -55,26 +87,13 @@ export class PauseService {
       chargebeeSubscription,
     );
 
-    this.renewalDateHandler
-      .setNext(this.pauseSubscriptionHandler)
-      .setNext(this.updateSubscriptionHandler)
-      .setNext(this.cancelScheduledClassHandler)
-      .setNext(this.revokeDoorAccessHandler)
-      .setNext(this.analyticsHandler);
-
-    const finalContext = await this.renewalDateHandler.handle(context);
-
-    return finalContext.subscriptionDetails;
+    const strategy = this.strategies[pauseInfo.pause_type];
+    return strategy.activate(context);
   }
 
   async endPause(userId: string): Promise<SubscriptionDetails> {
-    const subscriptionDetails: SubscriptionDetails =
-      await this.pauseRepository.getSubscription(userId);
-
-    const chargebeeSubscription: ChargebeeSubscription =
-      await this.chargebeeService.getSubscriptionForCustomer(
-        subscriptionDetails.user.chargebee_id,
-      );
+    const [subscriptionDetails, chargebeeSubscription] =
+      await this.getUserInfo(userId);
 
     const pauseInfo: PauseSubscriptionDto = {
       pause_type:

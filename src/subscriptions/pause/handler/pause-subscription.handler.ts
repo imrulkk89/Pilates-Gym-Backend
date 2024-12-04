@@ -22,25 +22,7 @@ export class PauseSubscriptionHandler extends RollbackChainHandler<
   }
 
   protected async execute(context: PauseContext): Promise<PauseContext> {
-    const { pauseInfo } = context;
-
-    switch (pauseInfo.pause_type) {
-      case PauseType.INSTANT:
-        context = await this.activateInstantPause(context);
-        break;
-      case PauseType.SCHEDULED:
-        throw new HttpException(
-          'Not fully implemented yet!',
-          HttpStatus.NOT_IMPLEMENTED,
-        );
-        break;
-      default:
-        throw new HttpException(
-          'Pause Type did not match',
-          HttpStatus.BAD_REQUEST,
-        );
-    }
-    return context;
+    return await this.pauseSubscription(context);
   }
 
   cloneContext(context: PauseContext): PrevContext {
@@ -52,6 +34,28 @@ export class PauseSubscriptionHandler extends RollbackChainHandler<
   async rollback(context: PrevContext): Promise<void> {
     const { prevChargebeeState } = context;
     await this.chargebeeService.reactivatePausedSubs(prevChargebeeState.id);
+  }
+
+  protected async pauseSubscription(
+    context: PauseContext,
+  ): Promise<PauseContext> {
+    const { pauseInfo } = context;
+
+    switch (pauseInfo.pause_type) {
+      case PauseType.INSTANT:
+        context = await this.activateInstantPause(context);
+        break;
+      case PauseType.SCHEDULED:
+        context = await this.activateScheduledPause(context);
+        break;
+      default:
+        throw new HttpException(
+          'Pause Type did not match',
+          HttpStatus.BAD_REQUEST,
+        );
+    }
+
+    return context;
   }
 
   protected async activateInstantPause(
@@ -74,6 +78,41 @@ export class PauseSubscriptionHandler extends RollbackChainHandler<
     context.chargebeeSubscription = await exponentialBackoff(() =>
       this.chargebeeService.pauseSubscriptionInstantly(
         subscriptionDetails.chargebee_id,
+        subscriptionResumeAt,
+      ),
+    );
+
+    return context;
+  }
+
+  protected async activateScheduledPause(
+    context: PauseContext,
+  ): Promise<PauseContext> {
+    const { pauseInfo, subscriptionDetails } = context;
+
+    const timezone = subscriptionDetails.studio.timezone;
+    const zonedPauseDate: Date = toZonedTime(
+      new Date(pauseInfo.pause_date),
+      timezone,
+    );
+    const pauseDate: Date = fromZonedTime(startOfDay(zonedPauseDate), timezone);
+
+    const zonedResumeDate: Date = toZonedTime(
+      new Date(pauseInfo.resume_date),
+      timezone,
+    );
+    const resumeDate: Date = fromZonedTime(
+      startOfDay(zonedResumeDate),
+      timezone,
+    );
+
+    const subscriptionPauseAt: number = getUnixTime(pauseDate);
+    const subscriptionResumeAt: number = getUnixTime(resumeDate);
+
+    context.chargebeeSubscription = await exponentialBackoff(() =>
+      this.chargebeeService.pauseSubscriptionSchedule(
+        subscriptionDetails.chargebee_id,
+        subscriptionPauseAt,
         subscriptionResumeAt,
       ),
     );
