@@ -418,6 +418,22 @@ export class ChargebeeService {
     return result.subscription;
   }
 
+  async pauseSubscriptionSchedule(
+    subscriptionId: string,
+    pauseDate: number,
+    resumeDate: number,
+  ): Promise<ChargebeeSubscription> {
+    const result: Result = await this.chargebee.subscription
+      .pause(subscriptionId, {
+        pause_option: 'specific_date',
+        pause_date: pauseDate,
+        resume_date: resumeDate,
+      })
+      .request();
+
+    return result.subscription;
+  }
+
   async reactivateCanceledSubs(
     chargebee_subscription_id: string,
   ): Promise<any> {

@@ -34,7 +34,7 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
 
     const studioTimezone = subscriptionDetails.studio.timezone;
 
-    const newCreditEndDate: Date = this.calculateNewCreditEndDate(
+    const newCreditEndDate: Date | undefined = this.calculateNewCreditEndDate(
       pauseInfo,
       subscriptionDetails.credit_end_date,
       studioTimezone,

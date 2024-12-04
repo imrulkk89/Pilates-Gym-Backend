@@ -10,7 +10,7 @@ export class UnpauseUpdateSubscriptionHandler extends UpdateSubscriptionHandler 
   protected calculateNewCreditEndDate = (
     pauseInfo: PauseSubscriptionDto,
     oldCreditEndDate: Date,
-    studioTimezone?: string,
+    studioTimezone: string,
   ): Date => {
     const remainingPauseDays: number = differenceInDays(
       startOfDay(toZonedTime(pauseInfo.resume_date, studioTimezone)),

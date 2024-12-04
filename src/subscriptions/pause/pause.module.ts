@@ -18,6 +18,7 @@ import { UnpauseRenewalDateHandler } from './handler/unpause-renewal-date.handle
 import { AllowDoorAccessHandler } from './handler/allow-door-access.handler';
 import { UnpauseAnalyticsHandler } from './handler/unpause-analytics.handler';
 import { UnpauseUpdateSubscriptionHandler } from './handler/unpause-update-subscription.handler';
+import { ScheduledPauseUpdateSubscriptionHandler } from './handler/schedule-pause-update-subscription.handler';
 
 @Module({
   providers: [
@@ -35,6 +36,7 @@ import { UnpauseUpdateSubscriptionHandler } from './handler/unpause-update-subsc
     AllowDoorAccessHandler,
     UnpauseAnalyticsHandler,
     UnpauseUpdateSubscriptionHandler,
+    ScheduledPauseUpdateSubscriptionHandler,
   ],
   imports: [
     PrismaModule,
