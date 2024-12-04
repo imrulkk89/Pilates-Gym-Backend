@@ -2,7 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import { Analytics } from '@segment/analytics-node';
 import * as batchPromises from 'batch-promises';
-import { addYears, getUnixTime, getYear, isBefore, setYear } from 'date-fns';
+import { addYears, getYear, isBefore, setYear } from 'date-fns';
 
 console.log('Script started');
 
@@ -140,7 +140,7 @@ const getIdentifyMetrics = (user: any) => {
       : null,
     card_last_4_digits: user.masked_card_number?.slice(-4) ?? null,
     dob: user.birth_date,
-    next_birth_day: getUnixTime(nextBirthDay),
+    next_birth_day: nextBirthDay,
     year_of_birth: getYear(user.birth_date),
     email_consent: user.marketing_email,
     email: user.email,

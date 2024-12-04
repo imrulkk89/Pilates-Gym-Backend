@@ -2,7 +2,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { BookingWithClassAndStudio } from 'src/booking/types';
 import { UserWithSubscription } from 'src/users/types';
 import { InvoiceWithUserSubscription } from 'src/invoice/types';
-import { addYears, getUnixTime, getYear, isBefore, setYear } from 'date-fns';
+import { addYears, getYear, isBefore, setYear } from 'date-fns';
 
 export const getIdentifyMetrics = async (
   userId: string,
@@ -56,7 +56,7 @@ export const getIdentifyMetrics = async (
       : null,
     card_last_4_digits: user.masked_card_number?.slice(-4) ?? null,
     dob: user.birth_date,
-    next_birth_day: getUnixTime(nextBirthDay),
+    next_birth_day: nextBirthDay,
     year_of_birth: getYear(user.birth_date),
     email_consent: user.marketing_email,
     email: user.email,
