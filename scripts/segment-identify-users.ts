@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import { Analytics } from '@segment/analytics-node';
 import * as batchPromises from 'batch-promises';
+import { addYears, getUnixTime, getYear, isBefore, setYear } from 'date-fns';
 
 console.log('Script started');
 
@@ -127,17 +128,26 @@ const getIdentifyMetrics = (user: any) => {
     discountPrice = parseFloat(discountPrice.toFixed(2));
   }
 
+  let nextBirthDay = setYear(user.birth_date, getYear(new Date()));
+
+  if (isBefore(nextBirthDay, new Date())) {
+    nextBirthDay = addYears(nextBirthDay, 1);
+  }
+
   return {
     card_expiry: user.card_exp_month
       ? `${user.card_exp_month}/${user.card_exp_year}`
       : null,
     card_last_4_digits: user.masked_card_number?.slice(-4) ?? null,
     dob: user.birth_date,
+    next_birth_day: getUnixTime(nextBirthDay),
+    year_of_birth: getYear(user.birth_date),
     email_consent: user.marketing_email,
     email: user.email,
     first_name: user.first_name,
     first_payment_amount: discountPrice ?? firstBill,
     home_studio: user.subscription?.studio?.name,
+    home_studio_timezone: user.subscription?.studio?.timezone,
     membership_status: user.subscription?.status ?? user.status,
     mobile: `+${user.phone}`,
     plan_cadence: user.subscription?.billing_period,
