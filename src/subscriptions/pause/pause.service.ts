@@ -63,10 +63,10 @@ export class PauseService {
   protected async getUserInfo(
     userId: string,
   ): Promise<[SubscriptionDetails, ChargebeeSubscription]> {
-    const subscriptionDetails =
+    const subscriptionDetails: SubscriptionDetails =
       await this.pauseRepository.getSubscription(userId);
 
-    const chargebeeSubscription =
+    const chargebeeSubscription: ChargebeeSubscription =
       await this.chargebeeService.getSubscriptionForCustomer(
         subscriptionDetails.user.chargebee_id,
       );

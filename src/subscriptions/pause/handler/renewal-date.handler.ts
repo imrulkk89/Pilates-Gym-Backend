@@ -7,7 +7,6 @@ import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
 import { exponentialBackoff } from 'src/helpers/exp-backoff';
-import { PauseType } from 'src/subscriptions/types/pauseType';
 import { toZonedTime } from 'date-fns-tz';
 
 type PrevContext = {
@@ -25,8 +24,6 @@ export class RenewalDateHandler extends RollbackChainHandler<
 
   protected async execute(context: PauseContext): Promise<PauseContext> {
     const { pauseInfo, chargebeeSubscription, subscriptionDetails } = context;
-
-    if (pauseInfo.pause_type === PauseType.SCHEDULED) return context;
 
     const studioTimezone = subscriptionDetails.studio.timezone;
 

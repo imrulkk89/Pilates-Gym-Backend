@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { User, PauseType } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
-import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 
 @Injectable()
@@ -42,10 +41,7 @@ export class PauseRepository {
           : undefined,
         credit_end_date: creditEndDate ?? undefined, // This will skip updating if undefined
         pause_type: pauseType ?? null,
-        status:
-          pauseType === PauseType.INSTANT
-            ? SubscriptionStatus.PAUSED
-            : SubscriptionStatus.ACTIVE,
+        status: chargebeeSubscription?.status ?? undefined,
       },
       include: {
         studio: true,
