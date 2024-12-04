@@ -64,7 +64,7 @@ export const getIdentifyMetrics = async (
     home_studio: user.subscription?.studio.name,
     home_studio_timezone: user.subscription?.studio?.timezone,
     membership_status: user.subscription?.status,
-    mobile: user.phone,
+    mobile: `+${user.phone}`, // Send phone in E.164 format
     plan_cadence: user.subscription?.billing_period,
     plan: user.subscription?.chargebee?.name,
     renewal_amount: nextBill,

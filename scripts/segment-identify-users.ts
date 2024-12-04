@@ -139,7 +139,7 @@ const getIdentifyMetrics = (user: any) => {
     first_payment_amount: discountPrice ?? firstBill,
     home_studio: user.subscription?.studio?.name,
     membership_status: user.subscription?.status ?? user.status,
-    mobile: user.phone,
+    mobile: `+${user.phone}`,
     plan_cadence: user.subscription?.billing_period,
     plan: user.subscription?.chargebee?.name,
     renewal_amount: discountPrice ?? nextBill,

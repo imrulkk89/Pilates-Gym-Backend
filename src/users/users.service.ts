@@ -503,7 +503,7 @@ export class UsersService {
         first_name: updatedUser.first_name,
         last_name: updatedUser.last_name,
         email: updatedUser.email,
-        mobile: updatedUser.phone,
+        mobile: `+${updatedUser.phone}`,
         email_consent: updatedUser.marketing_email,
         sms_consent: updatedUser.marketing_sms,
       });
