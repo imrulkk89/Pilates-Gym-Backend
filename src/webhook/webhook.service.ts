@@ -28,6 +28,7 @@ import {
   startOfDay,
   subDays,
   subMinutes,
+  isSameMinute,
 } from 'date-fns';
 import { renewalFailedEmail } from 'src/common/constants/email';
 import { getNextBillingAmount } from 'src/subscriptions/helpers';
@@ -37,6 +38,7 @@ import {
   toTimestampInSeconds,
 } from 'src/helpers/date-converters';
 import { InvoiceType } from 'src/segment/types/invoiceType';
+import { getTimeDifference } from 'src/helpers/get-time-difference';
 
 @Injectable()
 export class WebhookService {
@@ -739,45 +741,73 @@ export class WebhookService {
 
       // Filter by class time window
       // (start_time - 30mins) < now < end_time
-      const filteredBookings = bookingsForDay.filter((booking) => {
+      // Also filter for consecutive classes
+      const filteredBookings = bookingsForDay.filter((booking, index) => {
         // booking.date is already at class start_time
-        const booking_end_time = addMinutes(booking.date, 45);
-
-        return (
-          booking.studio_id === studio?.id &&
-          isBefore(subMinutes(booking.date, 30), data.created_at) &&
-          isBefore(data.created_at, booking_end_time)
+        const bookingEndTime = addMinutes(
+          booking.date,
+          getTimeDifference(booking.class.start_time, booking.class.end_time),
         );
-      });
 
-      // Take the first booking that matches
-      // Update booking activity to reflect attendance
-      if (filteredBookings.length) {
-        const booking = filteredBookings[0];
-        // Only update successful unlock events
-        if (activity.type === ActivityType.LOCK_UNLOCK_SUCCESS) {
-          // Update booking activity to booked and attended
-          const bookingActivity = booking.activity.find(
-            (item) =>
-              item.type === ActivityType.BOOKING_CREATED ||
-              item.type === ActivityType.BOOKING_ATTENDED,
+        // Check for consecutive classes, by seeing if the prev index fits the criteria
+        const prevClass = index === 0 ? null : bookingsForDay[index - 1];
+        let isPrevClassCheckedIn = false;
+
+        if (prevClass) {
+          const prevClassEndTime = addMinutes(
+            prevClass.date,
+            getTimeDifference(
+              prevClass.class.start_time,
+              prevClass.class.end_time,
+            ),
           );
 
-          if (
-            bookingActivity &&
-            bookingActivity.type === ActivityType.BOOKING_CREATED
-          ) {
-            await this.activityService.update(bookingActivity.id, {
-              ...activity,
-              event_name: ActivityTypes[ActivityType.BOOKING_ATTENDED],
-              type: ActivityType.BOOKING_ATTENDED,
-            });
-          }
-        } else {
-          // Create new activity with unlock failed event
-          activity.booking_id = booking.id;
-          await this.activityService.create(activity);
+          isPrevClassCheckedIn =
+            prevClass.studio_id === studio?.id &&
+            isBefore(subMinutes(prevClass.date, 30), data.created_at) &&
+            isBefore(data.created_at, prevClassEndTime) &&
+            isSameMinute(prevClassEndTime, booking.date);
         }
+
+        const shouldCheckInClass =
+          booking.studio_id === studio?.id &&
+          isBefore(subMinutes(booking.date, 30), data.created_at) &&
+          isBefore(data.created_at, bookingEndTime);
+
+        return isPrevClassCheckedIn || shouldCheckInClass;
+      });
+
+      // Check-in user for all matching classes
+      // Consecutive bookings will both be checked-in at once
+      if (filteredBookings.length) {
+        await Promise.all(
+          filteredBookings.map(async (booking) => {
+            // Only update successful unlock events
+            if (activity.type === ActivityType.LOCK_UNLOCK_SUCCESS) {
+              // Update booking_created activity to booked and attended
+              const bookingActivity = booking.activity.find(
+                (item) =>
+                  item.type === ActivityType.BOOKING_CREATED ||
+                  item.type === ActivityType.BOOKING_ATTENDED,
+              );
+
+              if (
+                bookingActivity &&
+                bookingActivity.type === ActivityType.BOOKING_CREATED
+              ) {
+                await this.activityService.update(bookingActivity.id, {
+                  ...activity,
+                  event_name: ActivityTypes[ActivityType.BOOKING_ATTENDED],
+                  type: ActivityType.BOOKING_ATTENDED,
+                });
+              }
+            } else {
+              // Create new activity with unlock failed event
+              activity.booking_id = booking.id;
+              await this.activityService.create(activity);
+            }
+          }),
+        );
       } else {
         // Create new activity, without booking
         await this.activityService.create(activity);
