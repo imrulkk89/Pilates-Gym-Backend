@@ -159,6 +159,7 @@ const getIdentifyMetrics = (user: any) => {
     start_date: user.subscription?.start_date,
     last_name: user.last_name,
     region: 'Australia',
+    deleted_at: user.deleted_at,
   };
 };
 
