@@ -1,22 +1,18 @@
 import { PrismaClient, Country } from '@prisma/client';
 import { ChargeBee } from 'chargebee-typescript';
+import delay from '../src/helpers/delay';
 
 export default async function chargebeeSync(
   chargebee: ChargeBee,
   country: Country,
   prisma: PrismaClient,
 ) {
-  const allItems = await chargebee.item.list({}).request();
-  const allPrices = await chargebee.item_price.list({ limit: 20 }).request();
-  const allEntitlements = await chargebee.entitlement.list({}).request();
-  const allCoupons = await chargebee.coupon.list({}).request();
-
-  const items = allItems.list.map((element: any) => element.item);
-  const prices = allPrices.list.map((element: any) => element.item_price);
-  const entitlements = allEntitlements.list.map(
-    (element: any) => element.entitlement,
+  const items: any[] = await getAllFromChargebee(chargebee, 'item');
+  const prices: any[] = await getAllFromChargebee(chargebee, 'item_price');
+  const entitlements: any[] = await getAllFromChargebee(
+    chargebee,
+    'entitlement',
   );
-  const couponList = allCoupons.list.map((element: any) => element.coupon);
 
   const chargebeeInfos = items.map((item: any) => {
     const data: any = {
@@ -84,6 +80,13 @@ export default async function chargebeeSync(
     });
   }
 
+  const couponList: any[] = await getAllFromChargebee(chargebee, 'coupon');
+
+  const allPrismaCoupons = await prisma.coupon.findMany();
+  const removedCoupons = allPrismaCoupons.filter(
+    (coupon) => !couponList.find((c: any) => c.id === coupon.chargebee_id),
+  );
+
   const coupons = couponList.map((coupon: any) => {
     const applicableItems = [];
 
@@ -107,6 +110,8 @@ export default async function chargebeeSync(
       apply_on: coupon.apply_on,
       applicable_items: applicableItems,
       status: coupon.status,
+      period: coupon.period ?? null,
+      period_unit: coupon.period_unit ?? null,
     };
   });
 
@@ -117,4 +122,51 @@ export default async function chargebeeSync(
       create: coupon,
     });
   }
+  for (const coupon of removedCoupons) {
+    await prisma.coupon.update({
+      where: { chargebee_id: coupon.chargebee_id },
+      data: {
+        status: 'archived',
+      },
+    });
+  }
 }
+
+const getAllFromChargebee = async (
+  chargebee: ChargeBee,
+  model: string,
+  nextOffset: any = null,
+  recordsUpdated: number = 0,
+): Promise<any[]> => {
+  const allData = [];
+  const options: any = {
+    limit: 100, //max
+  };
+
+  if (nextOffset) options.offset = nextOffset;
+
+  const result = await chargebee[model].list(options).request();
+
+  result.list.forEach((element: any) => {
+    allData.push(element[model]);
+  });
+
+  const recordsFetched = recordsUpdated + result.list.length;
+
+  if (result.next_offset) {
+    console.log('Waiting 1 second...');
+    await delay(1000);
+
+    //Get next page
+    const nextPage = await getAllFromChargebee(
+      chargebee,
+      model,
+      result.next_offset,
+      recordsFetched,
+    );
+
+    allData.push(nextPage.flat());
+  }
+
+  return allData.flat();
+};

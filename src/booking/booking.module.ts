@@ -9,8 +9,14 @@ import { InvoiceModule } from 'src/invoice/invoice.module';
 import { BookingService } from './booking.service';
 import { BookingController } from './booking.controller';
 import { WaitlistService } from './waitlist.service';
-import { CreditHistoryRepository } from 'src/credit-history/credit-history.repository';
+// import { CreditHistoryRepository } from 'src/credit-history/credit-history.repository';
 import { BookingHelperService } from './booking-helper.service';
+import { PrismaBookingRepository } from './repository/prisma-booking.repository';
+import { BOOKING_REPOSITORY } from './repository/constants';
+import { BookGuard } from './guards/book.guard';
+import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
+import { NewCreditHistoryRepository } from 'src/credit-history/credit-history-new.repository';
+import { SchedulerModule } from 'src/scheduler/scheduler.module';
 
 @Module({
   imports: [
@@ -21,13 +27,23 @@ import { BookingHelperService } from './booking-helper.service';
     ActivityModule,
     AnalyticsModule,
     InvoiceModule,
+    SchedulerModule,
   ],
   controllers: [BookingController],
   providers: [
     BookingService,
     WaitlistService,
-    CreditHistoryRepository,
+    {
+      provide: CREDIT_HISTORY_REPOSITORY,
+      // useClass: CreditHistoryRepository,
+      useClass: NewCreditHistoryRepository,
+    },
     BookingHelperService,
+    {
+      provide: BOOKING_REPOSITORY,
+      useClass: PrismaBookingRepository,
+    },
+    BookGuard,
   ],
   exports: [BookingService],
 })

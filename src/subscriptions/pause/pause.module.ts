@@ -1,0 +1,50 @@
+import { Module } from '@nestjs/common';
+import { PauseService } from './pause.service';
+import { PrismaModule } from 'src/prisma/prisma.module';
+import { ChargebeeModule } from 'src/chargebee/chargebee.module';
+import { AnalyticsModule } from 'src/segment/analytics.module';
+import { KisiModule } from 'src/kisi/kisi.module';
+import { PauseRepository } from './repository/pause.repository';
+import { RenewalDateHandler } from './handler/renewal-date.handler';
+import { PauseSubscriptionHandler } from './handler/pause-subscription.handler';
+import { AnalyticsHandler } from './handler/analytics.handler';
+import { UpdateSubscriptionHandler } from './handler/update-subscription.handler';
+import { RevokeDoorAccessHandler } from './handler/revoke-door-access.handler';
+import { CancelScheduledClassHandler } from './handler/cancel-scheduled-class.handler';
+import { BookingModule } from 'src/booking/booking.module';
+import { PauseStatusGuard } from './guards/pause-status.guard';
+import { UnpauseSubscriptionHandler } from './handler/unpause-subscription.handler';
+import { UnpauseRenewalDateHandler } from './handler/unpause-renewal-date.handler';
+import { AllowDoorAccessHandler } from './handler/allow-door-access.handler';
+import { UnpauseAnalyticsHandler } from './handler/unpause-analytics.handler';
+import { UnpauseUpdateSubscriptionHandler } from './handler/unpause-update-subscription.handler';
+import { ScheduledPauseUpdateSubscriptionHandler } from './handler/schedule-pause-update-subscription.handler';
+
+@Module({
+  providers: [
+    PauseService,
+    PauseRepository,
+    RenewalDateHandler,
+    PauseSubscriptionHandler,
+    RevokeDoorAccessHandler,
+    UpdateSubscriptionHandler,
+    CancelScheduledClassHandler,
+    AnalyticsHandler,
+    PauseStatusGuard,
+    UnpauseSubscriptionHandler,
+    UnpauseRenewalDateHandler,
+    AllowDoorAccessHandler,
+    UnpauseAnalyticsHandler,
+    UnpauseUpdateSubscriptionHandler,
+    ScheduledPauseUpdateSubscriptionHandler,
+  ],
+  imports: [
+    PrismaModule,
+    ChargebeeModule,
+    AnalyticsModule,
+    KisiModule,
+    BookingModule,
+  ],
+  exports: [PauseService, PauseStatusGuard, PauseRepository],
+})
+export class PauseModule {}

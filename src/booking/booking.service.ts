@@ -1,6 +1,11 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Booking, CreditType } from '@prisma/client';
+import {
+  Booking,
+  ClassInstance,
+  CreditType,
+  ScheduledJobType,
+} from '@prisma/client';
 import {
   format,
   differenceInMinutes,
@@ -9,7 +14,8 @@ import {
   differenceInDays,
   addMinutes,
 } from 'date-fns';
-import { toZonedTime } from 'date-fns-tz';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
+import * as Sentry from '@sentry/nestjs';
 import { PrismaService } from 'src/prisma/prisma.service';
 import {
   bookingCancelEmail,
@@ -24,12 +30,12 @@ import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { ActivityService } from 'src/activity/activity.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
-import { ActivityTypes } from 'src/activity/types/activityTypes';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { WaitlistService } from './waitlist.service';
-import { WaitlistInfo } from './types';
+import { BookingDetails, WaitlistInfo } from './types';
 import { bookingCommonMetrics } from 'src/segment/common/metrics';
-import { CreditHistoryRepository } from 'src/credit-history/credit-history.repository';
 import { BookingHelperService } from './booking-helper.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
 
@@ -44,19 +50,20 @@ export class BookingService {
     private readonly waitlistService: WaitlistService,
     private readonly activityService: ActivityService,
     private readonly analyticsService: AnalyticsService,
-    private readonly creditHistoryRepository: CreditHistoryRepository,
     private readonly bookingHelperService: BookingHelperService,
     private readonly invoiceService: InvoiceService,
+    private readonly schedulerService: SchedulerService,
   ) {}
 
   async create(
     userId: string,
     createBookingDto: CreateBookingDto,
   ): Promise<Booking> {
-    let classId = createBookingDto.class_id;
+    let classId: string = createBookingDto.class_id;
+    let classInstance: ClassInstance;
 
     if (!createBookingDto.instance) {
-      const classInstance = await this.createClassInstance(createBookingDto);
+      classInstance = await this.createClassInstance(createBookingDto);
 
       if (!classInstance) {
         throw new HttpException(
@@ -66,6 +73,34 @@ export class BookingService {
       }
 
       classId = classInstance.id;
+    } else {
+      classInstance = await this.prismaService.classInstance.findUnique({
+        where: {
+          id: classId,
+        },
+      });
+    }
+
+    if (classInstance.is_deleted) {
+      throw new HttpException(
+        'This class has been deleted!',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
+
+    const userBookedOnce = await this.prismaService.booking.findFirst({
+      where: {
+        user_id: userId,
+        class_id: classId,
+        deleted_at: null,
+      },
+    });
+
+    if (userBookedOnce) {
+      throw new HttpException(
+        'You are already booked into this class!',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
     }
 
     const waitingInfo: any = await this.waitListDetails(
@@ -196,6 +231,7 @@ export class BookingService {
 
     // Send email + call segment for no credits if needed
     if (
+      createBookingDto.credit_type !== 'PURCHASED' &&
       !(await this.bookingHelperService.isCreditAvailable(
         userId,
         createBookingDto.credit_type,
@@ -203,19 +239,25 @@ export class BookingService {
       ))
     ) {
       // Segment call
-      const metrics = bookingCommonMetrics(userInfo, booking);
-      const renewalDate = (userInfo as any).subscription.end_date;
+      try {
+        const metrics = bookingCommonMetrics(userInfo, booking);
+        const renewalDate = userInfo.subscription.credit_end_date;
 
-      await this.analyticsService.track(
-        'USED_ALL_CLASS_CREDITS',
-        { userId },
-        {
-          ...metrics,
-          used_last_credit_date: new Date(),
-          renewal_date: renewalDate,
-          days_left_until_renewal: differenceInDays(new Date(), renewalDate),
-        },
-      );
+        await this.analyticsService.track(
+          'USED_ALL_CLASS_CREDITS',
+          { userId },
+          {
+            ...metrics,
+            used_last_credit_date: new Date(),
+            renewal_date: renewalDate,
+            days_left_until_renewal: differenceInDays(new Date(), renewalDate),
+          },
+        );
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Segment error')
+          .captureException(error);
+      }
 
       // Send no credits email
       const options = {
@@ -232,27 +274,55 @@ export class BookingService {
     const activity: any = {
       user_id: userId,
       booking_id: booking.id,
-      type: 'booking.created',
-      event_name: ActivityTypes['booking.created'],
+      type: ActivityType.BOOKING_CREATED,
+      event_name: ActivityTypes[ActivityType.BOOKING_CREATED],
       created_at: booking.created_at,
     };
 
     await this.activityService.create(activity);
 
-    // Segment call
-    const metrics: any = bookingCommonMetrics(userInfo, booking);
-    let eventName = 'BOOK_CLASS';
-
-    if (booking.is_waitlist) {
-      eventName = 'JOIN_CLASS_WAITING_LIST';
-      metrics.join_waitinglist_date = booking.created_at;
+    // Set cron for No Show Fee after class ends if studio charges this fee
+    // and booking is not waitlist
+    if (
+      !booking.is_waitlist &&
+      booking.studio.booking_settings.is_no_show_charged
+    ) {
+      this.schedulerService.createOrUpdateSchedule(
+        booking.class.end_date,
+        ScheduledJobType.BOOKING_NO_SHOW,
+        true, // if not becomes is_active: false and does not restart on server restart
+        {
+          booking_id: booking.id,
+        },
+      );
     }
 
-    await this.analyticsService.track(eventName, { userId }, { ...metrics });
+    // Segment call
+    try {
+      const metrics: any = bookingCommonMetrics(userInfo, booking);
+      let eventName = 'BOOK_CLASS';
+
+      if (booking.is_waitlist) {
+        eventName = 'JOIN_CLASS_WAITING_LIST';
+        metrics.join_waitinglist_date = booking.created_at;
+      }
+
+      if (createBookingDto.credit_type === 'PURCHASED') {
+        eventName = 'BUYS_SINGLE_CLASS';
+        metrics.purchase_date = booking.created_at;
+      }
+
+      await this.analyticsService.track(eventName, { userId }, { ...metrics });
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Segment error')
+        .captureException(error);
+    }
 
     // Send email
     let options = {};
     const zonedTime = toZonedTime(booking.date, booking.studio.timezone);
+    const formattedDate = `${format(zonedTime, 'iiii do MMMM')} at ${format(zonedTime, 'p')}`;
 
     if (booking.is_waitlist) {
       // Send waitlist confirm email
@@ -261,7 +331,9 @@ export class BookingService {
         mergeData: {
           member_first_name: userInfo.first_name,
           event_name: `${booking.class.class_type.name} Class`,
-          event_start: `${format(zonedTime, 'do iiii')} at ${format(zonedTime, 'p')}`,
+          event_start: formattedDate,
+          studio_name: booking.studio.name,
+          studio_address: booking.studio.address_1,
         },
       };
     } else {
@@ -273,7 +345,9 @@ export class BookingService {
           member_first_name: userInfo.first_name,
           cta_link: `${this.configService.get('CLIENT_URL')}/my-classes`,
           event_name: `${booking.class.class_type.name} Class`,
-          event_start: `${format(zonedTime, 'do iiii')} at ${format(zonedTime, 'p')}`,
+          event_start: formattedDate,
+          studio_name: booking.studio.name,
+          studio_address: booking.studio.address_1,
         },
       };
     }
@@ -285,8 +359,14 @@ export class BookingService {
 
   async findAll(
     userId: string,
-    options: { limit?: number; order?: string; active?: boolean } = null,
-  ): Promise<Booking[]> {
+    options: {
+      limit?: number;
+      order?: string;
+      active?: boolean;
+      startDate?: string;
+      endDate?: string;
+    } = null,
+  ): Promise<BookingDetails[]> {
     const query: any = {
       where: {
         user_id: userId,
@@ -298,11 +378,49 @@ export class BookingService {
         },
         class: {
           include: {
+            _count: {
+              select: {
+                bookings: {
+                  where: { deleted_at: null },
+                },
+              },
+            },
             class_type: true,
           },
         },
+        credit_record: true,
       },
     };
+
+    if (options?.startDate && options?.endDate) {
+      const userSubscriptionInfo =
+        await this.prismaService.subscription.findFirst({
+          where: {
+            user: {
+              id: userId,
+            },
+          },
+          include: {
+            studio: true,
+          },
+        });
+
+      const timezone = userSubscriptionInfo.studio.timezone;
+
+      const zonedStatDate: Date = toZonedTime(
+        new Date(options.startDate),
+        timezone,
+      );
+
+      const zonedEndDate: Date = toZonedTime(
+        new Date(options.endDate),
+        timezone,
+      );
+      query.where.date = {
+        gte: fromZonedTime(startOfDay(zonedStatDate), timezone),
+        lte: fromZonedTime(endOfDay(zonedEndDate), timezone),
+      };
+    }
 
     if (options?.limit) query.take = options.limit;
     if (options?.order) query.orderBy = { date: options.order };
@@ -317,9 +435,18 @@ export class BookingService {
       }
     }
 
-    const bookings = await this.prismaService.booking.findMany(query);
+    const bookings: any[] = await this.prismaService.booking.findMany(query);
 
-    return bookings;
+    // To maintain parity with Offered Classes endpoint
+    const modifiedBookings = bookings.map((booking) => ({
+      ...booking,
+      class: {
+        ...booking.class,
+        booked_slots: booking.class._count.bookings,
+      },
+    }));
+
+    return modifiedBookings;
   }
 
   async findByDay(userId: string, date) {
@@ -330,6 +457,7 @@ export class BookingService {
       const bookingsForDay = await this.prismaService.booking.findMany({
         where: {
           user_id: userId,
+          deleted_at: null,
           date: {
             gt: dayStart,
             lt: dayEnd,
@@ -347,6 +475,7 @@ export class BookingService {
       return bookingsForDay;
     } catch (error) {
       console.log(error);
+      Sentry.captureException(error);
     }
   }
 
@@ -374,6 +503,23 @@ export class BookingService {
         },
       });
 
+      const scheduledJob = await this.prismaService.scheduledJob.findFirst({
+        where: {
+          meta_data: {
+            path: ['booking_id'],
+            equals: removedBooking.id,
+          },
+        },
+      });
+
+      if (scheduledJob) {
+        console.log(`Removing scheduled cron - ${scheduledJob.id}`);
+        await this.schedulerService.removeScheduledJob(
+          scheduledJob.id,
+          `${ScheduledJobType.BOOKING_NO_SHOW}-${scheduledJob.id}`,
+        );
+      }
+
       // Init segment properties
       const segmentProps: any = {
         cancellation_date: new Date(),
@@ -385,32 +531,44 @@ export class BookingService {
       );
       const activity: any = {
         user_id: removedBooking.user_id,
-        type: 'booking.cancelled',
-        event_name: ActivityTypes['booking.cancelled'],
+        type: ActivityType.BOOKING_CANCELLED,
+        event_name: ActivityTypes[ActivityType.BOOKING_CANCELLED],
         created_at: new Date(),
         event_data: removedBooking,
+        booking_id: removedBooking.id,
       };
 
-      await this.activityService.update(bookingActivity.id, {
-        ...activity,
-        booking_id: null, // remove association, since booking is deleted
-      });
+      if (!bookingActivity) {
+        // Create it
+        await this.activityService.create(activity);
+      } else {
+        await this.activityService.update(bookingActivity.id, {
+          ...activity,
+          booking_id: null, // remove association, since booking is deleted
+        });
+      }
 
       if (removedBooking.is_waitlist) {
         // Segment call
-        const metrics = bookingCommonMetrics(
-          removedBooking.user,
-          removedBooking,
-        );
+        try {
+          const metrics = bookingCommonMetrics(
+            removedBooking.user,
+            removedBooking,
+          );
 
-        await this.analyticsService.track(
-          'LEAVE_CLASS_WAITING_LIST',
-          { userId: removedBooking.user_id },
-          {
-            ...metrics,
-            left_waitinglist_date: new Date(),
-          },
-        );
+          await this.analyticsService.track(
+            'LEAVE_CLASS_WAITING_LIST',
+            { userId: removedBooking.user_id },
+            {
+              ...metrics,
+              left_waitinglist_date: new Date(),
+            },
+          );
+        } catch (error) {
+          Sentry.getCurrentScope()
+            .setTransactionName('Segment error')
+            .captureException(error);
+        }
 
         return this.removeFromWaitlist(removedBooking);
       }
@@ -464,8 +622,6 @@ export class BookingService {
           });
         }
 
-        const formattedDate = format(removedBooking.date, 'yyyy-MM-dd');
-
         const deqeueWaitList: Booking[] = await this.prismaService.$queryRaw`
           SELECT 
             id,
@@ -477,7 +633,6 @@ export class BookingService {
             AND deleted_at IS NULL
             AND class_id = ${removedBooking.class_id} 
             AND studio_id = ${removedBooking.studio_id} 
-            AND CAST(date AS DATE) = ${formattedDate}::DATE
           ORDER BY 
             waitlist_position ASC;
         `;
@@ -519,7 +674,7 @@ export class BookingService {
                 credit_history_id: creditTransaction.id,
               },
               include: {
-                studio: true,
+                studio: { include: { booking_settings: true } },
                 user: {
                   include: { subscription: { include: { chargebee: true } } },
                 },
@@ -529,23 +684,41 @@ export class BookingService {
               },
             });
 
+            // Set No show cron for promoted booking if studio charges this fee
+            if (promotedBooking.studio.booking_settings.is_no_show_charged) {
+              this.schedulerService.createOrUpdateSchedule(
+                promotedBooking.class.end_date,
+                ScheduledJobType.BOOKING_NO_SHOW,
+                true, // if not becomes is_active: false and does not restart on server restart
+                {
+                  booking_id: promotedBooking.id,
+                },
+              );
+            }
+
             // Update waitlist for other members
             await this.removeFromWaitlist(promotedBooking);
 
             // Segment call
-            const metrics = bookingCommonMetrics(
-              promotedBooking.user,
-              promotedBooking,
-            );
+            try {
+              const metrics = bookingCommonMetrics(
+                promotedBooking.user,
+                promotedBooking,
+              );
 
-            await this.analyticsService.track(
-              'PROMOTED_FROM_CLASS_WAITLIST',
-              { userId: promotedBooking.user_id },
-              {
-                ...metrics,
-                promoted_from_waitinglist_date: new Date(),
-              },
-            );
+              await this.analyticsService.track(
+                'PROMOTED_FROM_CLASS_WAITLIST',
+                { userId: promotedBooking.user_id },
+                {
+                  ...metrics,
+                  promoted_from_waitinglist_date: new Date(),
+                },
+              );
+            } catch (error) {
+              Sentry.getCurrentScope()
+                .setTransactionName('Segment error')
+                .captureException(error);
+            }
 
             // Send waitlist promotion email
             const promotedBookingZonedDate = toZonedTime(
@@ -563,7 +736,7 @@ export class BookingService {
             };
 
             await this.socketLabsService.sendEmail(
-              removedBooking.user.email,
+              promotedBooking.user.email,
               options,
             );
           }
@@ -620,16 +793,25 @@ export class BookingService {
       }
 
       // Segment call
-      const metrics = bookingCommonMetrics(removedBooking.user, removedBooking);
+      try {
+        const metrics = bookingCommonMetrics(
+          removedBooking.user,
+          removedBooking,
+        );
 
-      await this.analyticsService.track(
-        'CANCEL_CLASS',
-        { userId: removedBooking.user_id },
-        {
-          ...metrics,
-          ...segmentProps,
-        },
-      );
+        await this.analyticsService.track(
+          'CANCEL_CLASS',
+          { userId: removedBooking.user_id },
+          {
+            ...metrics,
+            ...segmentProps,
+          },
+        );
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Segment error')
+          .captureException(error);
+      }
 
       // Send booking cancellation email
       const removedBookingZonedDate = toZonedTime(
@@ -654,6 +836,7 @@ export class BookingService {
       return removedBooking;
     } catch (error) {
       console.error(error);
+      Sentry.captureException(error);
       const newError: any = new Error('Failed to remove booking');
       newError.original = error;
 
@@ -666,7 +849,6 @@ export class BookingService {
     studioId: string,
     bookingDate: Date,
   ) {
-    const formattedDate = format(bookingDate, 'yyyy-MM-dd');
     const result = await this.prismaService.$queryRaw`
       SELECT 
         BK.id as booking_id,
@@ -687,7 +869,7 @@ export class BookingService {
               WHERE BKT.class_id = ${classId}
                 AND BKT.studio_id = ${studioId}
                 AND BKT.deleted_at IS NULL
-                AND CAST(BKT.date AS DATE) = ${formattedDate}::DATE
+                AND CAST(BKT.date AS DATE) = ${bookingDate}::DATE
             ),
             0
           ) AS INTEGER
@@ -706,7 +888,7 @@ export class BookingService {
         BK.class_id = ${classId} AND
         BK.studio_id = ${studioId} AND
         BK.deleted_at IS NULL AND
-        CAST(BK.date AS DATE) = ${formattedDate}::DATE
+        CAST(BK.date AS DATE) = ${bookingDate}::DATE
       ORDER BY 
         BK.waitlist_position DESC NULLS LAST
       LIMIT 1;
@@ -720,7 +902,6 @@ export class BookingService {
       await this.waitlistService.getCurrentWaitlist(
         removedBooking.class_id,
         removedBooking.studio_id,
-        removedBooking.date,
       );
 
     existingWaitlist.forEach((item: WaitlistInfo) => {
@@ -742,13 +923,47 @@ export class BookingService {
       });
     });
 
+    this.waitlistService.emptyWaitlistStack();
+
     return removedBooking;
   }
 
   private async createClassInstance(createBookingDto: CreateBookingDto) {
     const classTemplate = await this.prismaService.classTemplate.findUnique({
       where: { id: createBookingDto.class_id },
+      include: {
+        schedule: {
+          include: { studio: true },
+        },
+      },
     });
+
+    // Throw if no class template
+    if (!classTemplate) {
+      throw new Error('No Class Template found. Cannot create booking');
+    }
+
+    // Search for existing class instance
+    // As class templates and instances are set once per week,
+    // we need to search whether one exists in the selected day - zoned to studio
+    const timezone = classTemplate.schedule.studio.timezone;
+    const zonedBookingDate = toZonedTime(createBookingDto.date, timezone);
+    const startTimeZoned = startOfDay(zonedBookingDate);
+    const endTimeZoned = endOfDay(zonedBookingDate);
+
+    const existingInstance = await this.prismaService.classInstance.findFirst({
+      where: {
+        class_template_id: classTemplate.id,
+        start_date: {
+          gte: fromZonedTime(startTimeZoned, timezone), // start of day in UTC
+          lte: fromZonedTime(endTimeZoned, timezone), // end of day in UTC
+        },
+      },
+    });
+
+    if (existingInstance) {
+      return existingInstance;
+    }
 
     const bookingSettings = await this.prismaService.bookingSettings.findUnique(
       {

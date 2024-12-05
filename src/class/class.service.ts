@@ -20,9 +20,10 @@ export class ClassService {
 
     const queryString: Prisma.Sql = Prisma.sql`
               SELECT
-                BS.class_size AS seats,
+                BS.class_size AS class_size,
                 BS.wait_list_spaces AS waitlist_seats,
                 BS.is_wait_list_enabled,
+                0 AS booked_slots,
                 CTE.id AS class_id,
                 CTE.schedule_id AS schedule_id,
                 CTE.week_day AS week_day,
@@ -43,8 +44,8 @@ export class ClassService {
                 public."BookingSettings" AS BS ON BS.studio_id = SCH.studio_id
               WHERE
                 SCH.studio_id = ${studioId}
-                AND SCH.start_date <= ${selected_date}
-                AND (SCH.end_date >= ${selected_date} OR SCH.end_date IS NULL)
+                AND SCH.start_date <= ${selected_date}::DATE
+                AND (SCH.end_date >= ${selected_date}::DATE OR SCH.end_date IS NULL)
                 AND CTE.week_day = ${weekDay}::public."WeekDay"
                 ${filters.length > 0 ? Prisma.sql`AND CTE.class_type_id IN (${Prisma.join(filters, ',')})` : Prisma.empty}
               ORDER BY
@@ -59,53 +60,55 @@ export class ClassService {
     // endDate === end of selected day converted to UTC
     const endDate = fromZonedTime(endOfDay(selected_date), studio.timezone);
 
-    const classListWithCapacity = await Promise.all(
+    const result = await Promise.all(
       classTemplateList.map(async (classTemplate) => {
-        const classInstance = await this.getClassInstance(
+        const classInstances: any[] = await this.getClassInstances(
           classTemplate,
           startDate,
           endDate,
         );
 
-        let capacityOptions = {};
-
-        if (classInstance) {
-          capacityOptions = {
-            is_class_full:
-              classInstance.booked_slots >= classInstance.class_size,
-            is_waitlist_full:
-              classInstance.booked_slots >=
-              classInstance.class_size + classTemplate.waitlist_seats,
-          };
-        } else {
-          capacityOptions = {
-            is_class_full: classTemplate.booked_slots >= classTemplate.seats,
-            is_waitlist_full:
-              classTemplate.booked_slots >=
-              classTemplate.seats + classTemplate.waitlist_seats,
-          };
-        }
-
-        if (classInstance) {
+        if (classInstances.length === 0) {
           return {
             ...classTemplate,
-            ...classInstance,
-            ...capacityOptions,
-            class_template_id: classTemplate.class_id,
-            instance: true,
+            is_class_full:
+              classTemplate.booked_slots >= classTemplate.class_size,
+            is_waitlist_full:
+              classTemplate.booked_slots >=
+              classTemplate.class_size + classTemplate.waitlist_seats,
+            instance: false,
           };
         }
 
-        return { ...classTemplate, ...capacityOptions, instance: false };
+        const classInstance = classInstances.find(
+          (classInstance) => !classInstance.is_deleted,
+        );
+
+        if (!classInstance) {
+          return null;
+        }
+
+        const capacityOptions = {
+          is_class_full: classInstance.booked_slots >= classInstance.class_size,
+          is_waitlist_full:
+            classInstance.booked_slots >=
+            classInstance.class_size + classTemplate.waitlist_seats,
+        };
+
+        return {
+          ...classTemplate,
+          ...classInstance,
+          ...capacityOptions,
+          class_template_id: classTemplate.class_id,
+          instance: true,
+        };
       }),
     );
 
-    return classListWithCapacity.filter(
-      (classWithCapacity) => !classWithCapacity.is_deleted,
-    );
+    return result.filter((item) => !!item);
   }
 
-  async getClassInstance(classTemplate: any, startDate: Date, endDate: Date) {
+  async getClassInstances(classTemplate: any, startDate: Date, endDate: Date) {
     const queryString: Prisma.Sql = Prisma.sql`
               SELECT
                 CI.id AS class_id,
@@ -137,16 +140,11 @@ export class ClassService {
                 CI.class_template_id = ${classTemplate.class_id}
                 AND CI.start_date::DATE >= ${Prisma.sql`${startDate}::DATE`}
                 AND CI.end_date::DATE <= ${Prisma.sql`${endDate}::DATE`}
-              LIMIT 1
             `;
 
-    const classInstances: any = await this.prismaService.$queryRaw(queryString);
+    const result: any[] = await this.prismaService.$queryRaw(queryString);
 
-    if (classInstances.length) {
-      return classInstances[0];
-    }
-
-    return null;
+    return result;
   }
 
   async getClassTypes() {

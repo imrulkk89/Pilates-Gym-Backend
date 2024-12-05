@@ -1,29 +1,42 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import * as Sentry from '@sentry/nestjs';
 import { Analytics } from '@segment/analytics-node';
 
 @Injectable()
 export class AnalyticsService {
   private analytics: Analytics;
+  private isSegmentActivated: boolean;
 
   constructor(private readonly configService: ConfigService) {
     this.analytics = new Analytics({
       writeKey: configService.get('SEGMENT_WRITE_KEY'),
     });
+
+    // Default to true to prevent turning off on prod, if we forget the ENV update
+    this.isSegmentActivated =
+      configService.get('USE_SEGMENT', 'true') === 'true';
   }
 
   async identify(userId: string, traits: any = {}) {
+    const options = {
+      userId,
+      traits,
+    };
+
+    if (!this.isSegmentActivated) {
+      return console.log('Simulating Segment call (Identify):', options);
+    }
+
     try {
       // Identify user with traits
-      this.analytics.identify({
-        userId,
-        traits,
-      });
+      this.analytics.identify(options);
 
       return { message: 'Segment: User identify successful.' };
     } catch (error) {
       // log error
       console.log(error);
+      Sentry.captureException(error);
     }
   }
 
@@ -32,36 +45,48 @@ export class AnalyticsService {
     { userId, anonymousId }: { userId?: string; anonymousId?: string },
     properties: any = {},
   ): Promise<any> {
+    const options: any = {
+      event,
+      properties,
+    };
+
+    if (userId) options.userId = userId;
+    if (anonymousId) options.anonymousId = anonymousId;
+
+    if (!this.isSegmentActivated) {
+      return console.log('Simulating Segment call (Track):', options);
+    }
+
     try {
       // Track some metric
-      const options: any = {
-        event,
-        properties,
-      };
-
-      if (userId) options.userId = userId;
-      if (anonymousId) options.anonymousId = anonymousId;
-
       this.analytics.track(options);
 
       return { message: 'Segment: Event tracking successful.' };
     } catch (error) {
       // Log error
       console.log(error);
+      Sentry.captureException(error);
     }
   }
 
   async alias(userId: string, previousId: string): Promise<any> {
+    const options = {
+      userId,
+      previousId,
+    };
+
+    if (!this.isSegmentActivated) {
+      return console.log('Simulating Segment call (Alias):', options);
+    }
+
     try {
-      this.analytics.alias({
-        userId,
-        previousId,
-      });
+      this.analytics.alias(options);
 
       return { message: 'Segment: User ID Alias successful.' };
     } catch (error) {
       // Log error
       console.log(error);
+      Sentry.captureException(error);
     }
   }
 }

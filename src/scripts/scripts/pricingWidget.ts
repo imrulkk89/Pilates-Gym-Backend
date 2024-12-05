@@ -74,12 +74,12 @@
 
     allPlans.map((plan) => {
       if (plan.period_unit === 'month') {
-        if (plan.name === 'Roaming')
+        if (plan.item_id === 'Roaming')
           return categorizedPlans.monthly.addons.push(plan);
 
         return categorizedPlans.monthly.plans.push(plan);
       } else {
-        if (plan.name === 'Roaming')
+        if (plan.item_id === 'Roaming')
           return categorizedPlans.annual.addons.push(plan);
 
         return categorizedPlans.annual.plans.push(plan);
@@ -166,8 +166,8 @@
       // Update Plan roaming message
       planHTML.querySelector('[id=price-roaming]').textContent = plan.meta_data
         .roaming_included
-        ? 'Roaming Included'
-        : `Add Roaming for $${roaming.price / 100}/${roaming.period_unit === 'month' ? 'mo.' : 'yr.'}`;
+        ? 'All-Access Included'
+        : `Add All-Access for $${roaming.price / 100}/${roaming.period_unit === 'month' ? 'mo.' : 'yr.'}`;
 
       // Update Plan class price in CTA Button
       planHTML.querySelector('[id=price-per-class-cta]').textContent =
@@ -250,7 +250,7 @@
     emptyStateContainer.style.justifyContent = 'center';
   };
 
-  // Funcion to determine what plans to show
+  // Function to determine what plans to show
   const getPlansToShow = (studio: any) => {
     // Determine whether to show/hide plans
     let showPeakPlans = true;

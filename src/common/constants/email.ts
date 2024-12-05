@@ -15,14 +15,14 @@ export const renewalFailedEmail = {
 };
 
 export const bookingSuccessEmail = {
-  templateId: 3,
+  templateId: 15,
   fromEmail: 'team@notifications.prontopilates.com',
   fromName: 'Pronto Pilates Team',
 };
 
 export const watilistSuccessEmail = {
   subject: 'Wait List Confirmation',
-  templateId: 6,
+  templateId: 16,
   fromEmail: 'team@notifications.prontopilates.com',
   fromName: 'Pronto Pilates Team',
 };
@@ -44,4 +44,11 @@ export const bookingCancelEmail = {
 export const resetPasswordEmail = {
   subject: 'Reset your password',
   templateId: 8,
+};
+
+export const emailUpdateKisiEmail = {
+  subject: 'Updated email address in Kisi',
+  templateId: 13,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
 };

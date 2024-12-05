@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Subscription, User } from '@prisma/client';
 import * as argon2 from 'argon2';
+import * as Sentry from '@sentry/nestjs';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { UsersService } from 'src/users/users.service';
 import { AuthDto } from './dto/auth.dto';
@@ -17,6 +18,7 @@ import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
 import { resetPasswordEmail } from 'src/common/constants/email';
+import { getIdentifyMetrics } from 'src/segment/common/metrics';
 
 type Token = {
   accessToken: string;
@@ -59,15 +61,30 @@ export class AuthService {
       // Alias (i.e. merge) Segment IDs from CMS site
       // Alias MUST be called before Identify
       if (createUserDto.segment_id) {
-        await this.analyticsService.alias(newUser.id, createUserDto.segment_id);
+        try {
+          await this.analyticsService.alias(
+            newUser.id,
+            createUserDto.segment_id,
+          );
+        } catch (error) {
+          Sentry.getCurrentScope()
+            .setTransactionName('Segment error')
+            .captureException(error);
+        }
       }
 
-      // Re-identify user to add to Klaviyo default email list via Segment
-      await this.analyticsService.identify(newUser.id, {
-        email: newUser.email,
-        firstName: newUser.first_name,
-        lastName: newUser.last_name,
-      });
+      // Fully Identify user on backend to avoid "Do not Track" systems
+      // This will also add to Klaviyo default email list via Segment
+      try {
+        const userDetails = await getIdentifyMetrics(newUser.id, {
+          isSignup: true,
+        });
+        await this.analyticsService.identify(newUser.id, userDetails);
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Segment error')
+          .captureException(error);
+      }
 
       const token: Token = await this.getTokens(newUser.id, newUser.email);
       await this.updateRefreshToken(newUser.id, token.refreshToken);
@@ -80,7 +97,7 @@ export class AuthService {
       await this.socketlabsService.sendWelcomeEmail(newUser.email, {
         mergeData: {
           studio: subscription.studio.name,
-          firstName: newUser.first_name,
+          member_first_name: newUser.first_name,
         },
       });
 
@@ -89,7 +106,11 @@ export class AuthService {
         subscription,
       };
     } catch (error) {
-      return error;
+      Sentry.captureException(error);
+      throw new HttpException(
+        error?.error_msg ?? 'Error signing up',
+        HttpStatus.BAD_REQUEST,
+      );
     }
   }
 
@@ -108,6 +129,16 @@ export class AuthService {
     await this.updateRefreshToken(user.id, token.refreshToken);
     const subscription: Subscription =
       await this.subscriptionService.findByUserId(user.id);
+
+    // Identify user on login
+    try {
+      const userDetails = await getIdentifyMetrics(user.id);
+      await this.analyticsService.identify(user.id, userDetails);
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Segment error')
+        .captureException(error);
+    }
 
     return {
       ...token,
@@ -192,7 +223,7 @@ export class AuthService {
       },
       {
         secret: this.configService.get<string>('JWT_ACCESS_SECRET'),
-        expiresIn: '15m',
+        expiresIn: '2d',
       },
     );
 
@@ -237,6 +268,7 @@ export class AuthService {
   }
 
   async removeUser(userId: string) {
+    // Set deleted_at flag on user + cancel chargebee sub
     const removedUser = await this.usersService.removeUser(userId);
 
     if (!removedUser.deleted_at)

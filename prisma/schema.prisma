@@ -35,8 +35,6 @@ model HomeStudio {
   machine           Int?
   lat               Float?
   long              Float?
-  isLaunched        Boolean           @default(false)
-  isWaitlisted      Boolean           @default(false)
   state_id          String?
   country_id        String?
   postal_code       String?
@@ -71,6 +69,7 @@ enum WaitListStrategy {
 model CapacitySettings {
   id                               String           @id @default(uuid())
   studio_id                        String           @unique
+  is_pre_launch                    Boolean          @default(false)
   is_peak_registration_enabled     Boolean          @default(false)
   is_off_peak_registration_enabled Boolean          @default(false)
   peak_member_limit                Int?
@@ -173,19 +172,21 @@ model User {
   regular_credits       Int             @default(0)
   non_expiring_credits  Int             @default(0)
   has_late_cancellation Boolean         @default(false)
+  tokens                Json?
   created_at            DateTime        @default(now())
   updated_at            DateTime        @updatedAt
+  deleted_at            DateTime?
   billing_address       Json?
   country_id            String?
   invoice               Invoice[]
-  waitlist              StudioWaitlist?
+  waitlist              StudioWaitlist? 
   subscription          Subscription?
   country               Country?        @relation(fields: [country_id], references: [id])
   Booking               Booking[]
   interactions          Interaction[]
   credit_history        CreditHistory[]
   activity              Activity[]
-  deleted_at            DateTime?
+  notifications         Notification[]
 }
 
 model Subscription {
@@ -205,6 +206,8 @@ model Subscription {
   pause_date        DateTime?
   resume_date       DateTime?
   next_billing_date DateTime?
+  credit_start_date DateTime?                     @default(now())
+  credit_end_date   DateTime?                     @default(now())
   meta_data         Json?
   status            String                        @default("active")
   created_at        DateTime                      @default(now())
@@ -215,6 +218,10 @@ model Subscription {
   studio            HomeStudio                    @relation(fields: [studio_id], references: [id])
   user              User                          @relation(fields: [user_id], references: [id])
   scheduled_changes ScheduledSubscriptionChange[]
+  coupon            String? 
+  coupon_details    Coupon?                       @relation(fields: [coupon], references: [chargebee_id])
+  pause_type        PauseType?                    
+  pause_period      PausePeriod[]                   
 }
 
 model ScheduledSubscriptionChange {
@@ -287,6 +294,7 @@ model Invoice {
   price_ids          String[]
   sub_total          Int
   refunded_amount    Int           @default(0)
+  written_off_amount Int           @default(0)
   masked_card_number String?
   currency_code      String
   date_from          DateTime
@@ -317,6 +325,9 @@ model Coupon {
   created_at       DateTime  @default(now())
   updated_at       DateTime  @updatedAt
   invoice_name     String?
+  period           Int?
+  period_unit      String?
+  subscriptions    Subscription[]
 }
 
 enum Role {
@@ -475,6 +486,7 @@ model Transaction {
   type            String?
   is_automatic    Boolean?  @default(true)
   is_retry        Boolean?  @default(false)
+  is_admin        Boolean?  @default(false)
   amount_due      Int       @default(0)
   due_date        DateTime
   retry_date      DateTime?
@@ -500,6 +512,7 @@ model Activity {
 enum ScheduledJobType {
   DEFAULT
   ANNUAL_SUBS_CREDIT_RENEW
+  BOOKING_NO_SHOW
 }
 
 model ScheduledJob {
@@ -510,3 +523,30 @@ model ScheduledJob {
   is_active  Boolean          @default(false)
   created_at DateTime         @default(now())
 }
+
+enum PauseType {
+  INSTANT 
+  SCHEDULED
+}
+
+model PausePeriod {
+  id              String        @id @default(uuid())
+  pause_type      PauseType     @default(INSTANT)
+  subscription_id String
+  subscription    Subscription  @relation(fields: [subscription_id], references: [id])
+  start_date      DateTime      @default(now())
+  end_date        DateTime      @default(now())
+  created_at      DateTime      @default(now())
+  updated_at      DateTime      @updatedAt
+}
+
+model Notification {
+  id          String   @id @default(uuid())
+  user_id     String   
+  title       String
+  description String
+  is_read     Boolean  @default(false)
+  created_at  DateTime @default(now())
+  user        User     @relation(fields: [user_id], references: [id])
+}
+

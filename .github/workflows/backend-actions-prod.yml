@@ -1,0 +1,58 @@
+
+name: Backend Database Actions - Prod
+
+on:
+  workflow_dispatch:
+    inputs:
+      COMMAND:
+        description: 'Command to be executed.'
+        required: true
+        default: ''
+        type: choice
+        options:
+          - reset
+          - init
+          - seed
+          - custom
+          - undo
+      CONFIRMED:
+        description: 'Are you sure?'
+        required: true
+        default: false
+        type: boolean
+jobs:
+  build:
+    runs-on: [self-hosted, prod, backend]
+    defaults:
+      run:
+        shell: bash -leo pipefail {0}
+    environment: pronto-backend-prod
+    env:
+      TARGET_HOST: ${{ vars.SSH_HOST }}
+      TARGET_PORT: ${{ vars.SSH_PORT }}
+      TARGET_USER: ${{ vars.SSH_USER }}
+
+    steps:
+      - name: Reset database
+        if: ${{ inputs.COMMAND == 'reset' && inputs.CONFIRMED == 1 }}
+        run: |
+          ssh -p $TARGET_PORT -o StrictHostKeyChecking=no $TARGET_USER@$TARGET_HOST '~/scripts/actions.sh "npm run migrate:reset"'
+      - name: Init database
+        if: ${{ inputs.COMMAND == 'init' && inputs.CONFIRMED == 1 }}
+        run: |
+          ssh -p $TARGET_PORT -o StrictHostKeyChecking=no $TARGET_USER@$TARGET_HOST '~/scripts/actions.sh "npm run migrate:deploy"'
+      - name: Seed database
+        if: ${{ inputs.COMMAND == 'seed' && inputs.CONFIRMED == 1 }}
+        run: |
+          ssh -p $TARGET_PORT -o StrictHostKeyChecking=no $TARGET_USER@$TARGET_HOST '~/scripts/actions.sh "npm run seed"'
+      - name: Custom action
+        if: ${{ inputs.COMMAND == 'custom' && inputs.CONFIRMED == 1 }}
+        run: |
+          ssh -p $TARGET_PORT -o StrictHostKeyChecking=no $TARGET_USER@$TARGET_HOST '~/scripts/actions.sh "npm run script:custom"'
+      - name: Custom undo action
+        if: ${{ inputs.COMMAND == 'undo' && inputs.CONFIRMED == 1 }}
+        run: |
+          ssh -p $TARGET_PORT -o StrictHostKeyChecking=no $TARGET_USER@$TARGET_HOST '~/scripts/actions.sh "npm run script:undo"'
+      
+
+      

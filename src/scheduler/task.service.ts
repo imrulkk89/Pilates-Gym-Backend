@@ -1,10 +1,35 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from 'src/prisma/prisma.service';
 import { addMonths, subMinutes, isSameDay } from 'date-fns';
+import * as Sentry from '@sentry/nestjs';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { InvoiceService } from 'src/invoice/invoice.service';
+import { ActivityType } from 'src/activity/types/activityTypes';
+import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { Job } from 'bullmq';
+import { ScheduledJobType } from '@prisma/client';
 
 @Injectable()
-export class TaskService {
-  constructor(private readonly prisma: PrismaService) {}
+@Processor('crons')
+export class TaskService extends WorkerHost {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly chargebeeService: ChargebeeService,
+    private readonly invoiceService: InvoiceService,
+  ) {
+    super();
+  }
+
+  async process(job: Job<any, any, string>): Promise<any> {
+    switch (job.name) {
+      case ScheduledJobType.BOOKING_NO_SHOW: {
+        return await this.checkNoShowFee(job.data);
+      }
+      case ScheduledJobType.ANNUAL_SUBS_CREDIT_RENEW: {
+        return await this.renewYearlySubsCredit(job.data);
+      }
+    }
+  }
 
   async renewYearlySubsCredit(data: any): Promise<Date> {
     let nextScheduleDate: Date = subMinutes(new Date(), 10); //default value to stop the scheduler
@@ -19,7 +44,7 @@ export class TaskService {
     if (!subscription) return nextScheduleDate;
 
     if (subscription.billing_period === 'year') {
-      const nextRenewStartDate: Date = subscription.end_date;
+      const nextRenewStartDate: Date = subscription.credit_end_date;
       const nextRenewEndDate: Date = addMonths(nextRenewStartDate, 1);
 
       /* Chargebee hook will renew the subscription
@@ -33,8 +58,8 @@ export class TaskService {
       await this.prisma.subscription.update({
         where: { id: subscription.id },
         data: {
-          start_date: nextRenewStartDate,
-          end_date: nextRenewEndDate,
+          credit_start_date: nextRenewStartDate,
+          credit_end_date: nextRenewEndDate,
         },
       });
 
@@ -42,5 +67,64 @@ export class TaskService {
     }
 
     return nextScheduleDate;
+  }
+
+  async checkNoShowFee(data: any): Promise<any> {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: data.booking_id },
+      include: {
+        activity: true,
+        user: true,
+        studio: { include: { booking_settings: true } },
+      },
+    });
+
+    // If booking cancelled for any reason, do not charge no show fee
+    if (booking.deleted_at) return;
+
+    // Safeguard against waitlist bookings being charged
+    if (booking.is_waitlist) return;
+
+    // If studio does not charge no show fee, do not charge
+    if (!booking.studio.booking_settings.is_no_show_charged) return;
+
+    const attendedActivity = booking.activity.find(
+      (a) => a.type === ActivityType.BOOKING_ATTENDED,
+    );
+
+    // Early return if member has attended the booking
+    if (attendedActivity) {
+      console.log('Class attended. Skipping No show fee.');
+      return;
+    }
+
+    // If not, charge no show fee + save invoice
+    try {
+      // Invoice is always returned for this chargebee endpoint
+      const { invoice } = await this.chargebeeService.createNoShowCharge(
+        booking.user.chargebee_id,
+      );
+
+      await this.invoiceService.createOrUpdate(invoice);
+
+      // Save transaction
+      for (const transaction of invoice.linked_payments) {
+        await this.invoiceService.createOrUpdateTransaction(
+          invoice,
+          transaction,
+          {
+            isAutomatic: true,
+            transactionType: 'charge',
+          },
+        );
+      }
+    } catch (e) {
+      Sentry.getCurrentScope()
+        .setTransactionName('No Show Fee Cron')
+        .captureException(e);
+
+      // Depending on how we handle these crons, we may want to throw this instead
+      return;
+    }
   }
 }

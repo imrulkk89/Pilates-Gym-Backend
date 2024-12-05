@@ -1,10 +1,10 @@
 import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import { Invoice, User } from '@prisma/client';
+import * as Sentry from '@sentry/nestjs';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { KisiService } from 'src/kisi/kisi.service';
-/* import { CreateInvoiceDto } from './dto/create-invoice.dto'; 
-import { UpdateInvoiceDto } from './dto/update-invoice.dto'; */
+import { InvoiceWithUserSubscription } from './types';
 
 @Injectable()
 export class InvoiceService {
@@ -38,7 +38,11 @@ export class InvoiceService {
 
   findAllPendingTransactions(userId: string) {
     return this.prismaService.invoice.findMany({
-      where: { user_id: userId, status: 'payment_due' },
+      where: {
+        user_id: userId,
+        status: 'payment_due',
+        subscription_id: { not: null },
+      },
       include: {
         user: true,
       },
@@ -64,10 +68,19 @@ export class InvoiceService {
    * @param {any} invoice - the invoice object from Chargebee
    * @param {any} transaction - [Optional] the transaction object from Chargebee
    */
-  async createOrUpdate(invoice: any, transaction: any = null) {
+  async createOrUpdate(
+    invoice: any,
+    transaction: any = null,
+  ): Promise<InvoiceWithUserSubscription> {
     const user: User = await this.prismaService.user.findUnique({
       where: { chargebee_id: invoice.customer_id },
     });
+
+    if (!user) {
+      throw new Error(
+        `No user (chargebee_id: ${invoice.customer_id}) found. Invoice not saved.`,
+      );
+    }
 
     // Price IDs can be retrieved from invoice.line_items.entity_id
     // entity_id can be null for adhoc charges
@@ -105,7 +118,15 @@ export class InvoiceService {
         chargebee_id: invoice.id,
         ...commonData,
       },
-      include: { user: true },
+      include: {
+        user: {
+          include: {
+            subscription: {
+              include: { studio: true },
+            },
+          },
+        },
+      },
     });
   }
 
@@ -191,10 +212,16 @@ export class InvoiceService {
         isRetry: true,
       });
 
-      await this.kisiService.updateUserAccess(
-        updatedInvoice.user.kisi_id,
-        true,
-      );
+      try {
+        await this.kisiService.updateUserAccess(
+          updatedInvoice.user.kisi_id,
+          true,
+        );
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Retry Payment - Kisi error')
+          .captureException(error);
+      }
 
       return updatedInvoice;
     } catch (error) {

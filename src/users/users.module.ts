@@ -9,6 +9,8 @@ import { EmailDomainValidator } from 'src/common/validators/email-domain-validat
 import { KisiModule } from 'src/kisi/kisi.module';
 import { InvoiceModule } from 'src/invoice/invoice.module';
 import { SchedulerModule } from 'src/scheduler/scheduler.module';
+import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
+import { AnalyticsModule } from 'src/segment/analytics.module';
 
 @Module({
   imports: [
@@ -19,6 +21,8 @@ import { SchedulerModule } from 'src/scheduler/scheduler.module';
     KisiModule,
     InvoiceModule,
     SchedulerModule,
+    SocketlabsModule,
+    AnalyticsModule,
   ],
   providers: [UsersService, EmailDomainValidator],
   exports: [UsersService],

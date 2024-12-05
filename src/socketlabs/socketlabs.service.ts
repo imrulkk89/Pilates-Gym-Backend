@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import * as Sentry from '@sentry/nestjs';
 import { SocketLabsClient, MergeData } from '@socketlabs/email';
 
 @Injectable()
@@ -77,6 +78,7 @@ export class SocketlabsService {
         return message;
       }
     } catch (error) {
+      Sentry.captureException(error);
       console.log('ERROR:', error);
     }
   }
@@ -105,7 +107,7 @@ export class SocketlabsService {
           friendlyName: 'Pronto Pilates Support',
         },
         subject,
-        apiTemplate: 1, // Welcome email template on SocketLabs designer
+        apiTemplate: 17, // Welcome email template on SocketLabs designer
         messageType: 'bulk',
         globalMergeData,
       };
@@ -119,6 +121,7 @@ export class SocketlabsService {
         return message;
       }
     } catch (error) {
+      Sentry.captureException(error);
       console.log('ERROR:', error);
     }
   }

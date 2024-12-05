@@ -1,18 +1,20 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Inject } from '@nestjs/common';
 import { CreateCreditHistoryDto } from './dto/create-credit-history.dto';
 import { UpdateCreditHistoryDto } from './dto/update-credit-history.dto';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { addDays, addMonths } from 'date-fns';
+import { addMonths, addSeconds } from 'date-fns';
 import { CreditType } from '@prisma/client';
 import { CreditHistory } from './types';
 import { bookingReasonPoint } from 'src/helpers/index';
-import { CreditHistoryRepository } from './credit-history.repository';
+import { CreditRepository } from './interfaces/credit-history.interface';
+import { CREDIT_HISTORY_REPOSITORY } from './constants';
 
 @Injectable()
 export class CreditHistoryService {
   constructor(
     private readonly prismaService: PrismaService,
-    private readonly creditHistoryRepository: CreditHistoryRepository,
+    @Inject(CREDIT_HISTORY_REPOSITORY)
+    private readonly creditHistoryRepository: CreditRepository,
   ) {}
 
   async create(createCreditHistoryDto: CreateCreditHistoryDto) {
@@ -37,15 +39,20 @@ export class CreditHistoryService {
       await this.creditHistoryRepository.creditHistory(
         userId,
         'current',
-        currentCreditDetails.end_date,
-        currentCreditDetails.start_date,
+        currentCreditDetails.end_date.toISOString(),
+        currentCreditDetails.start_date.toISOString(),
       );
 
-    const currentMonthHistory = currentCreditHistory.map((item, index) => ({
-      ...item,
-      amount: bookingReasonPoint(item.reason),
-      balance: currentCreditDetails.allotted_credits - index - 1,
-    }));
+    let currentRunningBalance = currentCreditDetails.allotted_credits;
+    const currentMonthHistory = currentCreditHistory.map((item) => {
+      currentRunningBalance += bookingReasonPoint(item.reason);
+
+      return {
+        ...item,
+        amount: bookingReasonPoint(item.reason),
+        balance: currentRunningBalance,
+      };
+    });
 
     let nextMonthData = {
       detail: {},
@@ -60,44 +67,55 @@ export class CreditHistoryService {
         await this.creditHistoryRepository.creditHistory(
           userId,
           'next',
-          nextMonthCreditDetails.end_date,
+          nextMonthCreditDetails.end_date.toISOString(),
         );
 
-      const nextMonthHistory = nextMonthCreditHistory.map((item, index) => ({
-        ...item,
-        amount: bookingReasonPoint(item.reason),
-        balance: nextMonthCreditDetails.allotted_credits - index - 1,
-      }));
+      let nextRunningBalance = nextMonthCreditDetails.allotted_credits;
+      const nextMonthHistory = nextMonthCreditHistory.map((item) => {
+        nextRunningBalance += bookingReasonPoint(item.reason);
+
+        return {
+          ...item,
+          amount: bookingReasonPoint(item.reason),
+          balance: nextRunningBalance,
+        };
+      });
 
       nextMonthData = {
         detail: {
           ...nextMonthCreditDetails,
-          start_date: addDays(
-            addMonths(nextMonthCreditDetails.start_date, 1),
-            1,
-          ),
-          end_date: addDays(addMonths(nextMonthCreditDetails.end_date, 1), 1),
-          inactive_until: currentCreditDetails.end_date,
-          description: 'This credit pack will be used for booking you make after your upcoming renewal date.',
+          start_date: addSeconds(nextMonthCreditDetails.end_date, 1),
+          end_date: addMonths(nextMonthCreditDetails.end_date, 1),
+          inactive_until: addSeconds(nextMonthCreditDetails.end_date, 1),
+          description:
+            'This credit pack will be used for bookings you make after your upcoming renewal date.',
         },
         history: nextMonthHistory,
       };
     }
 
-    const nonExpiringCreditStatus  = await this.creditHistoryRepository.nonExpiringCreditStatus(userId);
-    const nonExpiringCreditHistory = await this.creditHistoryRepository.nonExpiringCreditHistory(userId);
+    const nonExpiringCreditStatus =
+      await this.creditHistoryRepository.nonExpiringCreditStatus(userId);
+    const nonExpiringCreditHistory =
+      await this.creditHistoryRepository.nonExpiringCreditHistory(userId);
 
-    const nonExpiryHistory = nonExpiringCreditHistory.map((item, index) => ({
-      ...item,
-      amount: -1,
-      balance: nonExpiringCreditStatus.allotted_credits - index - 1,
-    }))
+    let nonExpiryRunningBalance = nonExpiringCreditStatus.allotted_credits;
+    const nonExpiryHistory = nonExpiringCreditHistory.map((item) => {
+      nonExpiryRunningBalance += bookingReasonPoint(item.reason);
+
+      return {
+        ...item,
+        amount: bookingReasonPoint(item.reason),
+        balance: nonExpiryRunningBalance,
+      };
+    });
 
     const allCreditHistory = {
       current_month: {
         detail: {
           ...currentCreditDetails,
-          description: 'This credit pack will be used for booking your make in the current membership month.'
+          description:
+            'This credit pack will be used for bookings you make in the current membership month.',
         },
         history: currentMonthHistory,
       },
@@ -106,10 +124,11 @@ export class CreditHistoryService {
         detail: {
           ...nonExpiringCreditStatus,
           plan_name: 'Non Expiry',
-          description: 'This credit pack contains credits that have no expiry date. Use them when you run out of a month’s allowance.'
+          description:
+            "This credit pack contains credits that have no expiry date. Use them when you run out of a month's allowance.",
         },
-        history: nonExpiryHistory
-      }
+        history: nonExpiryHistory,
+      },
     };
 
     return allCreditHistory;
@@ -143,16 +162,18 @@ export class CreditHistoryService {
     return removedCreditTransaction;
   }
 
-  async getAllCreditStatus(userId: string): Promise<any>{
-
-    const currentMonthCreditStatus = await this.creditHistoryRepository.creditStatus(userId, 'current');
-    const nextMonthCreditStatus    = await this.creditHistoryRepository.creditStatus(userId, 'next');
-    const nonExpiringCreditStatus = await this.creditHistoryRepository.nonExpiringCreditStatus(userId);
+  async getAllCreditStatus(userId: string): Promise<any> {
+    const currentMonthCreditStatus =
+      await this.creditHistoryRepository.creditStatus(userId, 'current');
+    const nextMonthCreditStatus =
+      await this.creditHistoryRepository.creditStatus(userId, 'next');
+    const nonExpiringCreditStatus =
+      await this.creditHistoryRepository.nonExpiringCreditStatus(userId);
 
     return {
       current_month: currentMonthCreditStatus,
       next_month: nextMonthCreditStatus,
-      non_expire: nonExpiringCreditStatus
-    }
+      non_expire: nonExpiringCreditStatus,
+    };
   }
 }

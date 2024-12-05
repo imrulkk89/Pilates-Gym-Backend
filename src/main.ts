@@ -1,11 +1,31 @@
-import { NestFactory } from '@nestjs/core';
+import * as Sentry from '@sentry/nestjs';
+import {
+  NestFactory,
+  BaseExceptionFilter,
+  HttpAdapterHost,
+} from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ConfigService } from '@nestjs/config';
 import { ValidationPipe } from '@nestjs/common';
 import { useContainer } from 'class-validator';
 
+Sentry.init({
+  dsn: process.env.SENTRY_DSN,
+  environment: process.env.CURRENT_ENV,
+  maxValueLength: 10000,
+
+  // Performance Monitoring
+  tracesSampleRate: 1.0, //  Capture 100% of the transactions
+});
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+
+  // Sentry setup
+  const { httpAdapter } = app.get(HttpAdapterHost);
+  Sentry.setupNestErrorHandler(app, new BaseExceptionFilter(httpAdapter));
+
+  // Config setup
   const configService = app.get(ConfigService);
 
   app.enableCors({

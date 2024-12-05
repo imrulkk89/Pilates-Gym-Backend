@@ -1,6 +1,93 @@
 import { PrismaService } from 'src/prisma/prisma.service';
+import { BookingWithClassAndStudio } from 'src/booking/types';
+import { UserWithSubscription } from 'src/users/types';
+import { InvoiceWithUserSubscription } from 'src/invoice/types';
+
+export const getIdentifyMetrics = async (
+  userId: string,
+  { isSignup = false } = {},
+) => {
+  const prismaService = new PrismaService();
+
+  const user = await prismaService.user.findUnique({
+    where: { id: userId },
+    include: {
+      subscription: {
+        include: {
+          chargebee: {
+            include: { item_details: true },
+          },
+          studio: true,
+        },
+      },
+    },
+  });
+
+  const roamingType = user.subscription?.all_access;
+  let roamingId = null;
+  let roamingPrice = 0;
+
+  if (!!roamingType && roamingType === 'purchased') {
+    roamingId = user.subscription?.price_ids.find((id) =>
+      id.includes('Roaming'),
+    );
+
+    roamingPrice = roamingId === 'Roaming-AUD-Monthly' ? 10 : 100;
+  }
+
+  const chargebeeItem = user.subscription?.chargebee?.item_details?.find(
+    (item) => item.period_unit === user.subscription.billing_period,
+  );
+
+  const singleBill = chargebeeItem.price / 100 + chargebeeItem.tax / 100;
+
+  const nextBill = singleBill + roamingPrice;
+
+  const traits: any = {
+    card_expiry: user.card_exp_month
+      ? `${user.card_exp_month}/${user.card_exp_year}`
+      : null,
+    card_last_4_digits: user.masked_card_number?.slice(-4) ?? null,
+    dob: user.birth_date,
+    email_consent: user.marketing_email,
+    email: user.email,
+    first_name: user.first_name,
+    home_studio: user.subscription?.studio.name,
+    membership_status: user.subscription?.status,
+    mobile: user.phone,
+    plan_cadence: user.subscription?.billing_period,
+    plan: user.subscription?.chargebee?.name,
+    renewal_amount: nextBill,
+    renewal_date: user.subscription?.next_billing_date,
+    all_access: !!roamingType,
+    sms_consent: user.marketing_sms,
+    start_date: user.subscription?.start_date,
+    surname: user.last_name,
+    region: 'Australia',
+    discount_code: user.subscription?.coupon,
+  };
+
+  if (isSignup) {
+    traits.first_payment_amount = singleBill + roamingPrice;
+    traits.join_date = new Date();
+
+    traits.sign_up_coupon = user.subscription?.coupon ?? null;
+
+    // Get survey data
+    const survey = await prismaService.survey.findUnique({
+      where: { id: user.subscription?.survey_id ?? '' },
+    });
+
+    if (survey) traits.heard_about_us = survey.description;
+  }
+
+  return traits;
+};
 
 export const kisiCommonMetrics = async (email: string) => {
+  if (!email)
+    throw new Error('Kisi: No email specified to get Segment metrics');
+
   const prismaService = new PrismaService();
 
   const user = await prismaService.user.findUnique({
@@ -18,12 +105,15 @@ export const kisiCommonMetrics = async (email: string) => {
       plan: user.subscription.chargebee.name,
       plan_cadence: user.subscription.billing_period,
       all_access: !!user.subscription.all_access,
-      renewal_date: user.subscription.end_date,
+      renewal_date: user.subscription.next_billing_date,
     },
   };
 };
 
-export const bookingCommonMetrics = (user: any, booking: any) => {
+export const bookingCommonMetrics = (
+  user: UserWithSubscription,
+  booking: Partial<BookingWithClassAndStudio>,
+) => {
   return {
     member_id: user.id,
     member_email: user.email,
@@ -37,5 +127,28 @@ export const bookingCommonMetrics = (user: any, booking: any) => {
     class_end_time: booking.class.end_time,
     class_type: booking.class.class_type.name,
     booking_date: booking.created_at,
+    num_reformers: booking.class.class_size,
+  };
+};
+
+export const invoiceCommonMetrics = (invoice: InvoiceWithUserSubscription) => {
+  return {
+    invoice_id: invoice.id,
+    invoice_no: invoice.chargebee_id,
+    studio: invoice.user.subscription.studio.name ?? null,
+    studio_id: invoice.user.subscription.studio_id ?? null,
+    date: invoice.created_at,
+    paid_date: invoice.paid_date,
+    date_from: invoice.date_from,
+    date_to: invoice.date_to,
+    revenue: invoice.sub_total + invoice.tax, // Segment reserved property. Added to test effect in MixPanel
+    amount: invoice.sub_total + invoice.tax,
+    refunded_amount: invoice.refunded_amount,
+    currency_code: invoice.currency_code,
+    currency: invoice.currency_code, // Segment reserved property. Added to test effect in MixPanel
+    written_off_amount: invoice.written_off_amount,
+    tax: invoice.tax,
+    status: invoice.status,
+    price_ids: invoice.price_ids,
   };
 };
