@@ -19,6 +19,21 @@ export class PauseRepository {
     });
   }
 
+  async getSubscriptionByEmail(email: string): Promise<SubscriptionDetails> {
+    return await this.prismaService.subscription.findFirst({
+      where: {
+        user: {
+          email: email,
+        },
+      },
+      include: {
+        studio: true,
+        user: { include: { country: true } },
+        chargebee: { include: { item_details: true } },
+      },
+    });
+  }
+
   async updateSubscription(
     chargebeeSubscription: Partial<ChargebeeSubscription>,
     pauseType?: PauseType,

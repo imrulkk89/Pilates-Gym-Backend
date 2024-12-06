@@ -118,4 +118,39 @@ export class PauseService {
 
     return finalContext.subscriptionDetails;
   }
+
+  async resolvePauseWebhook(userEmail: string): Promise<void> {
+    const subscriptionDetails: SubscriptionDetails =
+      await this.pauseRepository.getSubscriptionByEmail(userEmail);
+
+    if (subscriptionDetails.pause_type === PauseType.INSTANT)
+      return; /* Presumably 'instant pause' and 'scheduled pause' activation time webhook are same.
+                That's why we need to ignore that webhook for 'instant pause' */
+
+    const chargebeeSubscription: ChargebeeSubscription =
+      await this.chargebeeService.getSubscriptionForCustomer(
+        subscriptionDetails.user.chargebee_id,
+      );
+
+    const pauseInfo: PauseSubscriptionDto = {
+      pause_type: PauseType.INSTANT, // scheduled pause will turn into an active/instant pause when scheduled pause webhook hits
+      pause_date: formatISO(subscriptionDetails.pause_date),
+      resume_date: formatISO(subscriptionDetails.resume_date),
+    };
+
+    const context = new PauseContext(
+      pauseInfo,
+      subscriptionDetails,
+      chargebeeSubscription,
+    );
+
+    this.unpauseSubscriptionHandler
+      .setNext(this.renewalDateHandler)
+      .setNext(this.pauseSubscriptionHandler)
+      .setNext(this.updateSubscriptionHandler)
+      .setNext(this.revokeDoorAccessHandler)
+      .setNext(this.analyticsHandler);
+
+    await this.unpauseSubscriptionHandler.handle(context);
+  }
 }

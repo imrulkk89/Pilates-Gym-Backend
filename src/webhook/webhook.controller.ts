@@ -1,6 +1,7 @@
 import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import { WebhookService } from './webhook.service';
+import { ChargebeeWebhookDTO } from './dto/chargebee-webhook.dto';
 
 @Controller('webhook')
 export class WebhookController {
@@ -8,7 +9,7 @@ export class WebhookController {
 
   @Post('/chargebee')
   @HttpCode(HttpStatus.ACCEPTED)
-  async chargebeeWebhook(@Body() body: any): Promise<any> {
+  async chargebeeWebhook(@Body() body: ChargebeeWebhookDTO): Promise<any> {
     const eventType: string = body.event_type;
 
     switch (eventType) {
@@ -26,6 +27,9 @@ export class WebhookController {
         return { message: 'accepted' };
       case 'payment_refunded':
         this.webhookService.paymentRefunded(body.content);
+        return { message: 'accepted' };
+      case 'subscription_paused':
+        this.webhookService.subscriptionPaused(body.content);
         return { message: 'accepted' };
     }
     return;
