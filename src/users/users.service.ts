@@ -21,7 +21,14 @@ import { InvoiceService } from 'src/invoice/invoice.service';
 import { KisiService } from 'src/kisi/kisi.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
-import { addMinutes, addMonths, endOfDay, startOfDay, subDays } from 'date-fns';
+import {
+  addMinutes,
+  addMonths,
+  endOfDay,
+  startOfDay,
+  subDays,
+  subMonths,
+} from 'date-fns';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import delay from 'src/helpers/delay';
 import { emailUpdateKisiEmail } from 'src/common/constants/email';
@@ -31,6 +38,9 @@ import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 
 @Injectable()
 export class UsersService {
+  private isTimeMachineEnabled: boolean = false;
+  private timeMachineMonths: number = 18; // Default to max
+
   constructor(
     private prismaService: PrismaService,
     private readonly chargebeeService: ChargebeeService,
@@ -41,7 +51,12 @@ export class UsersService {
     private readonly configService: ConfigService,
     private readonly socketLabsService: SocketlabsService,
     private readonly analyticsService: AnalyticsService,
-  ) {}
+  ) {
+    this.isTimeMachineEnabled =
+      configService.get<string>('TIMEMACHINE_ENABLED') === 'true';
+
+    this.timeMachineMonths = configService.get<number>('TIMEMACHINE_MONTHS');
+  }
 
   async create(createUserDto: CreateUserDto): Promise<User> {
     try {
@@ -71,7 +86,11 @@ export class UsersService {
       // Set subscription start dates as start of signup date
       const timezone = studio.timezone;
 
-      const currentDateStudioTimeZone = toZonedTime(new Date(), timezone);
+      const today = this.isTimeMachineEnabled
+        ? subMonths(new Date(), this.timeMachineMonths)
+        : new Date();
+
+      const currentDateStudioTimeZone = toZonedTime(today, timezone);
       const subStartDate = fromZonedTime(
         startOfDay(currentDateStudioTimeZone),
         timezone,
@@ -503,7 +522,7 @@ export class UsersService {
         first_name: updatedUser.first_name,
         last_name: updatedUser.last_name,
         email: updatedUser.email,
-        mobile: updatedUser.phone,
+        mobile: `+${updatedUser.phone}`,
         email_consent: updatedUser.marketing_email,
         sms_consent: updatedUser.marketing_sms,
       });
@@ -695,12 +714,36 @@ export class UsersService {
         .captureException(error);
     }
 
+    const deletedAt = new Date();
+
+    // Segment call for "User Deleted" event
+    try {
+      // Track user deletion for Customer IO to remove them
+      await this.analyticsService.track(
+        'User Deleted',
+        { userId },
+        {
+          email: newUserEmail,
+          deleted_at: deletedAt,
+        },
+      );
+
+      // Add identify call to propagate to MixPanel for filtering
+      await this.analyticsService.identify(userId, {
+        deleted_at: deletedAt,
+      });
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Soft-delete user - Segment error')
+        .captureException(error);
+    }
+
     return this.prismaService.user.update({
       where: { id: userId },
       data: {
         email: newUserEmail,
         kisi_id: newKisiId,
-        deleted_at: new Date(),
+        deleted_at: deletedAt,
       },
     });
   }

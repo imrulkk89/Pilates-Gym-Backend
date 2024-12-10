@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { formatISO } from 'date-fns';
 import { PauseActivationStrategy, PauseType } from '../types/pauseType';
 import { PauseSubscriptionDto } from '../dto/pause-subscription.dto';
 import { PauseContext } from './handler/context/pause-context';
@@ -17,7 +18,7 @@ import { UnpauseRenewalDateHandler } from './handler/unpause-renewal-date.handle
 import { AllowDoorAccessHandler } from './handler/allow-door-access.handler';
 import { UnpauseAnalyticsHandler } from './handler/unpause-analytics.handler';
 import { UnpauseUpdateSubscriptionHandler } from './handler/unpause-update-subscription.handler';
-import { formatISO } from 'date-fns';
+import { EmailHandler } from './handler/email.handler';
 import { InstantPauseStrategy } from './strategy/instant-pause.strategy';
 import { ScheduledPauseStrategy } from './strategy/scheduled-pause.strategy';
 import { ScheduledPauseUpdateSubscriptionHandler } from './handler/schedule-pause-update-subscription.handler';
@@ -40,6 +41,7 @@ export class PauseService {
     private readonly allowDoorAccessHandler: AllowDoorAccessHandler,
     private readonly unpauseAnalyticsHandler: UnpauseAnalyticsHandler,
     private readonly unpauseUpdateSubscriptionHandler: UnpauseUpdateSubscriptionHandler,
+    private readonly emailHandler: EmailHandler,
     private readonly schedulePauseUpdateHandler: ScheduledPauseUpdateSubscriptionHandler,
   ) {
     this.strategies = {
@@ -50,12 +52,14 @@ export class PauseService {
         cancelScheduledClassHandler,
         revokeDoorAccessHandler,
         analyticsHandler,
+        emailHandler,
       ),
       [PauseType.SCHEDULED]: new ScheduledPauseStrategy(
         pauseSubscriptionHandler,
         schedulePauseUpdateHandler,
         cancelScheduledClassHandler,
         analyticsHandler,
+        emailHandler,
       ),
     };
   }
@@ -112,7 +116,8 @@ export class PauseService {
       .setNext(this.unpauseRenewalDateHandler)
       .setNext(this.unpauseUpdateSubscriptionHandler)
       .setNext(this.allowDoorAccessHandler)
-      .setNext(this.unpauseAnalyticsHandler);
+      .setNext(this.unpauseAnalyticsHandler)
+      .setNext(this.emailHandler);
 
     const finalContext = await this.unpauseSubscriptionHandler.handle(context);
 

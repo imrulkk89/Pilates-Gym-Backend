@@ -577,7 +577,7 @@ export class BookingService {
       const cancelLimitInMinutes =
         removedBooking.studio.booking_settings.cancel_limit * 60;
 
-      if (cancelTime > cancelLimitInMinutes) {
+      if (cancelTime >= cancelLimitInMinutes) {
         // Not a late cancellation
         segmentProps.late_cancellation = false;
 

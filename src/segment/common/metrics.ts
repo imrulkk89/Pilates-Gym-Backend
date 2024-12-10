@@ -2,6 +2,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { BookingWithClassAndStudio } from 'src/booking/types';
 import { UserWithSubscription } from 'src/users/types';
 import { InvoiceWithUserSubscription } from 'src/invoice/types';
+import { addYears, getYear, isBefore, setYear } from 'date-fns';
 
 export const getIdentifyMetrics = async (
   userId: string,
@@ -43,18 +44,27 @@ export const getIdentifyMetrics = async (
 
   const nextBill = singleBill + roamingPrice;
 
+  let nextBirthDay = setYear(user.birth_date, getYear(new Date()));
+
+  if (isBefore(nextBirthDay, new Date())) {
+    nextBirthDay = addYears(nextBirthDay, 1);
+  }
+
   const traits: any = {
     card_expiry: user.card_exp_month
       ? `${user.card_exp_month}/${user.card_exp_year}`
       : null,
     card_last_4_digits: user.masked_card_number?.slice(-4) ?? null,
     dob: user.birth_date,
+    next_birth_day: nextBirthDay,
+    year_of_birth: getYear(user.birth_date),
     email_consent: user.marketing_email,
     email: user.email,
     first_name: user.first_name,
     home_studio: user.subscription?.studio.name,
+    home_studio_timezone: user.subscription?.studio?.timezone,
     membership_status: user.subscription?.status,
-    mobile: user.phone,
+    mobile: `+${user.phone}`, // Send phone in E.164 format
     plan_cadence: user.subscription?.billing_period,
     plan: user.subscription?.chargebee?.name,
     renewal_amount: nextBill,
@@ -62,7 +72,7 @@ export const getIdentifyMetrics = async (
     all_access: !!roamingType,
     sms_consent: user.marketing_sms,
     start_date: user.subscription?.start_date,
-    surname: user.last_name,
+    last_name: user.last_name,
     region: 'Australia',
     discount_code: user.subscription?.coupon,
   };

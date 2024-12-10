@@ -25,7 +25,7 @@ jobs:
         run: node -v
       - uses: nick-fields/retry@v3
         with:
-          timeout_seconds: 30
+          timeout_minutes: 2
           max_attempts: 2
           retry_on: error
           command: npm ci

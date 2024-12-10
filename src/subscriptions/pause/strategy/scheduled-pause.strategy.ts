@@ -5,6 +5,7 @@ import { PauseContext } from '../handler/context/pause-context';
 import { PauseSubscriptionHandler } from '../handler/pause-subscription.handler';
 import { CancelScheduledClassHandler } from '../handler/cancel-scheduled-class.handler';
 import { ScheduledPauseUpdateSubscriptionHandler } from '../handler/schedule-pause-update-subscription.handler';
+import { EmailHandler } from '../handler/email.handler';
 
 export class ScheduledPauseStrategy implements PauseActivationStrategy {
   constructor(
@@ -12,13 +13,15 @@ export class ScheduledPauseStrategy implements PauseActivationStrategy {
     private readonly schedulePauseUpdateHandler: ScheduledPauseUpdateSubscriptionHandler,
     private readonly cancelScheduledClassHandler: CancelScheduledClassHandler,
     private readonly analyticsHandler: AnalyticsHandler,
+    private readonly emailHandler: EmailHandler,
   ) {}
 
   async activate(context: PauseContext): Promise<SubscriptionDetails> {
     this.pauseSubscriptionHandler
       .setNext(this.schedulePauseUpdateHandler)
       .setNext(this.cancelScheduledClassHandler)
-      .setNext(this.analyticsHandler);
+      .setNext(this.analyticsHandler)
+      .setNext(this.emailHandler);
 
     const finalContext = await this.pauseSubscriptionHandler.handle(context);
     return finalContext.subscriptionDetails;

@@ -52,3 +52,23 @@ export const emailUpdateKisiEmail = {
   fromEmail: 'team@notifications.prontopilates.com',
   fromName: 'Pronto Pilates Team',
 };
+
+export const pauseStartEmail = {
+  subject: 'Pronto membership paused',
+  templateId: 19,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+};
+
+export const pauseScheduledEmail = {
+  templateId: 20,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+};
+
+export const pauseEndedEmail = {
+  subject: 'Your pause has ended',
+  templateId: 21,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+};
