@@ -434,6 +434,16 @@ export class ChargebeeService {
     return result.subscription;
   }
 
+  async removeScheduledPause(
+    chargebee_subscription_id: string,
+  ): Promise<ChargebeeSubscription> {
+    const result = await this.chargebee.subscription
+      .remove_scheduled_pause(chargebee_subscription_id)
+      .request();
+
+    return result.subscription;
+  }
+
   async reactivateCanceledSubs(
     chargebee_subscription_id: string,
   ): Promise<any> {

@@ -8,4 +8,6 @@ export enum PauseType {
 
 export interface PauseActivationStrategy {
   activate(context: PauseContext): Promise<SubscriptionDetails>;
+
+  manualEndPause(context: PauseContext): Promise<SubscriptionDetails>;
 }

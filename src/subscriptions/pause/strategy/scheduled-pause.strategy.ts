@@ -6,6 +6,8 @@ import { PauseSubscriptionHandler } from '../handler/pause-subscription.handler'
 import { CancelScheduledClassHandler } from '../handler/cancel-scheduled-class.handler';
 import { ScheduledPauseUpdateSubscriptionHandler } from '../handler/schedule-pause-update-subscription.handler';
 import { EmailHandler } from '../handler/email.handler';
+import { UnpauseSubscriptionHandler } from '../handler/unpause-subscription.handler';
+import { ScheduledUnPauseUpdateSubscriptionHandler } from '../handler/schedule-unpause-update-subscription.handler';
 
 export class ScheduledPauseStrategy implements PauseActivationStrategy {
   constructor(
@@ -13,6 +15,8 @@ export class ScheduledPauseStrategy implements PauseActivationStrategy {
     private readonly schedulePauseUpdateHandler: ScheduledPauseUpdateSubscriptionHandler,
     private readonly cancelScheduledClassHandler: CancelScheduledClassHandler,
     private readonly analyticsHandler: AnalyticsHandler,
+    private readonly unpauseSubscriptionHandler: UnpauseSubscriptionHandler,
+    private readonly unpauseUpdateSubscriptionHandler: ScheduledUnPauseUpdateSubscriptionHandler,
     private readonly emailHandler: EmailHandler,
   ) {}
 
@@ -24,6 +28,18 @@ export class ScheduledPauseStrategy implements PauseActivationStrategy {
       .setNext(this.emailHandler);
 
     const finalContext = await this.pauseSubscriptionHandler.handle(context);
+    return finalContext.subscriptionDetails;
+  }
+
+  async manualEndPause(context: PauseContext): Promise<SubscriptionDetails> {
+    // At this point pause is scheduled on chargebee
+    // and sub has pause dates and type
+    // But nothing else needs to change
+    this.unpauseSubscriptionHandler.setNext(
+      this.unpauseUpdateSubscriptionHandler,
+    );
+
+    const finalContext = await this.unpauseSubscriptionHandler.handle(context);
     return finalContext.subscriptionDetails;
   }
 }

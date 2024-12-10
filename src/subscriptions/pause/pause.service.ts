@@ -22,6 +22,7 @@ import { EmailHandler } from './handler/email.handler';
 import { InstantPauseStrategy } from './strategy/instant-pause.strategy';
 import { ScheduledPauseStrategy } from './strategy/scheduled-pause.strategy';
 import { ScheduledPauseUpdateSubscriptionHandler } from './handler/schedule-pause-update-subscription.handler';
+import { ScheduledUnPauseUpdateSubscriptionHandler } from './handler/schedule-unpause-update-subscription.handler';
 
 @Injectable()
 export class PauseService {
@@ -41,6 +42,7 @@ export class PauseService {
     private readonly allowDoorAccessHandler: AllowDoorAccessHandler,
     private readonly unpauseAnalyticsHandler: UnpauseAnalyticsHandler,
     private readonly unpauseUpdateSubscriptionHandler: UnpauseUpdateSubscriptionHandler,
+    private readonly scheduledUnpauseUpdateSubscriptionHandler: ScheduledUnPauseUpdateSubscriptionHandler,
     private readonly emailHandler: EmailHandler,
     private readonly schedulePauseUpdateHandler: ScheduledPauseUpdateSubscriptionHandler,
   ) {
@@ -52,6 +54,11 @@ export class PauseService {
         cancelScheduledClassHandler,
         revokeDoorAccessHandler,
         analyticsHandler,
+        unpauseSubscriptionHandler,
+        unpauseRenewalDateHandler,
+        allowDoorAccessHandler,
+        unpauseAnalyticsHandler,
+        unpauseUpdateSubscriptionHandler,
         emailHandler,
       ),
       [PauseType.SCHEDULED]: new ScheduledPauseStrategy(
@@ -59,6 +66,8 @@ export class PauseService {
         schedulePauseUpdateHandler,
         cancelScheduledClassHandler,
         analyticsHandler,
+        unpauseSubscriptionHandler,
+        scheduledUnpauseUpdateSubscriptionHandler,
         emailHandler,
       ),
     };
@@ -112,15 +121,8 @@ export class PauseService {
       chargebeeSubscription,
     );
 
-    this.unpauseSubscriptionHandler
-      .setNext(this.unpauseRenewalDateHandler)
-      .setNext(this.unpauseUpdateSubscriptionHandler)
-      .setNext(this.allowDoorAccessHandler)
-      .setNext(this.unpauseAnalyticsHandler)
-      .setNext(this.emailHandler);
+    const strategy = this.strategies[pauseInfo.pause_type];
 
-    const finalContext = await this.unpauseSubscriptionHandler.handle(context);
-
-    return finalContext.subscriptionDetails;
+    return strategy.manualEndPause(context);
   }
 }
