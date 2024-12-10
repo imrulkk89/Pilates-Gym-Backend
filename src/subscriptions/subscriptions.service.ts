@@ -477,6 +477,7 @@ export class SubscriptionsService {
       try {
         await this.analyticsService.identify(userId, {
           home_studio: updatedSubscription.studio.name,
+          home_studio_timezone: updatedSubscription.studio?.timezone,
           membership_status: updatedSubscription.status,
           plan_cadence: updatedSubscription.billing_period,
           plan: updatedSubscription.item,
@@ -597,6 +598,7 @@ export class SubscriptionsService {
     try {
       await this.analyticsService.identify(userId, {
         home_studio: userSubscription.studio.name,
+        home_studio_timezone: userSubscription.studio?.timezone,
         membership_status: userSubscription.status,
         plan_cadence: userSubscription.billing_period,
         plan: userSubscription.item,
@@ -698,6 +700,7 @@ export class SubscriptionsService {
           plan: userSubscription.chargebee.name,
           all_access: true,
           home_studio: userSubscription.studio.name,
+          home_studio_timezone: userSubscription.studio?.timezone,
           membership_status: userSubscription.status,
           plan_cadence: userSubscription.billing_period,
           renewal_date: userSubscription.next_billing_date,
@@ -941,6 +944,7 @@ export class SubscriptionsService {
           // Handle all-access downgrade
           all_access: !!userSubscription.all_access,
           home_studio: userSubscription.studio.name,
+          home_studio_timezone: userSubscription.studio?.timezone,
           plan_cadence: userSubscription.billing_period,
           renewal_date: userSubscription.next_billing_date,
           renewal_amount: billDetails.nextBill,
@@ -1264,6 +1268,7 @@ export class SubscriptionsService {
           // Handle all-access downgrade
           all_access: !!userSubscription.all_access,
           home_studio: userSubscription.studio.name,
+          home_studio_timezone: userSubscription.studio?.timezone,
           plan_cadence: userSubscription.billing_period,
           renewal_date: userSubscription.next_billing_date,
           renewal_amount: billDetails.nextBill,

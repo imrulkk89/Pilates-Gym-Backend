@@ -503,7 +503,7 @@ export class UsersService {
         first_name: updatedUser.first_name,
         last_name: updatedUser.last_name,
         email: updatedUser.email,
-        mobile: updatedUser.phone,
+        mobile: `+${updatedUser.phone}`,
         email_consent: updatedUser.marketing_email,
         sms_consent: updatedUser.marketing_sms,
       });
@@ -695,12 +695,36 @@ export class UsersService {
         .captureException(error);
     }
 
+    const deletedAt = new Date();
+
+    // Segment call for "User Deleted" event
+    try {
+      // Track user deletion for Customer IO to remove them
+      await this.analyticsService.track(
+        'User Deleted',
+        { userId },
+        {
+          email: newUserEmail,
+          deleted_at: deletedAt,
+        },
+      );
+
+      // Add identify call to propagate to MixPanel for filtering
+      await this.analyticsService.identify(userId, {
+        deleted_at: deletedAt,
+      });
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Soft-delete user - Segment error')
+        .captureException(error);
+    }
+
     return this.prismaService.user.update({
       where: { id: userId },
       data: {
         email: newUserEmail,
         kisi_id: newKisiId,
-        deleted_at: new Date(),
+        deleted_at: deletedAt,
       },
     });
   }
