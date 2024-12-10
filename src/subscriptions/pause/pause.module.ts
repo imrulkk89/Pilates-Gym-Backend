@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
 import { PauseService } from './pause.service';
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { ChargebeeModule } from 'src/chargebee/chargebee.module';
@@ -18,6 +19,8 @@ import { UnpauseRenewalDateHandler } from './handler/unpause-renewal-date.handle
 import { AllowDoorAccessHandler } from './handler/allow-door-access.handler';
 import { UnpauseAnalyticsHandler } from './handler/unpause-analytics.handler';
 import { UnpauseUpdateSubscriptionHandler } from './handler/unpause-update-subscription.handler';
+import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
+import { EmailHandler } from './handler/email.handler';
 import { ScheduledPauseUpdateSubscriptionHandler } from './handler/schedule-pause-update-subscription.handler';
 
 @Module({
@@ -36,6 +39,7 @@ import { ScheduledPauseUpdateSubscriptionHandler } from './handler/schedule-paus
     AllowDoorAccessHandler,
     UnpauseAnalyticsHandler,
     UnpauseUpdateSubscriptionHandler,
+    EmailHandler,
     ScheduledPauseUpdateSubscriptionHandler,
   ],
   imports: [
@@ -44,6 +48,8 @@ import { ScheduledPauseUpdateSubscriptionHandler } from './handler/schedule-paus
     AnalyticsModule,
     KisiModule,
     BookingModule,
+    ConfigModule,
+    SocketlabsModule,
   ],
   exports: [PauseService, PauseStatusGuard, PauseRepository],
 })

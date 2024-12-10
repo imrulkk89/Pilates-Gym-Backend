@@ -7,6 +7,7 @@ import { RevokeDoorAccessHandler } from '../handler/revoke-door-access.handler';
 import { CancelScheduledClassHandler } from '../handler/cancel-scheduled-class.handler';
 import { SubscriptionDetails } from '../../types/subscription';
 import { PauseActivationStrategy } from '../../types/pauseType';
+import { EmailHandler } from '../handler/email.handler';
 
 export class InstantPauseStrategy implements PauseActivationStrategy {
   constructor(
@@ -16,6 +17,7 @@ export class InstantPauseStrategy implements PauseActivationStrategy {
     private readonly cancelScheduledClassHandler: CancelScheduledClassHandler,
     private readonly revokeDoorAccessHandler: RevokeDoorAccessHandler,
     private readonly analyticsHandler: AnalyticsHandler,
+    private readonly emailHandler: EmailHandler,
   ) {}
 
   async activate(context: PauseContext): Promise<SubscriptionDetails> {
@@ -24,7 +26,8 @@ export class InstantPauseStrategy implements PauseActivationStrategy {
       .setNext(this.updateSubscriptionHandler)
       .setNext(this.cancelScheduledClassHandler)
       .setNext(this.revokeDoorAccessHandler)
-      .setNext(this.analyticsHandler);
+      .setNext(this.analyticsHandler)
+      .setNext(this.emailHandler);
 
     const finalContext = await this.renewalDateHandler.handle(context);
     return finalContext.subscriptionDetails;
