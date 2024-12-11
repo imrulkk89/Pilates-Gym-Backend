@@ -7,10 +7,14 @@ import { BookingService } from 'src/booking/booking.service';
 import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
 import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
 import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
+import { HelperService } from 'src/helpers/helper.service';
 
 @Injectable()
 export class CancelScheduledClassHandler extends BaseChainHandler<PauseContext> {
-  constructor(private readonly bookingService: BookingService) {
+  constructor(
+    private readonly bookingService: BookingService,
+    private readonly helperService: HelperService,
+  ) {
     super();
   }
 
@@ -43,10 +47,12 @@ export class CancelScheduledClassHandler extends BaseChainHandler<PauseContext> 
       },
     );
 
+    const today = await this.helperService.getCurrentDate();
+
     return allScheduledClasses.filter((bookedClass: BookingDetails) => {
       const timezone = bookedClass.studio.timezone;
 
-      const currentZonedTime = toZonedTime(new Date(), timezone);
+      const currentZonedTime = toZonedTime(today, timezone);
       const zonedBookingDate = toZonedTime(bookedClass.date, timezone);
 
       return isAfter(zonedBookingDate, currentZonedTime);
