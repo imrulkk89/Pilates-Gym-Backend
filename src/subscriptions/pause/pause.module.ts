@@ -22,7 +22,7 @@ import { UnpauseUpdateSubscriptionHandler } from './handler/unpause-update-subsc
 import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 import { EmailHandler } from './handler/email.handler';
 import { ScheduledPauseUpdateSubscriptionHandler } from './handler/schedule-pause-update-subscription.handler';
-import { HelperService } from 'src/helpers/helper.service';
+import { HelperModule } from 'src/helpers/helper.module';
 
 @Module({
   providers: [
@@ -42,7 +42,6 @@ import { HelperService } from 'src/helpers/helper.service';
     UnpauseUpdateSubscriptionHandler,
     EmailHandler,
     ScheduledPauseUpdateSubscriptionHandler,
-    HelperService,
   ],
   imports: [
     PrismaModule,
@@ -52,6 +51,7 @@ import { HelperService } from 'src/helpers/helper.service';
     BookingModule,
     ConfigModule,
     SocketlabsModule,
+    HelperModule,
   ],
   exports: [PauseService, PauseStatusGuard, PauseRepository],
 })

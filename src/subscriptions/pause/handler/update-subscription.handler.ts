@@ -25,7 +25,7 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
   PauseContext,
   PrevContext
 > {
-  constructor(private readonly pauseRepository: PauseRepository) {
+  constructor(readonly pauseRepository: PauseRepository) {
     super();
   }
 
@@ -34,11 +34,12 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
 
     const studioTimezone = subscriptionDetails.studio.timezone;
 
-    const newCreditEndDate: Date | undefined = this.calculateNewCreditEndDate(
-      pauseInfo,
-      subscriptionDetails.credit_end_date,
-      studioTimezone,
-    );
+    const newCreditEndDate: Date | undefined =
+      await this.calculateNewCreditEndDate(
+        pauseInfo,
+        subscriptionDetails.credit_end_date,
+        studioTimezone,
+      );
 
     const pauseTypeEnum: PauseType = this.getPauseType(pauseInfo);
 
@@ -89,11 +90,11 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
     return getUnixTime(originalTime);
   }
 
-  protected calculateNewCreditEndDate(
+  protected async calculateNewCreditEndDate(
     pauseInfo: PauseSubscriptionDto,
     oldCreditEndDate: Date,
     studioTimezone: string,
-  ): Date {
+  ): Promise<Date> {
     const totalPauseDays: number = differenceInDays(
       startOfDay(toZonedTime(pauseInfo.resume_date, studioTimezone)),
       startOfDay(toZonedTime(pauseInfo.pause_date, studioTimezone)),

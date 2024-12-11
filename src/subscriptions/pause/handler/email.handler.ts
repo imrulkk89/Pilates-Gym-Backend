@@ -12,6 +12,7 @@ import {
 import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
 import { ConfigService } from '@nestjs/config';
 import { toZonedTime } from 'date-fns-tz';
+import { HelperService } from 'src/helpers/helper.service';
 
 const emailTemplateMapping = {
   start: pauseStartEmail,
@@ -24,6 +25,7 @@ export class EmailHandler extends BaseChainHandler<PauseContext> {
   constructor(
     private readonly socketLabsService: SocketlabsService,
     private readonly configService: ConfigService,
+    private readonly helperService: HelperService,
   ) {
     super();
   }
@@ -32,7 +34,7 @@ export class EmailHandler extends BaseChainHandler<PauseContext> {
     const { subscriptionDetails } = context;
     const user = subscriptionDetails.user;
 
-    const pauseAction = this.getPauseAction(subscriptionDetails);
+    const pauseAction = await this.getPauseAction(subscriptionDetails);
 
     const template = emailTemplateMapping[pauseAction];
 
@@ -60,8 +62,12 @@ export class EmailHandler extends BaseChainHandler<PauseContext> {
     return context;
   }
 
-  protected getPauseAction(subscriptionDetails: SubscriptionDetails): string {
-    if (isSameDay(subscriptionDetails.pause_date, new Date())) {
+  protected async getPauseAction(
+    subscriptionDetails: SubscriptionDetails,
+  ): Promise<string> {
+    const today = await this.helperService.getCurrentDate();
+
+    if (isSameDay(subscriptionDetails.pause_date, today)) {
       return 'start';
     }
 

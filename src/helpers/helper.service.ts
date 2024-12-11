@@ -24,7 +24,9 @@ export class HelperService {
   }
 
   async checkTimeMachine(): Promise<void> {
-    const timeMachine = await this.chargebeeService.getCurrentTimeMachine();
+    const { time_machine: timeMachine } =
+      await this.chargebeeService.getCurrentTimeMachine();
+
     if (timeMachine.time_travel_status !== TimeMachineStatus.NOT_ENABLED) {
       HelperService.isTimeMachineEnabled = true;
     }
