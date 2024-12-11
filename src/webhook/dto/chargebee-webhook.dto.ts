@@ -101,9 +101,11 @@ export class CustomerDTO {
   updated_at: number;
 
   @IsString()
+  @IsOptional()
   pii_cleared: string;
 
   @IsString()
+  @IsOptional()
   channel: string;
 
   @IsNumber()
@@ -142,6 +144,7 @@ export class CustomerDTO {
   preferred_currency_code: string;
 
   @IsNumber()
+  @IsOptional()
   mrr: number;
 
   @IsString()
@@ -216,6 +219,7 @@ export class SubscriptionDTO {
   current_term_end: number;
 
   @IsNumber()
+  @IsOptional()
   next_billing_at: number;
 
   @IsNumber()
@@ -234,6 +238,7 @@ export class SubscriptionDTO {
   has_scheduled_changes: boolean;
 
   @IsString()
+  @IsOptional()
   channel: string;
 
   @IsNumber()
@@ -271,6 +276,7 @@ export class SubscriptionDTO {
   resume_date?: number;
 
   @IsBoolean()
+  @IsOptional()
   has_scheduled_advance_invoices: boolean;
 }
 
@@ -306,6 +312,7 @@ export class ChargebeeWebhookDTO {
   source: string;
 
   @IsString()
+  @IsOptional()
   user: string;
 
   @IsString()

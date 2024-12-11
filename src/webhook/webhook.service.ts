@@ -863,7 +863,7 @@ export class WebhookService {
   }
 
   async subscriptionPaused(chargebeeContent: ContentDTO) {
-    const { customer } = chargebeeContent;
-    await this.pauseService.resolvePauseWebhook(customer.email);
+    const { subscription } = chargebeeContent;
+    await this.pauseService.resolvePauseWebhook(subscription.id);
   }
 }

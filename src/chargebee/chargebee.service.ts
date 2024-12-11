@@ -692,4 +692,14 @@ export class ChargebeeService {
   async getCurrentTimeMachine() {
     return await this.chargebee.time_machine.retrieve('delorean').request();
   }
+
+  async getSubscriptionById(
+    chargebeeId: string,
+  ): Promise<ChargebeeSubscription> {
+    const result: Result = await this.chargebee.subscription
+      .retrieve(chargebeeId)
+      .request();
+
+    return result.subscription;
+  }
 }

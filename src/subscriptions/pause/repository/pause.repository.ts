@@ -19,12 +19,12 @@ export class PauseRepository {
     });
   }
 
-  async getSubscriptionByEmail(email: string): Promise<SubscriptionDetails> {
+  async getSubscriptionByChargebeeId(
+    subscriptionChargebeeId: string,
+  ): Promise<SubscriptionDetails> {
     return await this.prismaService.subscription.findFirst({
       where: {
-        user: {
-          email: email,
-        },
+        chargebee_id: subscriptionChargebeeId,
       },
       include: {
         studio: true,
