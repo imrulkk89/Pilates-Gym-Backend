@@ -32,9 +32,6 @@ import { HelperService } from 'src/helpers/helper.service';
 
 @Injectable()
 export class UsersService {
-  private isTimeMachineEnabled: boolean = false;
-  private timeMachineMonths: number = 18; // Default to max
-
   constructor(
     private prismaService: PrismaService,
     private readonly chargebeeService: ChargebeeService,
@@ -46,12 +43,7 @@ export class UsersService {
     private readonly socketLabsService: SocketlabsService,
     private readonly analyticsService: AnalyticsService,
     private readonly helperService: HelperService,
-  ) {
-    this.isTimeMachineEnabled =
-      configService.get<string>('TIMEMACHINE_ENABLED') === 'true';
-
-    this.timeMachineMonths = configService.get<number>('TIMEMACHINE_MONTHS');
-  }
+  ) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
     try {

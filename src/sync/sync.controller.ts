@@ -1,4 +1,4 @@
-import { Controller, Get, Post } from '@nestjs/common';
+import { Controller, Get } from '@nestjs/common';
 import { SyncService } from './sync.service';
 import { HelperService } from 'src/helpers/helper.service';
 
@@ -16,7 +16,7 @@ export class SyncController {
     };
   }
 
-  @Post('time-machine')
+  @Get('time-machine')
   async checkTimeMachine() {
     await this.helperService.checkTimeMachine();
     return {
