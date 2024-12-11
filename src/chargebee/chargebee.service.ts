@@ -688,4 +688,8 @@ export class ChargebeeService {
       })
       .request();
   }
+
+  async getCurrentTimeMachine() {
+    return await this.chargebee.time_machine.retrieve('delorean').request();
+  }
 }

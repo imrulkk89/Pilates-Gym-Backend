@@ -10,6 +10,7 @@ import { PauseModule } from './pause/pause.module';
 import { PauseStatusGuard } from './pause/guards/pause-status.guard';
 import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { JwtModule } from '@nestjs/jwt';
+import { HelperModule } from 'src/helpers/helper.module';
 
 @Module({
   providers: [SubscriptionsService, PauseStatusGuard, JwtOrTokenAuthGuard],
@@ -21,6 +22,7 @@ import { JwtModule } from '@nestjs/jwt';
     InvoiceModule,
     PauseModule,
     JwtModule,
+    HelperModule,
   ],
   exports: [SubscriptionsService],
   controllers: [SubscriptionsController],

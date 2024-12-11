@@ -47,7 +47,7 @@ export class SubscriptionsController {
   @Post('pause')
   async pauseSubscription(
     @Req() req: Request,
-    @Body(new DateValidationPipe()) body: PauseSubscriptionDto,
+    @Body(DateValidationPipe) body: PauseSubscriptionDto,
   ) {
     const userId = req.user['sub'];
     return await this.pauseService.activatePause(userId, body);

@@ -27,6 +27,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { BullModule } from '@nestjs/bullmq';
 import { BullBoardModule } from '@bull-board/nestjs';
 import { ExpressAdapter } from '@bull-board/express';
+import { HelperModule } from './helpers/helper.module';
 
 @Module({
   imports: [
@@ -67,6 +68,7 @@ import { ExpressAdapter } from '@bull-board/express';
     SchedulerModule,
     SyncModule,
     NotificationsModule,
+    HelperModule,
   ],
   controllers: [AppController],
   providers: [AppService],
