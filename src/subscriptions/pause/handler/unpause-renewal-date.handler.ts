@@ -4,17 +4,27 @@ import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.d
 import { RenewalDateHandler } from './renewal-date.handler';
 import { differenceInDays, getUnixTime, startOfDay, subDays } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
+import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { HelperService } from 'src/helpers/time-machine';
 
 @Injectable()
 export class UnpauseRenewalDateHandler extends RenewalDateHandler {
-  protected calculateNextBillingDate(
+  constructor(
+    readonly chargebeeService: ChargebeeService,
+    private readonly helperService: HelperService,
+  ) {
+    super(chargebeeService);
+  }
+  protected async calculateNextBillingDate(
     pauseInfo: PauseSubscriptionDto,
     cbSubscription: Subscription,
     studioTimezone?: string,
-  ): number {
+  ): Promise<number> {
     const totalPauseDays: number = differenceInDays(
       startOfDay(toZonedTime(pauseInfo.resume_date, studioTimezone)),
-      startOfDay(toZonedTime(new Date(), studioTimezone)),
+      startOfDay(
+        toZonedTime(await this.helperService.getCurrentDate(), studioTimezone),
+      ),
     );
 
     const currentRenewalDate: Date = new Date(

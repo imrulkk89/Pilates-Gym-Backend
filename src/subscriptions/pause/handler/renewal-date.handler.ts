@@ -18,7 +18,7 @@ export class RenewalDateHandler extends RollbackChainHandler<
   PauseContext,
   PrevContext
 > {
-  constructor(private readonly chargebeeService: ChargebeeService) {
+  constructor(readonly chargebeeService: ChargebeeService) {
     super();
   }
 
@@ -27,7 +27,7 @@ export class RenewalDateHandler extends RollbackChainHandler<
 
     const studioTimezone = subscriptionDetails.studio.timezone;
 
-    const nextBillingDate: number = this.calculateNextBillingDate(
+    const nextBillingDate: number = await this.calculateNextBillingDate(
       pauseInfo,
       chargebeeSubscription,
       studioTimezone,
@@ -59,11 +59,11 @@ export class RenewalDateHandler extends RollbackChainHandler<
     );
   }
 
-  protected calculateNextBillingDate(
+  protected async calculateNextBillingDate(
     pauseInfo: PauseSubscriptionDto,
     cbSubscription: ChargebeeSubscription,
     studioTimezone: string,
-  ): number {
+  ): Promise<number> {
     const totalPauseDays: number = differenceInDays(
       startOfDay(toZonedTime(pauseInfo.resume_date, studioTimezone)),
       startOfDay(toZonedTime(pauseInfo.pause_date, studioTimezone)),
