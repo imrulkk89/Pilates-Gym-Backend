@@ -11,4 +11,8 @@ export class ScheduledUnPauseUpdateSubscriptionHandler extends UpdateSubscriptio
   protected getPauseType(): PauseType | null {
     return null;
   }
+
+  protected shouldSetSubscriptionDates(): boolean {
+    return false;
+  }
 }

@@ -46,6 +46,9 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
       context.chargebeeSubscription,
       pauseTypeEnum,
       newCreditEndDate,
+      {
+        setSubscriptionDates: this.shouldSetSubscriptionDates(),
+      },
     );
 
     return context;
@@ -108,5 +111,9 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
         : PauseType.SCHEDULED;
 
     return null;
+  }
+
+  protected shouldSetSubscriptionDates(): boolean {
+    return true;
   }
 }

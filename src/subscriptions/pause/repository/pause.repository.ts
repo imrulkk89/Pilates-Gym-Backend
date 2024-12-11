@@ -1,8 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { User, PauseType } from '@prisma/client';
+import { User, PauseType, Prisma } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
+
+type PauseUpdateOptions = {
+  setSubscriptionDates?: boolean;
+};
 
 @Injectable()
 export class PauseRepository {
@@ -23,16 +27,22 @@ export class PauseRepository {
     chargebeeSubscription: Partial<ChargebeeSubscription>,
     pauseType?: PauseType,
     creditEndDate?: Date,
+    { setSubscriptionDates = true }: PauseUpdateOptions = {},
   ): Promise<SubscriptionDetails> {
-    return await this.prismaService.subscription.update({
-      where: { chargebee_id: chargebeeSubscription.id },
-      data: {
-        pause_date: chargebeeSubscription?.pause_date
-          ? new Date(chargebeeSubscription.pause_date * 1000)
-          : null,
-        resume_date: chargebeeSubscription?.resume_date
-          ? new Date(chargebeeSubscription.resume_date * 1000)
-          : null,
+    let updateOp: Prisma.SubscriptionUncheckedUpdateInput = {
+      pause_date: chargebeeSubscription?.pause_date
+        ? new Date(chargebeeSubscription.pause_date * 1000)
+        : null,
+      resume_date: chargebeeSubscription?.resume_date
+        ? new Date(chargebeeSubscription.resume_date * 1000)
+        : null,
+      pause_type: pauseType ?? null,
+      status: chargebeeSubscription?.status ?? undefined,
+    };
+
+    if (setSubscriptionDates) {
+      updateOp = {
+        ...updateOp,
         end_date: chargebeeSubscription?.current_term_end
           ? new Date(chargebeeSubscription.current_term_end * 1000)
           : undefined,
@@ -40,9 +50,12 @@ export class PauseRepository {
           ? new Date(chargebeeSubscription.next_billing_at * 1000)
           : undefined,
         credit_end_date: creditEndDate ?? undefined, // This will skip updating if undefined
-        pause_type: pauseType ?? null,
-        status: chargebeeSubscription?.status ?? undefined,
-      },
+      };
+    }
+
+    return await this.prismaService.subscription.update({
+      where: { chargebee_id: chargebeeSubscription.id },
+      data: updateOp,
       include: {
         studio: true,
         user: { include: { country: true } },
