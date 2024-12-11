@@ -11,6 +11,7 @@ import { InvoiceModule } from 'src/invoice/invoice.module';
 import { SchedulerModule } from 'src/scheduler/scheduler.module';
 import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 import { AnalyticsModule } from 'src/segment/analytics.module';
+import { HelperService } from 'src/helpers/helper.service';
 
 @Module({
   imports: [
@@ -24,7 +25,7 @@ import { AnalyticsModule } from 'src/segment/analytics.module';
     SocketlabsModule,
     AnalyticsModule,
   ],
-  providers: [UsersService, EmailDomainValidator],
+  providers: [UsersService, EmailDomainValidator, HelperService],
   exports: [UsersService],
   controllers: [UsersController],
 })

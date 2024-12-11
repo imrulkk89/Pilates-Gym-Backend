@@ -5,7 +5,7 @@ import { RenewalDateHandler } from './renewal-date.handler';
 import { differenceInDays, getUnixTime, startOfDay, subDays } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
-import { HelperService } from 'src/helpers/time-machine';
+import { HelperService } from 'src/helpers/helper.service';
 
 @Injectable()
 export class UnpauseRenewalDateHandler extends RenewalDateHandler {

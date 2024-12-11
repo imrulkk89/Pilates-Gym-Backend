@@ -29,7 +29,8 @@ export class HelperService {
   public async getCurrentDate() {
     if (this.isProd || !this.isTimeMachineEnabled) return new Date();
 
-    const timeMachine = await this.chargebeeService.getCurrentTimeMachine();
+    const { time_machine: timeMachine } =
+      await this.chargebeeService.getCurrentTimeMachine();
 
     if (timeMachine.time_travel_status === 'succeeded') {
       const timeMachineTime = timeMachine.destination_time * 1000;

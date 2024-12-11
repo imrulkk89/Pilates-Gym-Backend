@@ -21,20 +21,14 @@ import { InvoiceService } from 'src/invoice/invoice.service';
 import { KisiService } from 'src/kisi/kisi.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
-import {
-  addMinutes,
-  addMonths,
-  endOfDay,
-  startOfDay,
-  subDays,
-  subMonths,
-} from 'date-fns';
+import { addMinutes, addMonths, endOfDay, startOfDay, subDays } from 'date-fns';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import delay from 'src/helpers/delay';
 import { emailUpdateKisiEmail } from 'src/common/constants/email';
 import { UserTokenDto } from './dto/user-token.dto';
 import { PushToken } from './types';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
+import { HelperService } from 'src/helpers/helper.service';
 
 @Injectable()
 export class UsersService {
@@ -51,6 +45,7 @@ export class UsersService {
     private readonly configService: ConfigService,
     private readonly socketLabsService: SocketlabsService,
     private readonly analyticsService: AnalyticsService,
+    private readonly helperService: HelperService,
   ) {
     this.isTimeMachineEnabled =
       configService.get<string>('TIMEMACHINE_ENABLED') === 'true';
@@ -86,9 +81,7 @@ export class UsersService {
       // Set subscription start dates as start of signup date
       const timezone = studio.timezone;
 
-      const today = this.isTimeMachineEnabled
-        ? subMonths(new Date(), this.timeMachineMonths)
-        : new Date();
+      const today = await this.helperService.getCurrentDate();
 
       const currentDateStudioTimeZone = toZonedTime(today, timezone);
       const subStartDate = fromZonedTime(

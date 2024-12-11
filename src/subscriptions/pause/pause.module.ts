@@ -22,7 +22,7 @@ import { UnpauseUpdateSubscriptionHandler } from './handler/unpause-update-subsc
 import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 import { EmailHandler } from './handler/email.handler';
 import { ScheduledPauseUpdateSubscriptionHandler } from './handler/schedule-pause-update-subscription.handler';
-import { HelperService } from 'src/helpers/time-machine';
+import { HelperService } from 'src/helpers/helper.service';
 
 @Module({
   providers: [
