@@ -28,9 +28,6 @@ export class WebhookController {
       case 'payment_refunded':
         this.webhookService.paymentRefunded(body.content);
         return { message: 'accepted' };
-      case 'subscription_paused':
-        // Do we need to incorporate this?
-        return { message: 'accepted' };
       case 'subscription_pause_scheduled':
         this.webhookService.subscriptionPaused(body.content);
         return { message: 'accepted' };

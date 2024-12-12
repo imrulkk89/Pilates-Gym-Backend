@@ -22,7 +22,7 @@ export class PauseRepository {
   async getSubscriptionByChargebeeId(
     subscriptionChargebeeId: string,
   ): Promise<SubscriptionDetails> {
-    return await this.prismaService.subscription.findFirst({
+    return await this.prismaService.subscription.findUnique({
       where: {
         chargebee_id: subscriptionChargebeeId,
       },

@@ -152,7 +152,8 @@ export class PauseService {
       .setNext(this.pauseSubscriptionHandler)
       .setNext(this.updateSubscriptionHandler)
       .setNext(this.revokeDoorAccessHandler)
-      .setNext(this.analyticsHandler);
+      .setNext(this.analyticsHandler)
+      .setNext(this.emailHandler);
 
     await this.unpauseSubscriptionHandler.handle(context);
   }
