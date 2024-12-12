@@ -875,7 +875,12 @@ export class WebhookService {
 
   async subscriptionPaused(chargebeeContent: ContentDTO) {
     const { subscription } = chargebeeContent;
-    if (!WebhookService.isProd) await delay(5000); // wait to finish the time travel
+    if (!WebhookService.isProd) {
+      console.log(
+        `WebhookService::subscriptionPaused - resolve pause webhook hits`,
+      );
+      await delay(5000); // wait to finish the time travel
+    }
     await this.pauseService.resolvePauseWebhook(subscription.id);
   }
 }
