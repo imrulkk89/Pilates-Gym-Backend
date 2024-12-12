@@ -19,6 +19,21 @@ export class PauseRepository {
     });
   }
 
+  async getSubscriptionByChargebeeId(
+    subscriptionChargebeeId: string,
+  ): Promise<SubscriptionDetails> {
+    return await this.prismaService.subscription.findUnique({
+      where: {
+        chargebee_id: subscriptionChargebeeId,
+      },
+      include: {
+        studio: true,
+        user: { include: { country: true } },
+        chargebee: { include: { item_details: true } },
+      },
+    });
+  }
+
   async updateSubscription(
     chargebeeSubscription: Partial<ChargebeeSubscription>,
     pauseType?: PauseType,

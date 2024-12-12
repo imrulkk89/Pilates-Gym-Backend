@@ -38,6 +38,8 @@ import {
   toTimestampInSeconds,
 } from 'src/helpers/date-converters';
 import { InvoiceType } from 'src/segment/types/invoiceType';
+import { ContentDTO } from './dto/chargebee-webhook.dto';
+import { PauseService } from 'src/subscriptions/pause/pause.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
 
 @Injectable()
@@ -54,6 +56,7 @@ export class WebhookService {
     private readonly socketlabsService: SocketlabsService,
     private readonly configService: ConfigService,
     private readonly chargebeeService: ChargebeeService,
+    private readonly pauseService: PauseService,
   ) {}
 
   async subscriptionRenewal(data: any) {
@@ -857,5 +860,10 @@ export class WebhookService {
 
       return;
     }
+  }
+
+  async subscriptionPaused(chargebeeContent: ContentDTO) {
+    const { subscription } = chargebeeContent;
+    await this.pauseService.resolvePauseWebhook(subscription.id);
   }
 }

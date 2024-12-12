@@ -125,4 +125,38 @@ export class PauseService {
 
     return strategy.manualEndPause(context);
   }
+
+  async resolvePauseWebhook(subscriptionChargebeeId: string): Promise<void> {
+    const subscriptionDetails: SubscriptionDetails =
+      await this.pauseRepository.getSubscriptionByChargebeeId(
+        subscriptionChargebeeId,
+      );
+
+    const chargebeeSubscription: ChargebeeSubscription =
+      await this.chargebeeService.getSubscriptionById(subscriptionChargebeeId);
+
+    if (!subscriptionDetails || !chargebeeSubscription) return;
+
+    const pauseInfo: PauseSubscriptionDto = {
+      pause_type: PauseType.INSTANT, // scheduled pause will turn into an active/instant pause when 'scheduled pause start' webhook hits
+      pause_date: formatISO(subscriptionDetails.pause_date),
+      resume_date: formatISO(subscriptionDetails.resume_date),
+    };
+
+    const context = new PauseContext(
+      pauseInfo,
+      subscriptionDetails,
+      chargebeeSubscription,
+    );
+
+    this.unpauseSubscriptionHandler
+      .setNext(this.renewalDateHandler)
+      .setNext(this.pauseSubscriptionHandler)
+      .setNext(this.updateSubscriptionHandler)
+      .setNext(this.revokeDoorAccessHandler)
+      .setNext(this.analyticsHandler)
+      .setNext(this.emailHandler);
+
+    await this.unpauseSubscriptionHandler.handle(context);
+  }
 }
