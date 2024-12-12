@@ -6,6 +6,8 @@ export enum PauseType {
   SCHEDULED = 'SCHEDULED',
 }
 
-export interface PauseActivationStrategy {
+export interface PauseActionStrategy {
   activate(context: PauseContext): Promise<SubscriptionDetails>;
+
+  manualEndPause(context: PauseContext): Promise<SubscriptionDetails>;
 }
