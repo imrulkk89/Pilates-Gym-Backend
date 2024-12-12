@@ -41,6 +41,7 @@ import { InvoiceType } from 'src/segment/types/invoiceType';
 import { ContentDTO } from './dto/chargebee-webhook.dto';
 import { PauseService } from 'src/subscriptions/pause/pause.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
+import delay from 'src/helpers/delay';
 
 @Injectable()
 export class WebhookService {
@@ -864,6 +865,7 @@ export class WebhookService {
 
   async subscriptionPaused(chargebeeContent: ContentDTO) {
     const { subscription } = chargebeeContent;
+    await delay(5000); // wait to finish the time travel
     await this.pauseService.resolvePauseWebhook(subscription.id);
   }
 }
