@@ -45,6 +45,8 @@ import delay from 'src/helpers/delay';
 
 @Injectable()
 export class WebhookService {
+  private static isProd: boolean = true;
+
   constructor(
     private readonly prismaService: PrismaService,
     private readonly analyticsService: AnalyticsService,
@@ -58,7 +60,15 @@ export class WebhookService {
     private readonly configService: ConfigService,
     private readonly chargebeeService: ChargebeeService,
     private readonly pauseService: PauseService,
-  ) {}
+  ) {
+    this.init();
+  }
+
+  private async init(): Promise<void> {
+    WebhookService.isProd =
+      (await this.configService.get('CURRENT_ENV', 'production')) ===
+      'production';
+  }
 
   async subscriptionRenewal(data: any) {
     try {
@@ -865,7 +875,7 @@ export class WebhookService {
 
   async subscriptionPaused(chargebeeContent: ContentDTO) {
     const { subscription } = chargebeeContent;
-    await delay(5000); // wait to finish the time travel
+    if (!WebhookService.isProd) await delay(5000); // wait to finish the time travel
     await this.pauseService.resolvePauseWebhook(subscription.id);
   }
 }
