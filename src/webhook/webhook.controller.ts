@@ -51,6 +51,9 @@ export class WebhookController {
       case 'subscription_pause_scheduled':
         this.webhookService.subscriptionPaused(body.content);
         return { message: 'accepted' };
+      case 'subscription_resumed':
+        this.webhookService.subscriptionResumed(body.content);
+        return { message: 'accepted' };
     }
     return;
   }
