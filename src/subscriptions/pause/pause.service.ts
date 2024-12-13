@@ -73,7 +73,7 @@ export class PauseService {
     };
   }
 
-  protected async getUserInfoByUserId(
+  protected async getSubscriptionInfoByUserId(
     userId: string,
   ): Promise<[SubscriptionDetails, ChargebeeSubscription]> {
     const subscriptionDetails: SubscriptionDetails =
@@ -87,7 +87,7 @@ export class PauseService {
     return [subscriptionDetails, chargebeeSubscription];
   }
 
-  protected async getUserInfoByChargebeeId(
+  protected async getSubscriptionInfoByChargebeeId(
     subscriptionId: string,
   ): Promise<[SubscriptionDetails, ChargebeeSubscription]> {
     const subscriptionDetails: SubscriptionDetails =
@@ -104,7 +104,7 @@ export class PauseService {
     pauseInfo: PauseSubscriptionDto,
   ): Promise<SubscriptionDetails> {
     const [subscriptionDetails, chargebeeSubscription] =
-      await this.getUserInfoByUserId(userId);
+      await this.getSubscriptionInfoByUserId(userId);
 
     const context = new PauseContext(
       pauseInfo,
@@ -118,7 +118,7 @@ export class PauseService {
 
   async endPause(userId: string): Promise<SubscriptionDetails> {
     const [subscriptionDetails, chargebeeSubscription] =
-      await this.getUserInfoByUserId(userId);
+      await this.getSubscriptionInfoByUserId(userId);
 
     const pauseInfo: PauseSubscriptionDto = {
       pause_type:
@@ -140,7 +140,7 @@ export class PauseService {
 
   async resolvePauseWebhook(subscriptionChargebeeId: string): Promise<void> {
     const [subscriptionDetails, chargebeeSubscription] =
-      await this.getUserInfoByChargebeeId(subscriptionChargebeeId);
+      await this.getSubscriptionInfoByChargebeeId(subscriptionChargebeeId);
 
     if (!subscriptionDetails || !chargebeeSubscription) return;
 
@@ -171,7 +171,7 @@ export class PauseService {
     subscriptionChargebeeId: string,
   ): Promise<void> {
     const [subscriptionDetails, chargebeeSubscription] =
-      await this.getUserInfoByChargebeeId(subscriptionChargebeeId);
+      await this.getSubscriptionInfoByChargebeeId(subscriptionChargebeeId);
 
     const pauseInfo: PauseSubscriptionDto = {
       pause_type: PauseType.INSTANT, // scheduled pause will turn into an active/instant pause when 'scheduled pause start' webhook hits
@@ -185,9 +185,10 @@ export class PauseService {
       chargebeeSubscription,
     );
 
-    this.scheduledUnpauseUpdateSubscriptionHandler.setNext(
-      this.analyticsHandler,
-    );
+    this.scheduledUnpauseUpdateSubscriptionHandler
+      .setNext(this.allowDoorAccessHandler)
+      .setNext(this.analyticsHandler)
+      .setNext(this.emailHandler);
 
     await this.scheduledUnpauseUpdateSubscriptionHandler.handle(context);
   }
