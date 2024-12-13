@@ -73,7 +73,7 @@ export class PauseService {
     };
   }
 
-  protected async getUserInfo(
+  protected async getUserInfoByUserId(
     userId: string,
   ): Promise<[SubscriptionDetails, ChargebeeSubscription]> {
     const subscriptionDetails: SubscriptionDetails =
@@ -87,12 +87,24 @@ export class PauseService {
     return [subscriptionDetails, chargebeeSubscription];
   }
 
+  protected async getUserInfoByChargebeeId(
+    subscriptionId: string,
+  ): Promise<[SubscriptionDetails, ChargebeeSubscription]> {
+    const subscriptionDetails: SubscriptionDetails =
+      await this.pauseRepository.getSubscriptionByChargebeeId(subscriptionId);
+
+    const chargebeeSubscription: ChargebeeSubscription =
+      await this.chargebeeService.getSubscriptionById(subscriptionId);
+
+    return [subscriptionDetails, chargebeeSubscription];
+  }
+
   async activatePause(
     userId: string,
     pauseInfo: PauseSubscriptionDto,
   ): Promise<SubscriptionDetails> {
     const [subscriptionDetails, chargebeeSubscription] =
-      await this.getUserInfo(userId);
+      await this.getUserInfoByUserId(userId);
 
     const context = new PauseContext(
       pauseInfo,
@@ -106,7 +118,7 @@ export class PauseService {
 
   async endPause(userId: string): Promise<SubscriptionDetails> {
     const [subscriptionDetails, chargebeeSubscription] =
-      await this.getUserInfo(userId);
+      await this.getUserInfoByUserId(userId);
 
     const pauseInfo: PauseSubscriptionDto = {
       pause_type:
@@ -127,18 +139,13 @@ export class PauseService {
   }
 
   async resolvePauseWebhook(subscriptionChargebeeId: string): Promise<void> {
-    const subscriptionDetails: SubscriptionDetails =
-      await this.pauseRepository.getSubscriptionByChargebeeId(
-        subscriptionChargebeeId,
-      );
-
-    const chargebeeSubscription: ChargebeeSubscription =
-      await this.chargebeeService.getSubscriptionById(subscriptionChargebeeId);
+    const [subscriptionDetails, chargebeeSubscription] =
+      await this.getUserInfoByChargebeeId(subscriptionChargebeeId);
 
     if (!subscriptionDetails || !chargebeeSubscription) return;
 
     const pauseInfo: PauseSubscriptionDto = {
-      pause_type: PauseType.INSTANT, // scheduled pause will turn into an active/instant pause when 'scheduled pause start' webhook hits
+      pause_type: PauseType.INSTANT, // scheduled pause will turn into an active/instant pause after 'scheduled pause start' webhook hits
       pause_date: formatISO(subscriptionDetails.pause_date),
       resume_date: formatISO(subscriptionDetails.resume_date),
     };
@@ -158,5 +165,30 @@ export class PauseService {
       .setNext(this.emailHandler);
 
     await this.unpauseSubscriptionHandler.handle(context);
+  }
+
+  async resolveSubscriptionResumeWebhook(
+    subscriptionChargebeeId: string,
+  ): Promise<void> {
+    const [subscriptionDetails, chargebeeSubscription] =
+      await this.getUserInfoByChargebeeId(subscriptionChargebeeId);
+
+    const pauseInfo: PauseSubscriptionDto = {
+      pause_type: PauseType.INSTANT, // scheduled pause will turn into an active/instant pause when 'scheduled pause start' webhook hits
+      pause_date: formatISO(subscriptionDetails.pause_date),
+      resume_date: formatISO(subscriptionDetails.resume_date),
+    };
+
+    const context = new PauseContext(
+      pauseInfo,
+      subscriptionDetails,
+      chargebeeSubscription,
+    );
+
+    this.scheduledUnpauseUpdateSubscriptionHandler.setNext(
+      this.analyticsHandler,
+    );
+
+    await this.scheduledUnpauseUpdateSubscriptionHandler.handle(context);
   }
 }
