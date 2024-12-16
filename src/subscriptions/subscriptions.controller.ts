@@ -18,6 +18,7 @@ import { PauseService } from './pause/pause.service';
 import { DateValidationPipe } from './pause/pipe/date-validation.pipe';
 import { PauseStatusGuard } from './pause/guards/pause-status.guard';
 import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
+import { PendingInvoiceGuard } from 'src/invoice/guards/pending-invoice.guard';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -43,7 +44,7 @@ export class SubscriptionsController {
     return await this.subscriptionsService.cancelSubscription(userId, body);
   }
 
-  @UseGuards(JwtOrTokenAuthGuard, PauseStatusGuard)
+  @UseGuards(JwtOrTokenAuthGuard, PauseStatusGuard, PendingInvoiceGuard)
   @Post('pause')
   async pauseSubscription(
     @Req() req: Request,

@@ -24,6 +24,7 @@ import { EmailHandler } from './handler/email.handler';
 import { ScheduledPauseUpdateSubscriptionHandler } from './handler/schedule-pause-update-subscription.handler';
 import { ScheduledUnPauseUpdateSubscriptionHandler } from './handler/schedule-unpause-update-subscription.handler';
 import { HelperModule } from 'src/helpers/helper.module';
+import { InvoiceModule } from 'src/invoice/invoice.module';
 
 @Module({
   providers: [
@@ -54,6 +55,7 @@ import { HelperModule } from 'src/helpers/helper.module';
     ConfigModule,
     SocketlabsModule,
     HelperModule,
+    InvoiceModule,
   ],
   exports: [PauseService, PauseStatusGuard, PauseRepository],
 })
