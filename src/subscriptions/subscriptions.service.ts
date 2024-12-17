@@ -62,6 +62,7 @@ export class SubscriptionsService {
           billing_period: billingPeriod,
           coupon:
             userData?.coupon && userData.coupon.length ? userData.coupon : null,
+          coupon_applied_on: startDate,
         },
         include: {
           studio: true,

@@ -219,6 +219,7 @@ model Subscription {
   user              User                          @relation(fields: [user_id], references: [id])
   scheduled_changes ScheduledSubscriptionChange[]
   coupon            String? 
+  coupon_applied_on DateTime?
   coupon_details    Coupon?                       @relation(fields: [coupon], references: [chargebee_id])
 }
 
