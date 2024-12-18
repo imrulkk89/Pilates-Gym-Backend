@@ -18,4 +18,8 @@ export class PauseSubscriptionDto {
   @IsOptional()
   @IsBoolean()
   is_admin_action?: boolean = false;
+
+  @IsOptional()
+  @IsBoolean()
+  is_cancel_action?: boolean = false;
 }

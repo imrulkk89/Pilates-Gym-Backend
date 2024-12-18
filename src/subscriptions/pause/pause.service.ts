@@ -116,7 +116,10 @@ export class PauseService {
     return strategy.activate(context);
   }
 
-  async endPause(userId: string): Promise<SubscriptionDetails> {
+  async endPause(
+    userId: string,
+    isCancelAction: boolean = false,
+  ): Promise<SubscriptionDetails> {
     const [subscriptionDetails, chargebeeSubscription] =
       await this.getSubscriptionInfoByUserId(userId);
 
@@ -125,6 +128,7 @@ export class PauseService {
         PauseType[subscriptionDetails.pause_type as keyof typeof PauseType],
       pause_date: formatISO(subscriptionDetails.pause_date),
       resume_date: formatISO(subscriptionDetails.resume_date),
+      is_cancel_action: isCancelAction,
     };
 
     const context = new PauseContext(
