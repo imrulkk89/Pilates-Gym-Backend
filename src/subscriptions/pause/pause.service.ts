@@ -144,6 +144,8 @@ export class PauseService {
 
     if (!subscriptionDetails || !chargebeeSubscription) return;
 
+    if (subscriptionDetails.pause_type === PauseType.INSTANT) return;
+
     const pauseInfo: PauseSubscriptionDto = {
       pause_type: PauseType.INSTANT, // scheduled pause will turn into an active/instant pause after 'scheduled pause start' webhook hits
       pause_date: formatISO(subscriptionDetails.pause_date),

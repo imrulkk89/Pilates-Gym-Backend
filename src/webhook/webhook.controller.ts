@@ -48,7 +48,7 @@ export class WebhookController {
       case 'payment_refunded':
         this.webhookService.paymentRefunded(body.content);
         return { message: 'accepted' };
-      case 'subscription_pause_scheduled':
+      case 'subscription_paused':
         this.webhookService.subscriptionPaused(body.content);
         return { message: 'accepted' };
       case 'subscription_resumed':
