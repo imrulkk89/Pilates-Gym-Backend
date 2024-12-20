@@ -676,7 +676,7 @@ export class UsersService {
 
     // End pause if applicable
     if (user.subscription.status === SubscriptionStatus.PAUSED) {
-      await this.pauseService.endPause(user.id, true);
+      await this.pauseService.simpleEndPause(user.id);
     }
 
     // Cancel chargebee sub
