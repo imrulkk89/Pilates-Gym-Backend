@@ -18,7 +18,7 @@ import { PauseService } from './pause/pause.service';
 import { DateValidationPipe } from './pause/pipe/date-validation.pipe';
 import { PauseStatusGuard } from './pause/guards/pause-status.guard';
 import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
-import { SimpleEndPauseDto } from './dto/simple-end-pause.dto';
+import { UnpauseDto } from './dto/unpause.dto';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -58,7 +58,7 @@ export class SubscriptionsController {
   @Post('unpause')
   async unpauseSubscription(
     @Req() req: Request,
-    @Body() body: SimpleEndPauseDto,
+    @Body() body: UnpauseDto,
   ) {
     const userId: string = req.user['sub'];
 
