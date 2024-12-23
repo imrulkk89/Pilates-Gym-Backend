@@ -138,7 +138,7 @@ export class PauseService {
     return strategy.manualEndPause(context);
   }
 
-  async simpleEndPause(userId: string): Promise<SubscriptionDetails> {
+  async endPauseForDeleteOrCancel(userId: string): Promise<SubscriptionDetails> {
     const [subscriptionDetails, chargebeeSubscription] =
       await this.getSubscriptionInfoByUserId(userId);
 
@@ -155,7 +155,9 @@ export class PauseService {
       chargebeeSubscription,
     );
 
-    this.unpauseSubscriptionHandler.setNext(this.analyticsHandler);
+    this.unpauseSubscriptionHandler
+      .setNext(this.unpauseUpdateSubscriptionHandler)
+      .setNext(this.analyticsHandler);
 
     const finalContext = await this.unpauseSubscriptionHandler.handle(context);
 

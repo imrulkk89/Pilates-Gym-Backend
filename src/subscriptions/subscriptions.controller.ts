@@ -62,8 +62,8 @@ export class SubscriptionsController {
   ) {
     const userId: string = req.user['sub'];
 
-    if (body.simple_end_pause) {
-      return await this.pauseService.simpleEndPause(userId);
+    if (body.end_pause_for_cancel) {
+      return await this.pauseService.endPauseForDeleteOrCancel(userId);
     }
 
     return await this.pauseService.endPause(userId);

@@ -675,8 +675,8 @@ export class UsersService {
     let newKisiId = null;
 
     // End pause if applicable
-    if (user.subscription.status === SubscriptionStatus.PAUSED) {
-      await this.pauseService.simpleEndPause(user.id);
+    if (user.subscription.pause_type) {
+      await this.pauseService.endPauseForDeleteOrCancel(user.id);
     }
 
     // Cancel chargebee sub
