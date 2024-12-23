@@ -18,6 +18,7 @@ import { PauseService } from './pause/pause.service';
 import { DateValidationPipe } from './pause/pipe/date-validation.pipe';
 import { PauseStatusGuard } from './pause/guards/pause-status.guard';
 import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
+import { UnpauseDto } from './dto/unpause.dto';
 import { PendingInvoiceGuard } from 'src/invoice/guards/pending-invoice.guard';
 
 @Controller('subscriptions')
@@ -56,8 +57,16 @@ export class SubscriptionsController {
 
   @UseGuards(JwtOrTokenAuthGuard)
   @Post('unpause')
-  async unpauseSubscription(@Req() req: Request) {
+  async unpauseSubscription(
+    @Req() req: Request,
+    @Body() body: UnpauseDto,
+  ) {
     const userId: string = req.user['sub'];
+
+    if (body.end_pause_for_cancel) {
+      return await this.pauseService.endPauseForDeleteOrCancel(userId);
+    }
+
     return await this.pauseService.endPause(userId);
   }
 

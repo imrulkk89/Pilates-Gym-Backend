@@ -35,6 +35,7 @@ export class EmailHandler extends BaseChainHandler<PauseContext> {
 
   async execute(context: PauseContext): Promise<PauseContext> {
     const { subscriptionDetails, pauseInfo } = context;
+
     const user = subscriptionDetails.user;
 
     const pauseAction = await this.getPauseAction(

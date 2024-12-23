@@ -138,6 +138,32 @@ export class PauseService {
     return strategy.manualEndPause(context);
   }
 
+  async endPauseForDeleteOrCancel(userId: string): Promise<SubscriptionDetails> {
+    const [subscriptionDetails, chargebeeSubscription] =
+      await this.getSubscriptionInfoByUserId(userId);
+
+    const pauseInfo: PauseSubscriptionDto = {
+      pause_type:
+        PauseType[subscriptionDetails.pause_type as keyof typeof PauseType],
+      pause_date: formatISO(subscriptionDetails.pause_date),
+      resume_date: formatISO(subscriptionDetails.resume_date),
+    };
+
+    const context = new PauseContext(
+      pauseInfo,
+      subscriptionDetails,
+      chargebeeSubscription,
+    );
+
+    this.unpauseSubscriptionHandler
+      .setNext(this.unpauseUpdateSubscriptionHandler)
+      .setNext(this.analyticsHandler);
+
+    const finalContext = await this.unpauseSubscriptionHandler.handle(context);
+
+    return finalContext.subscriptionDetails;
+  }
+
   async resolvePauseWebhook(subscriptionChargebeeId: string): Promise<void> {
     const [subscriptionDetails, chargebeeSubscription] =
       await this.getSubscriptionInfoByChargebeeId(subscriptionChargebeeId);
