@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
-import { format, isSameDay } from 'date-fns';
+import { format, isAfter, isSameDay } from 'date-fns';
 import { PauseContext } from './context/pause-context';
 import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
@@ -8,16 +8,19 @@ import {
   pauseEndedEmail,
   pauseScheduledEmail,
   pauseStartEmail,
+  scheduledPauseEndedEmail,
 } from 'src/common/constants/email';
 import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
 import { ConfigService } from '@nestjs/config';
 import { toZonedTime } from 'date-fns-tz';
 import { HelperService } from 'src/helpers/helper.service';
+import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
 
 const emailTemplateMapping = {
   start: pauseStartEmail,
   end: pauseEndedEmail,
   scheduled: pauseScheduledEmail,
+  end_scheduled: scheduledPauseEndedEmail,
 };
 
 @Injectable()
@@ -31,10 +34,13 @@ export class EmailHandler extends BaseChainHandler<PauseContext> {
   }
 
   async execute(context: PauseContext): Promise<PauseContext> {
-    const { subscriptionDetails } = context;
+    const { subscriptionDetails, pauseInfo } = context;
     const user = subscriptionDetails.user;
 
-    const pauseAction = await this.getPauseAction(subscriptionDetails);
+    const pauseAction = await this.getPauseAction(
+      subscriptionDetails,
+      pauseInfo,
+    );
 
     const template = emailTemplateMapping[pauseAction];
 
@@ -42,7 +48,7 @@ export class EmailHandler extends BaseChainHandler<PauseContext> {
       const options = {
         ...template,
         mergeData: {
-          ...this.getEmailOptions(pauseAction, subscriptionDetails),
+          ...this.getEmailOptions(pauseAction, subscriptionDetails, pauseInfo),
         },
       };
 
@@ -64,6 +70,7 @@ export class EmailHandler extends BaseChainHandler<PauseContext> {
 
   protected async getPauseAction(
     subscriptionDetails: SubscriptionDetails,
+    pauseInfo: PauseSubscriptionDto,
   ): Promise<string> {
     const today = await this.helperService.getCurrentDate();
 
@@ -72,6 +79,8 @@ export class EmailHandler extends BaseChainHandler<PauseContext> {
     }
 
     if (subscriptionDetails.resume_date === null) {
+      if (isAfter(pauseInfo.pause_date, today)) return 'end_scheduled';
+
       return 'end';
     }
 
@@ -81,15 +90,16 @@ export class EmailHandler extends BaseChainHandler<PauseContext> {
   protected getEmailOptions(
     action: string,
     subscriptionDetails: SubscriptionDetails,
+    pauseInfo: PauseSubscriptionDto,
   ) {
     const timezone = subscriptionDetails.studio.timezone;
 
     const zonedPauseDate = toZonedTime(
-      subscriptionDetails.pause_date,
+      subscriptionDetails.pause_date ?? pauseInfo.pause_date,
       timezone,
     );
     const zonedResumeDate = toZonedTime(
-      subscriptionDetails.resume_date,
+      subscriptionDetails.resume_date ?? pauseInfo.resume_date,
       timezone,
     );
 
@@ -106,6 +116,15 @@ export class EmailHandler extends BaseChainHandler<PauseContext> {
       return {
         member_first_name: subscriptionDetails.user.first_name,
         cta_link: `${this.configService.get('CLIENT_URL')}/book`,
+      };
+    }
+
+    if (action === 'end_scheduled') {
+      return {
+        member_first_name: subscriptionDetails.user.first_name,
+        pause_start_date: format(zonedPauseDate, 'dd-MMM-yyyy'),
+        pause_resume_date: format(zonedResumeDate, 'dd-MMM-yyyy'),
+        cta_link: `${this.configService.get('CLIENT_URL')}/membership`,
       };
     }
 

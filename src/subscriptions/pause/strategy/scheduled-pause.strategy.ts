@@ -35,9 +35,9 @@ export class ScheduledPauseStrategy implements PauseActionStrategy {
     // At this point pause is scheduled on chargebee
     // and sub has pause dates and type
     // But nothing else needs to change
-    this.unpauseSubscriptionHandler.setNext(
-      this.unpauseUpdateSubscriptionHandler,
-    );
+    this.unpauseSubscriptionHandler
+      .setNext(this.unpauseUpdateSubscriptionHandler)
+      .setNext(this.emailHandler);
 
     const finalContext = await this.unpauseSubscriptionHandler.handle(context);
     return finalContext.subscriptionDetails;
