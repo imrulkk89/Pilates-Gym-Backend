@@ -72,3 +72,10 @@ export const pauseEndedEmail = {
   fromEmail: 'team@notifications.prontopilates.com',
   fromName: 'Pronto Pilates Team',
 };
+
+export const paymentOutstandingEmail = {
+  subject: `We couldn’t schedule your pause`,
+  templateId: 21,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+};

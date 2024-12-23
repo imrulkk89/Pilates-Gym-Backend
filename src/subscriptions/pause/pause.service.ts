@@ -23,6 +23,8 @@ import { InstantPauseStrategy } from './strategy/instant-pause.strategy';
 import { ScheduledPauseStrategy } from './strategy/scheduled-pause.strategy';
 import { ScheduledPauseUpdateSubscriptionHandler } from './handler/schedule-pause-update-subscription.handler';
 import { ScheduledUnPauseUpdateSubscriptionHandler } from './handler/schedule-unpause-update-subscription.handler';
+import { InvoiceService } from 'src/invoice/invoice.service';
+import { PaymentOutstandingEmailHandler } from './handler/payment-outstanding-email.handler';
 
 @Injectable()
 export class PauseService {
@@ -45,6 +47,8 @@ export class PauseService {
     private readonly scheduledUnpauseUpdateSubscriptionHandler: ScheduledUnPauseUpdateSubscriptionHandler,
     private readonly emailHandler: EmailHandler,
     private readonly schedulePauseUpdateHandler: ScheduledPauseUpdateSubscriptionHandler,
+    private readonly invoiceService: InvoiceService,
+    private readonly paymentOutstandingEmailHandler: PaymentOutstandingEmailHandler,
   ) {
     this.strategies = {
       [PauseType.INSTANT]: new InstantPauseStrategy(
@@ -138,7 +142,7 @@ export class PauseService {
     return strategy.manualEndPause(context);
   }
 
-  async resolvePauseWebhook(subscriptionChargebeeId: string): Promise<void> {
+  async resolvePauseWebhook(subscriptionChargebeeId: string): Promise<any> {
     const [subscriptionDetails, chargebeeSubscription] =
       await this.getSubscriptionInfoByChargebeeId(subscriptionChargebeeId);
 
@@ -158,6 +162,18 @@ export class PauseService {
       chargebeeSubscription,
     );
 
+    const allPendingTransactions =
+      await this.invoiceService.findAllPendingTransactions(
+        subscriptionDetails.user_id,
+      );
+
+    if (allPendingTransactions.length > 0) {
+      this.unpauseSubscriptionHandler.setNext(
+        this.paymentOutstandingEmailHandler,
+      );
+      return await this.unpauseSubscriptionHandler.handle(context);
+    }
+
     this.unpauseSubscriptionHandler
       .setNext(this.renewalDateHandler)
       .setNext(this.pauseSubscriptionHandler)
@@ -166,7 +182,7 @@ export class PauseService {
       .setNext(this.analyticsHandler)
       .setNext(this.emailHandler);
 
-    await this.unpauseSubscriptionHandler.handle(context);
+    return await this.unpauseSubscriptionHandler.handle(context);
   }
 
   async resolveSubscriptionResumeWebhook(
