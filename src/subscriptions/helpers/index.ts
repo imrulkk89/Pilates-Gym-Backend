@@ -10,6 +10,7 @@ import {
   pauseEndedEmail,
   pauseScheduledEmail,
   pauseStartEmail,
+  scheduledPauseEndedEmail,
   paymentOutstandingEmail,
 } from 'src/common/constants/email';
 
@@ -179,5 +180,6 @@ export const pauseEmailTemplateMapping = {
   start: pauseStartEmail,
   end: pauseEndedEmail,
   scheduled: pauseScheduledEmail,
+  end_scheduled: scheduledPauseEndedEmail,
   payment_outstanding: paymentOutstandingEmail,
 };

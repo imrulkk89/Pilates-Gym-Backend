@@ -57,10 +57,7 @@ export class SubscriptionsController {
 
   @UseGuards(JwtOrTokenAuthGuard)
   @Post('unpause')
-  async unpauseSubscription(
-    @Req() req: Request,
-    @Body() body: UnpauseDto,
-  ) {
+  async unpauseSubscription(@Req() req: Request, @Body() body: UnpauseDto) {
     const userId: string = req.user['sub'];
 
     if (body.end_pause_for_cancel) {
