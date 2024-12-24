@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { EmailHandler } from './email.handler';
-import { HelperService } from 'src/helpers/helper.service';
-import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { ConfigService } from '@nestjs/config';
+import { EmailHandler } from './email.handler';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
+import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
+import { HelperService } from 'src/helpers/helper.service';
 import { format } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 
@@ -21,15 +22,18 @@ export class PaymentOutstandingEmailHandler extends EmailHandler {
     return 'payment_outstanding';
   }
 
-  protected getEmailOptions(subscriptionDetails: SubscriptionDetails) {
+  protected getEmailOptions(
+    subscriptionDetails: SubscriptionDetails,
+    pauseInfo?: PauseSubscriptionDto,
+  ) {
     const timezone = subscriptionDetails.studio.timezone;
 
     const zonedPauseDate = toZonedTime(
-      subscriptionDetails.pause_date,
+      subscriptionDetails.pause_date ?? pauseInfo.pause_date,
       timezone,
     );
     const zonedResumeDate = toZonedTime(
-      subscriptionDetails.resume_date,
+      subscriptionDetails.resume_date ?? pauseInfo.resume_date,
       timezone,
     );
 
