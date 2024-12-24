@@ -168,9 +168,10 @@ export class PauseService {
       );
 
     if (allPendingTransactions.length > 0) {
-      this.unpauseSubscriptionHandler.setNext(
-        this.paymentOutstandingEmailHandler,
-      );
+      this.unpauseSubscriptionHandler
+        .setNext(this.paymentOutstandingEmailHandler)
+        .setNext(this.scheduledUnpauseUpdateSubscriptionHandler);
+
       return await this.unpauseSubscriptionHandler.handle(context);
     }
 

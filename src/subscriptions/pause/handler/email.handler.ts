@@ -32,7 +32,7 @@ export class EmailHandler extends BaseChainHandler<PauseContext> {
       const options = {
         ...template,
         mergeData: {
-          ...this.getEmailOptions(pauseAction, subscriptionDetails),
+          ...this.getEmailOptions(subscriptionDetails, pauseAction),
         },
       };
 
@@ -69,8 +69,8 @@ export class EmailHandler extends BaseChainHandler<PauseContext> {
   }
 
   protected getEmailOptions(
-    action: string,
     subscriptionDetails: SubscriptionDetails,
+    action?: string,
   ) {
     const timezone = subscriptionDetails.studio.timezone;
 
