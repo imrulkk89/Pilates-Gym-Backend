@@ -25,6 +25,7 @@ import { ScheduledPauseUpdateSubscriptionHandler } from './handler/schedule-paus
 import { ScheduledUnPauseUpdateSubscriptionHandler } from './handler/schedule-unpause-update-subscription.handler';
 import { HelperModule } from 'src/helpers/helper.module';
 import { InvoiceModule } from 'src/invoice/invoice.module';
+import { PaymentOutstandingEmailHandler } from './handler/payment-outstanding-email.handler';
 
 @Module({
   providers: [
@@ -45,6 +46,7 @@ import { InvoiceModule } from 'src/invoice/invoice.module';
     EmailHandler,
     ScheduledPauseUpdateSubscriptionHandler,
     ScheduledUnPauseUpdateSubscriptionHandler,
+    PaymentOutstandingEmailHandler,
   ],
   imports: [
     PrismaModule,

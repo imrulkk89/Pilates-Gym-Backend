@@ -6,6 +6,13 @@ import {
   BillDetailsDto,
 } from '../dto/response/subscription-response.dto';
 import { SubscriptionStatus } from '../types/subscriptionStatus';
+import {
+  pauseEndedEmail,
+  pauseScheduledEmail,
+  pauseStartEmail,
+  scheduledPauseEndedEmail,
+  paymentOutstandingEmail,
+} from 'src/common/constants/email';
 
 export const addPeriodToDate = (
   date: Date,
@@ -167,4 +174,12 @@ export const getNextBillingAmount = (
     discountPrice: discountPrice?.toString(), // converted to string, since 0 is a valid value
     couponEndDate,
   };
+};
+
+export const pauseEmailTemplateMapping = {
+  start: pauseStartEmail,
+  end: pauseEndedEmail,
+  scheduled: pauseScheduledEmail,
+  end_scheduled: scheduledPauseEndedEmail,
+  payment_outstanding: paymentOutstandingEmail,
 };
