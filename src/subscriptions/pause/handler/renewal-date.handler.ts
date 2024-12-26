@@ -9,8 +9,8 @@ import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handle
 import { exponentialBackoff } from 'src/helpers/exp-backoff';
 import { toZonedTime } from 'date-fns-tz';
 
-type PrevContext = {
-  prevChargebeeState: ChargebeeSubscription;
+export type PrevContext = {
+  prevChargebeeState: Partial<ChargebeeSubscription>;
 };
 
 @Injectable()
@@ -33,17 +33,24 @@ export class RenewalDateHandler extends RollbackChainHandler<
       studioTimezone,
     );
 
-    const { subscription: updatedChargebeeSubscription }: Result =
-      await exponentialBackoff(() =>
+    try {
+      const result: Result = await exponentialBackoff(() =>
         this.chargebeeService.updateNextBillingDate(
           chargebeeSubscription.id,
           nextBillingDate,
         ),
       );
 
-    context.chargebeeSubscription = updatedChargebeeSubscription;
+      if (!result || !result.subscription) {
+        throw new Error('Failed to update next billing date in chargebee.');
+      }
 
-    return context;
+      context.chargebeeSubscription = result.subscription;
+
+      return context;
+    } catch (error) {
+      throw error;
+    }
   }
 
   cloneContext(context: PauseContext): PrevContext {
