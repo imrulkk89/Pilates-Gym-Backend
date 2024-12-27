@@ -6,7 +6,7 @@ import { PauseContext } from './context/pause-context';
 import { exponentialBackoff } from 'src/helpers/exp-backoff';
 import { PauseType } from 'src/subscriptions/types/pauseType';
 
-type PrevContext = {
+export type PrevContext = {
   prevChargebeeState: ChargebeeSubscription;
 };
 
@@ -42,22 +42,23 @@ export class UnpauseSubscriptionHandler extends RollbackChainHandler<
 
     let chargebeeSub = chargebeeSubscription;
 
-    switch (pauseInfo.pause_type) {
-      case PauseType.INSTANT:
-        chargebeeSub = await this.resumeSubscription(
-          subscriptionDetails.chargebee_id,
-        );
-        break;
-      case PauseType.SCHEDULED:
-        chargebeeSub = await this.removeScheduledPause(
-          subscriptionDetails.chargebee_id,
-        );
-        break;
-      default:
-        throw new HttpException(
-          'Pause Type did not match',
-          HttpStatus.BAD_REQUEST,
-        );
+    try {
+      switch (pauseInfo.pause_type) {
+        case PauseType.INSTANT:
+          chargebeeSub = await this.resumeSubscription(
+            subscriptionDetails.chargebee_id,
+          );
+          break;
+        case PauseType.SCHEDULED:
+          chargebeeSub = await this.removeScheduledPause(
+            subscriptionDetails.chargebee_id,
+          );
+          break;
+        default:
+          throw new Error('Pause Type did not match');
+      }
+    } catch (error) {
+      throw new Error('Chargebee API error. Failed to unpause subscription');
     }
 
     return { ...context, chargebeeSubscription: chargebeeSub };
