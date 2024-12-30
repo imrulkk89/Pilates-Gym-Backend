@@ -79,6 +79,11 @@ export class PauseSubscriptionHandler extends RollbackChainHandler<
       this.chargebeeService.pauseSubscriptionInstantly(
         subscriptionDetails.chargebee_id,
         subscriptionResumeAt,
+        {
+          headers: {
+            'chargebee-event-webhook': 'all-disabled',
+          },
+        },
       ),
     );
 

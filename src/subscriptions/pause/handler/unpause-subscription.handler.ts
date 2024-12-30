@@ -67,7 +67,11 @@ export class UnpauseSubscriptionHandler extends RollbackChainHandler<
     chargebeeId: string,
   ): Promise<ChargebeeSubscription> {
     return await exponentialBackoff(() =>
-      this.chargebeeService.reactivatePausedSubs(chargebeeId),
+      this.chargebeeService.reactivatePausedSubs(chargebeeId, {
+        headers: {
+          'chargebee-event-webhook': 'all-disabled',
+        },
+      }),
     );
   }
 
