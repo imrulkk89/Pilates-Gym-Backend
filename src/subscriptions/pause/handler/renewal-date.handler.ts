@@ -41,7 +41,7 @@ export class RenewalDateHandler extends RollbackChainHandler<
         ),
       );
 
-      if (!result || !result.subscription) {
+      if (!result?.subscription) {
         throw new Error('Failed to update next billing date in chargebee.');
       }
 

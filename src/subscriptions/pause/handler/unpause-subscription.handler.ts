@@ -42,6 +42,10 @@ export class UnpauseSubscriptionHandler extends RollbackChainHandler<
 
     let chargebeeSub = chargebeeSubscription;
 
+    if (!subscriptionDetails?.chargebee_id) {
+      throw new Error('Invalid Chargebee ID');
+    }
+
     try {
       switch (pauseInfo.pause_type) {
         case PauseType.INSTANT:
@@ -55,9 +59,13 @@ export class UnpauseSubscriptionHandler extends RollbackChainHandler<
           );
           break;
         default:
-          throw new Error('Pause Type did not match');
+          throw new HttpException(
+            'Pause Type did not match',
+            HttpStatus.BAD_REQUEST,
+          );
       }
     } catch (error) {
+      if (error instanceof HttpException) throw error;
       throw new Error('Chargebee API error. Failed to unpause subscription');
     }
 

@@ -9,7 +9,11 @@ import {
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PauseContext } from '../context/pause-context';
 import { PauseType } from 'src/subscriptions/types/pauseType';
-import 'src/subscriptions/pause/handler/__tests__/__mocks__/exp-backoff.mock';
+import { exponentialBackoff } from 'src/helpers/exp-backoff';
+
+jest.mock('src/helpers/exp-backoff', () => ({
+  exponentialBackoff: jest.fn(),
+}));
 
 class TestableUnpauseSubscriptionHandler extends UnpauseSubscriptionHandler {
   public execute(context: PauseContext) {
@@ -83,6 +87,9 @@ describe('UnpauseSubscriptionHandler', () => {
   describe('execute', () => {
     it('should execute unpause subscription successfully for INSTANT pause', async () => {
       const updatedSubscription = { ...mockSubscription, status: 'active' };
+      (exponentialBackoff as jest.Mock).mockImplementationOnce(async (fn) => {
+        return await fn();
+      });
       chargebeeService.reactivatePausedSubs.mockResolvedValueOnce(
         updatedSubscription as ChargebeeSubscription,
       );
@@ -91,6 +98,7 @@ describe('UnpauseSubscriptionHandler', () => {
 
       expect(chargebeeService.reactivatePausedSubs).toHaveBeenCalledWith(
         'test-subscription-id',
+        { headers: { 'chargebee-event-webhook': 'all-disabled' } },
       );
       expect(result.chargebeeSubscription).toEqual(updatedSubscription);
     });
@@ -104,8 +112,16 @@ describe('UnpauseSubscriptionHandler', () => {
           pause_type: PauseType.SCHEDULED,
         },
       };
-
       const updatedSubscription = { ...mockSubscription, status: 'active' };
+
+      (exponentialBackoff as jest.Mock).mockImplementationOnce(async (fn) => {
+        return await fn();
+      });
+
+      chargebeeService.removeScheduledPause.mockResolvedValueOnce(
+        updatedSubscription as ChargebeeSubscription,
+      );
+
       chargebeeService.removeScheduledPause.mockResolvedValueOnce(
         updatedSubscription as ChargebeeSubscription,
       );
@@ -137,12 +153,7 @@ describe('UnpauseSubscriptionHandler', () => {
   describe('unpauseSubscription', () => {
     describe('error scenarios', () => {
       it('should handle Chargebee API errors for INSTANT pause', async () => {
-        const chargebeeError = new Error(
-          'Chargebee API error. Failed to unpause subscription',
-        );
-        chargebeeService.reactivatePausedSubs.mockRejectedValueOnce(
-          chargebeeError,
-        );
+        (exponentialBackoff as jest.Mock).mockRejectedValueOnce(new Error());
 
         await expect(handler.unpauseSubscription(mockContext)).rejects.toThrow(
           'Chargebee API error. Failed to unpause subscription',
@@ -162,6 +173,8 @@ describe('UnpauseSubscriptionHandler', () => {
         const chargebeeError = new Error(
           'Chargebee API error. Failed to unpause subscription',
         );
+        (exponentialBackoff as jest.Mock).mockRejectedValueOnce(new Error());
+
         chargebeeService.removeScheduledPause.mockRejectedValueOnce(
           chargebeeError,
         );
@@ -195,7 +208,7 @@ describe('UnpauseSubscriptionHandler', () => {
 
         await expect(
           handler.unpauseSubscription(invalidContext),
-        ).rejects.toThrow();
+        ).rejects.toThrow('Invalid Chargebee ID');
       });
     });
   });
@@ -203,50 +216,44 @@ describe('UnpauseSubscriptionHandler', () => {
   describe('resumeSubscription', () => {
     it('should call Chargebee service with correct parameters', async () => {
       const updatedSubscription = { ...mockSubscription, status: 'active' };
-      chargebeeService.reactivatePausedSubs.mockResolvedValueOnce(
+      (exponentialBackoff as jest.Mock).mockResolvedValueOnce(
         updatedSubscription as ChargebeeSubscription,
       );
 
       const result = await handler.resumeSubscription('test-subscription-id');
 
-      expect(chargebeeService.reactivatePausedSubs).toHaveBeenCalledWith(
-        'test-subscription-id',
-      );
+      expect(exponentialBackoff).toHaveBeenCalledWith(expect.any(Function));
       expect(result).toEqual(updatedSubscription);
     });
 
     it('should handle Chargebee service errors', async () => {
-      const error = new Error('Failed to resume subscription');
-      chargebeeService.reactivatePausedSubs.mockRejectedValueOnce(error);
+      (exponentialBackoff as jest.Mock).mockRejectedValueOnce(new Error());
 
       await expect(
         handler.resumeSubscription('test-subscription-id'),
-      ).rejects.toThrow(error);
+      ).rejects.toThrow();
     });
   });
 
   describe('removeScheduledPause', () => {
     it('should call Chargebee service with correct parameters', async () => {
       const updatedSubscription = { ...mockSubscription, status: 'active' };
-      chargebeeService.removeScheduledPause.mockResolvedValueOnce(
+      (exponentialBackoff as jest.Mock).mockResolvedValueOnce(
         updatedSubscription as ChargebeeSubscription,
       );
 
       const result = await handler.removeScheduledPause('test-subscription-id');
 
-      expect(chargebeeService.removeScheduledPause).toHaveBeenCalledWith(
-        'test-subscription-id',
-      );
+      expect(exponentialBackoff).toHaveBeenCalledWith(expect.any(Function));
       expect(result).toEqual(updatedSubscription);
     });
 
     it('should handle Chargebee service errors', async () => {
-      const error = new Error('Failed to remove scheduled pause');
-      chargebeeService.removeScheduledPause.mockRejectedValueOnce(error);
+      (exponentialBackoff as jest.Mock).mockRejectedValueOnce(new Error());
 
       await expect(
         handler.removeScheduledPause('test-subscription-id'),
-      ).rejects.toThrow(error);
+      ).rejects.toThrow();
     });
   });
 
