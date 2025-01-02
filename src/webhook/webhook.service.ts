@@ -882,12 +882,31 @@ export class WebhookService {
       console.log(`Is not prod env. so ....delaying`);
       await delay(5000); // wait to finish the time travel
     }
-    await this.pauseService.resolvePauseWebhook(subscription.id);
+
+    try {
+      await this.pauseService.resolvePauseWebhook(subscription.id);
+    } catch (error) {
+      console.log(error);
+      Sentry.getCurrentScope()
+        .setTransactionName('Pause Start Webhook Error.')
+        .captureException(error);
+
+      return;
+    }
   }
 
   async subscriptionResumed(chargebeeContent: ContentDTO) {
     const { subscription } = chargebeeContent;
 
-    await this.pauseService.resolveSubscriptionResumeWebhook(subscription.id);
+    try {
+      await this.pauseService.resolveSubscriptionResumeWebhook(subscription.id);
+    } catch (error) {
+      console.log(error);
+      Sentry.getCurrentScope()
+        .setTransactionName('Pause Resume Webhook Error.')
+        .captureException(error);
+
+      return;
+    }
   }
 }
