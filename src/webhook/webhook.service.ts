@@ -743,6 +743,7 @@ export class WebhookService {
       const bookingsForDay = await this.bookingService.findByDay(
         user.id,
         data.created_at,
+        studio?.timezone,
       );
 
       // Filter by class time window

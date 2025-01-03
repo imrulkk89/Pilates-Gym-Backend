@@ -412,9 +412,18 @@ export class BookingService {
     return modifiedBookings;
   }
 
-  async findByDay(userId: string, date) {
-    const dayStart = startOfDay(date);
-    const dayEnd = endOfDay(date);
+  async findByDay(userId: string, date: Date, timezone?: string) {
+    let dateToSearch = date;
+
+    if (timezone) dateToSearch = toZonedTime(date, timezone);
+
+    let dayStart = startOfDay(dateToSearch);
+    let dayEnd = endOfDay(dateToSearch);
+
+    if (timezone) {
+      dayStart = fromZonedTime(dayStart, timezone);
+      dayEnd = fromZonedTime(dayEnd, timezone);
+    }
 
     try {
       const bookingsForDay = await this.prismaService.booking.findMany({
