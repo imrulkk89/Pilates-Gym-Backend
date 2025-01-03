@@ -604,6 +604,7 @@ export class WebhookService {
       const subscriptionData = data.subscription;
       const invoiceData = data.invoice;
       const transactionData = data.transaction;
+      const creditNote = data.credit_note;
 
       const subscription = await this.prismaService.subscription.findUnique({
         where: { chargebee_id: subscriptionData?.id ?? '' },
@@ -618,6 +619,7 @@ export class WebhookService {
       const invoice = await this.invoiceService.createOrUpdate(
         invoiceData,
         transactionData,
+        creditNote,
       );
 
       // Save transaction
@@ -627,6 +629,18 @@ export class WebhookService {
           transaction,
         );
       }
+
+      // Save credit note
+      await this.invoiceService.createOrUpdateTransaction(
+        invoiceData,
+        transactionData,
+        {
+          transactionType:
+            invoice.refunded_amount < invoice.sub_total + invoice.tax
+              ? 'partial_refund'
+              : 'full_refund',
+        },
+      );
 
       // Record invoice payment
       try {
