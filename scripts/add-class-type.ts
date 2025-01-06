@@ -16,13 +16,10 @@ const prisma = new PrismaClient();
 console.log('Prisma started');
 
 async function main() {
-  const allClassTypes = await prisma.classType.findMany();
-
-  const isFound = allClassTypes.find(
-    (classType) => classType.name === 'Restore',
-  );
-
-  if (isFound) {
+  const restoreClassType = await prisma.classType.findFirst({
+    where: { name: 'Restore' },
+  });
+  if (restoreClassType) {
     console.log('Restore class type already exists');
     return;
   }
