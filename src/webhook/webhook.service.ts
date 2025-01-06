@@ -619,6 +619,7 @@ export class WebhookService {
       const invoice = await this.invoiceService.createOrUpdate(
         invoiceData,
         transactionData,
+        creditNote,
       );
 
       // Save transaction
@@ -628,6 +629,18 @@ export class WebhookService {
           transaction,
         );
       }
+
+      // Save credit note
+      await this.invoiceService.createOrUpdateTransaction(
+        invoiceData,
+        transactionData,
+        {
+          transactionType:
+            invoice.refunded_amount < invoice.sub_total + invoice.tax
+              ? 'partial_refund'
+              : 'full_refund',
+        },
+      );
 
       // Record invoice payment
       try {

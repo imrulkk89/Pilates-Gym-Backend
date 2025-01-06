@@ -571,11 +571,9 @@ export class BookingService {
 
           // Save invoice + transactions
           await this.invoiceService.createOrUpdate(
-            {
-              ...invoice,
-              refunded_amount: credit_note.amount_refunded,
-            },
+            invoice,
             transaction,
+            credit_note,
           );
 
           await this.invoiceService.createOrUpdateTransaction(

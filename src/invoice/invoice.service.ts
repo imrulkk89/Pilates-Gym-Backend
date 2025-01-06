@@ -67,10 +67,12 @@ export class InvoiceService {
    * Creates or updates an invoice
    * @param {any} invoice - the invoice object from Chargebee
    * @param {any} transaction - [Optional] the transaction object from Chargebee
+   * @param {any} creditNote - [Optional] the refund object from Chargebee
    */
   async createOrUpdate(
     invoice: any,
-    transaction: any = null,
+    transaction?: any,
+    creditNote?: any,
   ): Promise<InvoiceWithUserSubscription> {
     const user: User = await this.prismaService.user.findUnique({
       where: { chargebee_id: invoice.customer_id },
@@ -107,8 +109,8 @@ export class InvoiceService {
       tax: invoice.tax,
     };
 
-    if (invoice.refunded_amount) {
-      commonData.refunded_amount = invoice.refunded_amount;
+    if (creditNote) {
+      commonData.refunded_amount = creditNote.amount_refunded;
     }
 
     return await this.prismaService.invoice.upsert({
