@@ -5,6 +5,9 @@ export abstract class BaseChainHandler<T> implements Handler<T> {
 
   public setNext(handler: Handler<T>): Handler<T> {
     this.nextHandler = handler;
+    console.log(
+      `Chain: ${this.constructor.name} -> ${handler.constructor.name}`,
+    );
     return handler;
   }
 
@@ -13,6 +16,7 @@ export abstract class BaseChainHandler<T> implements Handler<T> {
     if (this.nextHandler) {
       await this.nextHandler.handle(context);
     }
+    console.log(`-- Chain: ${this.constructor.name} executed --`, context);
     return context;
   }
 
