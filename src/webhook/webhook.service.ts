@@ -38,10 +38,15 @@ import {
   toTimestampInSeconds,
 } from 'src/helpers/date-converters';
 import { InvoiceType } from 'src/segment/types/invoiceType';
+import { ContentDTO } from './dto/chargebee-webhook.dto';
+import { PauseService } from 'src/subscriptions/pause/pause.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
+import delay from 'src/helpers/delay';
 
 @Injectable()
 export class WebhookService {
+  private static isProd: boolean = true;
+
   constructor(
     private readonly prismaService: PrismaService,
     private readonly analyticsService: AnalyticsService,
@@ -54,7 +59,16 @@ export class WebhookService {
     private readonly socketlabsService: SocketlabsService,
     private readonly configService: ConfigService,
     private readonly chargebeeService: ChargebeeService,
-  ) {}
+    private readonly pauseService: PauseService,
+  ) {
+    this.init();
+  }
+
+  private async init(): Promise<void> {
+    WebhookService.isProd =
+      (await this.configService.get('CURRENT_ENV', 'production')) ===
+      'production';
+  }
 
   async subscriptionRenewal(data: any) {
     try {
@@ -873,6 +887,43 @@ export class WebhookService {
       console.log(error);
       Sentry.getCurrentScope()
         .setTransactionName('Kisi Webhook Error.')
+        .captureException(error);
+
+      return;
+    }
+  }
+
+  async subscriptionPaused(chargebeeContent: ContentDTO) {
+    const { subscription } = chargebeeContent;
+    console.log(
+      `WebhookService::subscriptionPaused - resolve pause webhook hits`,
+    );
+    if (!WebhookService.isProd) {
+      console.log(`Is not prod env. so ....delaying`);
+      await delay(5000); // wait to finish the time travel
+    }
+
+    try {
+      await this.pauseService.resolvePauseWebhook(subscription.id);
+    } catch (error) {
+      console.log(error);
+      Sentry.getCurrentScope()
+        .setTransactionName('Pause Start Webhook Error.')
+        .captureException(error);
+
+      return;
+    }
+  }
+
+  async subscriptionResumed(chargebeeContent: ContentDTO) {
+    const { subscription } = chargebeeContent;
+
+    try {
+      await this.pauseService.resolveSubscriptionResumeWebhook(subscription.id);
+    } catch (error) {
+      console.log(error);
+      Sentry.getCurrentScope()
+        .setTransactionName('Pause Resume Webhook Error.')
         .captureException(error);
 
       return;

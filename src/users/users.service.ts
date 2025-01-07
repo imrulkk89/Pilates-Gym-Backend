@@ -28,6 +28,9 @@ import { emailUpdateKisiEmail } from 'src/common/constants/email';
 import { UserTokenDto } from './dto/user-token.dto';
 import { PushToken } from './types';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
+import { HelperService } from 'src/helpers/helper.service';
+import { PauseService } from 'src/subscriptions/pause/pause.service';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 @Injectable()
 export class UsersService {
@@ -35,12 +38,14 @@ export class UsersService {
     private prismaService: PrismaService,
     private readonly chargebeeService: ChargebeeService,
     private readonly subscriptionService: SubscriptionsService,
+    private readonly pauseService: PauseService,
     private readonly kisiService: KisiService,
     private readonly invoiceService: InvoiceService,
     private readonly schedulerService: SchedulerService,
     private readonly configService: ConfigService,
     private readonly socketLabsService: SocketlabsService,
     private readonly analyticsService: AnalyticsService,
+    private readonly helperService: HelperService,
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
@@ -71,7 +76,9 @@ export class UsersService {
       // Set subscription start dates as start of signup date
       const timezone = studio.timezone;
 
-      const currentDateStudioTimeZone = toZonedTime(new Date(), timezone);
+      const today = await this.helperService.getCurrentDate();
+
+      const currentDateStudioTimeZone = toZonedTime(today, timezone);
       const subStartDate = fromZonedTime(
         startOfDay(currentDateStudioTimeZone),
         timezone,
@@ -666,6 +673,11 @@ export class UsersService {
 
     const newUserEmail = `DELETED_${deleteCount}_${user.email}`;
     let newKisiId = null;
+
+    // End pause if applicable
+    if (user.subscription.pause_type) {
+      await this.pauseService.endPauseForDeleteOrCancel(user.id);
+    }
 
     // Cancel chargebee sub
     await this.chargebeeService.instantCancelSubscription(

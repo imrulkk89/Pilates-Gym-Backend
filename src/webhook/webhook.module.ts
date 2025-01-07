@@ -11,6 +11,7 @@ import { StudioModule } from 'src/studio/studio.module';
 import { InvoiceModule } from 'src/invoice/invoice.module';
 import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 import { ChargebeeModule } from 'src/chargebee/chargebee.module';
+import { PauseModule } from 'src/subscriptions/pause/pause.module';
 
 @Module({
   controllers: [WebhookController],
@@ -26,6 +27,7 @@ import { ChargebeeModule } from 'src/chargebee/chargebee.module';
     InvoiceModule,
     SocketlabsModule,
     ChargebeeModule,
+    PauseModule,
   ],
 })
 export class WebhookModule {}

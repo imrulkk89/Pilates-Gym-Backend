@@ -1,10 +1,18 @@
 import { Coupon } from '@prisma/client';
-import { add, differenceInMonths } from 'date-fns';
+import { add, addDays, differenceInDays, differenceInMonths } from 'date-fns';
 import {
   ScheduleChangesDto,
   SubscriptionResponseDto,
   BillDetailsDto,
 } from '../dto/response/subscription-response.dto';
+import { SubscriptionStatus } from '../types/subscriptionStatus';
+import {
+  pauseEndedEmail,
+  pauseScheduledEmail,
+  pauseStartEmail,
+  scheduledPauseEndedEmail,
+  paymentOutstandingEmail,
+} from 'src/common/constants/email';
 
 export const addPeriodToDate = (
   date: Date,
@@ -64,6 +72,17 @@ const getCouponEndDate = (
   let couponEndDate = new Date();
 
   if (coupon.period) {
+    let startDate: Date = subscription.created_at;
+
+    if (subscription.status === SubscriptionStatus.PAUSED) {
+      const totalPauseDays: number = differenceInDays(
+        subscription.resume_date,
+        subscription.pause_date,
+      );
+
+      startDate = addDays(startDate, totalPauseDays);
+    }
+
     couponEndDate = addPeriodToDate(
       // default to subscription.created_at for older users without the coupon date
       subscription.coupon_applied_at ?? subscription.created_at,
@@ -156,4 +175,12 @@ export const getNextBillingAmount = (
     discountPrice: discountPrice?.toString(), // converted to string, since 0 is a valid value
     couponEndDate,
   };
+};
+
+export const pauseEmailTemplateMapping = {
+  start: pauseStartEmail,
+  end: pauseEndedEmail,
+  scheduled: pauseScheduledEmail,
+  end_scheduled: scheduledPauseEndedEmail,
+  payment_outstanding: paymentOutstandingEmail,
 };
