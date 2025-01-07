@@ -84,7 +84,8 @@ const getCouponEndDate = (
     }
 
     couponEndDate = addPeriodToDate(
-      startDate,
+      // default to subscription.created_at for older users without the coupon date
+      subscription.coupon_applied_at ?? subscription.created_at,
       coupon.period,
       coupon.period_unit,
     );

@@ -473,7 +473,7 @@ export class WebhookService {
         const metrics: any = invoiceCommonMetrics(invoice);
 
         if (subscription) {
-          metrics.item = isSameDay(new Date(), subscription.created_at)
+          metrics.item = isSameDay(invoice.created_at, subscription.created_at)
             ? InvoiceType.NEW_SIGNUP
             : InvoiceType.RENEWAL;
 
@@ -576,7 +576,7 @@ export class WebhookService {
         const metrics: any = invoiceCommonMetrics(invoice);
 
         if (subscription) {
-          metrics.item = isSameDay(new Date(), subscription.created_at)
+          metrics.item = isSameDay(invoice.created_at, subscription.created_at)
             ? InvoiceType.NEW_SIGNUP
             : InvoiceType.RENEWAL;
 
@@ -618,6 +618,7 @@ export class WebhookService {
       const subscriptionData = data.subscription;
       const invoiceData = data.invoice;
       const transactionData = data.transaction;
+      const creditNote = data.credit_note;
 
       const subscription = await this.prismaService.subscription.findUnique({
         where: { chargebee_id: subscriptionData?.id ?? '' },
@@ -632,6 +633,7 @@ export class WebhookService {
       const invoice = await this.invoiceService.createOrUpdate(
         invoiceData,
         transactionData,
+        creditNote,
       );
 
       // Save transaction
@@ -642,12 +644,24 @@ export class WebhookService {
         );
       }
 
+      // Save credit note
+      await this.invoiceService.createOrUpdateTransaction(
+        invoiceData,
+        transactionData,
+        {
+          transactionType:
+            invoice.refunded_amount < invoice.sub_total + invoice.tax
+              ? 'partial_refund'
+              : 'full_refund',
+        },
+      );
+
       // Record invoice payment
       try {
         const metrics: any = invoiceCommonMetrics(invoice);
 
         if (subscription) {
-          metrics.item = isSameDay(new Date(), subscription.created_at)
+          metrics.item = isSameDay(invoice.created_at, subscription.created_at)
             ? InvoiceType.NEW_SIGNUP
             : InvoiceType.RENEWAL;
 
@@ -655,6 +669,11 @@ export class WebhookService {
           metrics.plan_cadence = subscription.billing_period;
         } else {
           metrics.item = InvoiceType.ONE_TIME_CHARGE;
+        }
+
+        // Overwrite paid_date to refund date, based on credit_note in the webhook
+        if (creditNote.id) {
+          metrics.paid_date = new Date(creditNote.refunded_at * 1000);
         }
 
         await this.analyticsService.track(
@@ -751,6 +770,7 @@ export class WebhookService {
       const bookingsForDay = await this.bookingService.findByDay(
         user.id,
         data.created_at,
+        studio?.timezone,
       );
 
       // Filter by class time window

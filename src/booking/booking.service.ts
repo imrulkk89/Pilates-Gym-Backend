@@ -449,9 +449,18 @@ export class BookingService {
     return modifiedBookings;
   }
 
-  async findByDay(userId: string, date) {
-    const dayStart = startOfDay(date);
-    const dayEnd = endOfDay(date);
+  async findByDay(userId: string, date: Date, timezone?: string) {
+    let dateToSearch = date;
+
+    if (timezone) dateToSearch = toZonedTime(date, timezone);
+
+    let dayStart = startOfDay(dateToSearch);
+    let dayEnd = endOfDay(dateToSearch);
+
+    if (timezone) {
+      dayStart = fromZonedTime(dayStart, timezone);
+      dayEnd = fromZonedTime(dayEnd, timezone);
+    }
 
     try {
       const bookingsForDay = await this.prismaService.booking.findMany({
@@ -599,11 +608,9 @@ export class BookingService {
 
           // Save invoice + transactions
           await this.invoiceService.createOrUpdate(
-            {
-              ...invoice,
-              refunded_amount: credit_note.amount_refunded,
-            },
+            invoice,
             transaction,
+            credit_note,
           );
 
           await this.invoiceService.createOrUpdateTransaction(

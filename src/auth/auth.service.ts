@@ -76,9 +76,22 @@ export class AuthService {
       // Fully Identify user on backend to avoid "Do not Track" systems
       // This will also add to Klaviyo default email list via Segment
       try {
-        const userDetails = await getIdentifyMetrics(newUser.id, {
+        let userDetails = await getIdentifyMetrics(newUser.id, {
           isSignup: true,
         });
+
+        // Add utm params and landing url if they exist
+        if (createUserDto.landing_url) {
+          userDetails.landing_url = createUserDto.landing_url;
+        }
+
+        if (createUserDto.utm_params) {
+          userDetails = {
+            ...userDetails,
+            ...createUserDto.utm_params,
+          };
+        }
+
         await this.analyticsService.identify(newUser.id, userDetails);
       } catch (error) {
         Sentry.getCurrentScope()
