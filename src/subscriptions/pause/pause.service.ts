@@ -171,6 +171,10 @@ export class PauseService {
   }
 
   async resolvePauseWebhook(subscriptionChargebeeId: string): Promise<any> {
+    console.log(
+      '---- Pause webhook resolve start ----',
+      subscriptionChargebeeId,
+    );
     const [subscriptionDetails, chargebeeSubscription] =
       await this.getSubscriptionInfoByChargebeeId(subscriptionChargebeeId);
 
@@ -190,18 +194,37 @@ export class PauseService {
       chargebeeSubscription,
     );
 
+    console.log('---- before pending transactions ----: ', {
+      pauseInfo,
+      subscriptionDetails,
+      chargebeeSubscription: chargebeeSubscription.id,
+    });
+
     const allPendingTransactions =
       await this.invoiceService.findAllPendingTransactions(
         subscriptionDetails.user_id,
       );
 
     if (allPendingTransactions.length > 0) {
+      // Log all data to look at related data together and make sure logs are not mixed up in console
+      console.log('---- has pending transactions ----', {
+        allPendingTransactions,
+        subscriptionDetails,
+        chargebeeSubscription: chargebeeSubscription.id,
+      });
+
       this.unpauseSubscriptionHandler
         .setNext(this.scheduledUnpauseUpdateSubscriptionHandler)
         .setNext(this.paymentOutstandingEmailHandler);
 
       return await this.unpauseSubscriptionHandler.handle(context);
     }
+
+    console.log('---- NO pending transactions ----: ', {
+      pauseInfo,
+      subscriptionDetails,
+      chargebeeSubscription: chargebeeSubscription.id,
+    });
 
     this.unpauseSubscriptionHandler
       .setNext(this.renewalDateHandler)
