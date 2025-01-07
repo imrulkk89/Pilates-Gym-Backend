@@ -181,8 +181,7 @@ export class PauseService {
     if (!subscriptionDetails || !chargebeeSubscription) {
       console.log('Missing Data, skipping pause', {
         subscriptionChargebeeId,
-        subscriptionDetails,
-        chargebeeSubscription,
+        subDBId: subscriptionDetails.id,
       });
       return;
     }
@@ -209,7 +208,7 @@ export class PauseService {
 
     console.log('---- before pending transactions ----: ', {
       pauseInfo,
-      subscriptionDetails,
+      subDBId: subscriptionDetails.id,
       chargebeeSubscription: chargebeeSubscription.id,
     });
 
@@ -222,24 +221,28 @@ export class PauseService {
       // Log all data to look at related data together and make sure logs are not mixed up in console
       console.log('---- has pending transactions ----', {
         allPendingTransactions,
-        subscriptionDetails,
+        subDBId: subscriptionDetails.id,
         chargebeeSubscription: chargebeeSubscription.id,
       });
 
-      this.unpauseSubscriptionHandler
+      const invoiceOverdueHandler = new UnpauseSubscriptionHandler(
+        this.chargebeeService,
+      )
         .setNext(this.scheduledUnpauseUpdateSubscriptionHandler)
         .setNext(this.paymentOutstandingEmailHandler);
 
-      return await this.unpauseSubscriptionHandler.handle(context);
+      return await invoiceOverdueHandler.handle(context);
     }
 
     console.log('---- NO pending transactions ----: ', {
       pauseInfo,
-      subscriptionDetails,
+      subDBId: subscriptionDetails.id,
       chargebeeSubscription: chargebeeSubscription.id,
     });
 
-    this.unpauseSubscriptionHandler
+    const scheduledPauseStartHandler = new UnpauseSubscriptionHandler(
+      this.chargebeeService,
+    )
       .setNext(this.renewalDateHandler)
       .setNext(this.pauseSubscriptionHandler)
       .setNext(this.updateSubscriptionHandler)
@@ -247,7 +250,7 @@ export class PauseService {
       .setNext(this.analyticsHandler)
       .setNext(this.emailHandler);
 
-    return await this.unpauseSubscriptionHandler.handle(context);
+    return await scheduledPauseStartHandler.handle(context);
   }
 
   async resolveSubscriptionResumeWebhook(
