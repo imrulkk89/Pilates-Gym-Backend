@@ -226,14 +226,11 @@ export class PauseService {
         chargebeeSubscription: chargebeeSubscription.id,
       });
 
-      // resetting the chain to avoid duplicate handlers
-      this.unpauseSubscriptionHandler.reset();
-
-      this.unpauseSubscriptionHandler
+      const handler = new UnpauseSubscriptionHandler(this.chargebeeService)
         .setNext(this.scheduledUnpauseUpdateSubscriptionHandler)
         .setNext(this.paymentOutstandingEmailHandler);
 
-      return await this.unpauseSubscriptionHandler.handle(context);
+      return await handler.handle(context);
     }
 
     console.log('---- NO pending transactions ----: ', {
@@ -242,10 +239,7 @@ export class PauseService {
       chargebeeSubscription: chargebeeSubscription.id,
     });
 
-    // resetting the chain to avoid duplicate handlers
-    this.unpauseSubscriptionHandler.reset();
-
-    this.unpauseSubscriptionHandler
+    const handler = new UnpauseSubscriptionHandler(this.chargebeeService)
       .setNext(this.renewalDateHandler)
       .setNext(this.pauseSubscriptionHandler)
       .setNext(this.updateSubscriptionHandler)
@@ -253,7 +247,7 @@ export class PauseService {
       .setNext(this.analyticsHandler)
       .setNext(this.emailHandler);
 
-    return await this.unpauseSubscriptionHandler.handle(context);
+    return await handler.handle(context);
   }
 
   async resolveSubscriptionResumeWebhook(
