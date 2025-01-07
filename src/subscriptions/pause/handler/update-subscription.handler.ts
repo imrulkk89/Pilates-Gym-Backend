@@ -9,7 +9,7 @@ import { PauseType } from '@prisma/client';
 import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
 import { toZonedTime } from 'date-fns-tz';
 
-type PrevContext = {
+export type PrevContext = {
   chargebee_id: string;
   pause_date: number;
   resume_date: number;
