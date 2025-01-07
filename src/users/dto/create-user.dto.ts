@@ -5,6 +5,7 @@ import {
   IsBoolean,
   IsNotEmpty,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   Matches,
@@ -181,6 +182,14 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   @IsOptional()
   @IsString()
   segment_id?: string;
+
+  @IsOptional()
+  @IsString()
+  landing_url?: string;
+
+  @IsOptional()
+  @IsObject()
+  utm_params?: object;
 
   @IsOptional()
   @IsArray()
