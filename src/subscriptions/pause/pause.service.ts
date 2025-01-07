@@ -171,29 +171,12 @@ export class PauseService {
   }
 
   async resolvePauseWebhook(subscriptionChargebeeId: string): Promise<any> {
-    console.log(
-      '---- Pause webhook resolve start ----',
-      subscriptionChargebeeId,
-    );
     const [subscriptionDetails, chargebeeSubscription] =
       await this.getSubscriptionInfoByChargebeeId(subscriptionChargebeeId);
 
-    if (!subscriptionDetails || !chargebeeSubscription) {
-      console.log('Missing Data, skipping pause', {
-        subscriptionChargebeeId,
-        subscriptionDetails,
-        chargebeeSubscription,
-      });
-      return;
-    }
+    if (!subscriptionDetails || !chargebeeSubscription) return;
 
-    if (subscriptionDetails.pause_type === PauseType.INSTANT) {
-      console.log('Not a scheduled pause, skipping', {
-        subscriptionChargebeeId,
-        pauseType: subscriptionDetails.pause_type,
-      });
-      return;
-    }
+    if (subscriptionDetails.pause_type === PauseType.INSTANT) return;
 
     const pauseInfo: PauseSubscriptionDto = {
       pause_type: PauseType.INSTANT, // scheduled pause will turn into an active/instant pause after 'scheduled pause start' webhook hits
@@ -207,43 +190,20 @@ export class PauseService {
       chargebeeSubscription,
     );
 
-    console.log('---- before pending transactions ----: ', {
-      pauseInfo,
-      subscriptionDetails,
-      chargebeeSubscription: chargebeeSubscription.id,
-    });
-
     const allPendingTransactions =
       await this.invoiceService.findAllPendingTransactions(
         subscriptionDetails.user_id,
       );
 
     if (allPendingTransactions.length > 0) {
-      // Log all data to look at related data together and make sure logs are not mixed up in console
-      console.log('---- has pending transactions ----', {
-        allPendingTransactions,
-        subscriptionDetails,
-        chargebeeSubscription: chargebeeSubscription.id,
-      });
-
-      const invoiceOverdueHandler = new UnpauseSubscriptionHandler(
-        this.chargebeeService,
-      )
+      this.unpauseSubscriptionHandler
         .setNext(this.scheduledUnpauseUpdateSubscriptionHandler)
         .setNext(this.paymentOutstandingEmailHandler);
 
-      return await invoiceOverdueHandler.handle(context);
+      return await this.unpauseSubscriptionHandler.handle(context);
     }
 
-    console.log('---- NO pending transactions ----: ', {
-      pauseInfo,
-      subscriptionDetails,
-      chargebeeSubscription: chargebeeSubscription.id,
-    });
-
-    const scheduledPauseStartHandler = new UnpauseSubscriptionHandler(
-      this.chargebeeService,
-    )
+    this.unpauseSubscriptionHandler
       .setNext(this.renewalDateHandler)
       .setNext(this.pauseSubscriptionHandler)
       .setNext(this.updateSubscriptionHandler)
@@ -251,7 +211,7 @@ export class PauseService {
       .setNext(this.analyticsHandler)
       .setNext(this.emailHandler);
 
-    return await scheduledPauseStartHandler.handle(context);
+    return await this.unpauseSubscriptionHandler.handle(context);
   }
 
   async resolveSubscriptionResumeWebhook(
