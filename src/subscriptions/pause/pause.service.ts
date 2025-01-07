@@ -178,9 +178,22 @@ export class PauseService {
     const [subscriptionDetails, chargebeeSubscription] =
       await this.getSubscriptionInfoByChargebeeId(subscriptionChargebeeId);
 
-    if (!subscriptionDetails || !chargebeeSubscription) return;
+    if (!subscriptionDetails || !chargebeeSubscription) {
+      console.log('Missing Data, skipping pause', {
+        subscriptionChargebeeId,
+        subscriptionDetails,
+        chargebeeSubscription,
+      });
+      return;
+    }
 
-    if (subscriptionDetails.pause_type === PauseType.INSTANT) return;
+    if (subscriptionDetails.pause_type === PauseType.INSTANT) {
+      console.log('Not a scheduled pause, skipping', {
+        subscriptionChargebeeId,
+        pauseType: subscriptionDetails.pause_type,
+      });
+      return;
+    }
 
     const pauseInfo: PauseSubscriptionDto = {
       pause_type: PauseType.INSTANT, // scheduled pause will turn into an active/instant pause after 'scheduled pause start' webhook hits
