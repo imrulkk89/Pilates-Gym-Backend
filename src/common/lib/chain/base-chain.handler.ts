@@ -1,4 +1,7 @@
+import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
+import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
 import { Handler } from './interfaces';
+import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
 
 export abstract class BaseChainHandler<T> implements Handler<T> {
   private nextHandler: Handler<T> | null = null;
@@ -8,7 +11,13 @@ export abstract class BaseChainHandler<T> implements Handler<T> {
     return handler;
   }
 
-  public async handle(context: T): Promise<T> {
+  public async handle(
+    context: T & {
+      subscriptionDetails?: SubscriptionDetails;
+      chargebeeSubscription?: ChargebeeSubscription;
+      pauseInfo?: PauseSubscriptionDto;
+    },
+  ): Promise<T> {
     context = await this.execute(context);
     if (this.nextHandler) {
       await this.nextHandler.handle(context);
