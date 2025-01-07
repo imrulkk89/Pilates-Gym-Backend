@@ -226,6 +226,9 @@ export class PauseService {
         chargebeeSubscription: chargebeeSubscription.id,
       });
 
+      // resetting the chain to avoid duplicate handlers
+      this.unpauseSubscriptionHandler.reset();
+
       this.unpauseSubscriptionHandler
         .setNext(this.scheduledUnpauseUpdateSubscriptionHandler)
         .setNext(this.paymentOutstandingEmailHandler);
@@ -238,6 +241,9 @@ export class PauseService {
       subscriptionDetails,
       chargebeeSubscription: chargebeeSubscription.id,
     });
+
+    // resetting the chain to avoid duplicate handlers
+    this.unpauseSubscriptionHandler.reset();
 
     this.unpauseSubscriptionHandler
       .setNext(this.renewalDateHandler)

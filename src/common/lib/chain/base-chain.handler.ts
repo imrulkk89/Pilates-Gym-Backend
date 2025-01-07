@@ -16,5 +16,9 @@ export abstract class BaseChainHandler<T> implements Handler<T> {
     return context;
   }
 
+  public reset(): void {
+    this.nextHandler = null;
+  }
+
   protected abstract execute(context: T): Promise<T>;
 }
