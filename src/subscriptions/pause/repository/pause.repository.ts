@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { User, PauseType } from '@prisma/client';
+import { User, PauseType, Coupon } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
@@ -81,5 +81,11 @@ export class PauseRepository {
     const subscription: SubscriptionDetails =
       await this.getSubscription(userId);
     return subscription.status;
+  }
+
+  async getCouponInfo(coupon: string): Promise<Coupon> {
+    return await this.prismaService.coupon.findUnique({
+      where: { chargebee_id: coupon },
+    });
   }
 }

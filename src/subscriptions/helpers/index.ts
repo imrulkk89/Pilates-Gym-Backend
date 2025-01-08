@@ -56,9 +56,9 @@ const calculateDiscount = (originalPrice: number, discount = 0): number => {
   return 0;
 };
 
-const getCouponEndDate = (
+export const getCouponEndDate = (
   coupon: Coupon,
-  subscription: SubscriptionResponseDto,
+  subscription: Partial<SubscriptionResponseDto>,
 ): Date => {
   if (!coupon) return null;
 
