@@ -233,7 +233,7 @@ export class PauseService {
         .setNext(this.scheduledUnpauseUpdateSubscriptionHandler)
         .setNext(this.paymentOutstandingEmailHandler);
 
-      return await this.unpauseSubscriptionHandler.handle(context);
+      return await invoiceOverdueHandler.handle(context);
     }
 
     console.log('---- NO pending transactions ----: ', {
