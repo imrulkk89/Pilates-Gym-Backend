@@ -13,6 +13,7 @@ import {
   getUnixTime,
   startOfDay,
   subDays,
+  add,
 } from 'date-fns';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { SubscriptionStatus } from './types/subscriptionStatus';
@@ -45,6 +46,11 @@ export class SubscriptionsService {
     userData: Partial<CreateUserDto>,
   ): Promise<Subscription> {
     try {
+      const couponEndDate: Date | null = await this.getCouponEndDate(
+        userData?.coupon,
+        startDate,
+      );
+
       const subscription = await this.prismaService.subscription.create({
         data: {
           chargebee_id: chargebeeId,
@@ -63,6 +69,7 @@ export class SubscriptionsService {
           coupon:
             userData?.coupon && userData.coupon.length ? userData.coupon : null,
           coupon_applied_at: userData?.coupon ? startDate : null,
+          coupon_expire_at: couponEndDate,
         },
         include: {
           studio: true,
@@ -1288,5 +1295,26 @@ export class SubscriptionsService {
 
       throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
     }
+  }
+
+  private async getCouponEndDate(
+    coupon: string,
+    startDate: Date,
+  ): Promise<Date | null> {
+    if (!coupon) return null;
+    const couponInfo = await this.prismaService.coupon.findUnique({
+      where: { chargebee_id: coupon },
+    });
+
+    if (
+      couponInfo.duration_type === 'forever' ||
+      couponInfo.duration_type === 'one_time'
+    )
+      return null;
+
+    const periodUnit = couponInfo.period_unit;
+    const period = couponInfo.period;
+
+    return add(startDate, { [`${periodUnit}s`]: period });
   }
 }

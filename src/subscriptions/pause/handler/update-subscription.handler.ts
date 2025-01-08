@@ -8,6 +8,7 @@ import { addDays, differenceInDays, getUnixTime, startOfDay } from 'date-fns';
 import { PauseType } from '@prisma/client';
 import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
 import { toZonedTime } from 'date-fns-tz';
+import { SubscriptionDetails } from '../../types/subscription';
 
 type PrevContext = {
   chargebee_id: string;
@@ -41,12 +42,18 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
         studioTimezone,
       );
 
+    const newCouponEndDate: Date | null = await this.calculateNewCouponEndDate(
+      subscriptionDetails,
+      pauseInfo,
+    );
+
     const pauseTypeEnum: PauseType = this.getPauseType(pauseInfo);
 
     context.subscriptionDetails = await this.pauseRepository.updateSubscription(
       context.chargebeeSubscription,
       pauseTypeEnum,
       newCreditEndDate,
+      newCouponEndDate,
     );
 
     return context;
@@ -108,6 +115,26 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
         ? PauseType.INSTANT
         : PauseType.SCHEDULED;
 
+    return null;
+  }
+
+  protected async calculateNewCouponEndDate(
+    subscriptionDetails: SubscriptionDetails,
+    pauseInfo: PauseSubscriptionDto,
+  ): Promise<Date> {
+    const { coupon_expire_at } = subscriptionDetails;
+    const { pause_date, resume_date } = pauseInfo;
+
+    const timezone = subscriptionDetails.studio.timezone;
+
+    const totalPauseDays: number = differenceInDays(
+      startOfDay(toZonedTime(resume_date, timezone)),
+      startOfDay(toZonedTime(pause_date, timezone)),
+    );
+
+    if (coupon_expire_at) {
+      return addDays(coupon_expire_at, totalPauseDays);
+    }
     return null;
   }
 }
