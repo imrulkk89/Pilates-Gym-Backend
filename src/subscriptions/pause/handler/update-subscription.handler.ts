@@ -123,6 +123,9 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
     pauseInfo: PauseSubscriptionDto,
   ): Promise<Date> {
     const { coupon_expire_at } = subscriptionDetails;
+
+    if (!coupon_expire_at) return null;
+
     const { pause_date, resume_date } = pauseInfo;
 
     const timezone = subscriptionDetails.studio.timezone;
@@ -132,9 +135,6 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
       startOfDay(toZonedTime(pause_date, timezone)),
     );
 
-    if (coupon_expire_at) {
-      return addDays(coupon_expire_at, totalPauseDays);
-    }
-    return null;
+    return addDays(coupon_expire_at, totalPauseDays);
   }
 }

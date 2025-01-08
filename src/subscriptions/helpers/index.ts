@@ -162,15 +162,9 @@ export const getNextBillingAmount = (
   );
 
   // Get coupon end date to display
-  let couponEndDate: Date | null = null;
-  const dbCouponEndDate = subscription.coupon_expire_at;
-  const calculateCouponEndDate = getCouponEndDate(couponDetails, subscription);
-
-  if (dbCouponEndDate) {
-    couponEndDate = dbCouponEndDate;
-  } else if (calculateCouponEndDate) {
-    couponEndDate = calculateCouponEndDate;
-  }
+  let couponEndDate: Date | null = subscription.coupon_expire_at;
+  if (!couponEndDate)
+    couponEndDate = getCouponEndDate(couponDetails, subscription);
 
   return {
     amount: singleBill,
