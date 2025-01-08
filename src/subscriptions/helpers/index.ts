@@ -72,7 +72,8 @@ const getCouponEndDate = (
   let couponEndDate = new Date();
 
   if (coupon.period) {
-    let startDate: Date = subscription.created_at;
+    let startDate: Date =
+      subscription.coupon_applied_at ?? subscription.created_at;
 
     if (subscription.status === SubscriptionStatus.PAUSED) {
       const totalPauseDays: number = differenceInDays(
@@ -85,7 +86,7 @@ const getCouponEndDate = (
 
     couponEndDate = addPeriodToDate(
       // default to subscription.created_at for older users without the coupon date
-      subscription.coupon_applied_at ?? subscription.created_at,
+      startDate,
       coupon.period,
       coupon.period_unit,
     );
