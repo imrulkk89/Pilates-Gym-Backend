@@ -1,11 +1,5 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import {
-  addSeconds,
-  getHours,
-  getMinutes,
-  getUnixTime,
-  startOfDay,
-} from 'date-fns';
+import { getUnixTime, startOfDay } from 'date-fns';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
 import { PauseContext } from './context/pause-context';
@@ -117,22 +111,7 @@ export class PauseSubscriptionHandler extends RollbackChainHandler<
       timezone,
     );
 
-    // Temp override of pause start date for testing
-    // To simulate multiple pauses at the same time, set start time to either:
-    // - half past the current hour
-    // - OR the next hour
-    const startTime = new Date();
-    let hour = getHours(startTime);
-    const minutes = getMinutes(startTime) > 30 ? 0 : 30;
-
-    if (minutes === 0) hour += 1;
-
-    const pauseStartTime = startTime.setHours(hour, minutes, 0, 0);
-
-    const subscriptionPauseAt: number = getUnixTime(
-      addSeconds(pauseStartTime, 30),
-    );
-    // const subscriptionPauseAt: number = getUnixTime(pauseDate);
+    const subscriptionPauseAt: number = getUnixTime(pauseDate);
     const subscriptionResumeAt: number = getUnixTime(resumeDate);
 
     context.chargebeeSubscription = await exponentialBackoff(() =>
