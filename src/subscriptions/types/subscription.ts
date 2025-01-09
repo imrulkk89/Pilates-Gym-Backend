@@ -5,5 +5,6 @@ export type SubscriptionDetails = Prisma.SubscriptionGetPayload<{
     studio: true;
     user: { include: { country: true } };
     chargebee: { include: { item_details: true } };
+    coupon_details: true;
   };
 }>;

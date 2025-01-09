@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { User, PauseType } from '@prisma/client';
+import { User, PauseType, Coupon } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
@@ -15,6 +15,7 @@ export class PauseRepository {
         studio: true,
         user: { include: { country: true } },
         chargebee: { include: { item_details: true } },
+        coupon_details: true,
       },
     });
   }
@@ -30,6 +31,7 @@ export class PauseRepository {
         studio: true,
         user: { include: { country: true } },
         chargebee: { include: { item_details: true } },
+        coupon_details: true,
       },
     });
   }
@@ -38,6 +40,7 @@ export class PauseRepository {
     chargebeeSubscription: Partial<ChargebeeSubscription>,
     pauseType?: PauseType,
     creditEndDate?: Date,
+    couponEndDate?: Date,
   ): Promise<SubscriptionDetails> {
     return await this.prismaService.subscription.update({
       where: { chargebee_id: chargebeeSubscription.id },
@@ -57,11 +60,13 @@ export class PauseRepository {
         credit_end_date: creditEndDate ?? undefined, // This will skip updating if undefined
         pause_type: pauseType ?? null,
         status: chargebeeSubscription?.status ?? undefined,
+        coupon_expire_at: couponEndDate ?? undefined, // This will skip updating if undefined
       },
       include: {
         studio: true,
         user: { include: { country: true } },
         chargebee: { include: { item_details: true } },
+        coupon_details: true,
       },
     });
   }
@@ -79,5 +84,11 @@ export class PauseRepository {
     const subscription: SubscriptionDetails =
       await this.getSubscription(userId);
     return subscription.status;
+  }
+
+  async getCouponInfo(coupon: string): Promise<Coupon> {
+    return await this.prismaService.coupon.findUnique({
+      where: { chargebee_id: coupon },
+    });
   }
 }

@@ -5,9 +5,12 @@ import { PauseRepository } from '../repository/pause.repository';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
 import { addDays, differenceInDays, getUnixTime, startOfDay } from 'date-fns';
-import { PauseType } from '@prisma/client';
+import { Coupon, PauseType } from '@prisma/client';
 import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
 import { toZonedTime } from 'date-fns-tz';
+import { SubscriptionDetails } from '../../types/subscription';
+import { getCouponEndDate } from '../../helpers';
+import { SubscriptionResponseDto } from '../../dto/response/subscription-response.dto';
 
 type PrevContext = {
   chargebee_id: string;
@@ -41,12 +44,18 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
         studioTimezone,
       );
 
+    const newCouponEndDate: Date | null = await this.calculateNewCouponEndDate(
+      subscriptionDetails,
+      pauseInfo,
+    );
+
     const pauseTypeEnum: PauseType = this.getPauseType(pauseInfo);
 
     context.subscriptionDetails = await this.pauseRepository.updateSubscription(
       context.chargebeeSubscription,
       pauseTypeEnum,
       newCreditEndDate,
+      newCouponEndDate,
     );
 
     return context;
@@ -109,5 +118,35 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
         : PauseType.SCHEDULED;
 
     return null;
+  }
+
+  protected async calculateNewCouponEndDate(
+    subscriptionDetails: SubscriptionDetails,
+    pauseInfo: PauseSubscriptionDto,
+  ): Promise<Date> {
+    let couponExpireDate: Date | null = subscriptionDetails.coupon_expire_at;
+    const coupon = subscriptionDetails.coupon;
+
+    if (!couponExpireDate && !coupon) return null;
+
+    if (!couponExpireDate && coupon) {
+      const couponInfo: Coupon = subscriptionDetails.coupon_details;
+
+      const subscriptionInfo: Partial<SubscriptionResponseDto> = {
+        coupon_applied_at: subscriptionDetails.coupon_applied_at,
+        created_at: subscriptionDetails.created_at,
+      };
+
+      couponExpireDate = getCouponEndDate(couponInfo, subscriptionInfo);
+    }
+
+    const timezone = subscriptionDetails.studio.timezone;
+
+    const totalPauseDays: number = differenceInDays(
+      startOfDay(toZonedTime(pauseInfo.resume_date, timezone)),
+      startOfDay(toZonedTime(pauseInfo.pause_date, timezone)),
+    );
+
+    return addDays(couponExpireDate, totalPauseDays);
   }
 }

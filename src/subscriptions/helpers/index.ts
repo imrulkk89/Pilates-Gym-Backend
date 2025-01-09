@@ -1,11 +1,10 @@
 import { Coupon } from '@prisma/client';
-import { add, addDays, differenceInDays, differenceInMonths } from 'date-fns';
+import { add, differenceInMonths } from 'date-fns';
 import {
   ScheduleChangesDto,
   SubscriptionResponseDto,
   BillDetailsDto,
 } from '../dto/response/subscription-response.dto';
-import { SubscriptionStatus } from '../types/subscriptionStatus';
 import {
   pauseEndedEmail,
   pauseScheduledEmail,
@@ -56,10 +55,10 @@ const calculateDiscount = (originalPrice: number, discount = 0): number => {
   return 0;
 };
 
-const getCouponEndDate = (
+export const getCouponEndDate = (
   coupon: Coupon,
-  subscription: SubscriptionResponseDto,
-): Date => {
+  subscription: Partial<SubscriptionResponseDto>,
+): Date | null => {
   if (!coupon) return null;
 
   if (
@@ -72,20 +71,12 @@ const getCouponEndDate = (
   let couponEndDate = new Date();
 
   if (coupon.period) {
-    let startDate: Date = subscription.created_at;
-
-    if (subscription.status === SubscriptionStatus.PAUSED) {
-      const totalPauseDays: number = differenceInDays(
-        subscription.resume_date,
-        subscription.pause_date,
-      );
-
-      startDate = addDays(startDate, totalPauseDays);
-    }
+    const startDate: Date =
+      subscription.coupon_applied_at ?? subscription.created_at;
 
     couponEndDate = addPeriodToDate(
       // default to subscription.created_at for older users without the coupon date
-      subscription.coupon_applied_at ?? subscription.created_at,
+      startDate,
       coupon.period,
       coupon.period_unit,
     );
@@ -161,7 +152,9 @@ export const getNextBillingAmount = (
   );
 
   // Get coupon end date to display
-  const couponEndDate = getCouponEndDate(couponDetails, subscription);
+  let couponEndDate: Date | null = subscription.coupon_expire_at;
+  if (!couponEndDate)
+    couponEndDate = getCouponEndDate(couponDetails, subscription);
 
   return {
     amount: singleBill,

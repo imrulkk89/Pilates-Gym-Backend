@@ -267,7 +267,8 @@ export class SubscriptionResponseDto {
   @Expose() updated_at: Date;
   @Expose() billing_period: string;
   @Expose() coupon: string;
-  @Expose() coupon_applied_at: Date;
+  @Expose() coupon_applied_at: Date | null;
+  @Expose() coupon_expire_at: Date | null;
 
   @Type(() => ScheduleChangesDto)
   @Expose()

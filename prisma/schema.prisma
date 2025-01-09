@@ -220,9 +220,10 @@ model Subscription {
   scheduled_changes ScheduledSubscriptionChange[]
   coupon            String? 
   coupon_applied_at DateTime?
+  coupon_expire_at  DateTime?                   
   coupon_details    Coupon?                       @relation(fields: [coupon], references: [chargebee_id])
   pause_type        PauseType?                    
-  pause_period      PausePeriod[]                   
+  pause_period      PausePeriod[]
 }
 
 model ScheduledSubscriptionChange {
