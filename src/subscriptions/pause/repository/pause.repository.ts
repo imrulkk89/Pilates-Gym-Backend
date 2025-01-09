@@ -15,6 +15,7 @@ export class PauseRepository {
         studio: true,
         user: { include: { country: true } },
         chargebee: { include: { item_details: true } },
+        coupon_details: true,
       },
     });
   }
@@ -30,6 +31,7 @@ export class PauseRepository {
         studio: true,
         user: { include: { country: true } },
         chargebee: { include: { item_details: true } },
+        coupon_details: true,
       },
     });
   }
@@ -64,6 +66,7 @@ export class PauseRepository {
         studio: true,
         user: { include: { country: true } },
         chargebee: { include: { item_details: true } },
+        coupon_details: true,
       },
     });
   }

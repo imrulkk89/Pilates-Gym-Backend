@@ -5,7 +5,7 @@ import { PauseRepository } from '../repository/pause.repository';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
 import { addDays, differenceInDays, getUnixTime, startOfDay } from 'date-fns';
-import { PauseType } from '@prisma/client';
+import { Coupon, PauseType } from '@prisma/client';
 import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
 import { toZonedTime } from 'date-fns-tz';
 import { SubscriptionDetails } from '../../types/subscription';
@@ -130,25 +130,21 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
     if (!couponExpireDate && !coupon) return null;
 
     if (!couponExpireDate && coupon) {
-      const couponInfo = await this.pauseRepository.getCouponInfo(coupon);
+      const couponInfo: Coupon = subscriptionDetails.coupon_details;
 
       const subscriptionInfo: Partial<SubscriptionResponseDto> = {
         coupon_applied_at: subscriptionDetails.coupon_applied_at,
-        resume_date: subscriptionDetails.resume_date,
-        pause_date: subscriptionDetails.pause_date,
-        status: subscriptionDetails.status,
+        created_at: subscriptionDetails.created_at,
       };
 
       couponExpireDate = getCouponEndDate(couponInfo, subscriptionInfo);
     }
 
-    const { pause_date, resume_date } = pauseInfo;
-
     const timezone = subscriptionDetails.studio.timezone;
 
     const totalPauseDays: number = differenceInDays(
-      startOfDay(toZonedTime(resume_date, timezone)),
-      startOfDay(toZonedTime(pause_date, timezone)),
+      startOfDay(toZonedTime(pauseInfo.resume_date, timezone)),
+      startOfDay(toZonedTime(pauseInfo.pause_date, timezone)),
     );
 
     return addDays(couponExpireDate, totalPauseDays);

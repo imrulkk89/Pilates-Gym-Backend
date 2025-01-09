@@ -13,7 +13,6 @@ import {
   getUnixTime,
   startOfDay,
   subDays,
-  add,
 } from 'date-fns';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { SubscriptionStatus } from './types/subscriptionStatus';
@@ -23,6 +22,7 @@ import { getNextBillingAmount } from './helpers';
 import { ChargebeePlanPrice } from 'src/sync/types';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
+import { getCouponEndDate } from 'src/subscriptions/helpers';
 
 @Injectable()
 export class SubscriptionsService {
@@ -46,7 +46,7 @@ export class SubscriptionsService {
     userData: Partial<CreateUserDto>,
   ): Promise<Subscription> {
     try {
-      const couponEndDate: Date | null = await this.getCouponEndDate(
+      const couponEndDate: Date | null = await this.calculateCouponEndDate(
         userData?.coupon,
         startDate,
       );
@@ -1297,7 +1297,7 @@ export class SubscriptionsService {
     }
   }
 
-  private async getCouponEndDate(
+  private async calculateCouponEndDate(
     coupon: string,
     startDate: Date,
   ): Promise<Date | null> {
@@ -1306,15 +1306,10 @@ export class SubscriptionsService {
       where: { chargebee_id: coupon },
     });
 
-    if (
-      couponInfo.duration_type === 'forever' ||
-      couponInfo.duration_type === 'one_time'
-    )
-      return null;
+    const subscriptionInfo: Partial<SubscriptionResponseDto> = {
+      coupon_applied_at: startDate,
+    };
 
-    const periodUnit = couponInfo.period_unit;
-    const period = couponInfo.period;
-
-    return add(startDate, { [`${periodUnit}s`]: period });
+    return getCouponEndDate(couponInfo, subscriptionInfo);
   }
 }
