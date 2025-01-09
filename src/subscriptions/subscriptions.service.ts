@@ -182,7 +182,7 @@ export class SubscriptionsService {
   ): Promise<Subscription> {
     let updatedSubscription = await this.prismaService.subscription.update({
       where: { user_id: userId },
-      data: { status: SubscriptionStatus.SCHEDULED_CANCEL },
+      data: { status: SubscriptionStatus.NON_RENEWING },
       include: {
         studio: true,
         user: { include: { country: true } },
