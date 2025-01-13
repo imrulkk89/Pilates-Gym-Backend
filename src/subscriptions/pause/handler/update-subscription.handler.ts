@@ -138,8 +138,9 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
       };
 
       couponExpireDate = getCouponEndDate(couponInfo, subscriptionInfo);
-      if (!couponExpireDate) return null;
     }
+
+    if (!couponExpireDate) return null;
 
     const timezone = subscriptionDetails.studio.timezone;
 
