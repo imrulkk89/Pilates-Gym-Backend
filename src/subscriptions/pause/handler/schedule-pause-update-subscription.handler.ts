@@ -6,4 +6,8 @@ export class ScheduledPauseUpdateSubscriptionHandler extends UpdateSubscriptionH
   protected calculateNewCreditEndDate(): undefined {
     return undefined;
   }
+
+  protected async calculateNewCouponEndDate(): Promise<Date | null> {
+    return Promise.resolve(null);
+  }
 }

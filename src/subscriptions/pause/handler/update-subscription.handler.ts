@@ -123,7 +123,7 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
   protected async calculateNewCouponEndDate(
     subscriptionDetails: SubscriptionDetails,
     pauseInfo: PauseSubscriptionDto,
-  ): Promise<Date> {
+  ): Promise<Date | null> {
     let couponExpireDate: Date | null = subscriptionDetails.coupon_expire_at;
     const coupon = subscriptionDetails.coupon;
 

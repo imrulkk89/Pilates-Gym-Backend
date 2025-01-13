@@ -16,7 +16,7 @@ export class ScheduledPauseStrategy implements PauseActionStrategy {
     private readonly cancelScheduledClassHandler: CancelScheduledClassHandler,
     private readonly analyticsHandler: AnalyticsHandler,
     private readonly unpauseSubscriptionHandler: UnpauseSubscriptionHandler,
-    private readonly unpauseUpdateSubscriptionHandler: ScheduledUnPauseUpdateSubscriptionHandler,
+    private readonly scheduledUnpauseUpdateSubscriptionHandler: ScheduledUnPauseUpdateSubscriptionHandler,
     private readonly emailHandler: EmailHandler,
   ) {}
 
@@ -36,7 +36,7 @@ export class ScheduledPauseStrategy implements PauseActionStrategy {
     // and sub has pause dates and type
     // But nothing else needs to change
     this.unpauseSubscriptionHandler
-      .setNext(this.unpauseUpdateSubscriptionHandler)
+      .setNext(this.scheduledUnpauseUpdateSubscriptionHandler)
       .setNext(this.emailHandler);
 
     const finalContext = await this.unpauseSubscriptionHandler.handle(context);
