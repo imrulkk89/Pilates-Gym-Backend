@@ -38,10 +38,10 @@ export class UnpauseUpdateSubscriptionHandler extends UpdateSubscriptionHandler 
   protected async calculateNewCouponEndDate(
     subscriptionDetails: SubscriptionDetails,
     pauseInfo: PauseSubscriptionDto,
-  ): Promise<Date> {
+  ): Promise<Date | undefined> {
     const couponExpireDate: Date | null = subscriptionDetails.coupon_expire_at;
 
-    if (!couponExpireDate) return null;
+    if (!couponExpireDate) return undefined;
 
     const timezone = subscriptionDetails.studio.timezone;
     const today = await this.helperService.getCurrentDate();

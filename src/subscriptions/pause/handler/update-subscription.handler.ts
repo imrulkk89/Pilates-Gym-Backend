@@ -44,10 +44,8 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
         studioTimezone,
       );
 
-    const newCouponEndDate: Date | null = await this.calculateNewCouponEndDate(
-      subscriptionDetails,
-      pauseInfo,
-    );
+    const newCouponEndDate: Date | undefined =
+      await this.calculateNewCouponEndDate(subscriptionDetails, pauseInfo);
 
     const pauseTypeEnum: PauseType = this.getPauseType(pauseInfo);
 
@@ -123,11 +121,11 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
   protected async calculateNewCouponEndDate(
     subscriptionDetails: SubscriptionDetails,
     pauseInfo: PauseSubscriptionDto,
-  ): Promise<Date | null> {
+  ): Promise<Date | undefined> {
     let couponExpireDate: Date | null = subscriptionDetails.coupon_expire_at;
     const coupon = subscriptionDetails.coupon;
 
-    if (!couponExpireDate && !coupon) return null;
+    if (!couponExpireDate && !coupon) return undefined;
 
     if (!couponExpireDate && coupon) {
       const couponInfo: Coupon = subscriptionDetails.coupon_details;
@@ -140,7 +138,7 @@ export class UpdateSubscriptionHandler extends RollbackChainHandler<
       couponExpireDate = getCouponEndDate(couponInfo, subscriptionInfo);
     }
 
-    if (!couponExpireDate) return null;
+    if (!couponExpireDate) return undefined;
 
     const timezone = subscriptionDetails.studio.timezone;
 

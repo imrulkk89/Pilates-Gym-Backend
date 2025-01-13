@@ -12,7 +12,7 @@ export class ScheduledUnPauseUpdateSubscriptionHandler extends UpdateSubscriptio
     return null;
   }
 
-  protected async calculateNewCouponEndDate(): Promise<Date | null> {
-    return Promise.resolve(null);
+  protected async calculateNewCouponEndDate(): Promise<Date | undefined> {
+    return Promise.resolve(undefined);
   }
 }
