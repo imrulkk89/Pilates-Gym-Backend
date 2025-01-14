@@ -11,8 +11,4 @@ export class ScheduledUnPauseUpdateSubscriptionHandler extends UpdateSubscriptio
   protected getPauseType(): PauseType | null {
     return null;
   }
-
-  protected async calculateNewCouponEndDate(): Promise<Date | undefined> {
-    return Promise.resolve(undefined);
-  }
 }
