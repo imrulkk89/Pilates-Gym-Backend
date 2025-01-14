@@ -200,8 +200,6 @@ export class PauseService {
       );
 
     if (allPendingTransactions.length > 0) {
-      // Log all data to look at related data together and make sure logs are not mixed up in consol
-
       const invoiceOverdueHandler = new UnpauseSubscriptionHandler(
         this.chargebeeService,
       );
