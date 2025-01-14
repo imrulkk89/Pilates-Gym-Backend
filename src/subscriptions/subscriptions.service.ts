@@ -22,6 +22,7 @@ import { getNextBillingAmount } from './helpers';
 import { ChargebeePlanPrice } from 'src/sync/types';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
+import { getCouponEndDate } from 'src/subscriptions/helpers';
 
 @Injectable()
 export class SubscriptionsService {
@@ -45,6 +46,11 @@ export class SubscriptionsService {
     userData: Partial<CreateUserDto>,
   ): Promise<Subscription> {
     try {
+      const couponEndDate: Date | null = await this.calculateCouponEndDate(
+        userData?.coupon,
+        startDate,
+      );
+
       const subscription = await this.prismaService.subscription.create({
         data: {
           chargebee_id: chargebeeId,
@@ -63,6 +69,7 @@ export class SubscriptionsService {
           coupon:
             userData?.coupon && userData.coupon.length ? userData.coupon : null,
           coupon_applied_at: userData?.coupon ? startDate : null,
+          coupon_expire_at: couponEndDate,
         },
         include: {
           studio: true,
@@ -175,7 +182,7 @@ export class SubscriptionsService {
   ): Promise<Subscription> {
     let updatedSubscription = await this.prismaService.subscription.update({
       where: { user_id: userId },
-      data: { status: SubscriptionStatus.SCHEDULED_CANCEL },
+      data: { status: SubscriptionStatus.NON_RENEWING },
       include: {
         studio: true,
         user: { include: { country: true } },
@@ -1288,5 +1295,21 @@ export class SubscriptionsService {
 
       throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
     }
+  }
+
+  private async calculateCouponEndDate(
+    coupon: string,
+    startDate: Date,
+  ): Promise<Date | null> {
+    if (!coupon) return null;
+    const couponInfo = await this.prismaService.coupon.findUnique({
+      where: { chargebee_id: coupon },
+    });
+
+    const subscriptionInfo: Partial<SubscriptionResponseDto> = {
+      coupon_applied_at: startDate,
+    };
+
+    return getCouponEndDate(couponInfo, subscriptionInfo);
   }
 }

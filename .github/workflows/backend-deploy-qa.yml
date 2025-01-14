@@ -12,7 +12,7 @@ jobs:
     runs-on: [self-hosted, backend, qa]
     strategy:
       matrix:
-        node-version: [18.x]
+        node-version: [22.x]
         # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
     steps:
       - uses: actions/checkout@v3
@@ -21,7 +21,14 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
-      - run: npm ci
+      - name: Check Node.js version
+        run: node -v
+      - uses: nick-fields/retry@v3
+        with:
+          timeout_minutes: 2
+          max_attempts: 2
+          retry_on: error
+          command: npm ci
       - run: npm run build --if-present
       - name: Creating env file
         run: |

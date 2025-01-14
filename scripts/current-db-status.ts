@@ -44,6 +44,7 @@ async function main() {
       coupon: user.subscription?.coupon ?? '',
       next_billing_date:
         user.subscription?.next_billing_date?.toISOString() ?? '',
+      membership_status: user.subscription?.status ?? '',
     };
 
     allCsvRows.push(csvData);
