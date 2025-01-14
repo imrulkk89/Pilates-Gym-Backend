@@ -179,7 +179,7 @@ model User {
   billing_address       Json?
   country_id            String?
   invoice               Invoice[]
-  waitlist              StudioWaitlist? 
+  waitlist              StudioWaitlist?
   subscription          Subscription?
   country               Country?        @relation(fields: [country_id], references: [id])
   Booking               Booking[]
@@ -218,7 +218,7 @@ model Subscription {
   studio            HomeStudio                    @relation(fields: [studio_id], references: [id])
   user              User                          @relation(fields: [user_id], references: [id])
   scheduled_changes ScheduledSubscriptionChange[]
-  coupon            String? 
+  coupon            String?
   coupon_applied_at DateTime?
   coupon_details    Coupon?                       @relation(fields: [coupon], references: [chargebee_id])
 }
@@ -311,18 +311,18 @@ model Invoice {
 }
 
 model Coupon {
-  id               String    @id @default(uuid())
-  chargebee_id     String    @unique
+  id               String         @id @default(uuid())
+  chargebee_id     String         @unique
   discount_type    String
   discount_value   Float
   duration_type    String
   valid_till       DateTime?
-  redemptions      Int       @default(0)
+  redemptions      Int            @default(0)
   apply_on         String
   applicable_items String[]
   status           String
-  created_at       DateTime  @default(now())
-  updated_at       DateTime  @updatedAt
+  created_at       DateTime       @default(now())
+  updated_at       DateTime       @updatedAt
   invoice_name     String?
   period           Int?
   period_unit      String?
@@ -337,17 +337,18 @@ enum Role {
 }
 
 model AdminUser {
-  id           String        @id @default(uuid())
-  email        String        @unique
-  password     String
-  first_name   String
-  last_name    String
-  role         Role          @default(STUDIO_MANAGER)
-  created_at   DateTime      @default(now())
-  updated_at   DateTime      @updatedAt
-  deleted_at   DateTime?
-  session      Session[]
-  interactions Interaction[]
+  id                 String             @id @default(uuid())
+  email              String             @unique
+  password           String
+  first_name         String
+  last_name          String
+  role               Role               @default(STUDIO_MANAGER)
+  created_at         DateTime           @default(now())
+  updated_at         DateTime           @updatedAt
+  deleted_at         DateTime?
+  session            Session[]
+  interactions       Interaction[]
+  schedule_templates ScheduleTemplate[]
 }
 
 model Session {
@@ -358,6 +359,32 @@ model Session {
   updated_at DateTime  @updatedAt
   deleted_at DateTime?
   user       AdminUser @relation(fields: [user_id], references: [id])
+}
+
+model ScheduleTemplate {
+  id                   String                  @id @default(uuid())
+  created_by_id        String
+  name                 String                  @unique
+  is_applied_to_studio Boolean                 @default(false)
+  is_archived          Boolean                 @default(false)
+  created_at           DateTime                @default(now())
+  updated_at           DateTime                @updatedAt
+  created_by           AdminUser               @relation(fields: [created_by_id], references: [id])
+  classes              ScheduleTemplateClass[]
+}
+
+model ScheduleTemplateClass {
+  id                   String           @id @default(uuid())
+  class_type_id        String
+  schedule_template_id String
+  week_day             WeekDay
+  start_time           String
+  end_time             String
+  is_peak_class        Boolean          @default(false)
+  created_at           DateTime         @default(now())
+  updated_at           DateTime         @updatedAt
+  class_type           ClassType        @relation(fields: [class_type_id], references: [id])
+  schedule_template    ScheduleTemplate @relation(fields: [schedule_template_id], references: [id])
 }
 
 model Schedule {
@@ -383,14 +410,15 @@ enum WeekDay {
 }
 
 model ClassType {
-  id              String          @id @default(uuid())
-  name            String
-  description     String
-  image_url       String
-  created_at      DateTime        @default(now())
-  updated_at      DateTime        @updatedAt
-  class_templates ClassTemplate[]
-  class_instances ClassInstance[]
+  id                    String                  @id @default(uuid())
+  name                  String
+  description           String
+  image_url             String
+  created_at            DateTime                @default(now())
+  updated_at            DateTime                @updatedAt
+  class_templates       ClassTemplate[]
+  class_instances       ClassInstance[]
+  ScheduleTemplateClass ScheduleTemplateClass[]
 }
 
 model ClassTemplate {
@@ -525,11 +553,10 @@ model ScheduledJob {
 
 model Notification {
   id          String   @id @default(uuid())
-  user_id     String   
+  user_id     String
   title       String
   description String
   is_read     Boolean  @default(false)
   created_at  DateTime @default(now())
   user        User     @relation(fields: [user_id], references: [id])
 }
-
