@@ -40,7 +40,6 @@ export class PauseRepository {
     chargebeeSubscription: Partial<ChargebeeSubscription>,
     pauseType?: PauseType,
     creditEndDate?: Date,
-    couponEndDate?: Date,
   ): Promise<SubscriptionDetails> {
     return await this.prismaService.subscription.update({
       where: { chargebee_id: chargebeeSubscription.id },
@@ -60,7 +59,6 @@ export class PauseRepository {
         credit_end_date: creditEndDate ?? undefined, // This will skip updating if undefined
         pause_type: pauseType ?? null,
         status: chargebeeSubscription?.status ?? undefined,
-        coupon_expire_at: couponEndDate ?? undefined, // This will skip updating if undefined
       },
       include: {
         studio: true,

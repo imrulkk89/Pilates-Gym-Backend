@@ -171,26 +171,14 @@ export class PauseService {
   }
 
   async resolvePauseWebhook(subscriptionChargebeeId: string): Promise<any> {
-    console.log(
-      '---- Pause webhook resolve start ----',
-      subscriptionChargebeeId,
-    );
     const [subscriptionDetails, chargebeeSubscription] =
       await this.getSubscriptionInfoByChargebeeId(subscriptionChargebeeId);
 
     if (!subscriptionDetails || !chargebeeSubscription) {
-      console.log('Missing Data, skipping pause', {
-        subscriptionChargebeeId,
-        subDBId: subscriptionDetails.id,
-      });
       return;
     }
 
     if (subscriptionDetails.pause_type === PauseType.INSTANT) {
-      console.log('Not a scheduled pause, skipping', {
-        subscriptionChargebeeId,
-        pauseType: subscriptionDetails.pause_type,
-      });
       return;
     }
 
@@ -206,25 +194,12 @@ export class PauseService {
       chargebeeSubscription,
     );
 
-    console.log('---- before pending transactions ----: ', {
-      pauseInfo,
-      subDBId: subscriptionDetails.id,
-      chargebeeSubscription: chargebeeSubscription.id,
-    });
-
     const allPendingTransactions =
       await this.invoiceService.findAllPendingTransactions(
         subscriptionDetails.user_id,
       );
 
     if (allPendingTransactions.length > 0) {
-      // Log all data to look at related data together and make sure logs are not mixed up in console
-      console.log('---- has pending transactions ----', {
-        allPendingTransactions,
-        subDBId: subscriptionDetails.id,
-        chargebeeSubscription: chargebeeSubscription.id,
-      });
-
       const invoiceOverdueHandler = new UnpauseSubscriptionHandler(
         this.chargebeeService,
       );
@@ -235,12 +210,6 @@ export class PauseService {
 
       return await invoiceOverdueHandler.handle(context);
     }
-
-    console.log('---- NO pending transactions ----: ', {
-      pauseInfo,
-      subDBId: subscriptionDetails.id,
-      chargebeeSubscription: chargebeeSubscription.id,
-    });
 
     const scheduledPauseStartHandler = new UnpauseSubscriptionHandler(
       this.chargebeeService,
