@@ -411,16 +411,27 @@ enum WeekDay {
 
 model ClassType {
   id                    String                  @id @default(uuid())
+  class_level_id        String?
   name                  String
   description           String
   image_url             String
-  is_visible            Boolean                 @default(false)
+  is_visible            Boolean                 @default(true)
   created_at            DateTime                @default(now())
   updated_at            DateTime                @updatedAt
   deleted_at            DateTime?
+  class_level           ClassLevel?             @relation(fields: [class_level_id], references: [id])
   class_templates       ClassTemplate[]
   class_instances       ClassInstance[]
   ScheduleTemplateClass ScheduleTemplateClass[]
+}
+
+model ClassLevel {
+  id          String      @id @default(uuid())
+  name        String
+  created_at  DateTime    @default(now())
+  updated_at  DateTime    @updatedAt
+  deleted_at  DateTime?
+  class_types ClassType[] 
 }
 
 model ClassTemplate {

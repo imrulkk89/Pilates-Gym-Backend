@@ -33,13 +33,16 @@ export class ClassService {
                 CT.id AS class_type_id,
                 CT.name AS name,
                 CT.description AS description,
-                CT.image_url AS image_url
+                CT.image_url AS image_url,
+                CL.name AS class_level
               FROM
                 public."ClassTemplate" AS CTE
               JOIN
                 public."Schedule" AS SCH ON CTE.schedule_id = SCH.id
               JOIN
                 public."ClassType" AS CT ON CTE.class_type_id = CT.id
+              JOIN
+                public."ClassLevel" AS CL ON CT.class_level_id = CL.id
               JOIN
                 public."BookingSettings" AS BS ON BS.studio_id = SCH.studio_id
               WHERE
