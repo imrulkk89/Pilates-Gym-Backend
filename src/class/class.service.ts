@@ -147,9 +147,9 @@ export class ClassService {
     return result;
   }
 
-  async getClassTypes() {
-    const classTypes = await this.prismaService.classType.findMany();
-
-    return classTypes;
+  async getVisibleClassTypes() {
+    return await this.prismaService.classType.findMany({
+      where: { is_visible: true },
+    });
   }
 }

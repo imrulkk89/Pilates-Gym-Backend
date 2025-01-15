@@ -414,8 +414,10 @@ model ClassType {
   name                  String
   description           String
   image_url             String
+  is_visible            Boolean                 @default(false)
   created_at            DateTime                @default(now())
   updated_at            DateTime                @updatedAt
+  deleted_at            DateTime?
   class_templates       ClassTemplate[]
   class_instances       ClassInstance[]
   ScheduleTemplateClass ScheduleTemplateClass[]
