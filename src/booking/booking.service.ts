@@ -379,7 +379,7 @@ export class BookingService {
                 },
               },
             },
-            class_type: true,
+            class_type: { include: { class_level: true } },
           },
         },
       },
