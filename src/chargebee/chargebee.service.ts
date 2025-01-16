@@ -13,7 +13,8 @@ import {
 import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
 import chargebeeSync from 'helpers/chargebee-sync';
 import delay from 'src/helpers/delay';
-import { SubscriptionList } from './types';
+import { ChargebeeRequestOptions, SubscriptionList } from './types';
+import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 
 @Injectable()
 export class ChargebeeService {
@@ -403,6 +404,48 @@ export class ChargebeeService {
     return result.subscription;
   }
 
+  async pauseSubscriptionInstantly(
+    subscriptionId: string,
+    resumeDate: number,
+    { headers }: ChargebeeRequestOptions = {},
+  ): Promise<ChargebeeSubscription> {
+    const result: Result = await this.chargebee.subscription
+      .pause(subscriptionId, {
+        pause_option: 'immediately',
+        resume_date: resumeDate,
+      })
+      .headers(headers)
+      .request();
+
+    return result.subscription;
+  }
+
+  async pauseSubscriptionSchedule(
+    subscriptionId: string,
+    pauseDate: number,
+    resumeDate: number,
+  ): Promise<ChargebeeSubscription> {
+    const result: Result = await this.chargebee.subscription
+      .pause(subscriptionId, {
+        pause_option: 'specific_date',
+        pause_date: pauseDate,
+        resume_date: resumeDate,
+      })
+      .request();
+
+    return result.subscription;
+  }
+
+  async removeScheduledPause(
+    chargebee_subscription_id: string,
+  ): Promise<ChargebeeSubscription> {
+    const result = await this.chargebee.subscription
+      .remove_scheduled_pause(chargebee_subscription_id)
+      .request();
+
+    return result.subscription;
+  }
+
   async reactivateCanceledSubs(
     chargebee_subscription_id: string,
   ): Promise<any> {
@@ -413,11 +456,15 @@ export class ChargebeeService {
     return result.subscription;
   }
 
-  async reactivatePausedSubs(chargebee_subscription_id: string): Promise<any> {
+  async reactivatePausedSubs(
+    chargebee_subscription_id: string,
+    { headers }: ChargebeeRequestOptions = {},
+  ): Promise<any> {
     const result = await this.chargebee.subscription
       .resume(chargebee_subscription_id, {
         resume_option: 'immediately',
       })
+      .headers(headers)
       .request();
 
     return result.subscription;
@@ -656,5 +703,19 @@ export class ChargebeeService {
         prorate: false,
       })
       .request();
+  }
+
+  async getCurrentTimeMachine() {
+    return await this.chargebee.time_machine.retrieve('delorean').request();
+  }
+
+  async getSubscriptionById(
+    chargebeeId: string,
+  ): Promise<ChargebeeSubscription> {
+    const result: Result = await this.chargebee.subscription
+      .retrieve(chargebeeId)
+      .request();
+
+    return result.subscription;
   }
 }

@@ -5,10 +5,11 @@ import { SubscriptionSyncService } from './subscription/subscription-sync.servic
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { ChargebeeModule } from 'src/chargebee/chargebee.module';
 import { AnalyticsModule } from 'src/segment/analytics.module';
+import { HelperModule } from 'src/helpers/helper.module';
 
 @Module({
   controllers: [SyncController],
   providers: [SyncService, SubscriptionSyncService],
-  imports: [PrismaModule, ChargebeeModule, AnalyticsModule],
+  imports: [PrismaModule, ChargebeeModule, AnalyticsModule, HelperModule],
 })
 export class SyncModule {}

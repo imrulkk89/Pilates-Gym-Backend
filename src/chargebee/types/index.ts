@@ -14,3 +14,7 @@ export type SubscriptionList = {
   next_offset: string;
   list: SubscriptionListItem[];
 };
+
+export type ChargebeeRequestOptions = {
+  headers?: any;
+};
