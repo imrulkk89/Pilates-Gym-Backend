@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { isWithinInterval, isAfter } from 'date-fns';
 import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
 import { CreditRepository } from 'src/credit-history/interfaces/credit-history.interface';
-import { PrismaService } from 'src/prisma/prisma.service';
+import { SubscriptionRepository } from 'src/subscriptions/repository/subscription.repository';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 @Injectable()
@@ -10,7 +10,7 @@ export class BookingHelperService {
   constructor(
     @Inject(CREDIT_HISTORY_REPOSITORY)
     private readonly creditHistoryRepository: CreditRepository,
-    private readonly prismaService: PrismaService,
+    private readonly subscriptionRepository: SubscriptionRepository,
   ) {}
 
   async isCreditAvailable(
@@ -66,9 +66,8 @@ export class BookingHelperService {
   }
 
   async isClassAfterSubscriptionEndDate(userId: string, classDate: Date) {
-    const subscription = await this.prismaService.subscription.findUnique({
-      where: { user_id: userId },
-    });
+    const subscription =
+      await this.subscriptionRepository.getSubscriptionByUserId(userId);
 
     if (
       subscription.status === SubscriptionStatus.NON_RENEWING ||

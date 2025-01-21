@@ -11,9 +11,15 @@ import { PauseStatusGuard } from './pause/guards/pause-status.guard';
 import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { JwtModule } from '@nestjs/jwt';
 import { HelperModule } from 'src/helpers/helper.module';
+import { SubscriptionRepository } from './repository/subscription.repository';
 
 @Module({
-  providers: [SubscriptionsService, PauseStatusGuard, JwtOrTokenAuthGuard],
+  providers: [
+    SubscriptionsService,
+    PauseStatusGuard,
+    JwtOrTokenAuthGuard,
+    SubscriptionRepository,
+  ],
   imports: [
     PrismaModule,
     ChargebeeModule,
@@ -24,7 +30,7 @@ import { HelperModule } from 'src/helpers/helper.module';
     JwtModule,
     HelperModule,
   ],
-  exports: [SubscriptionsService],
+  exports: [SubscriptionsService, SubscriptionRepository],
   controllers: [SubscriptionsController],
 })
 export class SubscriptionsModule {}
