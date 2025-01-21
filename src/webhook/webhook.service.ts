@@ -42,6 +42,7 @@ import { ContentDTO } from './dto/chargebee-webhook.dto';
 import { PauseService } from 'src/subscriptions/pause/pause.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
 import delay from 'src/helpers/delay';
+import { SubscriptionRepository } from 'src/subscriptions/repository/subscription.repository';
 
 @Injectable()
 export class WebhookService {
@@ -60,6 +61,7 @@ export class WebhookService {
     private readonly configService: ConfigService,
     private readonly chargebeeService: ChargebeeService,
     private readonly pauseService: PauseService,
+    private readonly subscriptionRepository: SubscriptionRepository,
   ) {
     this.init();
   }
@@ -77,13 +79,16 @@ export class WebhookService {
       const cardData = data.card;
       const invoiceData = data.invoice;
 
-      let subscription: any = await this.prismaService.subscription.findUnique({
-        where: { chargebee_id: subscriptionData.id },
-        include: {
-          scheduled_changes: true,
-          studio: true,
-        },
-      });
+      let subscription: any =
+        await this.subscriptionRepository.getSubscriptionByChargebeeId(
+          subscriptionData.id,
+          {
+            include: {
+              scheduled_changes: true,
+              studio: true,
+            },
+          },
+        );
 
       if (!subscription) return; // early return, if no matching subscription
 
@@ -392,14 +397,17 @@ export class WebhookService {
       const invoiceData = data.invoice;
       const transactionData = data.transaction;
 
-      const subscription = await this.prismaService.subscription.findUnique({
-        where: { chargebee_id: subscriptionData?.id },
-        include: {
-          user: true,
-          scheduled_changes: true,
-          chargebee: { include: { item_details: true } },
-        },
-      });
+      const subscription =
+        await this.subscriptionRepository.getSubscriptionByChargebeeId(
+          subscriptionData?.id,
+          {
+            include: {
+              user: true,
+              scheduled_changes: true,
+              chargebee: { include: { item_details: true } },
+            },
+          },
+        );
 
       // If subscription exists carry out renewal failure actions
       if (subscription) {
@@ -515,14 +523,17 @@ export class WebhookService {
       const invoiceData = data.invoice;
       const transactionData = data.transaction;
 
-      const subscription = await this.prismaService.subscription.findUnique({
-        where: { chargebee_id: subscriptionData?.id ?? '' },
-        include: {
-          user: true,
-          scheduled_changes: true,
-          chargebee: { include: { item_details: true } },
-        },
-      });
+      const subscription =
+        await this.subscriptionRepository.getSubscriptionByChargebeeId(
+          subscriptionData?.id ?? '',
+          {
+            include: {
+              user: true,
+              scheduled_changes: true,
+              chargebee: { include: { item_details: true } },
+            },
+          },
+        );
 
       if (subscription) {
         // Update Kisi access
@@ -620,14 +631,17 @@ export class WebhookService {
       const transactionData = data.transaction;
       const creditNote = data.credit_note;
 
-      const subscription = await this.prismaService.subscription.findUnique({
-        where: { chargebee_id: subscriptionData?.id ?? '' },
-        include: {
-          user: true,
-          scheduled_changes: true,
-          chargebee: { include: { item_details: true } },
-        },
-      });
+      const subscription =
+        await this.subscriptionRepository.getSubscriptionByChargebeeId(
+          subscriptionData?.id ?? '',
+          {
+            include: {
+              user: true,
+              scheduled_changes: true,
+              chargebee: { include: { item_details: true } },
+            },
+          },
+        );
 
       // Save Invoice
       const invoice = await this.invoiceService.createOrUpdate(

@@ -16,6 +16,7 @@ import {
 import delay from 'src/helpers/delay';
 import { createObjectCsvWriter } from 'csv-writer';
 import { CsvWriter } from 'csv-writer/src/lib/csv-writer';
+import { SubscriptionRepository } from 'src/subscriptions/repository/subscription.repository';
 
 @Injectable()
 export class SubscriptionSyncService {
@@ -31,6 +32,7 @@ export class SubscriptionSyncService {
     private readonly prismaService: PrismaService,
     private readonly chargebeeService: ChargebeeService,
     private readonly analyticsService: AnalyticsService,
+    private readonly subscriptionRepository: SubscriptionRepository,
   ) {
     this.init();
   }
@@ -150,12 +152,14 @@ export class SubscriptionSyncService {
         `Remaining ChargebeeSubs:  ${SubscriptionSyncService.chargebeeSubs.length}`,
       );
       const subExists: SubscriptionWithUserInfo =
-        await this.prismaService.subscription.findUnique({
-          where: { chargebee_id: item.id ?? '' },
-          include: {
-            user: true,
+        await this.subscriptionRepository.getSubscriptionByChargebeeId(
+          item.id ?? '',
+          {
+            include: {
+              user: true,
+            },
           },
-        });
+        );
 
       if (subExists) {
         await this.updateSingleSubscription(item, subExists);
