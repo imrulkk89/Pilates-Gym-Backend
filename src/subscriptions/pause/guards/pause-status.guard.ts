@@ -4,19 +4,21 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
-import { PauseRepository } from '../repository/pause.repository';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { SubscriptionRepository } from 'src/subscriptions/repository/subscription.repository';
 
 @Injectable()
 export class PauseStatusGuard implements CanActivate {
-  constructor(private readonly pauseRepository: PauseRepository) {}
+  constructor(
+    private readonly subscriptionRepository: SubscriptionRepository,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
     const userId: string = request.user['sub'];
 
     const subscriptionStatus: string =
-      await this.pauseRepository.getSubscriptionStatus(userId);
+      await this.subscriptionRepository.getSubscriptionStatus(userId);
 
     if (this.userIsNotAllowed(subscriptionStatus)) {
       throw new ForbiddenException(
