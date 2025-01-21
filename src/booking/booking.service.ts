@@ -67,7 +67,7 @@ export class BookingService {
 
     if (isClassAfterSubscriptionEnd) {
       throw new HttpException(
-        'Booking not possible for classes after subscription end date!',
+        'Unable to Book: Class is after your subscription ends!',
         HttpStatus.UNPROCESSABLE_ENTITY,
       );
     }
