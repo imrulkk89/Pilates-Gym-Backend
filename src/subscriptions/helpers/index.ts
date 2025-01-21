@@ -5,6 +5,13 @@ import {
   SubscriptionResponseDto,
   BillDetailsDto,
 } from '../dto/response/subscription-response.dto';
+import {
+  pauseEndedEmail,
+  pauseScheduledEmail,
+  pauseStartEmail,
+  scheduledPauseEndedEmail,
+  paymentOutstandingEmail,
+} from 'src/common/constants/email';
 
 export const addPeriodToDate = (
   date: Date,
@@ -48,19 +55,28 @@ const calculateDiscount = (originalPrice: number, discount = 0): number => {
   return 0;
 };
 
-const getCouponEndDate = (
+export const getCouponEndDate = (
   coupon: Coupon,
-  subscription: SubscriptionResponseDto,
-): Date => {
+  subscription: Partial<SubscriptionResponseDto>,
+): Date | null => {
   if (!coupon) return null;
 
-  if (coupon.duration_type === 'forever') return null;
+  if (
+    coupon.duration_type === 'forever' ||
+    coupon.duration_type === 'one_time'
+  ) {
+    return null;
+  }
 
   let couponEndDate = new Date();
 
   if (coupon.period) {
+    const startDate: Date =
+      subscription.coupon_applied_at ?? subscription.created_at;
+
     couponEndDate = addPeriodToDate(
-      subscription.created_at,
+      // default to subscription.created_at for older users without the coupon date
+      startDate,
       coupon.period,
       coupon.period_unit,
     );
@@ -80,6 +96,8 @@ const getDiscountPrice = (
 
   // We only calculate discounts for percentage costs
   if (coupon?.discount_type !== 'percentage') return undefined;
+
+  if (coupon.duration_type === 'one_time') return undefined;
 
   if (coupon.duration_type === 'limited_period') {
     // Check if next bill falls within coupon duration
@@ -134,7 +152,9 @@ export const getNextBillingAmount = (
   );
 
   // Get coupon end date to display
-  const couponEndDate = getCouponEndDate(couponDetails, subscription);
+  let couponEndDate: Date | null = subscription.coupon_expire_at;
+  if (!couponEndDate)
+    couponEndDate = getCouponEndDate(couponDetails, subscription);
 
   return {
     amount: singleBill,
@@ -148,4 +168,12 @@ export const getNextBillingAmount = (
     discountPrice: discountPrice?.toString(), // converted to string, since 0 is a valid value
     couponEndDate,
   };
+};
+
+export const pauseEmailTemplateMapping = {
+  start: pauseStartEmail,
+  end: pauseEndedEmail,
+  scheduled: pauseScheduledEmail,
+  end_scheduled: scheduledPauseEndedEmail,
+  payment_outstanding: paymentOutstandingEmail,
 };

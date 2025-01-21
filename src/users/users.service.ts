@@ -28,6 +28,8 @@ import { emailUpdateKisiEmail } from 'src/common/constants/email';
 import { UserTokenDto } from './dto/user-token.dto';
 import { PushToken } from './types';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
+import { HelperService } from 'src/helpers/helper.service';
+import { PauseService } from 'src/subscriptions/pause/pause.service';
 
 @Injectable()
 export class UsersService {
@@ -35,12 +37,14 @@ export class UsersService {
     private prismaService: PrismaService,
     private readonly chargebeeService: ChargebeeService,
     private readonly subscriptionService: SubscriptionsService,
+    private readonly pauseService: PauseService,
     private readonly kisiService: KisiService,
     private readonly invoiceService: InvoiceService,
     private readonly schedulerService: SchedulerService,
     private readonly configService: ConfigService,
     private readonly socketLabsService: SocketlabsService,
     private readonly analyticsService: AnalyticsService,
+    private readonly helperService: HelperService,
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
@@ -68,11 +72,23 @@ export class UsersService {
       const couponIds =
         createUserDto.coupon.length > 0 ? [createUserDto.coupon] : [];
 
+      // Set subscription start dates as start of signup date
+      const timezone = studio.timezone;
+
+      const today = await this.helperService.getCurrentDate();
+
+      const currentDateStudioTimeZone = toZonedTime(today, timezone);
+      const subStartDate = fromZonedTime(
+        startOfDay(currentDateStudioTimeZone),
+        timezone,
+      );
+
       const { subscription, invoice } =
-        await this.chargebeeService.createSubscription(
+        await this.chargebeeService.findOrCreateSubscription(
           customerId,
           subscriptionItems,
           couponIds,
+          subStartDate,
           { homeStudio: studio.name },
         );
 
@@ -128,8 +144,6 @@ export class UsersService {
       const nextBillingDate = new Date(subscription.next_billing_at * 1000);
 
       // Credit dates are start and end of day
-      const timezone = studio.timezone;
-
       const startDateStudioTimeZone = toZonedTime(startDate, timezone);
       const creditStartDate = fromZonedTime(
         startOfDay(startDateStudioTimeZone),
@@ -495,7 +509,7 @@ export class UsersService {
         first_name: updatedUser.first_name,
         last_name: updatedUser.last_name,
         email: updatedUser.email,
-        mobile: updatedUser.phone,
+        mobile: `+${updatedUser.phone}`,
         email_consent: updatedUser.marketing_email,
         sms_consent: updatedUser.marketing_sms,
       });
@@ -659,6 +673,11 @@ export class UsersService {
     const newUserEmail = `DELETED_${deleteCount}_${user.email}`;
     let newKisiId = null;
 
+    // End pause if applicable
+    if (user.subscription.pause_type) {
+      await this.pauseService.endPauseForDeleteOrCancel(user.id);
+    }
+
     // Cancel chargebee sub
     await this.chargebeeService.instantCancelSubscription(
       user.subscription.chargebee_id,
@@ -687,12 +706,36 @@ export class UsersService {
         .captureException(error);
     }
 
+    const deletedAt = new Date();
+
+    // Segment call for "User Deleted" event
+    try {
+      // Track user deletion for Customer IO to remove them
+      await this.analyticsService.track(
+        'User Deleted',
+        { userId },
+        {
+          email: newUserEmail,
+          deleted_at: deletedAt,
+        },
+      );
+
+      // Add identify call to propagate to MixPanel for filtering
+      await this.analyticsService.identify(userId, {
+        deleted_at: deletedAt,
+      });
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Soft-delete user - Segment error')
+        .captureException(error);
+    }
+
     return this.prismaService.user.update({
       where: { id: userId },
       data: {
         email: newUserEmail,
         kisi_id: newKisiId,
-        deleted_at: new Date(),
+        deleted_at: deletedAt,
       },
     });
   }

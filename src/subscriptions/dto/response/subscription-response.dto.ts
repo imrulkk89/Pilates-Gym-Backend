@@ -1,4 +1,5 @@
 import { Exclude, Expose, Type } from 'class-transformer';
+import { PauseType } from '@prisma/client';
 
 class BookingSettingsDto {
   @Expose() id: string;
@@ -266,6 +267,8 @@ export class SubscriptionResponseDto {
   @Expose() updated_at: Date;
   @Expose() billing_period: string;
   @Expose() coupon: string;
+  @Expose() coupon_applied_at: Date | null;
+  @Expose() coupon_expire_at: Date | null;
 
   @Type(() => ScheduleChangesDto)
   @Expose()
@@ -298,4 +301,6 @@ export class SubscriptionResponseDto {
   // Exclude sensitive fields
   @Exclude()
   refresh_token: string;
+
+  @Expose() pause_type: PauseType;
 }

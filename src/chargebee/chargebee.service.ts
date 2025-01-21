@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
 import { ChargeBee } from 'chargebee-typescript';
+import { Subscription } from 'chargebee-typescript/lib/resources';
 import { Result } from 'chargebee-typescript/lib/result';
 import { ConfigService } from '@nestjs/config';
 import * as Sentry from '@sentry/nestjs';
@@ -12,7 +13,8 @@ import {
 import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
 import chargebeeSync from 'helpers/chargebee-sync';
 import delay from 'src/helpers/delay';
-import { SubscriptionList } from './types';
+import { ChargebeeRequestOptions, SubscriptionList } from './types';
+import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 
 @Injectable()
 export class ChargebeeService {
@@ -171,17 +173,84 @@ export class ChargebeeService {
     chargebee_customer_id: string,
     subscriptionItems: any,
     couponIds: string[],
+    startDate: Date = new Date(),
     { homeStudio = null }: { homeStudio?: string } = {},
   ): Promise<any> {
     const result = await this.chargebee.subscription
       .create_with_items(chargebee_customer_id, {
         subscription_items: subscriptionItems,
+        start_date: startDate.getTime() / 1000, // timestamp(UTC) in seconds
         coupon_ids: couponIds,
       })
       .param({
         cf_home_studio: homeStudio,
       })
       .request();
+
+    return result;
+  }
+
+  async findOrCreateSubscription(
+    chargebee_customer_id: string,
+    subscriptionItems: any,
+    couponIds: string[],
+    startDate: Date = new Date(),
+    { homeStudio = null }: { homeStudio?: string } = {},
+  ): Promise<any> {
+    // Search for subscription by customer ID
+    const existingSubscriptionList: SubscriptionList =
+      await this.chargebee.subscription
+        .list({
+          customer_id: { is: chargebee_customer_id },
+        })
+        .request();
+
+    // If exists, return customer
+    if (existingSubscriptionList?.list?.length > 0) {
+      // Loop through existing subs looking for active one
+      let activeSubscription: null | Subscription = null;
+      let index = 0;
+
+      while (
+        !activeSubscription &&
+        index < existingSubscriptionList?.list?.length
+      ) {
+        const existingSubscription =
+          existingSubscriptionList.list[index].subscription;
+
+        if (existingSubscription.status === 'active') {
+          activeSubscription = existingSubscription;
+        }
+
+        index++;
+      }
+
+      if (activeSubscription) {
+        // Update HomeStudio - in case user changed studio between signup attempts
+        await this.updateHomeStudioField(homeStudio, {
+          subscriptionId: activeSubscription.id,
+        });
+
+        // Find invoice
+        const invoice = await this.getLatestSubscriptionInvoice(
+          activeSubscription.id,
+        );
+
+        return {
+          subscription: activeSubscription,
+          invoice,
+        };
+      }
+    }
+
+    // Otherwise, create subscription
+    const result = await this.createSubscription(
+      chargebee_customer_id,
+      subscriptionItems,
+      couponIds,
+      startDate,
+      { homeStudio },
+    );
 
     return result;
   }
@@ -270,6 +339,22 @@ export class ChargebeeService {
     return result.invoice;
   }
 
+  async getLatestSubscriptionInvoice(subscriptionId: string): Promise<any> {
+    const result = await this.chargebee.invoice
+      .list({
+        limit: 1,
+        subscription_id: { is: subscriptionId },
+        'sort_by[desc]': 'date',
+      })
+      .request();
+
+    if (result?.list?.length !== 0) {
+      return result.list[0].invoice;
+    }
+
+    return null;
+  }
+
   private async updateOrCreateMany(
     chargebeeInfos: CreateChargebeeInfoDto[],
   ): Promise<void> {
@@ -319,6 +404,48 @@ export class ChargebeeService {
     return result.subscription;
   }
 
+  async pauseSubscriptionInstantly(
+    subscriptionId: string,
+    resumeDate: number,
+    { headers }: ChargebeeRequestOptions = {},
+  ): Promise<ChargebeeSubscription> {
+    const result: Result = await this.chargebee.subscription
+      .pause(subscriptionId, {
+        pause_option: 'immediately',
+        resume_date: resumeDate,
+      })
+      .headers(headers)
+      .request();
+
+    return result.subscription;
+  }
+
+  async pauseSubscriptionSchedule(
+    subscriptionId: string,
+    pauseDate: number,
+    resumeDate: number,
+  ): Promise<ChargebeeSubscription> {
+    const result: Result = await this.chargebee.subscription
+      .pause(subscriptionId, {
+        pause_option: 'specific_date',
+        pause_date: pauseDate,
+        resume_date: resumeDate,
+      })
+      .request();
+
+    return result.subscription;
+  }
+
+  async removeScheduledPause(
+    chargebee_subscription_id: string,
+  ): Promise<ChargebeeSubscription> {
+    const result = await this.chargebee.subscription
+      .remove_scheduled_pause(chargebee_subscription_id)
+      .request();
+
+    return result.subscription;
+  }
+
   async reactivateCanceledSubs(
     chargebee_subscription_id: string,
   ): Promise<any> {
@@ -329,11 +456,15 @@ export class ChargebeeService {
     return result.subscription;
   }
 
-  async reactivatePausedSubs(chargebee_subscription_id: string): Promise<any> {
+  async reactivatePausedSubs(
+    chargebee_subscription_id: string,
+    { headers }: ChargebeeRequestOptions = {},
+  ): Promise<any> {
     const result = await this.chargebee.subscription
       .resume(chargebee_subscription_id, {
         resume_option: 'immediately',
       })
+      .headers(headers)
       .request();
 
     return result.subscription;
@@ -360,6 +491,7 @@ export class ChargebeeService {
   async activateSubscription(
     subscriptionId: string,
     subscriptionItems: any,
+    startDate: Date = new Date(),
   ): Promise<any> {
     const result = await this.chargebee.subscription
       .update_for_items(subscriptionId, {
@@ -368,6 +500,7 @@ export class ChargebeeService {
         force_term_reset: true,
         subscription_items: subscriptionItems,
         reactivate: true,
+        reactivate_from: startDate.getTime() / 1000, // timestamp(UTC) in seconds
       })
       .request();
 
@@ -542,5 +675,47 @@ export class ChargebeeService {
       .request();
 
     return result;
+  }
+
+  async createNoShowCharge(customerId: string) {
+    const result: Result = await this.chargebee.invoice
+      .create_for_charge_items_and_charges({
+        customer_id: customerId,
+        item_prices: [
+          {
+            item_price_id: 'No-Show-Fee-AUD',
+          },
+        ],
+        auto_collection: 'on',
+      })
+      .request();
+
+    return result;
+  }
+
+  async updateNextBillingDate(
+    subscriptionId: string,
+    nextBillingDate: number,
+  ): Promise<Result> {
+    return await this.chargebee.subscription
+      .change_term_end(subscriptionId, {
+        term_ends_at: nextBillingDate,
+        prorate: false,
+      })
+      .request();
+  }
+
+  async getCurrentTimeMachine() {
+    return await this.chargebee.time_machine.retrieve('delorean').request();
+  }
+
+  async getSubscriptionById(
+    chargebeeId: string,
+  ): Promise<ChargebeeSubscription> {
+    const result: Result = await this.chargebee.subscription
+      .retrieve(chargebeeId)
+      .request();
+
+    return result.subscription;
   }
 }

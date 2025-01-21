@@ -6,15 +6,23 @@ import { AnalyticsModule } from 'src/segment/analytics.module';
 import { KisiModule } from 'src/kisi/kisi.module';
 import { InvoiceModule } from 'src/invoice/invoice.module';
 import { SubscriptionsController } from './subscriptions.controller';
+import { PauseModule } from './pause/pause.module';
+import { PauseStatusGuard } from './pause/guards/pause-status.guard';
+import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
+import { JwtModule } from '@nestjs/jwt';
+import { HelperModule } from 'src/helpers/helper.module';
 
 @Module({
-  providers: [SubscriptionsService],
+  providers: [SubscriptionsService, PauseStatusGuard, JwtOrTokenAuthGuard],
   imports: [
     PrismaModule,
     ChargebeeModule,
     AnalyticsModule,
     KisiModule,
     InvoiceModule,
+    PauseModule,
+    JwtModule,
+    HelperModule,
   ],
   exports: [SubscriptionsService],
   controllers: [SubscriptionsController],

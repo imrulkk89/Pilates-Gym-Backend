@@ -4,8 +4,7 @@ import * as Sentry from '@sentry/nestjs';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { KisiService } from 'src/kisi/kisi.service';
-/* import { CreateInvoiceDto } from './dto/create-invoice.dto'; 
-import { UpdateInvoiceDto } from './dto/update-invoice.dto'; */
+import { InvoiceWithUserSubscription } from './types';
 
 @Injectable()
 export class InvoiceService {
@@ -68,11 +67,22 @@ export class InvoiceService {
    * Creates or updates an invoice
    * @param {any} invoice - the invoice object from Chargebee
    * @param {any} transaction - [Optional] the transaction object from Chargebee
+   * @param {any} creditNote - [Optional] the refund object from Chargebee
    */
-  async createOrUpdate(invoice: any, transaction: any = null) {
+  async createOrUpdate(
+    invoice: any,
+    transaction?: any,
+    creditNote?: any,
+  ): Promise<InvoiceWithUserSubscription> {
     const user: User = await this.prismaService.user.findUnique({
       where: { chargebee_id: invoice.customer_id },
     });
+
+    if (!user) {
+      throw new Error(
+        `No user (chargebee_id: ${invoice.customer_id}) found. Invoice not saved.`,
+      );
+    }
 
     // Price IDs can be retrieved from invoice.line_items.entity_id
     // entity_id can be null for adhoc charges
@@ -99,8 +109,8 @@ export class InvoiceService {
       tax: invoice.tax,
     };
 
-    if (invoice.refunded_amount) {
-      commonData.refunded_amount = invoice.refunded_amount;
+    if (creditNote) {
+      commonData.refunded_amount = creditNote.amount_refunded;
     }
 
     return await this.prismaService.invoice.upsert({
@@ -110,7 +120,15 @@ export class InvoiceService {
         chargebee_id: invoice.id,
         ...commonData,
       },
-      include: { user: true },
+      include: {
+        user: {
+          include: {
+            subscription: {
+              include: { studio: true },
+            },
+          },
+        },
+      },
     });
   }
 

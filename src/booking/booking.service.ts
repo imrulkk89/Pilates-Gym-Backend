@@ -1,6 +1,11 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Booking, ClassInstance, CreditType } from '@prisma/client';
+import {
+  Booking,
+  ClassInstance,
+  CreditType,
+  ScheduledJobType,
+} from '@prisma/client';
 import {
   format,
   differenceInMinutes,
@@ -8,10 +13,8 @@ import {
   endOfDay,
   differenceInDays,
   addMinutes,
-  startOfSecond,
-  endOfSecond,
 } from 'date-fns';
-import { toZonedTime } from 'date-fns-tz';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import * as Sentry from '@sentry/nestjs';
 import { PrismaService } from 'src/prisma/prisma.service';
 import {
@@ -27,10 +30,11 @@ import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { ActivityService } from 'src/activity/activity.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { WaitlistService } from './waitlist.service';
-import { WaitlistInfo } from './types';
+import { BookingDetails, WaitlistInfo } from './types';
 import { bookingCommonMetrics } from 'src/segment/common/metrics';
 import { BookingHelperService } from './booking-helper.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
@@ -48,6 +52,7 @@ export class BookingService {
     private readonly analyticsService: AnalyticsService,
     private readonly bookingHelperService: BookingHelperService,
     private readonly invoiceService: InvoiceService,
+    private readonly schedulerService: SchedulerService,
   ) {}
 
   async create(
@@ -289,6 +294,22 @@ export class BookingService {
 
     await this.activityService.create(activity);
 
+    // Set cron for No Show Fee after class ends if studio charges this fee
+    // and booking is not waitlist
+    if (
+      !booking.is_waitlist &&
+      booking.studio.booking_settings.is_no_show_charged
+    ) {
+      this.schedulerService.createOrUpdateSchedule(
+        booking.class.end_date,
+        ScheduledJobType.BOOKING_NO_SHOW,
+        true, // if not becomes is_active: false and does not restart on server restart
+        {
+          booking_id: booking.id,
+        },
+      );
+    }
+
     // Segment call
     try {
       const metrics: any = bookingCommonMetrics(userInfo, booking);
@@ -351,8 +372,14 @@ export class BookingService {
 
   async findAll(
     userId: string,
-    options: { limit?: number; order?: string; active?: boolean } = null,
-  ): Promise<Booking[]> {
+    options: {
+      limit?: number;
+      order?: string;
+      active?: boolean;
+      startDate?: string;
+      endDate?: string;
+    } = null,
+  ): Promise<BookingDetails[]> {
     const query: any = {
       where: {
         user_id: userId,
@@ -371,11 +398,42 @@ export class BookingService {
                 },
               },
             },
-            class_type: true,
+            class_type: { include: { class_level: true } },
           },
         },
+        credit_record: true,
       },
     };
+
+    if (options?.startDate && options?.endDate) {
+      const userSubscriptionInfo =
+        await this.prismaService.subscription.findFirst({
+          where: {
+            user: {
+              id: userId,
+            },
+          },
+          include: {
+            studio: true,
+          },
+        });
+
+      const timezone = userSubscriptionInfo.studio.timezone;
+
+      const zonedStatDate: Date = toZonedTime(
+        new Date(options.startDate),
+        timezone,
+      );
+
+      const zonedEndDate: Date = toZonedTime(
+        new Date(options.endDate),
+        timezone,
+      );
+      query.where.date = {
+        gte: fromZonedTime(startOfDay(zonedStatDate), timezone),
+        lte: fromZonedTime(endOfDay(zonedEndDate), timezone),
+      };
+    }
 
     if (options?.limit) query.take = options.limit;
     if (options?.order) query.orderBy = { date: options.order };
@@ -404,9 +462,18 @@ export class BookingService {
     return modifiedBookings;
   }
 
-  async findByDay(userId: string, date) {
-    const dayStart = startOfDay(date);
-    const dayEnd = endOfDay(date);
+  async findByDay(userId: string, date: Date, timezone?: string) {
+    let dateToSearch = date;
+
+    if (timezone) dateToSearch = toZonedTime(date, timezone);
+
+    let dayStart = startOfDay(dateToSearch);
+    let dayEnd = endOfDay(dateToSearch);
+
+    if (timezone) {
+      dayStart = fromZonedTime(dayStart, timezone);
+      dayEnd = fromZonedTime(dayEnd, timezone);
+    }
 
     try {
       const bookingsForDay = await this.prismaService.booking.findMany({
@@ -457,6 +524,23 @@ export class BookingService {
           invoice: true,
         },
       });
+
+      const scheduledJob = await this.prismaService.scheduledJob.findFirst({
+        where: {
+          meta_data: {
+            path: ['booking_id'],
+            equals: removedBooking.id,
+          },
+        },
+      });
+
+      if (scheduledJob) {
+        console.log(`Removing scheduled cron - ${scheduledJob.id}`);
+        await this.schedulerService.removeScheduledJob(
+          scheduledJob.id,
+          `${ScheduledJobType.BOOKING_NO_SHOW}-${scheduledJob.id}`,
+        );
+      }
 
       // Init segment properties
       const segmentProps: any = {
@@ -515,7 +599,7 @@ export class BookingService {
       const cancelLimitInMinutes =
         removedBooking.studio.booking_settings.cancel_limit * 60;
 
-      if (cancelTime > cancelLimitInMinutes) {
+      if (cancelTime >= cancelLimitInMinutes) {
         // Not a late cancellation
         segmentProps.late_cancellation = false;
 
@@ -537,11 +621,9 @@ export class BookingService {
 
           // Save invoice + transactions
           await this.invoiceService.createOrUpdate(
-            {
-              ...invoice,
-              refunded_amount: credit_note.amount_refunded,
-            },
+            invoice,
             transaction,
+            credit_note,
           );
 
           await this.invoiceService.createOrUpdateTransaction(
@@ -612,7 +694,7 @@ export class BookingService {
                 credit_history_id: creditTransaction.id,
               },
               include: {
-                studio: true,
+                studio: { include: { booking_settings: true } },
                 user: {
                   include: { subscription: { include: { chargebee: true } } },
                 },
@@ -621,6 +703,18 @@ export class BookingService {
                 },
               },
             });
+
+            // Set No show cron for promoted booking if studio charges this fee
+            if (promotedBooking.studio.booking_settings.is_no_show_charged) {
+              this.schedulerService.createOrUpdateSchedule(
+                promotedBooking.class.end_date,
+                ScheduledJobType.BOOKING_NO_SHOW,
+                true, // if not becomes is_active: false and does not restart on server restart
+                {
+                  booking_id: promotedBooking.id,
+                },
+              );
+            }
 
             // Update waitlist for other members
             await this.removeFromWaitlist(promotedBooking);
@@ -857,6 +951,11 @@ export class BookingService {
   private async createClassInstance(createBookingDto: CreateBookingDto) {
     const classTemplate = await this.prismaService.classTemplate.findUnique({
       where: { id: createBookingDto.class_id },
+      include: {
+        schedule: {
+          include: { studio: true },
+        },
+      },
     });
 
     // Throw if no class template
@@ -865,14 +964,19 @@ export class BookingService {
     }
 
     // Search for existing class instance
-    // As milliseconds are not set for bookings,
-    // we need to search with date range, rather than exact date
+    // As class templates and instances are set once per week,
+    // we need to search whether one exists in the selected day - zoned to studio
+    const timezone = classTemplate.schedule.studio.timezone;
+    const zonedBookingDate = toZonedTime(createBookingDto.date, timezone);
+    const startTimeZoned = startOfDay(zonedBookingDate);
+    const endTimeZoned = endOfDay(zonedBookingDate);
+
     const existingInstance = await this.prismaService.classInstance.findFirst({
       where: {
         class_template_id: classTemplate.id,
         start_date: {
-          gte: startOfSecond(createBookingDto.date), // start of second
-          lte: endOfSecond(createBookingDto.date), // end of second
+          gte: fromZonedTime(startTimeZoned, timezone), // start of day in UTC
+          lte: fromZonedTime(endTimeZoned, timezone), // end of day in UTC
         },
       },
     });

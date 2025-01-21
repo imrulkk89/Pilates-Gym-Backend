@@ -29,6 +29,6 @@ export class ClassController {
 
   @Get('/types')
   async findClassTypes() {
-    return this.classService.getClassTypes();
+    return this.classService.getVisibleClassTypes();
   }
 }

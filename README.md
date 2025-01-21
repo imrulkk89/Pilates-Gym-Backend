@@ -33,15 +33,21 @@
 ## Stack
 
 This project uses:
+
 - NestJS
 - TypeScript
 - Prisma (PostgreSQL)
+- BullMQ (via the `@nestjs/bullmq` package)
+  - This relies on a redis instance, running on Docker Compose
 
 ## Integrations
 
 We also integrate with:
-- ChargeBee (Subscription management)
 
+- ChargeBee (Subscription management)
+- Kisi (Door unlocks)
+- Segment (Analytics)
+- SocketLabs (Transactional Email)
 
 ## Installation
 
@@ -66,33 +72,37 @@ Once done, run the following commands:
 $ npx prisma generate
 
 # Run any migrations
-$ npx prisma migrate resolve
+$ npm run migrate:dev
 
 # Seed the database
-$ npm run seed
+$ npm run seed:dev
 ```
-> ⚠️ Note that every time you make a change to the database schema, you will need to re-generate the Prisma client
 
-
-Alternatively, if you need to drop and re-build your database based on the new schema instead, use:
-
-```bash
-$ npx prisma db push
-```
-> 🚨 This is a destructive operation that will prompt you to confirm that you wish to delete all database data. DO NOT run this on staging/production.
+> _⚠️ Note that every time you make a change to the database schema, you will need to re-generate the Prisma client_
 
 ### 3. ChargeBee
 
-Next, you will need to sync the data from ChargeBee for subscription plans, coupons etc. For this, 
+Next, you will need to sync the data from ChargeBee for subscription plans, coupons etc. For this,
+
 - Ensure you have the relevant environment variables setup (`CHARGEBEE_SITE` and `CHARGEBEE_API_KEY`)
 - Then run the server with `npm run start`
 - Finally, visit the URL `http://localhost:3000/chargebee/sync`
+
+> _⚠️ This will soon be deprecated. Use the sync tools in the Admin Dashboard repos instead_
 
 ### 4. Authentication
 
 Finally, add some `string` value to your `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` environment variables to allow for authentication.
 
 ## Running the app
+
+To use Crons and Queues, you will also need to start a Redis instance using Docker:
+
+```bash
+$ npm run docker:up
+```
+
+Thereafter, run one of the following to start the NestJS Server:
 
 ```bash
 # development
@@ -104,6 +114,12 @@ $ npm run start:dev
 # production mode
 $ npm run start:prod
 ```
+
+## Queues
+
+This project uses the NestJS package for BullMQ as our message queue service. We also incorporate the BullBoard package as a GUI for monitoring queues.
+
+In order to view BullBoard, after starting the server, visit [`http://localhost:3000/queues`](http://localhost:3000/queues) to view the running queues.
 
 ## Test
 

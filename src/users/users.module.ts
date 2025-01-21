@@ -11,18 +11,22 @@ import { InvoiceModule } from 'src/invoice/invoice.module';
 import { SchedulerModule } from 'src/scheduler/scheduler.module';
 import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 import { AnalyticsModule } from 'src/segment/analytics.module';
+import { HelperModule } from 'src/helpers/helper.module';
+import { PauseModule } from 'src/subscriptions/pause/pause.module';
 
 @Module({
   imports: [
     PrismaModule,
     ChargebeeModule,
     SubscriptionsModule,
+    PauseModule,
     DnsModule,
     KisiModule,
     InvoiceModule,
     SchedulerModule,
     SocketlabsModule,
     AnalyticsModule,
+    HelperModule,
   ],
   providers: [UsersService, EmailDomainValidator],
   exports: [UsersService],
