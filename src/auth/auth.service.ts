@@ -193,7 +193,10 @@ export class AuthService {
         },
         {
           secret: this.configService.get<string>('JWT_ACCESS_SECRET'),
-          expiresIn: '8h',
+          expiresIn: this.configService.get<string>(
+            'JWT_ACCESS_TOKEN_EXPIRES_IN',
+            '8h',
+          ),
         },
       ),
       this.jwtService.signAsync(
@@ -203,7 +206,10 @@ export class AuthService {
         },
         {
           secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
-          expiresIn: '7d',
+          expiresIn: this.configService.get<string>(
+            'JWT_REFRESH_TOKEN_EXPIRES_IN',
+            '90d',
+          ),
         },
       ),
     ]);
