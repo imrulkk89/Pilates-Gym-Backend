@@ -71,6 +71,7 @@ export class BookingHelperService {
     });
 
     if (
+      subscription.status === SubscriptionStatus.NON_RENEWING ||
       subscription.status === SubscriptionStatus.SCHEDULED_CANCEL ||
       subscription.status === SubscriptionStatus.CANCELED
     ) {
