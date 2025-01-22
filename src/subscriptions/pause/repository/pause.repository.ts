@@ -8,34 +8,6 @@ import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/
 export class PauseRepository {
   constructor(private readonly prismaService: PrismaService) {}
 
-  async getSubscription(userId: string): Promise<SubscriptionDetails> {
-    return await this.prismaService.subscription.findUnique({
-      where: { user_id: userId },
-      include: {
-        studio: true,
-        user: { include: { country: true } },
-        chargebee: { include: { item_details: true } },
-        coupon_details: true,
-      },
-    });
-  }
-
-  async getSubscriptionByChargebeeId(
-    subscriptionChargebeeId: string,
-  ): Promise<SubscriptionDetails> {
-    return await this.prismaService.subscription.findUnique({
-      where: {
-        chargebee_id: subscriptionChargebeeId,
-      },
-      include: {
-        studio: true,
-        user: { include: { country: true } },
-        chargebee: { include: { item_details: true } },
-        coupon_details: true,
-      },
-    });
-  }
-
   async updateSubscription(
     chargebeeSubscription: Partial<ChargebeeSubscription>,
     pauseType?: PauseType,
@@ -76,12 +48,6 @@ export class PauseRepository {
   async getMemberKisiId(userId: string): Promise<number> {
     const user: User = await this.getUserDetails(userId);
     return user.kisi_id;
-  }
-
-  async getSubscriptionStatus(userId: string): Promise<string> {
-    const subscription: SubscriptionDetails =
-      await this.getSubscription(userId);
-    return subscription.status;
   }
 
   async getCouponInfo(coupon: string): Promise<Coupon> {

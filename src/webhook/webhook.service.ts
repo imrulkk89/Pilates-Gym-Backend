@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { User } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
@@ -42,6 +42,10 @@ import { ContentDTO } from './dto/chargebee-webhook.dto';
 import { PauseService } from 'src/subscriptions/pause/pause.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
 import delay from 'src/helpers/delay';
+import {
+  SubscriptionRespositoryInterface,
+  SUBSCRIPTION_REPOSITORY_INTERFACE,
+} from 'src/subscriptions/repository/subscription.repository.interface';
 
 @Injectable()
 export class WebhookService {
@@ -60,6 +64,8 @@ export class WebhookService {
     private readonly configService: ConfigService,
     private readonly chargebeeService: ChargebeeService,
     private readonly pauseService: PauseService,
+    @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
+    private readonly subscriptionRepository: SubscriptionRespositoryInterface,
   ) {
     this.init();
   }
@@ -77,14 +83,17 @@ export class WebhookService {
       const cardData = data.card;
       const invoiceData = data.invoice;
 
-      let subscription: any = await this.prismaService.subscription.findUnique({
-        where: { chargebee_id: subscriptionData.id },
-        include: {
-          scheduled_changes: true,
-          studio: true,
-          chargebee: true,
-        },
-      });
+      let subscription: any =
+        await this.subscriptionRepository.getSubscriptionByChargebeeId(
+          subscriptionData.id,
+          {
+            include: {
+              scheduled_changes: true,
+              studio: true,
+              chargebee: true,
+            },
+          },
+        );
 
       if (!subscription) return; // early return, if no matching subscription
 
@@ -414,14 +423,17 @@ export class WebhookService {
       const invoiceData = data.invoice;
       const transactionData = data.transaction;
 
-      const subscription = await this.prismaService.subscription.findUnique({
-        where: { chargebee_id: subscriptionData?.id },
-        include: {
-          user: true,
-          scheduled_changes: true,
-          chargebee: { include: { item_details: true } },
-        },
-      });
+      const subscription =
+        await this.subscriptionRepository.getSubscriptionByChargebeeId(
+          subscriptionData?.id,
+          {
+            include: {
+              user: true,
+              scheduled_changes: true,
+              chargebee: { include: { item_details: true } },
+            },
+          },
+        );
 
       // If subscription exists carry out renewal failure actions
       if (subscription) {
@@ -537,14 +549,17 @@ export class WebhookService {
       const invoiceData = data.invoice;
       const transactionData = data.transaction;
 
-      const subscription = await this.prismaService.subscription.findUnique({
-        where: { chargebee_id: subscriptionData?.id ?? '' },
-        include: {
-          user: true,
-          scheduled_changes: true,
-          chargebee: { include: { item_details: true } },
-        },
-      });
+      const subscription =
+        await this.subscriptionRepository.getSubscriptionByChargebeeId(
+          subscriptionData?.id ?? '',
+          {
+            include: {
+              user: true,
+              scheduled_changes: true,
+              chargebee: { include: { item_details: true } },
+            },
+          },
+        );
 
       if (subscription) {
         // Update Kisi access
@@ -642,14 +657,17 @@ export class WebhookService {
       const transactionData = data.transaction;
       const creditNote = data.credit_note;
 
-      const subscription = await this.prismaService.subscription.findUnique({
-        where: { chargebee_id: subscriptionData?.id ?? '' },
-        include: {
-          user: true,
-          scheduled_changes: true,
-          chargebee: { include: { item_details: true } },
-        },
-      });
+      const subscription =
+        await this.subscriptionRepository.getSubscriptionByChargebeeId(
+          subscriptionData?.id ?? '',
+          {
+            include: {
+              user: true,
+              scheduled_changes: true,
+              chargebee: { include: { item_details: true } },
+            },
+          },
+        );
 
       // Save Invoice
       const invoice = await this.invoiceService.createOrUpdate(

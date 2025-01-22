@@ -7,15 +7,17 @@ import {
 } from '@nestjs/common';
 import { Subscription } from '@prisma/client';
 import { isWithinInterval } from 'date-fns';
-import { BookingRepository } from '../repository/interfaces';
-import { BOOKING_REPOSITORY } from '../repository/constants';
 import { CreateBookingDto } from '../dto/create-booking.dto';
+import {
+  SubscriptionRespositoryInterface,
+  SUBSCRIPTION_REPOSITORY_INTERFACE,
+} from 'src/subscriptions/repository/subscription.repository.interface';
 
 @Injectable()
 export class BookGuard implements CanActivate {
   constructor(
-    @Inject(BOOKING_REPOSITORY)
-    private readonly bookingRepository: BookingRepository,
+    @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
+    private readonly subscriptionRepository: SubscriptionRespositoryInterface,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -35,7 +37,7 @@ export class BookGuard implements CanActivate {
     bookingDate: Date,
   ): Promise<boolean> {
     const subscription: Subscription =
-      await this.bookingRepository.getSubscription(userId);
+      await this.subscriptionRepository.getSubscriptionByUserId(userId);
 
     return isWithinInterval(bookingDate, {
       start: subscription.pause_date,
