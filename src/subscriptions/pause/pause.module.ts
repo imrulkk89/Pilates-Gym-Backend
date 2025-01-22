@@ -26,8 +26,8 @@ import { ScheduledUnPauseUpdateSubscriptionHandler } from './handler/schedule-un
 import { HelperModule } from 'src/helpers/helper.module';
 import { InvoiceModule } from 'src/invoice/invoice.module';
 import { PaymentOutstandingEmailHandler } from './handler/payment-outstanding-email.handler';
-import { SubscriptionRepository, SubscriptionRepositoryToken } from '../repository/subscription.repository';
-import { PrismaSubscriptionRepository } from '../repository/prisma-subscription.repository';
+import { SubscriptionInterfaceToken } from '../repository/subscription.interface';
+import { SubscriptionRepository } from '../repository/subscription.repository';
 
 @Module({
   providers: [
@@ -50,8 +50,8 @@ import { PrismaSubscriptionRepository } from '../repository/prisma-subscription.
     ScheduledUnPauseUpdateSubscriptionHandler,
     PaymentOutstandingEmailHandler,
     {
-      provide: SubscriptionRepositoryToken,
-      useClass: PrismaSubscriptionRepository,
+      provide: SubscriptionInterfaceToken,
+      useClass: SubscriptionRepository,
     },
   ],
   imports: [

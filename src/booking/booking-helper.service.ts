@@ -3,9 +3,9 @@ import { isWithinInterval, isAfter } from 'date-fns';
 import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
 import { CreditRepository } from 'src/credit-history/interfaces/credit-history.interface';
 import {
-  SubscriptionRepository,
-  SubscriptionRepositoryToken,
-} from 'src/subscriptions/repository/subscription.repository';
+  SubscriptionInterface,
+  SubscriptionInterfaceToken,
+} from 'src/subscriptions/repository/subscription.interface';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 @Injectable()
@@ -13,8 +13,8 @@ export class BookingHelperService {
   constructor(
     @Inject(CREDIT_HISTORY_REPOSITORY)
     private readonly creditHistoryRepository: CreditRepository,
-    @Inject(SubscriptionRepositoryToken)
-    private readonly subscriptionRepository: SubscriptionRepository,
+    @Inject(SubscriptionInterfaceToken)
+    private readonly subscriptionRepository: SubscriptionInterface,
   ) {}
 
   async isCreditAvailable(

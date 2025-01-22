@@ -1,14 +1,35 @@
-export const SubscriptionRepositoryToken = Symbol('SubscriptionRepository');
-export interface SubscriptionRepository {
-  getSubscriptionByUserId(
+import { Injectable } from '@nestjs/common';
+import { Subscription } from '@prisma/client';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { SubscriptionInterface } from './subscription.interface';
+
+@Injectable()
+export class SubscriptionRepository implements SubscriptionInterface {
+  constructor(private readonly prismaService: PrismaService) {}
+
+  async getSubscriptionByUserId(
     userId: string,
-    params?: { include?: any },
-  ): Promise<any>;
+    params: { include?: any } = {},
+  ): Promise<any> {
+    return await this.prismaService.subscription.findUnique({
+      where: { user_id: userId },
+      ...params,
+    });
+  }
 
-  getSubscriptionByChargebeeId(
+  async getSubscriptionByChargebeeId(
     chargebeeId: string,
-    params?: { include?: any },
-  ): Promise<any>;
+    params: { include?: any } = {},
+  ): Promise<any> {
+    return await this.prismaService.subscription.findUnique({
+      where: { chargebee_id: chargebeeId },
+      ...params,
+    });
+  }
 
-  getSubscriptionStatus(userId: string): Promise<string>;
+  async getSubscriptionStatus(userId: string): Promise<string> {
+    const subscription: Subscription =
+      await this.getSubscriptionByUserId(userId);
+    return subscription.status;
+  }
 }

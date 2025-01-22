@@ -7,15 +7,15 @@ import {
 } from '@nestjs/common';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import {
-  SubscriptionRepository,
-  SubscriptionRepositoryToken,
-} from 'src/subscriptions/repository/subscription.repository';
+  SubscriptionInterface,
+  SubscriptionInterfaceToken,
+} from 'src/subscriptions/repository/subscription.interface';
 
 @Injectable()
 export class PauseStatusGuard implements CanActivate {
   constructor(
-    @Inject(SubscriptionRepositoryToken)
-    private readonly subscriptionRepository: SubscriptionRepository,
+    @Inject(SubscriptionInterfaceToken)
+    private readonly subscriptionRepository: SubscriptionInterface,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {

@@ -12,9 +12,9 @@ import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { JwtModule } from '@nestjs/jwt';
 import { HelperModule } from 'src/helpers/helper.module';
 import {
-  SubscriptionRepositoryToken,
-} from './repository/subscription.repository';
-import { PrismaSubscriptionRepository } from './repository/prisma-subscription.repository';
+  SubscriptionInterfaceToken,
+} from './repository/subscription.interface';
+import { SubscriptionRepository } from './repository/subscription.repository';
 
 @Module({
   providers: [
@@ -22,8 +22,8 @@ import { PrismaSubscriptionRepository } from './repository/prisma-subscription.r
     PauseStatusGuard,
     JwtOrTokenAuthGuard,
     {
-      provide: SubscriptionRepositoryToken,
-      useClass: PrismaSubscriptionRepository,
+      provide: SubscriptionInterfaceToken,
+      useClass: SubscriptionRepository,
     },
   ],
   imports: [

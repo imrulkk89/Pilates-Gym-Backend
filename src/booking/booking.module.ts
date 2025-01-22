@@ -14,8 +14,8 @@ import { BookGuard } from './guards/book.guard';
 import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
 import { NewCreditHistoryRepository } from 'src/credit-history/credit-history-new.repository';
 import { SchedulerModule } from 'src/scheduler/scheduler.module';
-import { SubscriptionRepositoryToken } from 'src/subscriptions/repository/subscription.repository';
-import { PrismaSubscriptionRepository } from 'src/subscriptions/repository/prisma-subscription.repository';
+import { SubscriptionInterfaceToken } from 'src/subscriptions/repository/subscription.interface';
+import { SubscriptionRepository } from 'src/subscriptions/repository/subscription.repository';
 
 @Module({
   imports: [
@@ -40,8 +40,8 @@ import { PrismaSubscriptionRepository } from 'src/subscriptions/repository/prism
     BookingHelperService,
     BookGuard,
     {
-      provide: SubscriptionRepositoryToken,
-      useClass: PrismaSubscriptionRepository,
+      provide: SubscriptionInterfaceToken,
+      useClass: SubscriptionRepository,
     },
   ],
   exports: [BookingService],

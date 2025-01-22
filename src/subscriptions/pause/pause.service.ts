@@ -25,7 +25,10 @@ import { ScheduledPauseUpdateSubscriptionHandler } from './handler/schedule-paus
 import { ScheduledUnPauseUpdateSubscriptionHandler } from './handler/schedule-unpause-update-subscription.handler';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { PaymentOutstandingEmailHandler } from './handler/payment-outstanding-email.handler';
-import { SubscriptionRepository, SubscriptionRepositoryToken } from '../repository/subscription.repository';
+import {
+  SubscriptionInterface,
+  SubscriptionInterfaceToken,
+} from '../repository/subscription.interface';
 
 @Injectable()
 export class PauseService {
@@ -49,8 +52,8 @@ export class PauseService {
     private readonly schedulePauseUpdateHandler: ScheduledPauseUpdateSubscriptionHandler,
     private readonly invoiceService: InvoiceService,
     private readonly paymentOutstandingEmailHandler: PaymentOutstandingEmailHandler,
-    @Inject(SubscriptionRepositoryToken)
-    private readonly subscriptionRepository: SubscriptionRepository,
+    @Inject(SubscriptionInterfaceToken)
+    private readonly subscriptionRepository: SubscriptionInterface,
   ) {
     this.strategies = {
       [PauseType.INSTANT]: new InstantPauseStrategy(

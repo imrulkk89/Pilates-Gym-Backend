@@ -23,7 +23,10 @@ import { ChargebeePlanPrice } from 'src/sync/types';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { getCouponEndDate } from 'src/subscriptions/helpers';
-import { SubscriptionRepository, SubscriptionRepositoryToken } from './repository/subscription.repository';
+import {
+  SubscriptionInterface,
+  SubscriptionInterfaceToken,
+} from './repository/subscription.interface';
 
 @Injectable()
 export class SubscriptionsService {
@@ -33,8 +36,8 @@ export class SubscriptionsService {
     private readonly analyticsService: AnalyticsService,
     private readonly kisiService: KisiService,
     private readonly invoiceService: InvoiceService,
-    @Inject(SubscriptionRepositoryToken)
-    private readonly subscriptionRepository: SubscriptionRepository,
+    @Inject(SubscriptionInterfaceToken)
+    private readonly subscriptionRepository: SubscriptionInterface,
   ) {}
 
   async create(

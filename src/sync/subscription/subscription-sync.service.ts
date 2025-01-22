@@ -17,9 +17,9 @@ import delay from 'src/helpers/delay';
 import { createObjectCsvWriter } from 'csv-writer';
 import { CsvWriter } from 'csv-writer/src/lib/csv-writer';
 import {
-  SubscriptionRepository,
-  SubscriptionRepositoryToken,
-} from 'src/subscriptions/repository/subscription.repository';
+  SubscriptionInterface,
+  SubscriptionInterfaceToken,
+} from 'src/subscriptions/repository/subscription.interface';
 
 @Injectable()
 export class SubscriptionSyncService {
@@ -35,8 +35,8 @@ export class SubscriptionSyncService {
     private readonly prismaService: PrismaService,
     private readonly chargebeeService: ChargebeeService,
     private readonly analyticsService: AnalyticsService,
-    @Inject(SubscriptionRepositoryToken)
-    private readonly subscriptionRepository: SubscriptionRepository,
+    @Inject(SubscriptionInterfaceToken)
+    private readonly subscriptionRepository: SubscriptionInterface,
   ) {
     this.init();
   }

@@ -12,16 +12,16 @@ import { InvoiceModule } from 'src/invoice/invoice.module';
 import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 import { ChargebeeModule } from 'src/chargebee/chargebee.module';
 import { PauseModule } from 'src/subscriptions/pause/pause.module';
-import { SubscriptionRepositoryToken } from 'src/subscriptions/repository/subscription.repository';
-import { PrismaSubscriptionRepository } from 'src/subscriptions/repository/prisma-subscription.repository';
+import { SubscriptionInterfaceToken } from 'src/subscriptions/repository/subscription.interface';
+import { SubscriptionRepository } from 'src/subscriptions/repository/subscription.repository';
 
 @Module({
   controllers: [WebhookController],
   providers: [
     WebhookService,
     {
-      provide: SubscriptionRepositoryToken,
-      useClass: PrismaSubscriptionRepository,
+      provide: SubscriptionInterfaceToken,
+      useClass: SubscriptionRepository,
     },
   ],
   imports: [
