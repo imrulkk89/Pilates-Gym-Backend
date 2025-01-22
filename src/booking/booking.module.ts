@@ -14,7 +14,7 @@ import { BookGuard } from './guards/book.guard';
 import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
 import { NewCreditHistoryRepository } from 'src/credit-history/credit-history-new.repository';
 import { SchedulerModule } from 'src/scheduler/scheduler.module';
-import { SUBSCRIPTION_INTERFACE} from 'src/subscriptions/repository/subscription.interface';
+import { SUBSCRIPTION_REPOSITORY_INTERFACE} from 'src/subscriptions/repository/subscription.repository.interface';
 import { SubscriptionRepository } from 'src/subscriptions/repository/subscription.repository';
 
 @Module({
@@ -40,7 +40,7 @@ import { SubscriptionRepository } from 'src/subscriptions/repository/subscriptio
     BookingHelperService,
     BookGuard,
     {
-      provide: SUBSCRIPTION_INTERFACE,
+      provide: SUBSCRIPTION_REPOSITORY_INTERFACE,
       useClass: SubscriptionRepository,
     },
   ],

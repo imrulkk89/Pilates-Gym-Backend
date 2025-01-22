@@ -12,7 +12,7 @@ import { InvoiceModule } from 'src/invoice/invoice.module';
 import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 import { ChargebeeModule } from 'src/chargebee/chargebee.module';
 import { PauseModule } from 'src/subscriptions/pause/pause.module';
-import { SUBSCRIPTION_INTERFACE} from 'src/subscriptions/repository/subscription.interface';
+import { SUBSCRIPTION_REPOSITORY_INTERFACE} from 'src/subscriptions/repository/subscription.repository.interface';
 import { SubscriptionRepository } from 'src/subscriptions/repository/subscription.repository';
 
 @Module({
@@ -20,7 +20,7 @@ import { SubscriptionRepository } from 'src/subscriptions/repository/subscriptio
   providers: [
     WebhookService,
     {
-      provide: SUBSCRIPTION_INTERFACE,
+      provide: SUBSCRIPTION_REPOSITORY_INTERFACE,
       useClass: SubscriptionRepository,
     },
   ],

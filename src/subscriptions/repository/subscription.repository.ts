@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Subscription } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { SubscriptionInterface } from './subscription.interface';
+import { SubscriptionRespositoryInterface } from './subscription.repository.interface';
 
 @Injectable()
-export class SubscriptionRepository implements SubscriptionInterface {
+export class SubscriptionRepository implements SubscriptionRespositoryInterface {
   constructor(private readonly prismaService: PrismaService) {}
 
   async getSubscriptionByUserId(

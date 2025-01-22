@@ -24,9 +24,9 @@ import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { getCouponEndDate } from 'src/subscriptions/helpers';
 import {
-  SubscriptionInterface,
-  SUBSCRIPTION_INTERFACE,
-} from './repository/subscription.interface';
+  SubscriptionRespositoryInterface,
+  SUBSCRIPTION_REPOSITORY_INTERFACE,
+} from './repository/subscription.repository.interface';
 
 @Injectable()
 export class SubscriptionsService {
@@ -36,8 +36,8 @@ export class SubscriptionsService {
     private readonly analyticsService: AnalyticsService,
     private readonly kisiService: KisiService,
     private readonly invoiceService: InvoiceService,
-    @Inject(SUBSCRIPTION_INTERFACE)
-    private readonly subscriptionRepository: SubscriptionInterface,
+    @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
+    private readonly subscriptionRepository: SubscriptionRespositoryInterface,
   ) {}
 
   async create(

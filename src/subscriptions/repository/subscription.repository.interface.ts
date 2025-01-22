@@ -1,6 +1,8 @@
-export const SUBSCRIPTION_INTERFACE= Symbol('SubscriptionInterface');
+export const SUBSCRIPTION_REPOSITORY_INTERFACE = Symbol(
+  'SubscriptionRespositoryInterface',
+);
 
-export interface SubscriptionInterface {
+export interface SubscriptionRespositoryInterface {
   getSubscriptionByUserId(
     userId: string,
     params?: { include?: any },

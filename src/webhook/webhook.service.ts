@@ -42,7 +42,7 @@ import { ContentDTO } from './dto/chargebee-webhook.dto';
 import { PauseService } from 'src/subscriptions/pause/pause.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
 import delay from 'src/helpers/delay';
-import { SubscriptionInterface, SUBSCRIPTION_INTERFACE} from 'src/subscriptions/repository/subscription.interface';
+import { SubscriptionRespositoryInterface, SUBSCRIPTION_REPOSITORY_INTERFACE} from 'src/subscriptions/repository/subscription.repository.interface';
 
 @Injectable()
 export class WebhookService {
@@ -61,8 +61,8 @@ export class WebhookService {
     private readonly configService: ConfigService,
     private readonly chargebeeService: ChargebeeService,
     private readonly pauseService: PauseService,
-    @Inject(SUBSCRIPTION_INTERFACE)
-    private readonly subscriptionRepository: SubscriptionInterface,
+    @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
+    private readonly subscriptionRepository: SubscriptionRespositoryInterface,
   ) {
     this.init();
   }
