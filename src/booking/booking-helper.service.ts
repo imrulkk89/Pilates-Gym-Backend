@@ -69,14 +69,17 @@ export class BookingHelperService {
     const subscription =
       await this.subscriptionRepository.getSubscriptionByUserId(userId);
 
+    if (subscription.status === SubscriptionStatus.CANCELED) return true;
+
     if (
-      subscription.status === SubscriptionStatus.NON_RENEWING ||
-      subscription.status === SubscriptionStatus.SCHEDULED_CANCEL ||
-      subscription.status === SubscriptionStatus.CANCELED
+      [
+        SubscriptionStatus.NON_RENEWING,
+        SubscriptionStatus.SCHEDULED_CANCEL,
+      ].includes(subscription.status)
     ) {
       return isAfter(new Date(classDate), new Date(subscription.end_date));
     }
-
+    
     return false;
   }
 }
