@@ -53,6 +53,13 @@ export const emailUpdateKisiEmail = {
   fromName: 'Pronto Pilates Team',
 };
 
+export const bookingCancelDueToDowngradeEmail = {
+  subject: 'Your bookings have been cancelled due to plan downgrade',
+  templateId: 18,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+};
+
 export const pauseStartEmail = {
   subject: 'Your membership is paused',
   templateId: 19,

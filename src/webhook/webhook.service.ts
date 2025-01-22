@@ -82,6 +82,7 @@ export class WebhookService {
         include: {
           scheduled_changes: true,
           studio: true,
+          chargebee: true,
         },
       });
 
@@ -124,6 +125,10 @@ export class WebhookService {
         subscriptionItem = selectedPlan.item_id;
       }
 
+      // Check if new plan has less number of classes than previous class
+      const isDowngrade =
+        selectedPlan.total_class < subscription.chargebee.total_class;
+
       const isRoaming =
         selectedPlan.entitlements.includes('roaming') ||
         priceIds.find((price) => price.includes('Roaming'));
@@ -139,21 +144,6 @@ export class WebhookService {
       }
 
       const timezone = subscription.studio.timezone;
-
-      // Calculate new Credit dates
-      const startDateStudioTimeZone = toZonedTime(
-        fromTimestampInSeconds(subscriptionData.current_term_start),
-        timezone,
-      );
-
-      const creditStartDate = fromZonedTime(
-        startOfDay(startDateStudioTimeZone),
-        timezone,
-      );
-      const creditEndDate = fromZonedTime(
-        addMonths(endOfDay(subDays(startDateStudioTimeZone, 1)), 1),
-        timezone,
-      );
 
       // Check NBD and update to start of day, if needed
       let endDate = fromTimestampInSeconds(subscriptionData.current_term_end);
@@ -178,6 +168,20 @@ export class WebhookService {
         );
         endDate = fromTimestampInSeconds(updatedChargebeeSub.current_term_end);
       }
+
+      // Calculate new Credit dates
+      const startDateStudioTimeZone = toZonedTime(
+        fromTimestampInSeconds(subscriptionData.current_term_start),
+        timezone,
+      );
+      const creditStartDate = fromZonedTime(
+        startOfDay(startDateStudioTimeZone),
+        timezone,
+      );
+      const creditEndDate = fromZonedTime(
+        addMonths(endOfDay(subDays(startDateStudioTimeZone, 1)), 1),
+        timezone,
+      );
 
       subscription = await this.prismaService.subscription.update({
         where: { chargebee_id: subscriptionData.id },
@@ -252,9 +256,27 @@ export class WebhookService {
         data: userUpdateData,
       });
 
-      const billDetails = getNextBillingAmount(subscription);
+      if (isDowngrade) {
+        try {
+          // Remove excess bookings within the new credit period
+          this.bookingService.removeExcessBookings(
+            subscription.user_id,
+            selectedPlan.total_class,
+            creditStartDate,
+            creditEndDate,
+          );
+        } catch (error) {
+          Sentry.getCurrentScope()
+            .setTransactionName('Error while removing excess bookings')
+            .captureException(error);
+
+          console.log('Error while removing excess bookings: ', error);
+        }
+      }
 
       try {
+        const billDetails = getNextBillingAmount(subscription);
+
         await this.analyticsService.track(
           'RENEW_SUB',
           { userId: user.id },

@@ -28,7 +28,7 @@ export class CancelScheduledClassHandler extends BaseChainHandler<PauseContext> 
 
     if (allScheduledClasses.length) {
       for (const bookedClass of allScheduledClasses) {
-        await this.bookingService.remove(bookedClass.id);
+        await this.bookingService.removeSingleBooking(bookedClass.id);
       }
     }
 
