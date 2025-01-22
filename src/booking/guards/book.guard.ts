@@ -8,11 +8,15 @@ import {
 import { Subscription } from '@prisma/client';
 import { isWithinInterval } from 'date-fns';
 import { CreateBookingDto } from '../dto/create-booking.dto';
-import { SubscriptionRepository } from 'src/subscriptions/repository/subscription.repository';
+import {
+  SubscriptionRepository,
+  SubscriptionRepositoryToken,
+} from 'src/subscriptions/repository/subscription.repository';
 
 @Injectable()
 export class BookGuard implements CanActivate {
   constructor(
+    @Inject(SubscriptionRepositoryToken)
     private readonly subscriptionRepository: SubscriptionRepository,
   ) {}
 

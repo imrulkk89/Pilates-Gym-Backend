@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { User } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
@@ -42,7 +42,7 @@ import { ContentDTO } from './dto/chargebee-webhook.dto';
 import { PauseService } from 'src/subscriptions/pause/pause.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
 import delay from 'src/helpers/delay';
-import { SubscriptionRepository } from 'src/subscriptions/repository/subscription.repository';
+import { SubscriptionRepository, SubscriptionRepositoryToken } from 'src/subscriptions/repository/subscription.repository';
 
 @Injectable()
 export class WebhookService {
@@ -61,6 +61,7 @@ export class WebhookService {
     private readonly configService: ConfigService,
     private readonly chargebeeService: ChargebeeService,
     private readonly pauseService: PauseService,
+    @Inject(SubscriptionRepositoryToken)
     private readonly subscriptionRepository: SubscriptionRepository,
   ) {
     this.init();

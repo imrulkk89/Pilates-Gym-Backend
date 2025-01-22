@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { Subscription } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
@@ -23,7 +23,7 @@ import { ChargebeePlanPrice } from 'src/sync/types';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { getCouponEndDate } from 'src/subscriptions/helpers';
-import { SubscriptionRepository } from './repository/subscription.repository';
+import { SubscriptionRepository, SubscriptionRepositoryToken } from './repository/subscription.repository';
 
 @Injectable()
 export class SubscriptionsService {
@@ -33,6 +33,7 @@ export class SubscriptionsService {
     private readonly analyticsService: AnalyticsService,
     private readonly kisiService: KisiService,
     private readonly invoiceService: InvoiceService,
+    @Inject(SubscriptionRepositoryToken)
     private readonly subscriptionRepository: SubscriptionRepository,
   ) {}
 

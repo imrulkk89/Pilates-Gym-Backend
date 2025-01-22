@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { formatISO } from 'date-fns';
 import { PauseActionStrategy, PauseType } from '../types/pauseType';
 import { PauseSubscriptionDto } from '../dto/pause-subscription.dto';
@@ -25,7 +25,7 @@ import { ScheduledPauseUpdateSubscriptionHandler } from './handler/schedule-paus
 import { ScheduledUnPauseUpdateSubscriptionHandler } from './handler/schedule-unpause-update-subscription.handler';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { PaymentOutstandingEmailHandler } from './handler/payment-outstanding-email.handler';
-import { SubscriptionRepository } from '../repository/subscription.repository';
+import { SubscriptionRepository, SubscriptionRepositoryToken } from '../repository/subscription.repository';
 
 @Injectable()
 export class PauseService {
@@ -49,6 +49,7 @@ export class PauseService {
     private readonly schedulePauseUpdateHandler: ScheduledPauseUpdateSubscriptionHandler,
     private readonly invoiceService: InvoiceService,
     private readonly paymentOutstandingEmailHandler: PaymentOutstandingEmailHandler,
+    @Inject(SubscriptionRepositoryToken)
     private readonly subscriptionRepository: SubscriptionRepository,
   ) {
     this.strategies = {

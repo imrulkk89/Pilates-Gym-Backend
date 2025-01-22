@@ -1,34 +1,14 @@
-import { Injectable } from '@nestjs/common';
-import { Subscription } from '@prisma/client';
-import { PrismaService } from 'src/prisma/prisma.service';
-
-@Injectable()
-export class SubscriptionRepository {
-  constructor(private readonly prismaService: PrismaService) {}
-
-  async getSubscriptionByUserId(
+export const SubscriptionRepositoryToken = Symbol('SubscriptionRepository');
+export interface SubscriptionRepository {
+  getSubscriptionByUserId(
     userId: string,
-    params: { include?: any } = {},
-  ): Promise<any> {
-    return await this.prismaService.subscription.findUnique({
-      where: { user_id: userId },
-      ...params,
-    });
-  }
+    params?: { include?: any },
+  ): Promise<any>;
 
-  async getSubscriptionByChargebeeId(
+  getSubscriptionByChargebeeId(
     chargebeeId: string,
-    params: { include?: any } = {},
-  ): Promise<any> {
-    return await this.prismaService.subscription.findUnique({
-      where: { chargebee_id: chargebeeId },
-      ...params,
-    });
-  }
+    params?: { include?: any },
+  ): Promise<any>;
 
-  async getSubscriptionStatus(userId: string): Promise<string> {
-    const subscription: Subscription =
-      await this.getSubscriptionByUserId(userId);
-    return subscription.status;
-  }
+  getSubscriptionStatus(userId: string): Promise<string>;
 }

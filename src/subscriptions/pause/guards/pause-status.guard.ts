@@ -2,14 +2,19 @@ import {
   CanActivate,
   ExecutionContext,
   ForbiddenException,
+  Inject,
   Injectable,
 } from '@nestjs/common';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
-import { SubscriptionRepository } from 'src/subscriptions/repository/subscription.repository';
+import {
+  SubscriptionRepository,
+  SubscriptionRepositoryToken,
+} from 'src/subscriptions/repository/subscription.repository';
 
 @Injectable()
 export class PauseStatusGuard implements CanActivate {
   constructor(
+    @Inject(SubscriptionRepositoryToken)
     private readonly subscriptionRepository: SubscriptionRepository,
   ) {}
 

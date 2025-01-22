@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { HomeStudio, Survey } from '@prisma/client';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import * as Sentry from '@sentry/nestjs';
@@ -16,7 +16,10 @@ import {
 import delay from 'src/helpers/delay';
 import { createObjectCsvWriter } from 'csv-writer';
 import { CsvWriter } from 'csv-writer/src/lib/csv-writer';
-import { SubscriptionRepository } from 'src/subscriptions/repository/subscription.repository';
+import {
+  SubscriptionRepository,
+  SubscriptionRepositoryToken,
+} from 'src/subscriptions/repository/subscription.repository';
 
 @Injectable()
 export class SubscriptionSyncService {
@@ -32,6 +35,7 @@ export class SubscriptionSyncService {
     private readonly prismaService: PrismaService,
     private readonly chargebeeService: ChargebeeService,
     private readonly analyticsService: AnalyticsService,
+    @Inject(SubscriptionRepositoryToken)
     private readonly subscriptionRepository: SubscriptionRepository,
   ) {
     this.init();
