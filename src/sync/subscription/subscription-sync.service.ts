@@ -18,7 +18,7 @@ import { createObjectCsvWriter } from 'csv-writer';
 import { CsvWriter } from 'csv-writer/src/lib/csv-writer';
 import {
   SubscriptionInterface,
-  SubscriptionInterfaceToken,
+  SUBSCRIPTION_INTERFACE,
 } from 'src/subscriptions/repository/subscription.interface';
 
 @Injectable()
@@ -35,7 +35,7 @@ export class SubscriptionSyncService {
     private readonly prismaService: PrismaService,
     private readonly chargebeeService: ChargebeeService,
     private readonly analyticsService: AnalyticsService,
-    @Inject(SubscriptionInterfaceToken)
+    @Inject(SUBSCRIPTION_INTERFACE)
     private readonly subscriptionRepository: SubscriptionInterface,
   ) {
     this.init();

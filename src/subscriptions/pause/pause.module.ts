@@ -26,7 +26,7 @@ import { ScheduledUnPauseUpdateSubscriptionHandler } from './handler/schedule-un
 import { HelperModule } from 'src/helpers/helper.module';
 import { InvoiceModule } from 'src/invoice/invoice.module';
 import { PaymentOutstandingEmailHandler } from './handler/payment-outstanding-email.handler';
-import { SubscriptionInterfaceToken } from '../repository/subscription.interface';
+import { SUBSCRIPTION_INTERFACE} from '../repository/subscription.interface';
 import { SubscriptionRepository } from '../repository/subscription.repository';
 
 @Module({
@@ -50,7 +50,7 @@ import { SubscriptionRepository } from '../repository/subscription.repository';
     ScheduledUnPauseUpdateSubscriptionHandler,
     PaymentOutstandingEmailHandler,
     {
-      provide: SubscriptionInterfaceToken,
+      provide: SUBSCRIPTION_INTERFACE,
       useClass: SubscriptionRepository,
     },
   ],

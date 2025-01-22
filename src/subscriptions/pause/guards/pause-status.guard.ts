@@ -8,13 +8,13 @@ import {
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import {
   SubscriptionInterface,
-  SubscriptionInterfaceToken,
+  SUBSCRIPTION_INTERFACE,
 } from 'src/subscriptions/repository/subscription.interface';
 
 @Injectable()
 export class PauseStatusGuard implements CanActivate {
   constructor(
-    @Inject(SubscriptionInterfaceToken)
+    @Inject(SUBSCRIPTION_INTERFACE)
     private readonly subscriptionRepository: SubscriptionInterface,
   ) {}
 

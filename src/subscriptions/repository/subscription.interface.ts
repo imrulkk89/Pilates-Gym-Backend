@@ -1,4 +1,4 @@
-export const SubscriptionInterfaceToken = Symbol('SubscriptionInterface');
+export const SUBSCRIPTION_INTERFACE= Symbol('SubscriptionInterface');
 
 export interface SubscriptionInterface {
   getSubscriptionByUserId(

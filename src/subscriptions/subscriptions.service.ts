@@ -25,7 +25,7 @@ import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { getCouponEndDate } from 'src/subscriptions/helpers';
 import {
   SubscriptionInterface,
-  SubscriptionInterfaceToken,
+  SUBSCRIPTION_INTERFACE,
 } from './repository/subscription.interface';
 
 @Injectable()
@@ -36,7 +36,7 @@ export class SubscriptionsService {
     private readonly analyticsService: AnalyticsService,
     private readonly kisiService: KisiService,
     private readonly invoiceService: InvoiceService,
-    @Inject(SubscriptionInterfaceToken)
+    @Inject(SUBSCRIPTION_INTERFACE)
     private readonly subscriptionRepository: SubscriptionInterface,
   ) {}
 
