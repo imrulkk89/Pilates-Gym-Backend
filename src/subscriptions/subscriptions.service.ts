@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { Subscription } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
@@ -23,6 +23,10 @@ import { ChargebeePlanPrice } from 'src/sync/types';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { getCouponEndDate } from 'src/subscriptions/helpers';
+import {
+  SubscriptionRespositoryInterface,
+  SUBSCRIPTION_REPOSITORY_INTERFACE,
+} from './repository/subscription.repository.interface';
 
 @Injectable()
 export class SubscriptionsService {
@@ -32,6 +36,8 @@ export class SubscriptionsService {
     private readonly analyticsService: AnalyticsService,
     private readonly kisiService: KisiService,
     private readonly invoiceService: InvoiceService,
+    @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
+    private readonly subscriptionRepository: SubscriptionRespositoryInterface,
   ) {}
 
   async create(
@@ -137,26 +143,28 @@ export class SubscriptionsService {
   }
 
   async findByUserId(userId: string): Promise<SubscriptionResponseDto> {
-    let result: any = await this.prismaService.subscription.findUnique({
-      where: { user_id: userId },
-      include: {
-        studio: {
-          include: {
-            booking_settings: true,
-            capacity_settings: true,
+    let result: any = await this.subscriptionRepository.getSubscriptionByUserId(
+      userId,
+      {
+        include: {
+          studio: {
+            include: {
+              booking_settings: true,
+              capacity_settings: true,
+            },
           },
-        },
-        user: true,
-        chargebee: { include: { item_details: true } },
-        scheduled_changes: {
-          include: {
-            chargebee_item: true,
-            chargebee_price: true,
+          user: true,
+          chargebee: { include: { item_details: true } },
+          scheduled_changes: {
+            include: {
+              chargebee_item: true,
+              chargebee_price: true,
+            },
           },
+          coupon_details: true,
         },
-        coupon_details: true,
       },
-    });
+    );
 
     const billdetails = getNextBillingAmount(result);
     result = { ...result, bill_details: billdetails };
@@ -245,14 +253,14 @@ export class SubscriptionsService {
     userId: string,
     resumeDate: string,
   ): Promise<Subscription> {
-    let userSubscription = await this.prismaService.subscription.findUnique({
-      where: { user_id: userId },
-      include: {
-        studio: true,
-        user: { include: { country: true } },
-        chargebee: { include: { item_details: true } },
-      },
-    });
+    let userSubscription =
+      await this.subscriptionRepository.getSubscriptionByUserId(userId, {
+        include: {
+          studio: true,
+          user: { include: { country: true } },
+          chargebee: { include: { item_details: true } },
+        },
+      });
 
     const subResumesAt: number = getUnixTime(resumeDate);
 
@@ -363,9 +371,8 @@ export class SubscriptionsService {
         Sentry.captureException(error);
       }
     } else {
-      userSubscription = await this.prismaService.subscription.findUnique({
-        where: { user_id: userId },
-      });
+      userSubscription =
+        await this.subscriptionRepository.getSubscriptionByUserId(userId);
     }
 
     return userSubscription;
@@ -424,9 +431,8 @@ export class SubscriptionsService {
         Sentry.captureException(error);
       }
     } else {
-      userSubscription = await this.prismaService.subscription.findUnique({
-        where: { user_id: userId },
-      });
+      userSubscription =
+        await this.subscriptionRepository.getSubscriptionByUserId(userId);
     }
 
     return userSubscription;
@@ -438,11 +444,9 @@ export class SubscriptionsService {
   ): Promise<Subscription> {
     // Find original subscription to compare
     const originalsubscription =
-      await this.prismaService.subscription.findUnique({
-        where: { user_id: userId },
+      await this.subscriptionRepository.getSubscriptionByUserId(userId, {
         include: { studio: true },
       });
-
     const updatedSubscription = await this.prismaService.subscription.update({
       where: { user_id: userId },
       data: subscriptionData,
@@ -525,9 +529,7 @@ export class SubscriptionsService {
     subscriptionData: UpdateSubscriptionDto,
   ): Promise<Subscription> {
     let userSubscription: any =
-      await this.prismaService.subscription.findUnique({
-        where: { user_id: userId },
-      });
+      await this.subscriptionRepository.getSubscriptionByUserId(userId);
 
     const priceIds = subscriptionData.price_ids;
     const subscriptionItems = priceIds.map((priceId) => ({
@@ -592,14 +594,14 @@ export class SubscriptionsService {
         }
       }
     } else {
-      userSubscription = await this.prismaService.subscription.findUnique({
-        where: { user_id: userId },
-        include: {
-          studio: true,
-          user: { include: { country: true } },
-          chargebee: { include: { item_details: true } },
-        },
-      });
+      userSubscription =
+        await this.subscriptionRepository.getSubscriptionByUserId(userId, {
+          include: {
+            studio: true,
+            user: { include: { country: true } },
+            chargebee: { include: { item_details: true } },
+          },
+        });
     }
 
     // Update user-level home studio in Segment identify
@@ -625,9 +627,7 @@ export class SubscriptionsService {
     subscriptionData: UpdateSubscriptionDto,
   ): Promise<SubscriptionResponseDto> {
     let userSubscription: any =
-      await this.prismaService.subscription.findUnique({
-        where: { user_id: userId },
-      });
+      await this.subscriptionRepository.getSubscriptionByUserId(userId);
 
     // Throw if user already has roaming
     if (userSubscription.all_access) {
@@ -736,8 +736,7 @@ export class SubscriptionsService {
     subscriptionData: UpdateSubscriptionDto,
   ): Promise<SubscriptionResponseDto> {
     let userSubscription: any =
-      await this.prismaService.subscription.findUnique({
-        where: { user_id: userId },
+      await this.subscriptionRepository.getSubscriptionByUserId(userId, {
         include: {
           studio: true,
           user: { include: { country: true } },
@@ -822,21 +821,21 @@ export class SubscriptionsService {
       Sentry.captureException(error);
     }
 
-    userSubscription = await this.prismaService.subscription.findUnique({
-      where: { user_id: userId },
-      include: {
-        studio: true,
-        user: { include: { country: true } },
-        chargebee: { include: { item_details: true } },
-        scheduled_changes: {
-          include: {
-            chargebee_item: true,
-            chargebee_price: true,
+    userSubscription =
+      await this.subscriptionRepository.getSubscriptionByUserId(userId, {
+        include: {
+          studio: true,
+          user: { include: { country: true } },
+          chargebee: { include: { item_details: true } },
+          scheduled_changes: {
+            include: {
+              chargebee_item: true,
+              chargebee_price: true,
+            },
           },
+          coupon_details: true,
         },
-        coupon_details: true,
-      },
-    });
+      });
 
     const billdetails = getNextBillingAmount(userSubscription);
     userSubscription = { ...userSubscription, bill_details: billdetails };
@@ -851,9 +850,7 @@ export class SubscriptionsService {
     subscriptionData: UpdateSubscriptionDto,
   ): Promise<Subscription> {
     let userSubscription: any =
-      await this.prismaService.subscription.findUnique({
-        where: { user_id: userId },
-      });
+      await this.subscriptionRepository.getSubscriptionByUserId(userId);
 
     const oldPlan = userSubscription.price_ids;
 
@@ -968,21 +965,21 @@ export class SubscriptionsService {
         },
       });
     } else {
-      userSubscription = await this.prismaService.subscription.findUnique({
-        where: { user_id: userId },
-        include: {
-          studio: true,
-          user: { include: { country: true } },
-          chargebee: { include: { item_details: true } },
-          scheduled_changes: {
-            include: {
-              chargebee_item: true,
-              chargebee_price: true,
+      userSubscription =
+        await this.subscriptionRepository.getSubscriptionByUserId(userId, {
+          include: {
+            studio: true,
+            user: { include: { country: true } },
+            chargebee: { include: { item_details: true } },
+            scheduled_changes: {
+              include: {
+                chargebee_item: true,
+                chargebee_price: true,
+              },
             },
+            coupon_details: true,
           },
-          coupon_details: true,
-        },
-      });
+        });
     }
 
     return userSubscription;
@@ -993,8 +990,7 @@ export class SubscriptionsService {
     subscriptionData: UpdateSubscriptionDto,
   ): Promise<Subscription> {
     let userSubscription: any =
-      await this.prismaService.subscription.findUnique({
-        where: { user_id: userId },
+      await this.subscriptionRepository.getSubscriptionByUserId(userId, {
         include: {
           scheduled_changes: true,
         },
@@ -1051,20 +1047,20 @@ export class SubscriptionsService {
         });
       }
 
-      userSubscription = await this.prismaService.subscription.findUnique({
-        where: { user_id: userId },
-        include: {
-          studio: true,
-          chargebee: true,
-          user: { include: { country: true } },
-          scheduled_changes: {
-            include: {
-              chargebee_item: true,
-              chargebee_price: true,
+      userSubscription =
+        await this.subscriptionRepository.getSubscriptionByUserId(userId, {
+          include: {
+            studio: true,
+            chargebee: true,
+            user: { include: { country: true } },
+            scheduled_changes: {
+              include: {
+                chargebee_item: true,
+                chargebee_price: true,
+              },
             },
           },
-        },
-      });
+        });
 
       try {
         await this.analyticsService.track(
@@ -1087,20 +1083,20 @@ export class SubscriptionsService {
         Sentry.captureException(error);
       }
     } else {
-      userSubscription = await this.prismaService.subscription.findUnique({
-        where: { user_id: userId },
-        include: {
-          studio: true,
-          chargebee: true,
-          user: { include: { country: true } },
-          scheduled_changes: {
-            include: {
-              chargebee_item: true,
-              chargebee_price: true,
+      userSubscription =
+        await this.subscriptionRepository.getSubscriptionByUserId(userId, {
+          include: {
+            studio: true,
+            chargebee: true,
+            user: { include: { country: true } },
+            scheduled_changes: {
+              include: {
+                chargebee_item: true,
+                chargebee_price: true,
+              },
             },
           },
-        },
-      });
+        });
     }
 
     return userSubscription;
@@ -1109,8 +1105,7 @@ export class SubscriptionsService {
   // Activate new plan when subscription is cancelled
   async activatePlan(userId: string, subscriptionData: UpdateSubscriptionDto) {
     let userSubscription: any =
-      await this.prismaService.subscription.findUnique({
-        where: { user_id: userId },
+      await this.subscriptionRepository.getSubscriptionByUserId(userId, {
         include: {
           studio: true,
           chargebee: true,

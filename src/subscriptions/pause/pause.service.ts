@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { formatISO } from 'date-fns';
 import { PauseActionStrategy, PauseType } from '../types/pauseType';
 import { PauseSubscriptionDto } from '../dto/pause-subscription.dto';
@@ -25,13 +25,16 @@ import { ScheduledPauseUpdateSubscriptionHandler } from './handler/schedule-paus
 import { ScheduledUnPauseUpdateSubscriptionHandler } from './handler/schedule-unpause-update-subscription.handler';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { PaymentOutstandingEmailHandler } from './handler/payment-outstanding-email.handler';
+import {
+  SubscriptionRespositoryInterface,
+  SUBSCRIPTION_REPOSITORY_INTERFACE,
+} from '../repository/subscription.repository.interface';
 
 @Injectable()
 export class PauseService {
   private strategies: { [key in PauseType]: PauseActionStrategy };
 
   constructor(
-    private readonly pauseRepository: PauseRepository,
     private readonly chargebeeService: ChargebeeService,
     private readonly renewalDateHandler: RenewalDateHandler,
     private readonly pauseSubscriptionHandler: PauseSubscriptionHandler,
@@ -49,6 +52,8 @@ export class PauseService {
     private readonly schedulePauseUpdateHandler: ScheduledPauseUpdateSubscriptionHandler,
     private readonly invoiceService: InvoiceService,
     private readonly paymentOutstandingEmailHandler: PaymentOutstandingEmailHandler,
+    @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
+    private readonly subscriptionRepository: SubscriptionRespositoryInterface,
   ) {
     this.strategies = {
       [PauseType.INSTANT]: new InstantPauseStrategy(
@@ -81,7 +86,14 @@ export class PauseService {
     userId: string,
   ): Promise<[SubscriptionDetails, ChargebeeSubscription]> {
     const subscriptionDetails: SubscriptionDetails =
-      await this.pauseRepository.getSubscription(userId);
+      await this.subscriptionRepository.getSubscriptionByUserId(userId, {
+        include: {
+          studio: true,
+          user: { include: { country: true } },
+          chargebee: { include: { item_details: true } },
+          coupon_details: true,
+        },
+      });
 
     const chargebeeSubscription: ChargebeeSubscription =
       await this.chargebeeService.getSubscriptionForCustomer(
@@ -95,7 +107,17 @@ export class PauseService {
     subscriptionId: string,
   ): Promise<[SubscriptionDetails, ChargebeeSubscription]> {
     const subscriptionDetails: SubscriptionDetails =
-      await this.pauseRepository.getSubscriptionByChargebeeId(subscriptionId);
+      await this.subscriptionRepository.getSubscriptionByChargebeeId(
+        subscriptionId,
+        {
+          include: {
+            studio: true,
+            user: { include: { country: true } },
+            chargebee: { include: { item_details: true } },
+            coupon_details: true,
+          },
+        },
+      );
 
     const chargebeeSubscription: ChargebeeSubscription =
       await this.chargebeeService.getSubscriptionById(subscriptionId);
