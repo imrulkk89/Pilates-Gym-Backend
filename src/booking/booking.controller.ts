@@ -13,12 +13,13 @@ import { Request } from 'express';
 import { BookingService } from './booking.service';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { BookGuard } from './guards/book.guard';
+import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 
 @Controller('booking')
 export class BookingController {
   constructor(private readonly bookingService: BookingService) {}
 
-  @UseGuards(AccessTokenGuard, BookGuard)
+  @UseGuards(JwtOrTokenAuthGuard, BookGuard)
   @Post()
   create(@Req() req: Request, @Body() createBookingDto: any) {
     const userId = req.user['sub'];
