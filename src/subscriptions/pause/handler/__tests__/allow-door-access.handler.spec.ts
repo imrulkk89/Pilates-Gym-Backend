@@ -25,7 +25,7 @@ class TestableAllowDoorAccessHandler extends AllowDoorAccessHandler {
   }
 }
 
-describe('RevokeDoorAccessHandler', () => {
+describe('AllowDoorAccessHandler', () => {
   let handler: TestableAllowDoorAccessHandler;
   let pauseRepository: PauseRepository;
   let kisiService: KisiService;
