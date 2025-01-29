@@ -113,7 +113,7 @@ describe('AllowDoorAccessHandler', () => {
     });
   });
 
-  describe('isPaused', () => {
+  describe('isActive', () => {
     it('should return false if subscription is paused', () => {
       const cbSubscription = {
         status: SubscriptionStatus.PAUSED,
