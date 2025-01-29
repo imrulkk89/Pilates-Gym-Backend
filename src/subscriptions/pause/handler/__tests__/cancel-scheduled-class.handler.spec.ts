@@ -8,25 +8,11 @@ import { BookingDetails } from 'src/booking/types';
 import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
 import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
 import { formatISO } from 'date-fns';
-import { FillStrategy } from '@prisma/client';
 import { PauseType } from 'src/subscriptions/types/pauseType';
-
-//import { toZonedTime } from 'date-fns-tz';
-// Mock data based on Prisma schema
-const mockBookingSettings = {
-  id: 'booking-settings-1',
-  studio_id: 'studio-1',
-  class_size: 10,
-  time_table_weeks: 4,
-  cancel_limit: 24,
-  is_late_cancellation_charged: false,
-  is_no_show_charged: false,
-  is_wait_list_enabled: true,
-  wait_list_spaces: 5,
-  fill_strategy: FillStrategy.NOTIFY_EVERYONE,
-  created_at: new Date(),
-  updated_at: new Date(),
-};
+import {
+  mockBookingSettings,
+  subscriptionDetails,
+} from './__mocks__/constants.mocks';
 
 const mockStudio = {
   id: 'studio-1',
@@ -107,7 +93,8 @@ describe('CancelScheduledClassHandler', () => {
           provide: BookingService,
           useValue: {
             findAll: jest.fn(),
-            remove: jest.fn(),
+            removeSingleBooking: jest.fn(),
+            removeBooking: jest.fn(),
           },
         },
         {
@@ -134,39 +121,7 @@ describe('CancelScheduledClassHandler', () => {
           resume_date: formatISO(new Date('2024-01-10')),
           pause_type: PauseType.INSTANT,
         },
-        subscriptionDetails: {
-          id: 'sub-1',
-          chargebee_id: 'cb-1',
-          survey_id: 'survey-1',
-          studio_id: 'studio-1',
-          user_id: 'user-1',
-          item: 'item-1',
-          switch_item: null,
-          switch_date: null,
-          price_ids: [],
-          all_access: null,
-          coupon_applied_at: null,
-          coupon_expire_at: null,
-          start_date: new Date(),
-          end_date: new Date(),
-          activated_date: null,
-          pause_date: null,
-          resume_date: null,
-          next_billing_date: null,
-          credit_start_date: new Date(),
-          credit_end_date: new Date(),
-          meta_data: null,
-          status: 'active',
-          pause_type: PauseType.INSTANT,
-          pause_period: [],
-          created_at: new Date(),
-          updated_at: new Date(),
-          billing_period: 'monthly',
-          coupon: null,
-          studio: mockStudio,
-          user: {} as any,
-          chargebee: {} as any,
-        } as SubscriptionDetails,
+        subscriptionDetails: subscriptionDetails as SubscriptionDetails,
         chargebeeSubscription: {} as ChargebeeSubscription,
       };
 
@@ -201,6 +156,11 @@ describe('CancelScheduledClassHandler', () => {
         .spyOn(handler as any, 'findAllBookedClass')
         .mockResolvedValueOnce(mockBookings);
 
+      bookingService.removeSingleBooking = jest
+        .fn()
+        .mockResolvedValueOnce(mockBookings[0])
+        .mockResolvedValueOnce(mockBookings[1]);
+
       const result = await handler.execute(context);
 
       expect(handler['findAllBookedClass']).toHaveBeenCalledWith(
@@ -209,7 +169,9 @@ describe('CancelScheduledClassHandler', () => {
       );
 
       for (const booking of mockBookings) {
-        expect(bookingService.remove).toHaveBeenCalledWith(booking.id);
+        expect(bookingService.removeSingleBooking).toHaveBeenCalledWith(
+          booking.id,
+        );
       }
 
       expect(result).toEqual(context);
@@ -222,39 +184,7 @@ describe('CancelScheduledClassHandler', () => {
           resume_date: formatISO(new Date('2024-01-10')),
           pause_type: PauseType.INSTANT,
         },
-        subscriptionDetails: {
-          id: 'sub-1',
-          chargebee_id: 'cb_sub_1',
-          survey_id: 'survey-1',
-          studio_id: mockStudio.id,
-          user_id: 'user-1',
-          item: 'item-1',
-          switch_item: null,
-          switch_date: null,
-          price_ids: [],
-          all_access: null,
-          coupon_applied_at: null,
-          coupon_expire_at: null,
-          start_date: new Date(),
-          end_date: new Date(),
-          activated_date: null,
-          pause_date: null,
-          resume_date: null,
-          next_billing_date: null,
-          credit_start_date: new Date(),
-          credit_end_date: new Date(),
-          meta_data: null,
-          status: 'active',
-          pause_type: PauseType.INSTANT,
-          pause_period: [],
-          created_at: new Date(),
-          updated_at: new Date(),
-          billing_period: 'monthly',
-          coupon: null,
-          studio: mockStudio,
-          user: {} as any,
-          chargebee: {} as any,
-        } as SubscriptionDetails,
+        subscriptionDetails: subscriptionDetails as SubscriptionDetails,
         chargebeeSubscription: {} as ChargebeeSubscription,
       };
 
@@ -268,47 +198,13 @@ describe('CancelScheduledClassHandler', () => {
         context.subscriptionDetails,
         context.pauseInfo,
       );
-      expect(bookingService.remove).not.toHaveBeenCalled();
+      expect(bookingService.removeBooking).not.toHaveBeenCalled();
       expect(result).toEqual(context);
     });
   });
 
   describe('findAllBookedClass', () => {
     it('should return only future booked classes in the pause period', async () => {
-      const subscriptionDetails: SubscriptionDetails = {
-        id: 'sub-1',
-        chargebee_id: 'cb_sub_1',
-        survey_id: 'survey-1',
-        studio_id: mockStudio.id,
-        user_id: 'user-1',
-        item: 'item-1',
-        switch_item: null,
-        switch_date: null,
-        price_ids: [],
-        all_access: null,
-        coupon_applied_at: null,
-        coupon_expire_at: null,
-        start_date: new Date(),
-        end_date: new Date(),
-        activated_date: null,
-        pause_date: null,
-        resume_date: null,
-        next_billing_date: null,
-        credit_start_date: new Date(),
-        credit_end_date: new Date(),
-        meta_data: null,
-        status: 'active',
-        pause_type: PauseType.INSTANT,
-        pause_period: [],
-        created_at: new Date(),
-        updated_at: new Date(),
-        billing_period: 'monthly',
-        coupon: null,
-        studio: mockStudio,
-        user: {} as any,
-        chargebee: {} as any,
-      } as SubscriptionDetails;
-
       const pauseInfo: PauseSubscriptionDto = {
         pause_date: formatISO(new Date('2024-01-01')),
         resume_date: formatISO(new Date('2024-01-10')),
