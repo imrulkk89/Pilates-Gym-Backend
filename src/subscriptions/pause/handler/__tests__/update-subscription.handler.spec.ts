@@ -5,7 +5,7 @@ import {
   UpdateSubscriptionHandler,
   PrevContext,
 } from '../update-subscription.handler';
-import { PauseContext } from '../../handler/context/pause-context';
+import { PauseContext } from '../context/pause-context';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
 
