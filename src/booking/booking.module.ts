@@ -14,12 +14,15 @@ import { BookGuard } from './guards/book.guard';
 import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
 import { NewCreditHistoryRepository } from 'src/credit-history/credit-history-new.repository';
 import { SchedulerModule } from 'src/scheduler/scheduler.module';
-import { SUBSCRIPTION_REPOSITORY_INTERFACE} from 'src/subscriptions/repository/subscription.repository.interface';
+import { SUBSCRIPTION_REPOSITORY_INTERFACE } from 'src/subscriptions/repository/subscription.repository.interface';
 import { SubscriptionRepository } from 'src/subscriptions/repository/subscription.repository';
+import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
+import { JwtModule } from '@nestjs/jwt';
 
 @Module({
   imports: [
     PrismaModule,
+    JwtModule,
     CreditHistoryModule,
     ChargebeeModule,
     SocketlabsModule,
@@ -39,6 +42,7 @@ import { SubscriptionRepository } from 'src/subscriptions/repository/subscriptio
     },
     BookingHelperService,
     BookGuard,
+    JwtOrTokenAuthGuard,
     {
       provide: SUBSCRIPTION_REPOSITORY_INTERFACE,
       useClass: SubscriptionRepository,
