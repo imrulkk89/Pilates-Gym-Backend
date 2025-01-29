@@ -17,7 +17,7 @@ export const mockBookingSettings = {
   updated_at: new Date(),
 };
 
-export const subscriptionDetails: SubscriptionDetails = {
+export const mockSubscriptionDetails: SubscriptionDetails = {
   id: 'sub-1',
   chargebee_id: 'cb-1',
   survey_id: 'survey-1',
@@ -141,3 +141,56 @@ export const subscriptionDetails: SubscriptionDetails = {
     ScheduledSubscriptionChange: [],
   },
 } as SubscriptionDetails;
+
+export const mockStudio = {
+  id: 'studio-1',
+  name: 'Test Studio',
+  email: 'test@studio.com',
+  phone_number: '1234567890',
+  kisi_group_id: 'kisi-1',
+  cms_page_slug: 'test-studio',
+  cms_waitlist_url: 'http://test.com',
+  facebook: 'fb.com',
+  instagram: 'insta.com',
+  website_url: 'test.com',
+  city: 'Test City',
+  address_1: '123 Test St',
+  address_2: null,
+  seat: 20,
+  occupied: 10,
+  machine: 15,
+  lat: -31.9523,
+  long: 115.8613,
+  state_id: 'state-1',
+  country_id: 'country-1',
+  postal_code: '6000',
+  timezone: 'Australia/Perth',
+  created_at: new Date(),
+  updated_at: new Date(),
+  booking_settings: mockBookingSettings,
+};
+
+export const mockClassType = {
+  id: 'class-type-1',
+  name: 'Test Class',
+  description: 'Test Description',
+  image_url: 'test.jpg',
+  created_at: new Date(),
+  updated_at: new Date(),
+};
+
+export const mockClassInstance = {
+  id: 'class-1',
+  class_template_id: 'template-1',
+  class_type_id: 'class-type-1',
+  start_time: '09:00',
+  end_time: '10:00',
+  start_date: new Date(),
+  end_date: new Date(),
+  class_size: 10,
+  auto_created: false,
+  is_deleted: false,
+  created_at: new Date(),
+  updated_at: new Date(),
+  class_type: mockClassType,
+};

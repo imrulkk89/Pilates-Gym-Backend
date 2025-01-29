@@ -10,62 +10,10 @@ import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
 import { formatISO } from 'date-fns';
 import { PauseType } from 'src/subscriptions/types/pauseType';
 import {
-  mockBookingSettings,
-  subscriptionDetails,
+  mockSubscriptionDetails,
+  mockStudio,
+  mockClassInstance,
 } from './__mocks__/constants.mocks';
-
-const mockStudio = {
-  id: 'studio-1',
-  name: 'Test Studio',
-  email: 'test@studio.com',
-  phone_number: '1234567890',
-  kisi_group_id: 'kisi-1',
-  cms_page_slug: 'test-studio',
-  cms_waitlist_url: 'http://test.com',
-  facebook: 'fb.com',
-  instagram: 'insta.com',
-  website_url: 'test.com',
-  city: 'Test City',
-  address_1: '123 Test St',
-  address_2: null,
-  seat: 20,
-  occupied: 10,
-  machine: 15,
-  lat: -31.9523,
-  long: 115.8613,
-  state_id: 'state-1',
-  country_id: 'country-1',
-  postal_code: '6000',
-  timezone: 'Australia/Perth',
-  created_at: new Date(),
-  updated_at: new Date(),
-  booking_settings: mockBookingSettings,
-};
-
-const mockClassType = {
-  id: 'class-type-1',
-  name: 'Test Class',
-  description: 'Test Description',
-  image_url: 'test.jpg',
-  created_at: new Date(),
-  updated_at: new Date(),
-};
-
-const mockClassInstance = {
-  id: 'class-1',
-  class_template_id: 'template-1',
-  class_type_id: 'class-type-1',
-  start_time: '09:00',
-  end_time: '10:00',
-  start_date: new Date(),
-  end_date: new Date(),
-  class_size: 10,
-  auto_created: false,
-  is_deleted: false,
-  created_at: new Date(),
-  updated_at: new Date(),
-  class_type: mockClassType,
-};
 
 class TestableCancelScheduledClassHandler extends CancelScheduledClassHandler {
   public async execute(context: PauseContext): Promise<PauseContext> {
@@ -121,7 +69,7 @@ describe('CancelScheduledClassHandler', () => {
           resume_date: formatISO(new Date('2024-01-10')),
           pause_type: PauseType.INSTANT,
         },
-        subscriptionDetails: subscriptionDetails as SubscriptionDetails,
+        subscriptionDetails: mockSubscriptionDetails as SubscriptionDetails,
         chargebeeSubscription: {} as ChargebeeSubscription,
       };
 
@@ -184,7 +132,7 @@ describe('CancelScheduledClassHandler', () => {
           resume_date: formatISO(new Date('2024-01-10')),
           pause_type: PauseType.INSTANT,
         },
-        subscriptionDetails: subscriptionDetails as SubscriptionDetails,
+        subscriptionDetails: mockSubscriptionDetails as SubscriptionDetails,
         chargebeeSubscription: {} as ChargebeeSubscription,
       };
 
@@ -243,7 +191,7 @@ describe('CancelScheduledClassHandler', () => {
       bookingService.findAll.mockResolvedValue(mockBookings);
 
       const result = await handler.findAllBookedClass(
-        subscriptionDetails,
+        mockSubscriptionDetails,
         pauseInfo,
       );
 

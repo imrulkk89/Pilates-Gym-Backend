@@ -8,7 +8,7 @@ import { HelperService } from 'src/helpers/helper.service';
 import { isSameDay } from 'date-fns';
 import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
 
-type AnalyticsOptions = {
+export type AnalyticsOptions = {
   eventName: string;
   properties: any;
 };
@@ -70,7 +70,8 @@ export class AnalyticsHandler extends BaseChainHandler<PauseContext> {
       return 'start';
     }
 
-    if (subscriptionDetails.resume_date === null) {
+    if (subscriptionDetails.resume_date == null) {
+      // This will check for both null and undefined
       if (isSameDay(pauseInfo.resume_date, today)) return 'expired';
 
       return 'end';
