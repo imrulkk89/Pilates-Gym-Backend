@@ -492,7 +492,7 @@ export class SubscriptionsService {
           home_studio_timezone: updatedSubscription.studio?.timezone,
           membership_status: updatedSubscription.status,
           plan_cadence: updatedSubscription.billing_period,
-          plan: updatedSubscription.item,
+          plan: updatedSubscription.chargebee.name,
           renewal_date: updatedSubscription.next_billing_date,
           all_access: !!updatedSubscription.all_access,
         });
@@ -611,7 +611,7 @@ export class SubscriptionsService {
         home_studio_timezone: userSubscription.studio?.timezone,
         membership_status: userSubscription.status,
         plan_cadence: userSubscription.billing_period,
-        plan: userSubscription.item,
+        plan: userSubscription.chargebee.name,
         renewal_date: userSubscription.next_billing_date,
         all_access: !!userSubscription.all_access,
       });
