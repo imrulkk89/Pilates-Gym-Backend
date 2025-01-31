@@ -2,7 +2,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { PauseContext } from '../context/pause-context';
 import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
-import { formatISO } from 'date-fns';
 import { PauseType } from 'src/subscriptions/types/pauseType';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { mockSubscriptionDetails } from './__mocks__/constants.mocks';
@@ -45,8 +44,8 @@ describe('UnpauseAnalyticsHandler', () => {
     it('should call track and identify methods in analytics service on unpause', async () => {
       const context: PauseContext = {
         pauseInfo: {
-          pause_date: formatISO(new Date('2024-01-01')),
-          resume_date: formatISO(new Date('2024-01-10')),
+          pause_date: '2024-01-01T00:00:00+00:00',
+          resume_date: '2024-01-10T00:00:00+00:00',
           pause_type: PauseType.INSTANT,
         },
         subscriptionDetails: mockSubscriptionDetails as SubscriptionDetails,
@@ -85,8 +84,8 @@ describe('UnpauseAnalyticsHandler', () => {
     it('should NOT call any methods in analytics service if admin action', async () => {
       const context: PauseContext = {
         pauseInfo: {
-          pause_date: formatISO(new Date('2024-01-01')),
-          resume_date: formatISO(new Date('2024-01-10')),
+          pause_date: '2024-01-01T00:00:00+00:00',
+          resume_date: '2024-01-10T00:00:00+00:00',
           pause_type: PauseType.INSTANT,
           is_admin_action: true,
         },
@@ -105,8 +104,8 @@ describe('UnpauseAnalyticsHandler', () => {
     it('should NOT throw when there is an error in analytics service', async () => {
       const context: PauseContext = {
         pauseInfo: {
-          pause_date: formatISO(new Date('2024-01-01')),
-          resume_date: formatISO(new Date('2024-01-10')),
+          pause_date: '2024-01-01T00:00:00+00:00',
+          resume_date: '2024-01-10T00:00:00+00:00',
           pause_type: PauseType.INSTANT,
           is_admin_action: true,
         },

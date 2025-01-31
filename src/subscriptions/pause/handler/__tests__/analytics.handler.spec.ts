@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/nestjs';
-import { formatISO, isSameDay } from 'date-fns';
+import { isSameDay } from 'date-fns';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
@@ -41,31 +41,6 @@ describe('AnalyticsHandler', () => {
   let handler: TestableAnalyticsHandler;
   let analyticsService: AnalyticsService;
   let helperService: HelperService;
-
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        TestableAnalyticsHandler,
-        {
-          provide: AnalyticsService,
-          useValue: {
-            track: jest.fn(),
-            identify: jest.fn(),
-          },
-        },
-        {
-          provide: HelperService,
-          useValue: {
-            getCurrentDate: jest.fn(),
-          },
-        },
-      ],
-    }).compile();
-
-    handler = module.get<TestableAnalyticsHandler>(TestableAnalyticsHandler);
-    analyticsService = module.get<AnalyticsService>(AnalyticsService);
-    helperService = module.get<HelperService>(HelperService);
-  });
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -200,8 +175,8 @@ describe('AnalyticsHandler', () => {
 
     it('should return "end" if resume_date is not today and subscription resume_date is null', async () => {
       const pauseInfo = {
-        resume_date: formatISO(new Date()),
-        pause_date: formatISO(new Date()),
+        resume_date: new Date().toDateString(),
+        pause_date: new Date().toDateString(),
         pause_type: PauseType.INSTANT,
       } as PauseSubscriptionDto;
 

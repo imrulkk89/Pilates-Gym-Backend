@@ -1,6 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { HttpException, HttpStatus } from '@nestjs/common';
-import { formatISO } from 'date-fns';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import {
   UnpauseSubscriptionHandler,
@@ -48,8 +47,8 @@ describe('UnpauseSubscriptionHandler', () => {
 
   const mockContext: PauseContext = {
     pauseInfo: {
-      pause_date: formatISO(new Date('2024-01-01')),
-      resume_date: formatISO(new Date('2024-01-15')),
+      pause_date: '2024-01-01T00:00:00+00:00',
+      resume_date: '2024-01-15T00:00:00+00:00',
       pause_type: PauseType.INSTANT,
     },
     subscriptionDetails: {
@@ -107,8 +106,8 @@ describe('UnpauseSubscriptionHandler', () => {
       const scheduledContext = {
         ...mockContext,
         pauseInfo: {
-          pause_date: formatISO(new Date('2024-01-01')),
-          resume_date: formatISO(new Date('2024-01-15')),
+          pause_date: '2024-01-01T00:00:00+00:00',
+          resume_date: '2024-01-15T00:00:00+00:00',
           pause_type: PauseType.SCHEDULED,
         },
       };
@@ -138,8 +137,8 @@ describe('UnpauseSubscriptionHandler', () => {
       const invalidContext = {
         ...mockContext,
         pauseInfo: {
-          pause_date: formatISO(new Date('2024-01-01')),
-          resume_date: formatISO(new Date('2024-01-15')),
+          pause_date: '2024-01-01T00:00:00+00:00',
+          resume_date: '2024-01-15T00:00:00+00:00',
           pause_type: 'INVALID' as PauseType,
         },
       };
@@ -164,8 +163,8 @@ describe('UnpauseSubscriptionHandler', () => {
         const scheduledContext = {
           ...mockContext,
           pauseInfo: {
-            pause_date: formatISO(new Date('2024-01-01')),
-            resume_date: formatISO(new Date('2024-01-15')),
+            pause_date: '2024-01-01T00:00:00+00:00',
+            resume_date: '2024-01-15T00:00:00+00:00',
             pause_type: PauseType.SCHEDULED,
           },
         };
@@ -208,7 +207,7 @@ describe('UnpauseSubscriptionHandler', () => {
 
         await expect(
           handler.unpauseSubscription(invalidContext),
-        ).rejects.toThrow('Invalid Chargebee ID');
+        ).rejects.toThrow('Chargebee ID not found');
       });
     });
   });

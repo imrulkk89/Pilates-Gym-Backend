@@ -1,6 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import * as Sentry from '@sentry/nestjs';
-import { formatISO } from 'date-fns';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { EmailHandler } from '../email.handler';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
@@ -58,8 +57,8 @@ describe('EmailHandler', () => {
     it('should send an email with the correct options', async () => {
       const context: PauseContext = {
         pauseInfo: {
-          pause_date: formatISO(new Date('2024-01-01')),
-          resume_date: formatISO(new Date('2024-01-10')),
+          pause_date: '2024-01-01T00:00:00+00:00',
+          resume_date: '2024-01-10T00:00:00+00:00',
           pause_type: PauseType.INSTANT,
         } as PauseSubscriptionDto,
         subscriptionDetails: {
@@ -103,8 +102,8 @@ describe('EmailHandler', () => {
     it('should capture exception with Sentry on error', async () => {
       const context: PauseContext = {
         pauseInfo: {
-          pause_date: formatISO(new Date('2024-01-01')),
-          resume_date: formatISO(new Date('2024-01-10')),
+          pause_date: '2024-01-01T00:00:00+00:00',
+          resume_date: '2024-01-10T00:00:00+00:00',
           pause_type: PauseType.INSTANT,
         } as PauseSubscriptionDto,
         subscriptionDetails: {
@@ -166,8 +165,8 @@ describe('EmailHandler', () => {
         resume_date: null,
       } as SubscriptionDetails;
       const pauseInfo = {
-        pause_date: formatISO(new Date('2024-01-02')),
-        resume_date: formatISO(new Date('2024-01-10')),
+        pause_date: '2024-01-02T00:00:00+00:00',
+        resume_date: '2024-01-10T00:00:00+00:00',
         pause_type: PauseType.INSTANT,
       } as PauseSubscriptionDto;
 
@@ -189,8 +188,8 @@ describe('EmailHandler', () => {
         resume_date: null,
       } as SubscriptionDetails;
       const pauseInfo = {
-        pause_date: formatISO(new Date('2024-01-01')),
-        resume_date: formatISO(new Date('2024-01-10')),
+        pause_date: '2024-01-01T00:00:00+00:00',
+        resume_date: '2024-01-10T00:00:00+00:00',
         pause_type: PauseType.INSTANT,
       } as PauseSubscriptionDto;
 
@@ -206,7 +205,7 @@ describe('EmailHandler', () => {
       expect(result).toBe('end');
     });
 
-    it('should return "scheduled" if resume_date is not null', async () => {
+    it('should return "scheduled" if pause_date is in the future and resume_date is not null', async () => {
       const subscriptionDetails = {
         resume_date: new Date('2024-01-10'),
       } as SubscriptionDetails;

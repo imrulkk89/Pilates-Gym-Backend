@@ -1,6 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { Result } from 'chargebee-typescript/lib/result';
-import { formatISO, addDays } from 'date-fns';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { RenewalDateHandler, PrevContext } from '../renewal-date.handler';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
@@ -31,8 +30,8 @@ describe('RenewalDateHandler', () => {
 
   const mockContext: PauseContext = {
     pauseInfo: {
-      pause_date: formatISO(new Date('2024-01-01')),
-      resume_date: formatISO(new Date('2024-01-15')),
+      pause_date: '2024-01-01T00:00:00+00:00',
+      resume_date: '2024-01-15T00:00:00+00:00',
       pause_type: PauseType.INSTANT,
     },
     chargebeeSubscription: mockSubscription as ChargebeeSubscription,
@@ -116,8 +115,8 @@ describe('RenewalDateHandler', () => {
   describe('calculateNextBillingDate', () => {
     it('should calculate correct next billing date based on pause duration', async () => {
       const pauseInfo: PauseSubscriptionDto = {
-        pause_date: formatISO(new Date('2024-01-01')),
-        resume_date: formatISO(new Date('2024-01-15')),
+        pause_date: '2024-01-01T00:00:00+00:00',
+        resume_date: '2024-01-15T00:00:00+00:00',
         pause_type: PauseType.INSTANT,
       };
 
@@ -133,13 +132,7 @@ describe('RenewalDateHandler', () => {
         timezone,
       );
 
-      const totalPauseDays = 14;
-      const currentRenewalDate = new Date(
-        cbSubscription.next_billing_at * 1000,
-      );
-      const expectedDate = addDays(currentRenewalDate, totalPauseDays);
-
-      expect(result).toBe(Math.floor(expectedDate.getTime() / 1000));
+      expect(result).toBe(Math.floor(new Date('2024-02-15').getTime() / 1000));
     });
   });
 

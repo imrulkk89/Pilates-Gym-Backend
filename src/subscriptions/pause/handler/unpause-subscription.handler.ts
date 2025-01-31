@@ -43,7 +43,7 @@ export class UnpauseSubscriptionHandler extends RollbackChainHandler<
     let chargebeeSub = chargebeeSubscription;
 
     if (!subscriptionDetails?.chargebee_id) {
-      throw new Error('Invalid Chargebee ID');
+      throw new Error('Chargebee ID not found');
     }
 
     try {

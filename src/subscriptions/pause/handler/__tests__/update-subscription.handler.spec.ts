@@ -9,8 +9,6 @@ import { PauseContext } from '../context/pause-context';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
 
-import { addDays, formatISO } from 'date-fns';
-
 class TestableUpdateSubscriptionHandler extends UpdateSubscriptionHandler {
   public execute(context: PauseContext) {
     return super.execute(context);
@@ -67,21 +65,20 @@ describe('UpdateSubscriptionHandler', () => {
       const context: PauseContext = {
         chargebeeSubscription: {},
         pauseInfo: {
-          pause_date: formatISO(new Date('2024-01-01')),
-          resume_date: formatISO(new Date('2024-01-10')),
+          pause_date: '2024-01-01T00:00:00+00:00',
+          resume_date: '2024-01-10T00:00:00+00:00',
           pause_type: PauseType.INSTANT,
         },
         subscriptionDetails: {
           studio: { timezone: 'Australia/Perth' },
-          credit_end_date: new Date('2025-01-15'),
+          credit_end_date: new Date('2024-01-15'),
           chargebee_id: 'sub_123',
         },
       } as unknown as PauseContext;
 
-      const expectedNewCreditEndDate = addDays(
-        context.subscriptionDetails.credit_end_date,
-        9,
-      );
+      // 2024-01-15 + 9 days = 2024-01-24
+      const expectedNewCreditEndDate = new Date('2024-01-24');
+
       const updatedSubscriptionDetails = {
         ...context.subscriptionDetails,
         credit_end_date: expectedNewCreditEndDate,
@@ -107,8 +104,8 @@ describe('UpdateSubscriptionHandler', () => {
       // Arrange
       const context: PauseContext = {
         pauseInfo: {
-          pause_date: formatISO(new Date()),
-          resume_date: formatISO(new Date()),
+          pause_date: new Date().toString(),
+          resume_date: new Date().toString(),
           pause_type: PauseType.INSTANT,
         },
         subscriptionDetails: {
@@ -165,11 +162,11 @@ describe('UpdateSubscriptionHandler', () => {
     it('should calculate the new credit end date correctly', async () => {
       // Arrange
       const pauseInfo: PauseSubscriptionDto = {
-        pause_date: formatISO(new Date('2024-01-01')),
-        resume_date: formatISO(new Date('2024-01-10')),
+        pause_date: '2024-01-01T00:00:00+00:00',
+        resume_date: '2024-01-10T00:00:00+00:00',
         pause_type: PauseType.INSTANT,
       };
-      const oldCreditEndDate = new Date('2025-01-15');
+      const oldCreditEndDate = new Date('2024-01-15');
       const studioTimezone = 'Australia/Perth';
 
       // Act
@@ -179,8 +176,8 @@ describe('UpdateSubscriptionHandler', () => {
         studioTimezone,
       );
 
-      // Assert
-      expect(result).toEqual(addDays(oldCreditEndDate, 9));
+      // 2024-01-15 + 9 days = 2024-01-24
+      expect(result).toEqual(new Date('2024-01-24'));
     });
   });
 });

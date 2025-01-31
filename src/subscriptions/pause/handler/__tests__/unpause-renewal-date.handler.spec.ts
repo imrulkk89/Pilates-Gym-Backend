@@ -1,6 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { Result } from 'chargebee-typescript/lib/result';
-import { formatISO, differenceInDays, subDays } from 'date-fns';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { PrevContext } from '../renewal-date.handler';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
@@ -36,8 +35,8 @@ describe('UnpauseRenewalDateHandler', () => {
 
   const mockContext: PauseContext = {
     pauseInfo: {
-      pause_date: formatISO(new Date('2024-01-01')),
-      resume_date: formatISO(new Date('2024-01-15')),
+      pause_date: '2024-01-01T00:00:00+00:00',
+      resume_date: '2024-01-15T00:00:00+00:00',
       pause_type: PauseType.INSTANT,
     },
     chargebeeSubscription: mockSubscription as ChargebeeSubscription,
@@ -130,13 +129,13 @@ describe('UnpauseRenewalDateHandler', () => {
   describe('calculateNextBillingDate', () => {
     it('should calculate correct next billing date based on pause duration', async () => {
       const pauseInfo: PauseSubscriptionDto = {
-        pause_date: formatISO(new Date('2024-01-01')),
-        resume_date: formatISO(new Date('2024-01-15')),
+        pause_date: '2024-01-01T00:00:00+00:00',
+        resume_date: '2024-01-15T00:00:00+00:00',
         pause_type: PauseType.INSTANT,
       };
 
       const cbSubscription = {
-        next_billing_at: Math.floor(new Date('2024-01-15').getTime() / 1000),
+        next_billing_at: Math.floor(new Date('2024-02-15').getTime() / 1000),
       } as ChargebeeSubscription;
 
       const timezone = 'Australia/Perth';
@@ -146,20 +145,8 @@ describe('UnpauseRenewalDateHandler', () => {
         cbSubscription,
         timezone,
       );
-
-      const endDate = MANUAL_RESUME_DATE;
-
-      const originalPauseDaysRemaining = differenceInDays(
-        pauseInfo.resume_date,
-        endDate,
-      );
-      const currentRenewalDate = new Date(
-        cbSubscription.next_billing_at * 1000,
-      );
-      const expectedDate = subDays(
-        currentRenewalDate,
-        originalPauseDaysRemaining,
-      );
+      // 2024-02-15 - 5 days = 2024-02-10
+      const expectedDate = new Date('2024-02-10');
 
       expect(result).toBe(Math.floor(expectedDate.getTime() / 1000));
     });

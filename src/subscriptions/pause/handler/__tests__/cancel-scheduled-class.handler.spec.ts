@@ -7,7 +7,6 @@ import { PauseContext } from '../context/pause-context';
 import { BookingDetails } from 'src/booking/types';
 import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
 import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
-import { formatISO } from 'date-fns';
 import { PauseType } from 'src/subscriptions/types/pauseType';
 import {
   mockSubscriptionDetails,
@@ -65,8 +64,8 @@ describe('CancelScheduledClassHandler', () => {
     it('should cancel all scheduled classes within the pause period', async () => {
       const context: PauseContext = {
         pauseInfo: {
-          pause_date: formatISO(new Date('2024-01-01')),
-          resume_date: formatISO(new Date('2024-01-10')),
+          pause_date: '2024-01-01T00:00:00+00:00',
+          resume_date: '2024-01-10T00:00:00+00:00',
           pause_type: PauseType.INSTANT,
         },
         subscriptionDetails: mockSubscriptionDetails as SubscriptionDetails,
@@ -128,8 +127,8 @@ describe('CancelScheduledClassHandler', () => {
     it('should not attempt to cancel if no classes are found', async () => {
       const context: PauseContext = {
         pauseInfo: {
-          pause_date: formatISO(new Date('2024-01-01')),
-          resume_date: formatISO(new Date('2024-01-10')),
+          pause_date: '2024-01-01T00:00:00+00:00',
+          resume_date: '2024-01-10T00:00:00+00:00',
           pause_type: PauseType.INSTANT,
         },
         subscriptionDetails: mockSubscriptionDetails as SubscriptionDetails,
@@ -154,8 +153,8 @@ describe('CancelScheduledClassHandler', () => {
   describe('findAllBookedClass', () => {
     it('should return only future booked classes in the pause period', async () => {
       const pauseInfo: PauseSubscriptionDto = {
-        pause_date: formatISO(new Date('2024-01-01')),
-        resume_date: formatISO(new Date('2024-01-10')),
+        pause_date: '2024-01-01T00:00:00+00:00',
+        resume_date: '2024-01-10T00:00:00+00:00',
         pause_type: PauseType.INSTANT,
       };
 

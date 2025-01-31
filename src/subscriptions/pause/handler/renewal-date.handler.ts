@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import * as Sentry from '@sentry/nestjs';
 import { addDays, differenceInDays, getUnixTime, startOfDay } from 'date-fns';
 import { Result } from 'chargebee-typescript/lib/result';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
@@ -49,6 +50,7 @@ export class RenewalDateHandler extends RollbackChainHandler<
 
       return context;
     } catch (error) {
+      Sentry.captureException(error);
       throw error;
     }
   }

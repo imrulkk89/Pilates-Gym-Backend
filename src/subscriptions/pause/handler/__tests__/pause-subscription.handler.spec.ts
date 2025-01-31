@@ -3,7 +3,6 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PauseType } from 'src/subscriptions/types/pauseType';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
-import { formatISO } from 'date-fns';
 import { PauseSubscriptionHandler } from '../../handler/pause-subscription.handler';
 import { PauseContext } from '../../handler/context/pause-context';
 
@@ -40,8 +39,8 @@ describe('PauseSubscriptionHandler', () => {
 
   const mockContext: PauseContext = {
     pauseInfo: {
-      pause_date: formatISO(new Date('2024-01-01')),
-      resume_date: formatISO(new Date('2024-01-15')),
+      pause_date: '2024-01-01T00:00:00+00:00',
+      resume_date: '2024-01-15T00:00:00+00:00',
       pause_type: PauseType.INSTANT,
     },
     subscriptionDetails: {
@@ -115,8 +114,8 @@ describe('PauseSubscriptionHandler', () => {
       const scheduledContext = {
         ...mockContext,
         pauseInfo: {
-          pause_date: formatISO(new Date('2024-01-01')),
-          resume_date: formatISO(new Date('2024-01-15')),
+          pause_date: '2024-01-01T00:00:00+00:00',
+          resume_date: '2024-01-15T00:00:00+00:00',
           pause_type: PauseType.SCHEDULED,
         },
       };
@@ -136,8 +135,8 @@ describe('PauseSubscriptionHandler', () => {
       const invalidContext = {
         ...mockContext,
         pauseInfo: {
-          pause_date: formatISO(new Date('2024-01-01')),
-          resume_date: formatISO(new Date('2024-01-15')),
+          pause_date: '2024-01-01T00:00:00+00:00',
+          resume_date: '2024-01-15T00:00:00+00:00',
           pause_type: 'INVALID' as PauseType,
         },
       };
@@ -157,7 +156,7 @@ describe('PauseSubscriptionHandler', () => {
       await handler.rollback(prevContext);
 
       expect(chargebeeService.reactivatePausedSubs).toHaveBeenCalledWith(
-        'sub_123',
+        prevContext.prevChargebeeState.id,
       );
     });
   });
