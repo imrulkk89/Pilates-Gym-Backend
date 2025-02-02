@@ -47,8 +47,8 @@ describe('UnpauseSubscriptionHandler', () => {
 
   const mockContext: PauseContext = {
     pauseInfo: {
-      pause_date: '2024-01-01T00:00:00+00:00',
-      resume_date: '2024-01-15T00:00:00+00:00',
+      pause_date: '2024-01-01T00:00:00.000Z',
+      resume_date: '2024-01-15T00:00:00.000Z',
       pause_type: PauseType.INSTANT,
     },
     subscriptionDetails: {
@@ -106,8 +106,8 @@ describe('UnpauseSubscriptionHandler', () => {
       const scheduledContext = {
         ...mockContext,
         pauseInfo: {
-          pause_date: '2024-01-01T00:00:00+00:00',
-          resume_date: '2024-01-15T00:00:00+00:00',
+          pause_date: '2024-01-01T00:00:00.000Z',
+          resume_date: '2024-01-15T00:00:00.000Z',
           pause_type: PauseType.SCHEDULED,
         },
       };
@@ -137,8 +137,8 @@ describe('UnpauseSubscriptionHandler', () => {
       const invalidContext = {
         ...mockContext,
         pauseInfo: {
-          pause_date: '2024-01-01T00:00:00+00:00',
-          resume_date: '2024-01-15T00:00:00+00:00',
+          pause_date: '2024-01-01T00:00:00.000Z',
+          resume_date: '2024-01-15T00:00:00.000Z',
           pause_type: 'INVALID' as PauseType,
         },
       };
@@ -163,8 +163,8 @@ describe('UnpauseSubscriptionHandler', () => {
         const scheduledContext = {
           ...mockContext,
           pauseInfo: {
-            pause_date: '2024-01-01T00:00:00+00:00',
-            resume_date: '2024-01-15T00:00:00+00:00',
+            pause_date: '2024-01-01T00:00:00.000Z',
+            resume_date: '2024-01-15T00:00:00.000Z',
             pause_type: PauseType.SCHEDULED,
           },
         };

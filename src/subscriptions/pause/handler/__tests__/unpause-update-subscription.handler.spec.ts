@@ -76,8 +76,8 @@ describe('UnpauseUpdateSubscriptionHandler', () => {
       const context: PauseContext = {
         chargebeeSubscription: {},
         pauseInfo: {
-          pause_date: '2024-01-01T00:00:00+00:00',
-          resume_date: '2024-01-15T00:00:00+00:00',
+          pause_date: '2024-01-01T00:00:00.000Z',
+          resume_date: '2024-01-15T00:00:00.000Z',
           pause_type: PauseType.INSTANT,
         },
         subscriptionDetails: {
@@ -172,8 +172,8 @@ describe('UnpauseUpdateSubscriptionHandler', () => {
     it('should calculate the new credit end date correctly', async () => {
       // Arrange
       const pauseInfo: PauseSubscriptionDto = {
-        pause_date: '2024-01-01T00:00:00+00:00',
-        resume_date: '2024-01-15T00:00:00+00:00',
+        pause_date: '2024-01-01T00:00:00.000Z',
+        resume_date: '2024-01-15T00:00:00.000Z',
         pause_type: PauseType.INSTANT,
       };
       const oldCreditEndDate = new Date('2025-01-15');

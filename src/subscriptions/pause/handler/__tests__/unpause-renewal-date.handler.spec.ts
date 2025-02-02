@@ -35,8 +35,8 @@ describe('UnpauseRenewalDateHandler', () => {
 
   const mockContext: PauseContext = {
     pauseInfo: {
-      pause_date: '2024-01-01T00:00:00+00:00',
-      resume_date: '2024-01-15T00:00:00+00:00',
+      pause_date: '2024-01-01T00:00:00.000Z',
+      resume_date: '2024-01-15T00:00:00.000Z',
       pause_type: PauseType.INSTANT,
     },
     chargebeeSubscription: mockSubscription as ChargebeeSubscription,
@@ -129,8 +129,8 @@ describe('UnpauseRenewalDateHandler', () => {
   describe('calculateNextBillingDate', () => {
     it('should calculate correct next billing date based on pause duration', async () => {
       const pauseInfo: PauseSubscriptionDto = {
-        pause_date: '2024-01-01T00:00:00+00:00',
-        resume_date: '2024-01-15T00:00:00+00:00',
+        pause_date: '2024-01-01T00:00:00.000Z',
+        resume_date: '2024-01-15T00:00:00.000Z',
         pause_type: PauseType.INSTANT,
       };
 

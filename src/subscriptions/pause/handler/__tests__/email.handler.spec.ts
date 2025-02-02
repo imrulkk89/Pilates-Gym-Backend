@@ -57,8 +57,8 @@ describe('EmailHandler', () => {
     it('should send an email with the correct options', async () => {
       const context: PauseContext = {
         pauseInfo: {
-          pause_date: '2024-01-01T00:00:00+00:00',
-          resume_date: '2024-01-10T00:00:00+00:00',
+          pause_date: '2024-01-01T00:00:00.000Z',
+          resume_date: '2024-01-10T00:00:00.000Z',
           pause_type: PauseType.INSTANT,
         } as PauseSubscriptionDto,
         subscriptionDetails: {
@@ -102,8 +102,8 @@ describe('EmailHandler', () => {
     it('should capture exception with Sentry on error', async () => {
       const context: PauseContext = {
         pauseInfo: {
-          pause_date: '2024-01-01T00:00:00+00:00',
-          resume_date: '2024-01-10T00:00:00+00:00',
+          pause_date: '2024-01-01T00:00:00.000Z',
+          resume_date: '2024-01-10T00:00:00.000Z',
           pause_type: PauseType.INSTANT,
         } as PauseSubscriptionDto,
         subscriptionDetails: {
@@ -165,8 +165,8 @@ describe('EmailHandler', () => {
         resume_date: null,
       } as SubscriptionDetails;
       const pauseInfo = {
-        pause_date: '2024-01-02T00:00:00+00:00',
-        resume_date: '2024-01-10T00:00:00+00:00',
+        pause_date: '2024-01-02T00:00:00.000Z',
+        resume_date: '2024-01-10T00:00:00.000Z',
         pause_type: PauseType.INSTANT,
       } as PauseSubscriptionDto;
 
@@ -188,8 +188,8 @@ describe('EmailHandler', () => {
         resume_date: null,
       } as SubscriptionDetails;
       const pauseInfo = {
-        pause_date: '2024-01-01T00:00:00+00:00',
-        resume_date: '2024-01-10T00:00:00+00:00',
+        pause_date: '2024-01-01T00:00:00.000Z',
+        resume_date: '2024-01-10T00:00:00.000Z',
         pause_type: PauseType.INSTANT,
       } as PauseSubscriptionDto;
 

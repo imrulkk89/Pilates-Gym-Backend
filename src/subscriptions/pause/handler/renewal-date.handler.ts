@@ -50,7 +50,9 @@ export class RenewalDateHandler extends RollbackChainHandler<
 
       return context;
     } catch (error) {
-      Sentry.captureException(error);
+      Sentry.getCurrentScope()
+        .setTransactionName('Update Next Billing Date error')
+        .captureException(error);
       throw error;
     }
   }

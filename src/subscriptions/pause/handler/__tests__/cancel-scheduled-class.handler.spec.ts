@@ -64,8 +64,8 @@ describe('CancelScheduledClassHandler', () => {
     it('should cancel all scheduled classes within the pause period', async () => {
       const context: PauseContext = {
         pauseInfo: {
-          pause_date: '2024-01-01T00:00:00+00:00',
-          resume_date: '2024-01-10T00:00:00+00:00',
+          pause_date: '2024-01-01T00:00:00.000Z',
+          resume_date: '2024-01-10T00:00:00.000Z',
           pause_type: PauseType.INSTANT,
         },
         subscriptionDetails: mockSubscriptionDetails as SubscriptionDetails,
@@ -127,8 +127,8 @@ describe('CancelScheduledClassHandler', () => {
     it('should not attempt to cancel if no classes are found', async () => {
       const context: PauseContext = {
         pauseInfo: {
-          pause_date: '2024-01-01T00:00:00+00:00',
-          resume_date: '2024-01-10T00:00:00+00:00',
+          pause_date: '2024-01-01T00:00:00.000Z',
+          resume_date: '2024-01-10T00:00:00.000Z',
           pause_type: PauseType.INSTANT,
         },
         subscriptionDetails: mockSubscriptionDetails as SubscriptionDetails,
@@ -145,7 +145,7 @@ describe('CancelScheduledClassHandler', () => {
         context.subscriptionDetails,
         context.pauseInfo,
       );
-      expect(bookingService.removeBooking).not.toHaveBeenCalled();
+      expect(bookingService.removeSingleBooking).not.toHaveBeenCalled();
       expect(result).toEqual(context);
     });
   });
@@ -153,8 +153,8 @@ describe('CancelScheduledClassHandler', () => {
   describe('findAllBookedClass', () => {
     it('should return only future booked classes in the pause period', async () => {
       const pauseInfo: PauseSubscriptionDto = {
-        pause_date: '2024-01-01T00:00:00+00:00',
-        resume_date: '2024-01-10T00:00:00+00:00',
+        pause_date: '2024-01-01T00:00:00.000Z',
+        resume_date: '2024-01-10T00:00:00.000Z',
         pause_type: PauseType.INSTANT,
       };
 
