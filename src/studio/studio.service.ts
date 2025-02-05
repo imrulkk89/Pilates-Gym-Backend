@@ -138,7 +138,19 @@ export class StudioService {
       LEFT JOIN 
         public."CapacitySettings" AS CS ON HS.id = CS.studio_id
       WHERE
-        HS.state_id = ${state_id};
+        HS.state_id = ${state_id}
+        AND (
+          (NOW() < CS.launch_date AND CS.is_peak_registration_enabled AND CS.is_pre_launch)
+          OR
+          (
+            (CS.launch_date IS NULL OR NOW() >= CS.launch_date) 
+            AND CS.is_peak_registration_enabled
+          )OR
+          (
+            (CS.launch_date IS NULL OR NOW() >= CS.launch_date) 
+            AND CS.is_off_peak_registration_enabled
+          )
+        );
     `;
 
     return await this.prismaService.$queryRaw(mainQuery);
