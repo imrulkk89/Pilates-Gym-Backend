@@ -13,7 +13,11 @@ import {
 import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
 import chargebeeSync from 'helpers/chargebee-sync';
 import delay from 'src/helpers/delay';
-import { ChargebeeRequestOptions, SubscriptionList } from './types';
+import {
+  ChargebeeDetails,
+  ChargebeeRequestOptions,
+  SubscriptionList,
+} from './types';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 
 @Injectable()
@@ -255,7 +259,7 @@ export class ChargebeeService {
     return result;
   }
 
-  async findAll(): Promise<any[]> {
+  async findAll(): Promise<ChargebeeDetails[]> {
     return await this.prismaService.$queryRaw`
     SELECT 
       CI.name, 

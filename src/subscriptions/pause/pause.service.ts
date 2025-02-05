@@ -3,7 +3,6 @@ import { formatISO } from 'date-fns';
 import { PauseActionStrategy, PauseType } from '../types/pauseType';
 import { PauseSubscriptionDto } from '../dto/pause-subscription.dto';
 import { PauseContext } from './handler/context/pause-context';
-import { PauseRepository } from './repository/pause.repository';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { RenewalDateHandler } from './handler/renewal-date.handler';
