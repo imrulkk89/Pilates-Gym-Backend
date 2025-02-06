@@ -4,7 +4,7 @@ import { UpgradeContext } from './context/upgrade-context';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 
 @Injectable()
-export class ScheduledUpgradeSubscriptionHandler extends BaseChainHandler<UpgradeContext> {
+export class ScheduledUpgradeChargebeeHandler extends BaseChainHandler<UpgradeContext> {
   constructor(readonly chargebeeService: ChargebeeService) {
     super();
   }

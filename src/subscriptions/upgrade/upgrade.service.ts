@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import {
-  SubscriptionRespositoryInterface,
+  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from '../repository/subscription.repository.interface';
 import {
@@ -14,6 +14,10 @@ import { InstantSubscriptionUpgradeStrategy } from './strategy/instant-upgrade.s
 import { ScheduledSubscriptionUpgradeStrategy } from './strategy/scheduled-upgrade.strategy';
 import { UpgradeSubscriptionDto } from '../dto/upgrade-subscription.dto';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
+import { SubscriptionResponseDto } from '../dto/response/subscription-response.dto';
+import { SubscriptionsService } from '../subscriptions.service';
+import { ScheduledUpgradeChargebeeHandler } from './handler/scheduled-upgrade-chargebee.handler';
+import { ScheduledUpgradeDatabaseHandler } from './handler/scheduled-upgrade-database.handler';
 
 @Injectable()
 export class UpgradeService {
@@ -21,28 +25,26 @@ export class UpgradeService {
 
   constructor(
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
-    private readonly subscriptionRepository: SubscriptionRespositoryInterface,
+    private readonly subscriptionRepository: SubscriptionRepositoryInterface,
+    private readonly subscriptionsService: SubscriptionsService,
     private readonly chargebeeService: ChargebeeService,
+    private readonly scheduleUpgradeChargebeeHandler: ScheduledUpgradeChargebeeHandler,
+    private readonly scheduledUpgradeDatabaseHandler: ScheduledUpgradeDatabaseHandler,
   ) {
     this.strategies = {
       [UpgradeType.INSTANT]: new InstantSubscriptionUpgradeStrategy(),
-      [UpgradeType.SCHEDULED]: new ScheduledSubscriptionUpgradeStrategy(),
+      [UpgradeType.SCHEDULED]: new ScheduledSubscriptionUpgradeStrategy(
+        scheduleUpgradeChargebeeHandler,
+        scheduledUpgradeDatabaseHandler,
+      ),
     };
   }
 
   protected async getSubscriptionInfoByUserId(
     userId: string,
-  ): Promise<[SubscriptionDetails, ChargebeeSubscription]> {
-    const userSubscription: SubscriptionDetails =
-      await this.subscriptionRepository.getSubscriptionByUserId(userId, {
-        include: {
-          studio: true,
-          user: { include: { country: true } },
-          chargebee: { include: { item_details: true } },
-          coupon_details: true,
-          scheduled_changes: true,
-        },
-      });
+  ): Promise<[SubscriptionResponseDto, ChargebeeSubscription]> {
+    const userSubscription: SubscriptionResponseDto =
+      await this.subscriptionsService.findByUserId(userId);
 
     const chargebeeSubscription: ChargebeeSubscription =
       await this.chargebeeService.getSubscriptionForCustomer(
