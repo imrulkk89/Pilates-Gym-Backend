@@ -21,6 +21,11 @@ export type SubscriptionPriceId = {
   item_price_id: string;
 };
 
+export enum PlanChangeType {
+  UPGRADE = 'UPGRADE',
+  DOWNGRADE = 'DOWNGRADE',
+}
+
 export enum UpgradeType {
   INSTANT = 'INSTANT',
   SCHEDULED = 'SCHEDULED',

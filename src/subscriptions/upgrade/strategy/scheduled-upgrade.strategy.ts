@@ -16,8 +16,9 @@ export class ScheduledSubscriptionUpgradeStrategy
     this.scheduledUpgradeChargebeeHandler.setNext(
       this.scheduleUpgradeDatabaseHandler,
     );
+
     const finalContext =
-      await this.scheduledUpgradeChargebeeHandler.execute(context);
+      await this.scheduledUpgradeChargebeeHandler.handle(context);
     return finalContext.userSubscription;
   }
 }

@@ -15,7 +15,7 @@ export class ScheduledUpgradeChargebeeHandler extends BaseChainHandler<UpgradeCo
       item_price_id: priceId,
     }));
 
-    const updatedChargebeeSubscription =
+    const { subscription: updatedChargebeeSubscription } =
       await this.chargebeeService.updateSubscription(
         subscriptionUpgradeInfo.chargebee_id,
         subscriptionPriceIds,
