@@ -21,7 +21,6 @@ import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { UnpauseDto } from './dto/unpause.dto';
 import { PendingInvoiceGuard } from 'src/invoice/guards/pending-invoice.guard';
 import { UpgradeService } from './upgrade/upgrade.service';
-import { UpgradeSubscriptionDto } from './dto/upgrade-subscription.dto';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -146,7 +145,7 @@ export class SubscriptionsController {
 
   @UseGuards(AccessTokenGuard, PauseStatusGuard)
   @Patch('upgrade-plan')
-  async updatePlan(@Req() req: Request, @Body() body: UpgradeSubscriptionDto) {
+  async updatePlan(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
     const userId = req.user['sub'];
     //return await this.subscriptionsService.upgradePlan(userId, body);
     return await this.upgradeService.upgradeSubscription(userId, body);

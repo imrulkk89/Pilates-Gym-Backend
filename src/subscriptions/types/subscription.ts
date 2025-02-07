@@ -1,6 +1,6 @@
-import { Prisma, Subscription } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { UpgradeContext } from '../upgrade/handler/context/upgrade-context';
-import { BillDetailsDto } from '../dto/response/subscription-response.dto';
+import { SubscriptionResponseDto } from '../dto/response/subscription-response.dto';
 
 export type SubscriptionDetails = Prisma.SubscriptionGetPayload<{
   include: {
@@ -17,10 +17,6 @@ export type SubscriptionDetails = Prisma.SubscriptionGetPayload<{
   };
 }>;
 
-export interface SubscriptionUpgradeDetails extends SubscriptionDetails {
-  bill_details: BillDetailsDto;
-}
-
 export type SubscriptionPriceId = {
   item_price_id: string;
 };
@@ -31,5 +27,5 @@ export enum UpgradeType {
 }
 
 export interface UpgradeActionStrategy {
-  upgrade(context: UpgradeContext): Promise<Subscription>;
+  upgrade(context: UpgradeContext): Promise<SubscriptionResponseDto>;
 }

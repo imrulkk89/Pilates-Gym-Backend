@@ -4,12 +4,14 @@ import { UpgradeContext } from './context/upgrade-context';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionUpgradeHelpers } from 'src/helpers/subscription/upgrade/subscription-upgrade.helpers';
 import { ChargebeeDetails } from 'src/chargebee/types';
+import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 
 @Injectable()
 export class ScheduledUpgradeDatabaseHandler extends BaseChainHandler<UpgradeContext> {
   constructor(
     private readonly prismaService: PrismaService,
     private readonly subscriptionUpgradeHelpers: SubscriptionUpgradeHelpers,
+    private readonly subscriptionService: SubscriptionsService,
   ) {
     super();
   }
@@ -47,6 +49,10 @@ export class ScheduledUpgradeDatabaseHandler extends BaseChainHandler<UpgradeCon
         subscription_id: userSubscription.id,
       },
     });
+
+    context.userSubscription = await this.subscriptionService.findByUserId(
+      userSubscription.user_id,
+    );
 
     return context;
   }

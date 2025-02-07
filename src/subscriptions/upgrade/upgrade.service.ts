@@ -4,15 +4,11 @@ import {
   SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from '../repository/subscription.repository.interface';
-import {
-  SubscriptionDetails,
-  UpgradeActionStrategy,
-  UpgradeType,
-} from '../types/subscription';
+import { UpgradeActionStrategy, UpgradeType } from '../types/subscription';
 import { UpgradeContext } from './handler/context/upgrade-context';
 import { InstantSubscriptionUpgradeStrategy } from './strategy/instant-upgrade.strategy';
 import { ScheduledSubscriptionUpgradeStrategy } from './strategy/scheduled-upgrade.strategy';
-import { UpgradeSubscriptionDto } from '../dto/upgrade-subscription.dto';
+import { UpdateSubscriptionDto } from '../dto/update-subscription.dto';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { SubscriptionResponseDto } from '../dto/response/subscription-response.dto';
 import { SubscriptionsService } from '../subscriptions.service';
@@ -56,8 +52,8 @@ export class UpgradeService {
 
   async upgradeSubscription(
     userId: string,
-    subscriptionData: UpgradeSubscriptionDto,
-  ): Promise<SubscriptionDetails> {
+    subscriptionData: UpdateSubscriptionDto,
+  ): Promise<SubscriptionResponseDto> {
     const [userSubscription, chargebeeDetails] =
       await this.getSubscriptionInfoByUserId(userId);
 
