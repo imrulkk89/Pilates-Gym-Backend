@@ -1,16 +1,20 @@
-import { Injectable } from '@nestjs/common';
-import { PrismaService } from 'src/prisma/prisma.service';
+import { Injectable, Inject } from '@nestjs/common';
 import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
 import { UpgradeContext } from './context/upgrade-context';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
-import { SubscriptionUpgradeHelpers } from 'src/helpers/subscription/upgrade/subscription-upgrade.helpers';
+import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
+import {
+  SUBSCRIPTION_REPOSITORY_INTERFACE,
+  SubscriptionRepositoryInterface,
+} from 'src/subscriptions/repository/subscription.repository.interface';
 
 @Injectable()
 export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
   constructor(
-    private readonly prismaService: PrismaService,
+    @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
+    private readonly subscriptionRepository: SubscriptionRepositoryInterface,
     private readonly subscriptionsService: SubscriptionsService,
-    private readonly subscriptionUpgradeHelpers: SubscriptionUpgradeHelpers,
+    private readonly subscriptionHelper: SubscriptionHelper,
   ) {
     super();
   }
@@ -19,18 +23,19 @@ export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
     const { userSubscription, subscriptionUpgradeInfo, chargebeeSubscription } =
       context;
 
-    const newPriceIds: string[] =
-      this.subscriptionUpgradeHelpers.getNewPriceIds(chargebeeSubscription);
+    const newPriceIds: string[] = this.subscriptionHelper.getNewPriceIds(
+      chargebeeSubscription,
+    );
 
     const updatedUserSubscription =
-      await this.prismaService.subscription.update({
-        where: { user_id: userSubscription.user_id },
-        data: {
+      await this.subscriptionRepository.updateSubscription(
+        userSubscription.user_id,
+        {
           price_ids: newPriceIds,
           item: subscriptionUpgradeInfo.item,
           all_access: userSubscription.all_access,
         },
-      });
+      );
 
     context.userSubscription = await this.subscriptionsService.findByUserId(
       updatedUserSubscription.user_id,

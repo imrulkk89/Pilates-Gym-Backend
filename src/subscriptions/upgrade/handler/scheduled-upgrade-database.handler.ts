@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
 import { UpgradeContext } from './context/upgrade-context';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { SubscriptionUpgradeHelpers } from 'src/helpers/subscription/upgrade/subscription-upgrade.helpers';
+import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
 import { ChargebeeDetails } from 'src/chargebee/types';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 
@@ -10,7 +10,7 @@ import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 export class ScheduledUpgradeDatabaseHandler extends BaseChainHandler<UpgradeContext> {
   constructor(
     private readonly prismaService: PrismaService,
-    private readonly subscriptionUpgradeHelpers: SubscriptionUpgradeHelpers,
+    private readonly subscriptionHelper: SubscriptionHelper,
     private readonly subscriptionService: SubscriptionsService,
   ) {
     super();
@@ -30,14 +30,10 @@ export class ScheduledUpgradeDatabaseHandler extends BaseChainHandler<UpgradeCon
     };
 
     const oldPlan: ChargebeeDetails =
-      await this.subscriptionUpgradeHelpers.getSelectedPlan(
-        oldPlanIds.price_ids,
-      );
+      await this.subscriptionHelper.getSelectedPlan(oldPlanIds.price_ids);
 
     const newPlan: ChargebeeDetails =
-      await this.subscriptionUpgradeHelpers.getSelectedPlan(
-        newPlanIds.price_ids,
-      );
+      await this.subscriptionHelper.getSelectedPlan(newPlanIds.price_ids);
 
     await this.prismaService.scheduledSubscriptionChange.create({
       data: {

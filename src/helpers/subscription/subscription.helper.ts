@@ -1,0 +1,58 @@
+import { Injectable } from '@nestjs/common';
+import { ChargebeeDetails } from 'src/chargebee/types';
+import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
+import { SubscriptionPriceId } from 'src/subscriptions/types/subscription';
+
+@Injectable()
+export class SubscriptionHelper {
+  constructor(private readonly chargebeeService: ChargebeeService) {}
+
+  removeRoaming(priceIds: string[]): string[] {
+    // Remove roaming from priceIds to prevent unnecessary charges
+    const priceIndex = priceIds.findIndex((price) => price.includes('Roaming'));
+    if (priceIndex > -1) priceIds.splice(priceIndex, 1);
+    return priceIds;
+  }
+
+  getSubscriptionPriceIds(priceIds: string[]): SubscriptionPriceId[] {
+    return priceIds.map((priceId) => ({
+      item_price_id: priceId,
+    }));
+  }
+
+  async getSelectedPlan(priceIds: string[]): Promise<ChargebeeDetails> {
+    const chargebeeInfo: ChargebeeDetails[] =
+      await this.chargebeeService.findAll();
+
+    return chargebeeInfo.find(
+      (item) =>
+        item.price_id === priceIds.find((price) => !price.includes('Roaming')),
+    );
+  }
+
+  getAllAccessType(selectedPlan: ChargebeeDetails, priceIds: string[]) {
+    const isRoaming =
+      selectedPlan.entitlements.includes('roaming') ||
+      priceIds.find((price: string) => price.includes('Roaming'));
+
+    let allAccessType = null;
+
+    if (isRoaming)
+      allAccessType = selectedPlan.entitlements.includes('roaming')
+        ? 'included'
+        : 'purchased';
+
+    return allAccessType;
+  }
+
+  getNewPriceIds(chargebeeSubscription: ChargebeeSubscription): string[] {
+    const newPriceIds: string[] = [];
+    const subscriptionItems = chargebeeSubscription.subscription_items;
+    subscriptionItems.forEach((element: any) => {
+      newPriceIds.push(element.item_price_id);
+    });
+
+    return newPriceIds;
+  }
+}

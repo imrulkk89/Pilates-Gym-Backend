@@ -2,11 +2,11 @@ import { Module } from '@nestjs/common';
 import { HelperService } from './helper.service';
 import { ChargebeeModule } from 'src/chargebee/chargebee.module';
 import { ConfigModule } from '@nestjs/config';
-import { SubscriptionUpgradeHelpers } from './subscription/upgrade/subscription-upgrade.helpers';
+import { SubscriptionHelper } from './subscription/subscription.helper';
 
 @Module({
-  providers: [HelperService, SubscriptionUpgradeHelpers],
+  providers: [HelperService, SubscriptionHelper],
   imports: [ChargebeeModule, ConfigModule],
-  exports: [HelperService, SubscriptionUpgradeHelpers],
+  exports: [HelperService, SubscriptionHelper],
 })
 export class HelperModule {}
