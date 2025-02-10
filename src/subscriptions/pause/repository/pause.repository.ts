@@ -37,6 +37,12 @@ export class PauseRepository {
         user: { include: { country: true } },
         chargebee: { include: { item_details: true } },
         coupon_details: true,
+        scheduled_changes: {
+          include: {
+            chargebee_item: true,
+            chargebee_price: true,
+          },
+        },
       },
     });
   }

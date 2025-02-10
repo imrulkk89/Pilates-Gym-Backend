@@ -3,7 +3,6 @@ import { formatISO } from 'date-fns';
 import { PauseActionStrategy, PauseType } from '../types/pauseType';
 import { PauseSubscriptionDto } from '../dto/pause-subscription.dto';
 import { PauseContext } from './handler/context/pause-context';
-import { PauseRepository } from './repository/pause.repository';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { RenewalDateHandler } from './handler/renewal-date.handler';
@@ -26,7 +25,7 @@ import { ScheduledUnPauseUpdateSubscriptionHandler } from './handler/schedule-un
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { PaymentOutstandingEmailHandler } from './handler/payment-outstanding-email.handler';
 import {
-  SubscriptionRespositoryInterface,
+  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from '../repository/subscription.repository.interface';
 
@@ -53,7 +52,7 @@ export class PauseService {
     private readonly invoiceService: InvoiceService,
     private readonly paymentOutstandingEmailHandler: PaymentOutstandingEmailHandler,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
-    private readonly subscriptionRepository: SubscriptionRespositoryInterface,
+    private readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {
     this.strategies = {
       [PauseType.INSTANT]: new InstantPauseStrategy(

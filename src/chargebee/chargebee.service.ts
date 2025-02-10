@@ -13,7 +13,11 @@ import {
 import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
 import chargebeeSync from 'helpers/chargebee-sync';
 import delay from 'src/helpers/delay';
-import { ChargebeeRequestOptions, SubscriptionList } from './types';
+import {
+  ChargebeeDetails,
+  ChargebeeRequestOptions,
+  SubscriptionList,
+} from './types';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 
 @Injectable()
@@ -255,7 +259,7 @@ export class ChargebeeService {
     return result;
   }
 
-  async findAll(): Promise<any[]> {
+  async findAll(): Promise<ChargebeeDetails[]> {
     return await this.prismaService.$queryRaw`
     SELECT 
       CI.name, 
@@ -280,6 +284,33 @@ export class ChargebeeService {
     LEFT JOIN public."ChargebeeItem" AS CT ON CI.item_id = CT.item
     LEFT JOIN public."Country" AS CO ON CT.country_id = CO.id;
     `;
+  }
+
+  async findPlan(priceId: string): Promise<ChargebeeDetails> {
+    return await this.prismaService.$queryRaw`SELECT 
+     CI.name, 
+     CI.description, 
+     CI.family_id, 
+     CI.type, 
+     CI.total_class, 
+     CI.class_price, 
+     CI.item_id, 
+     CT.price_id, 
+     CT.price,
+     CT.pricing_model,
+     CT.country_id,
+     CT.entitlements,
+     CO.name AS country_name,
+     CT.tax,
+     CT.currency,
+     CT.period,
+     CT.period_unit,
+     CI.status
+    FROM public."ChargebeeInfo" AS CI
+      LEFT JOIN public."ChargebeeItem" AS CT ON CI.item_id = CT.item
+      LEFT JOIN public."Country" AS CO ON CT.country_id = CO.id
+    WHERE CT.price_id = ${priceId};
+  `;
   }
 
   async findAllPlans(): Promise<any[]> {
