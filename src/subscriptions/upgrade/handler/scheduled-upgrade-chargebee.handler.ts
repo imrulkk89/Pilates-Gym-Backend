@@ -15,13 +15,13 @@ export class ScheduledUpgradeChargebeeHandler extends BaseChainHandler<UpgradeCo
   async execute(context: UpgradeContext): Promise<UpgradeContext> {
     const { subscriptionUpgradeInfo } = context;
     const priceIds = subscriptionUpgradeInfo.price_ids;
-    const subscriptionPriceIds =
-      this.subscriptionHelper.getSubscriptionPriceIds(priceIds);
+    const chargebeeFormattedPriceIds =
+      this.subscriptionHelper.toChargebeeFormat(priceIds);
 
     const { subscription: updatedChargebeeSubscription } =
       await this.chargebeeService.updateSubscription(
         subscriptionUpgradeInfo.chargebee_id,
-        subscriptionPriceIds,
+        chargebeeFormattedPriceIds,
         { applyAtTermEnd: true },
       );
 

@@ -145,7 +145,7 @@ export class SubscriptionsController {
 
   @UseGuards(AccessTokenGuard, PauseStatusGuard)
   @Patch('upgrade-plan')
-  async updatePlan(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
+  async upgradePlan(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
     const userId = req.user['sub'];
     //return await this.subscriptionsService.upgradePlan(userId, body);
     return await this.upgradeService.upgradeSubscription(userId, body);

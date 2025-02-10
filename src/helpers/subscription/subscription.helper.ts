@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ChargebeeDetails } from 'src/chargebee/types';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
-import { SubscriptionPriceId } from 'src/subscriptions/types/subscription';
+import { ChargebeeSubscriptionPriceId } from 'src/subscriptions/types/subscription';
 
 @Injectable()
 export class SubscriptionHelper {
@@ -15,7 +15,7 @@ export class SubscriptionHelper {
     return priceIds;
   }
 
-  getSubscriptionPriceIds(priceIds: string[]): SubscriptionPriceId[] {
+  toChargebeeFormat(priceIds: string[]): ChargebeeSubscriptionPriceId[] {
     return priceIds.map((priceId) => ({
       item_price_id: priceId,
     }));

@@ -4,7 +4,7 @@ import {
   SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from '../repository/subscription.repository.interface';
-import { UpgradeActionStrategy, UpgradeType } from '../types/subscription';
+import { UpgradeActionStrategy, PlanUpdateType } from '../types/subscription';
 import { UpgradeContext } from './handler/context/upgrade-context';
 import { InstantSubscriptionUpgradeStrategy } from './strategy/instant-upgrade.strategy';
 import { ScheduledSubscriptionUpgradeStrategy } from './strategy/scheduled-upgrade.strategy';
@@ -17,7 +17,9 @@ import { ScheduledUpgradeDatabaseHandler } from './handler/scheduled-upgrade-dat
 
 @Injectable()
 export class UpgradeService {
-  private readonly strategies: { [key in UpgradeType]: UpgradeActionStrategy };
+  private readonly strategies: {
+    [key in PlanUpdateType]: UpgradeActionStrategy;
+  };
 
   constructor(
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
@@ -28,8 +30,8 @@ export class UpgradeService {
     private readonly scheduledUpgradeDatabaseHandler: ScheduledUpgradeDatabaseHandler,
   ) {
     this.strategies = {
-      [UpgradeType.INSTANT]: new InstantSubscriptionUpgradeStrategy(),
-      [UpgradeType.SCHEDULED]: new ScheduledSubscriptionUpgradeStrategy(
+      [PlanUpdateType.INSTANT]: new InstantSubscriptionUpgradeStrategy(),
+      [PlanUpdateType.SCHEDULED]: new ScheduledSubscriptionUpgradeStrategy(
         scheduleUpgradeChargebeeHandler,
         scheduledUpgradeDatabaseHandler,
       ),

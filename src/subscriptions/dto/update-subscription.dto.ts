@@ -1,7 +1,7 @@
 import { PartialType } from '@nestjs/mapped-types';
 import { CreateSubscriptionDto } from './create-subscription.dto';
 import { IsNotEmpty, IsString } from 'class-validator';
-import { PlanChangeType, UpgradeType } from '../types/subscription';
+import { PlanChangeType, PlanUpdateType } from '../types/subscription';
 
 export class UpdateSubscriptionDto extends PartialType(CreateSubscriptionDto) {
   @IsNotEmpty()
@@ -10,5 +10,5 @@ export class UpdateSubscriptionDto extends PartialType(CreateSubscriptionDto) {
 
   @IsNotEmpty()
   @IsString()
-  upgrade_type: UpgradeType = UpgradeType.SCHEDULED;
+  upgrade_type: PlanUpdateType = PlanUpdateType.SCHEDULED;
 }

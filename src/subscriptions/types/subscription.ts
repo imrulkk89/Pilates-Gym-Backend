@@ -17,7 +17,7 @@ export type SubscriptionDetails = Prisma.SubscriptionGetPayload<{
   };
 }>;
 
-export type SubscriptionPriceId = {
+export type ChargebeeSubscriptionPriceId = {
   item_price_id: string;
 };
 
@@ -26,7 +26,7 @@ export enum PlanChangeType {
   DOWNGRADE = 'DOWNGRADE',
 }
 
-export enum UpgradeType {
+export enum PlanUpdateType {
   INSTANT = 'INSTANT',
   SCHEDULED = 'SCHEDULED',
 }
