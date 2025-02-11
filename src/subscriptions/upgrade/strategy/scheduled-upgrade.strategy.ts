@@ -1,0 +1,24 @@
+import { UpgradeActionStrategy } from 'src/subscriptions/types/subscription';
+import { UpgradeContext } from '../handler/context/upgrade-context';
+import { ScheduledUpgradeChargebeeHandler } from '../handler/scheduled-upgrade-chargebee.handler';
+import { ScheduledUpgradeDatabaseHandler } from '../handler/scheduled-upgrade-database.handler';
+import { SubscriptionResponseDto } from 'src/subscriptions/dto/response/subscription-response.dto';
+
+export class ScheduledSubscriptionUpgradeStrategy
+  implements UpgradeActionStrategy
+{
+  constructor(
+    private readonly scheduledUpgradeChargebeeHandler: ScheduledUpgradeChargebeeHandler,
+    private readonly scheduleUpgradeDatabaseHandler: ScheduledUpgradeDatabaseHandler,
+  ) {}
+
+  async upgrade(context: UpgradeContext): Promise<SubscriptionResponseDto> {
+    this.scheduledUpgradeChargebeeHandler.setNext(
+      this.scheduleUpgradeDatabaseHandler,
+    );
+
+    const finalContext =
+      await this.scheduledUpgradeChargebeeHandler.handle(context);
+    return finalContext.userSubscription;
+  }
+}
