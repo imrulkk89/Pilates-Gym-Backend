@@ -140,14 +140,15 @@ export class StudioService {
       WHERE
         HS.state_id = ${state_id}
         AND (
-          (NOW() < CS.launch_date AND CS.is_peak_registration_enabled AND CS.is_pre_launch)
+          (CS.launch_date >= NOW() AND CS.is_peak_registration_enabled AND CS.is_pre_launch)
           OR
           (
-            (CS.launch_date IS NULL OR NOW() >= CS.launch_date) 
+            (CS.launch_date IS NULL OR CS.launch_date < NOW()) 
             AND CS.is_peak_registration_enabled
-          )OR
+          ) 
+          OR
           (
-            (CS.launch_date IS NULL OR NOW() >= CS.launch_date) 
+            (CS.launch_date IS NULL OR CS.launch_date < NOW()) 
             AND CS.is_off_peak_registration_enabled
           )
         );
