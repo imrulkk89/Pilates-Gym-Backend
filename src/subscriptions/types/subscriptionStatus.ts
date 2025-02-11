@@ -4,4 +4,5 @@ export enum SubscriptionStatus {
   CANCELED = 'canceled',
   PAUSED = 'paused',
   NON_RENEWING = 'non_renewing',
+  FUTURE = 'future',
 }
