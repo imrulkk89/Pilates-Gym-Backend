@@ -13,6 +13,20 @@ export type WaitlistInfo = {
   date?: Date;
 };
 
+export type BookingDetails = Prisma.BookingGetPayload<{
+  include: {
+    studio: {
+      include: { booking_settings: true };
+    };
+    class: {
+      include: {
+        class_type: true;
+      };
+    };
+    credit_record: true;
+  };
+}>;
+
 export type BookingWithClassAndStudio = Prisma.BookingGetPayload<{
   include: {
     class: { include: { class_type: true } };

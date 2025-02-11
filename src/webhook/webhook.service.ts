@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { User } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
@@ -38,10 +38,19 @@ import {
   toTimestampInSeconds,
 } from 'src/helpers/date-converters';
 import { InvoiceType } from 'src/segment/types/invoiceType';
+import { ContentDTO } from './dto/chargebee-webhook.dto';
+import { PauseService } from 'src/subscriptions/pause/pause.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
+import delay from 'src/helpers/delay';
+import {
+  SubscriptionRespositoryInterface,
+  SUBSCRIPTION_REPOSITORY_INTERFACE,
+} from 'src/subscriptions/repository/subscription.repository.interface';
 
 @Injectable()
 export class WebhookService {
+  private static isProd: boolean = true;
+
   constructor(
     private readonly prismaService: PrismaService,
     private readonly analyticsService: AnalyticsService,
@@ -54,7 +63,18 @@ export class WebhookService {
     private readonly socketlabsService: SocketlabsService,
     private readonly configService: ConfigService,
     private readonly chargebeeService: ChargebeeService,
-  ) {}
+    private readonly pauseService: PauseService,
+    @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
+    private readonly subscriptionRepository: SubscriptionRespositoryInterface,
+  ) {
+    this.init();
+  }
+
+  private async init(): Promise<void> {
+    WebhookService.isProd =
+      (await this.configService.get('CURRENT_ENV', 'production')) ===
+      'production';
+  }
 
   async subscriptionRenewal(data: any) {
     try {
@@ -63,13 +83,17 @@ export class WebhookService {
       const cardData = data.card;
       const invoiceData = data.invoice;
 
-      let subscription: any = await this.prismaService.subscription.findUnique({
-        where: { chargebee_id: subscriptionData.id },
-        include: {
-          scheduled_changes: true,
-          studio: true,
-        },
-      });
+      let subscription: any =
+        await this.subscriptionRepository.getSubscriptionByChargebeeId(
+          subscriptionData.id,
+          {
+            include: {
+              scheduled_changes: true,
+              studio: true,
+              chargebee: true,
+            },
+          },
+        );
 
       if (!subscription) return; // early return, if no matching subscription
 
@@ -110,6 +134,10 @@ export class WebhookService {
         subscriptionItem = selectedPlan.item_id;
       }
 
+      // Check if new plan has less number of classes than previous class
+      const isDowngrade =
+        selectedPlan.total_class < subscription.chargebee.total_class;
+
       const isRoaming =
         selectedPlan.entitlements.includes('roaming') ||
         priceIds.find((price) => price.includes('Roaming'));
@@ -125,21 +153,6 @@ export class WebhookService {
       }
 
       const timezone = subscription.studio.timezone;
-
-      // Calculate new Credit dates
-      const startDateStudioTimeZone = toZonedTime(
-        fromTimestampInSeconds(subscriptionData.current_term_start),
-        timezone,
-      );
-
-      const creditStartDate = fromZonedTime(
-        startOfDay(startDateStudioTimeZone),
-        timezone,
-      );
-      const creditEndDate = fromZonedTime(
-        addMonths(endOfDay(subDays(startDateStudioTimeZone, 1)), 1),
-        timezone,
-      );
 
       // Check NBD and update to start of day, if needed
       let endDate = fromTimestampInSeconds(subscriptionData.current_term_end);
@@ -164,6 +177,20 @@ export class WebhookService {
         );
         endDate = fromTimestampInSeconds(updatedChargebeeSub.current_term_end);
       }
+
+      // Calculate new Credit dates
+      const startDateStudioTimeZone = toZonedTime(
+        fromTimestampInSeconds(subscriptionData.current_term_start),
+        timezone,
+      );
+      const creditStartDate = fromZonedTime(
+        startOfDay(startDateStudioTimeZone),
+        timezone,
+      );
+      const creditEndDate = fromZonedTime(
+        addMonths(endOfDay(subDays(startDateStudioTimeZone, 1)), 1),
+        timezone,
+      );
 
       subscription = await this.prismaService.subscription.update({
         where: { chargebee_id: subscriptionData.id },
@@ -238,9 +265,27 @@ export class WebhookService {
         data: userUpdateData,
       });
 
-      const billDetails = getNextBillingAmount(subscription);
+      if (isDowngrade) {
+        try {
+          // Remove excess bookings within the new credit period
+          this.bookingService.removeExcessBookings(
+            subscription.user_id,
+            selectedPlan.total_class,
+            creditStartDate,
+            creditEndDate,
+          );
+        } catch (error) {
+          Sentry.getCurrentScope()
+            .setTransactionName('Error while removing excess bookings')
+            .captureException(error);
+
+          console.log('Error while removing excess bookings: ', error);
+        }
+      }
 
       try {
+        const billDetails = getNextBillingAmount(subscription);
+
         await this.analyticsService.track(
           'RENEW_SUB',
           { userId: user.id },
@@ -378,14 +423,17 @@ export class WebhookService {
       const invoiceData = data.invoice;
       const transactionData = data.transaction;
 
-      const subscription = await this.prismaService.subscription.findUnique({
-        where: { chargebee_id: subscriptionData?.id },
-        include: {
-          user: true,
-          scheduled_changes: true,
-          chargebee: { include: { item_details: true } },
-        },
-      });
+      const subscription =
+        await this.subscriptionRepository.getSubscriptionByChargebeeId(
+          subscriptionData?.id,
+          {
+            include: {
+              user: true,
+              scheduled_changes: true,
+              chargebee: { include: { item_details: true } },
+            },
+          },
+        );
 
       // If subscription exists carry out renewal failure actions
       if (subscription) {
@@ -501,14 +549,17 @@ export class WebhookService {
       const invoiceData = data.invoice;
       const transactionData = data.transaction;
 
-      const subscription = await this.prismaService.subscription.findUnique({
-        where: { chargebee_id: subscriptionData?.id ?? '' },
-        include: {
-          user: true,
-          scheduled_changes: true,
-          chargebee: { include: { item_details: true } },
-        },
-      });
+      const subscription =
+        await this.subscriptionRepository.getSubscriptionByChargebeeId(
+          subscriptionData?.id ?? '',
+          {
+            include: {
+              user: true,
+              scheduled_changes: true,
+              chargebee: { include: { item_details: true } },
+            },
+          },
+        );
 
       if (subscription) {
         // Update Kisi access
@@ -606,14 +657,17 @@ export class WebhookService {
       const transactionData = data.transaction;
       const creditNote = data.credit_note;
 
-      const subscription = await this.prismaService.subscription.findUnique({
-        where: { chargebee_id: subscriptionData?.id ?? '' },
-        include: {
-          user: true,
-          scheduled_changes: true,
-          chargebee: { include: { item_details: true } },
-        },
-      });
+      const subscription =
+        await this.subscriptionRepository.getSubscriptionByChargebeeId(
+          subscriptionData?.id ?? '',
+          {
+            include: {
+              user: true,
+              scheduled_changes: true,
+              chargebee: { include: { item_details: true } },
+            },
+          },
+        );
 
       // Save Invoice
       const invoice = await this.invoiceService.createOrUpdate(
@@ -873,6 +927,43 @@ export class WebhookService {
       console.log(error);
       Sentry.getCurrentScope()
         .setTransactionName('Kisi Webhook Error.')
+        .captureException(error);
+
+      return;
+    }
+  }
+
+  async subscriptionPaused(chargebeeContent: ContentDTO) {
+    const { subscription } = chargebeeContent;
+    console.log(
+      `WebhookService::subscriptionPaused - resolve pause webhook hits`,
+    );
+    if (!WebhookService.isProd) {
+      console.log(`Is not prod env. so ....delaying`);
+      await delay(5000); // wait to finish the time travel
+    }
+
+    try {
+      await this.pauseService.resolvePauseWebhook(subscription.id);
+    } catch (error) {
+      console.log(error);
+      Sentry.getCurrentScope()
+        .setTransactionName('Pause Start Webhook Error.')
+        .captureException(error);
+
+      return;
+    }
+  }
+
+  async subscriptionResumed(chargebeeContent: ContentDTO) {
+    const { subscription } = chargebeeContent;
+
+    try {
+      await this.pauseService.resolveSubscriptionResumeWebhook(subscription.id);
+    } catch (error) {
+      console.log(error);
+      Sentry.getCurrentScope()
+        .setTransactionName('Pause Resume Webhook Error.')
         .captureException(error);
 
       return;

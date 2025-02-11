@@ -2,12 +2,19 @@ import { Inject, Injectable } from '@nestjs/common';
 import { isWithinInterval, isAfter } from 'date-fns';
 import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
 import { CreditRepository } from 'src/credit-history/interfaces/credit-history.interface';
+import {
+  SubscriptionRespositoryInterface,
+  SUBSCRIPTION_REPOSITORY_INTERFACE,
+} from 'src/subscriptions/repository/subscription.repository.interface';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 @Injectable()
 export class BookingHelperService {
   constructor(
     @Inject(CREDIT_HISTORY_REPOSITORY)
     private readonly creditHistoryRepository: CreditRepository,
+    @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
+    private readonly subscriptionRepository: SubscriptionRespositoryInterface,
   ) {}
 
   async isCreditAvailable(
@@ -57,6 +64,24 @@ export class BookingHelperService {
       return await checkRegularCredits();
     } else if (creditType === 'NONEXPIRING') {
       return await checkNonExpiringCredits();
+    }
+
+    return false;
+  }
+
+  async isClassAfterSubscriptionEndDate(userId: string, classDate: Date) {
+    const subscription =
+      await this.subscriptionRepository.getSubscriptionByUserId(userId);
+
+    if (subscription.status === SubscriptionStatus.CANCELED) return true;
+
+    if (
+      [
+        SubscriptionStatus.NON_RENEWING,
+        SubscriptionStatus.SCHEDULED_CANCEL,
+      ].includes(subscription.status)
+    ) {
+      return isAfter(new Date(classDate), new Date(subscription.end_date));
     }
 
     return false;

@@ -11,10 +11,19 @@ import { StudioModule } from 'src/studio/studio.module';
 import { InvoiceModule } from 'src/invoice/invoice.module';
 import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 import { ChargebeeModule } from 'src/chargebee/chargebee.module';
+import { PauseModule } from 'src/subscriptions/pause/pause.module';
+import { SUBSCRIPTION_REPOSITORY_INTERFACE} from 'src/subscriptions/repository/subscription.repository.interface';
+import { SubscriptionRepository } from 'src/subscriptions/repository/subscription.repository';
 
 @Module({
   controllers: [WebhookController],
-  providers: [WebhookService],
+  providers: [
+    WebhookService,
+    {
+      provide: SUBSCRIPTION_REPOSITORY_INTERFACE,
+      useClass: SubscriptionRepository,
+    },
+  ],
   imports: [
     PrismaModule,
     AnalyticsModule,
@@ -26,6 +35,7 @@ import { ChargebeeModule } from 'src/chargebee/chargebee.module';
     InvoiceModule,
     SocketlabsModule,
     ChargebeeModule,
+    PauseModule,
   ],
 })
 export class WebhookModule {}

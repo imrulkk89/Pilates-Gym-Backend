@@ -18,6 +18,7 @@ import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import * as Sentry from '@sentry/nestjs';
 import { PrismaService } from 'src/prisma/prisma.service';
 import {
+  bookingCancelDueToDowngradeEmail,
   bookingCancelEmail,
   bookingSuccessEmail,
   noCreditsEmail,
@@ -34,7 +35,7 @@ import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { WaitlistService } from './waitlist.service';
-import { WaitlistInfo } from './types';
+import { BookingDetails, WaitlistInfo } from './types';
 import { bookingCommonMetrics } from 'src/segment/common/metrics';
 import { BookingHelperService } from './booking-helper.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
@@ -59,6 +60,19 @@ export class BookingService {
     userId: string,
     createBookingDto: CreateBookingDto,
   ): Promise<Booking> {
+    const isClassAfterSubscriptionEnd =
+      await this.bookingHelperService.isClassAfterSubscriptionEndDate(
+        userId,
+        createBookingDto.date,
+      );
+
+    if (isClassAfterSubscriptionEnd) {
+      throw new HttpException(
+        'Unable to Book: Class is after your subscription ends!',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
+
     let classId: string = createBookingDto.class_id;
     let classInstance: ClassInstance;
 
@@ -359,8 +373,14 @@ export class BookingService {
 
   async findAll(
     userId: string,
-    options: { limit?: number; order?: string; active?: boolean } = null,
-  ): Promise<Booking[]> {
+    options: {
+      limit?: number;
+      order?: string;
+      active?: boolean;
+      startDate?: string;
+      endDate?: string;
+    } = null,
+  ): Promise<BookingDetails[]> {
     const query: any = {
       where: {
         user_id: userId,
@@ -382,8 +402,39 @@ export class BookingService {
             class_type: { include: { class_level: true } },
           },
         },
+        credit_record: true,
       },
     };
+
+    if (options?.startDate && options?.endDate) {
+      const userSubscriptionInfo =
+        await this.prismaService.subscription.findFirst({
+          where: {
+            user: {
+              id: userId,
+            },
+          },
+          include: {
+            studio: true,
+          },
+        });
+
+      const timezone = userSubscriptionInfo.studio.timezone;
+
+      const zonedStatDate: Date = toZonedTime(
+        new Date(options.startDate),
+        timezone,
+      );
+
+      const zonedEndDate: Date = toZonedTime(
+        new Date(options.endDate),
+        timezone,
+      );
+      query.where.date = {
+        gte: fromZonedTime(startOfDay(zonedStatDate), timezone),
+        lte: fromZonedTime(endOfDay(zonedEndDate), timezone),
+      };
+    }
 
     if (options?.limit) query.take = options.limit;
     if (options?.order) query.orderBy = { date: options.order };
@@ -413,12 +464,25 @@ export class BookingService {
   }
 
   async findByDay(userId: string, date: Date, timezone?: string) {
-    let dateToSearch = date;
+    return this.findByDateRange(userId, date, date, timezone);
+  }
 
-    if (timezone) dateToSearch = toZonedTime(date, timezone);
+  async findByDateRange(
+    userId: string,
+    startDate: Date,
+    endDate: Date,
+    timezone?: string,
+  ) {
+    let beginDate = startDate;
+    let closeDate = endDate;
 
-    let dayStart = startOfDay(dateToSearch);
-    let dayEnd = endOfDay(dateToSearch);
+    if (timezone) {
+      beginDate = toZonedTime(beginDate, timezone);
+      closeDate = toZonedTime(closeDate, timezone);
+    }
+
+    let dayStart = startOfDay(beginDate);
+    let dayEnd = endOfDay(closeDate);
 
     if (timezone) {
       dayStart = fromZonedTime(dayStart, timezone);
@@ -455,7 +519,124 @@ export class BookingService {
     return `This action returns a #${id} booking`;
   }
 
-  async remove(id: string) {
+  async removeSingleBooking(id: string) {
+    try {
+      const removedBooking: any = await this.removeBooking(id);
+
+      // Send booking cancellation email
+      const removedBookingZonedDate = toZonedTime(
+        removedBooking.date,
+        removedBooking.studio.timezone,
+      );
+
+      const options = {
+        ...bookingCancelEmail,
+        mergeData: {
+          member_first_name: removedBooking.user.first_name,
+          studio: removedBooking.studio.name,
+          date_time: format(removedBookingZonedDate, 'p do iiii'),
+        },
+      };
+
+      await this.socketLabsService.sendEmail(
+        removedBooking.user.email,
+        options,
+      );
+
+      return removedBooking;
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Failed to remove booking')
+        .captureException(error);
+
+      console.log('Failed to remove booking: ', error);
+    }
+  }
+
+  async removeExcessBookings(
+    userId: string,
+    totalClasses: number,
+    startDate,
+    endDate,
+  ) {
+    try {
+      // Find all the bookings within given date range
+      const bookings = await this.findByDateRange(userId, startDate, endDate);
+
+      // Check if bookings in the period are more than total classes allowed
+      if (bookings.length > totalClasses) {
+        // Find excess bookings made, taking out classes closer to end date
+        const overBookedClasses = bookings.slice(
+          totalClasses - bookings.length,
+        );
+
+        // Use `Promise.all` to wait for all async operations
+        let removedBookings = await Promise.all(
+          overBookedClasses.map(async (booking) => {
+            try {
+              const removedBooking: any = await this.removeBooking(booking.id);
+              return removedBooking;
+            } catch (error) {
+              Sentry.getCurrentScope()
+                .setTransactionName(
+                  `Failed to remove booking for ID ${booking.id}`,
+                )
+                .captureException(error);
+
+              console.error(
+                `Failed to remove booking for ID ${booking.id}: `,
+                error,
+              );
+              return null;
+            }
+          }),
+        );
+
+        removedBookings = removedBookings
+          .filter((booking) => !!booking)
+          .sort((firstBooking, secondBooking) =>
+            firstBooking.date < secondBooking.date ? -1 : 1,
+          );
+
+        if (removedBookings.length) {
+          const cancelledClassesList =
+            removedBookings.reduce((acc, removedBooking: any) => {
+              // Generate the zoned date for the cancelled class
+              const removedBookingZonedDate = toZonedTime(
+                removedBooking.date,
+                removedBooking.studio.timezone,
+              );
+
+              // Append the formatted date to the cancelled classes list
+              const formattedDate = `${format(removedBookingZonedDate, 'iii. do MMM.')} at ${format(removedBookingZonedDate, 'p')} in ${removedBooking.studio.name}`;
+              return acc + `<li>${formattedDate}</li>`;
+            }, '<ul>') + '</ul>';
+
+          const options = {
+            ...bookingCancelDueToDowngradeEmail,
+            mergeData: {
+              member_first_name: removedBookings[0].user.first_name,
+              cancelled_classes: cancelledClassesList,
+            },
+          };
+
+          // Send the email
+          await this.socketLabsService.sendEmail(
+            removedBookings[0].user.email,
+            options,
+          );
+        }
+      }
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Failed to remove excess bookings')
+        .captureException(error);
+
+      console.log('Failed to remove excess bookings: ', error);
+    }
+  }
+
+  async removeBooking(id: string) {
     try {
       const removedBooking = await this.prismaService.booking.update({
         where: { id },
@@ -593,19 +774,19 @@ export class BookingService {
         }
 
         const deqeueWaitList: Booking[] = await this.prismaService.$queryRaw`
-          SELECT 
-            id,
-            user_id
-          FROM 
-            public."Booking"
-          WHERE
-            is_waitlist = true
-            AND deleted_at IS NULL
-            AND class_id = ${removedBooking.class_id} 
-            AND studio_id = ${removedBooking.studio_id} 
-          ORDER BY 
-            waitlist_position ASC;
-        `;
+         SELECT
+           id,
+           user_id
+         FROM
+           public."Booking"
+         WHERE
+           is_waitlist = true
+           AND deleted_at IS NULL
+           AND class_id = ${removedBooking.class_id}
+           AND studio_id = ${removedBooking.studio_id}
+         ORDER BY
+           waitlist_position ASC;
+       `;
 
         // remove from waitlist and assign in that class
         if (deqeueWaitList.length) {
@@ -783,26 +964,6 @@ export class BookingService {
           .captureException(error);
       }
 
-      // Send booking cancellation email
-      const removedBookingZonedDate = toZonedTime(
-        removedBooking.date,
-        removedBooking.studio.timezone,
-      );
-
-      const options = {
-        ...bookingCancelEmail,
-        mergeData: {
-          member_first_name: removedBooking.user.first_name,
-          studio: removedBooking.studio.name,
-          date_time: format(removedBookingZonedDate, 'p do iiii'),
-        },
-      };
-
-      await this.socketLabsService.sendEmail(
-        removedBooking.user.email,
-        options,
-      );
-
       return removedBooking;
     } catch (error) {
       console.error(error);
@@ -820,49 +981,49 @@ export class BookingService {
     bookingDate: Date,
   ) {
     const result = await this.prismaService.$queryRaw`
-      SELECT 
-        BK.id as booking_id,
-        BK.class_id,
-        BK.studio_id,
-        BK.user_id,
-        BS.is_wait_list_enabled,
-        BS.wait_list_spaces,
-        CI.class_size,
-        BK.is_waitlist,
-        BK.waitlist_position,
-        BK.date,
-        CAST(
-          COALESCE(
-            (
-              SELECT COUNT(*)
-              FROM public."Booking" AS BKT
-              WHERE BKT.class_id = ${classId}
-                AND BKT.studio_id = ${studioId}
-                AND BKT.deleted_at IS NULL
-                AND CAST(BKT.date AS DATE) = ${bookingDate}::DATE
-            ),
-            0
-          ) AS INTEGER
-        ) AS booked_slots
-      FROM 
-        public."Booking" AS BK
-      JOIN
-        public."BookingSettings" AS BS
-      ON 
-        BS.studio_id = BK.studio_id
-      JOIN
-        public."ClassInstance" AS CI
-      ON 
-        CI.id = BK.class_id
-      WHERE
-        BK.class_id = ${classId} AND
-        BK.studio_id = ${studioId} AND
-        BK.deleted_at IS NULL AND
-        CAST(BK.date AS DATE) = ${bookingDate}::DATE
-      ORDER BY 
-        BK.waitlist_position DESC NULLS LAST
-      LIMIT 1;
-      `;
+     SELECT
+       BK.id as booking_id,
+       BK.class_id,
+       BK.studio_id,
+       BK.user_id,
+       BS.is_wait_list_enabled,
+       BS.wait_list_spaces,
+       CI.class_size,
+       BK.is_waitlist,
+       BK.waitlist_position,
+       BK.date,
+       CAST(
+         COALESCE(
+           (
+             SELECT COUNT(*)
+             FROM public."Booking" AS BKT
+             WHERE BKT.class_id = ${classId}
+               AND BKT.studio_id = ${studioId}
+               AND BKT.deleted_at IS NULL
+               AND CAST(BKT.date AS DATE) = ${bookingDate}::DATE
+           ),
+           0
+         ) AS INTEGER
+       ) AS booked_slots
+     FROM
+       public."Booking" AS BK
+     JOIN
+       public."BookingSettings" AS BS
+     ON
+       BS.studio_id = BK.studio_id
+     JOIN
+       public."ClassInstance" AS CI
+     ON
+       CI.id = BK.class_id
+     WHERE
+       BK.class_id = ${classId} AND
+       BK.studio_id = ${studioId} AND
+       BK.deleted_at IS NULL AND
+       CAST(BK.date AS DATE) = ${bookingDate}::DATE
+     ORDER BY
+       BK.waitlist_position DESC NULLS LAST
+     LIMIT 1;
+     `;
 
     return result[0];
   }

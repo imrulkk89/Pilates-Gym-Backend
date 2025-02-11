@@ -17,5 +17,7 @@
     "strictBindCallApply": false,
     "forceConsistentCasingInFileNames": false,
     "noFallthroughCasesInSwitch": false
-  }
+  },
+  "include": ["src/**/*", "prisma/**/*", "scripts/**/*", "helpers/**/*"],
+  "exclude": ["node_modules", "dist"]
 }

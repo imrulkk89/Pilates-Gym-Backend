@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { HomeStudio, Survey } from '@prisma/client';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import * as Sentry from '@sentry/nestjs';
@@ -16,6 +16,10 @@ import {
 import delay from 'src/helpers/delay';
 import { createObjectCsvWriter } from 'csv-writer';
 import { CsvWriter } from 'csv-writer/src/lib/csv-writer';
+import {
+  SubscriptionRespositoryInterface,
+  SUBSCRIPTION_REPOSITORY_INTERFACE,
+} from 'src/subscriptions/repository/subscription.repository.interface';
 
 @Injectable()
 export class SubscriptionSyncService {
@@ -31,6 +35,8 @@ export class SubscriptionSyncService {
     private readonly prismaService: PrismaService,
     private readonly chargebeeService: ChargebeeService,
     private readonly analyticsService: AnalyticsService,
+    @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
+    private readonly subscriptionRepository: SubscriptionRespositoryInterface,
   ) {
     this.init();
   }
@@ -150,12 +156,14 @@ export class SubscriptionSyncService {
         `Remaining ChargebeeSubs:  ${SubscriptionSyncService.chargebeeSubs.length}`,
       );
       const subExists: SubscriptionWithUserInfo =
-        await this.prismaService.subscription.findUnique({
-          where: { chargebee_id: item.id ?? '' },
-          include: {
-            user: true,
+        await this.subscriptionRepository.getSubscriptionByChargebeeId(
+          item.id ?? '',
+          {
+            include: {
+              user: true,
+            },
           },
-        });
+        );
 
       if (subExists) {
         await this.updateSingleSubscription(item, subExists);
@@ -440,7 +448,6 @@ export class SubscriptionSyncService {
       console.log(
         `Segment fails while creating subscription for ${orphanUser.email}`,
       );
-
       Sentry.captureException(error);
     }
   }
