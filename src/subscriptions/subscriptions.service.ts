@@ -42,6 +42,7 @@ export class SubscriptionsService {
 
   async create(
     chargebeeId: string,
+    chargebeeSubscription: any,
     billingPeriod: string,
     startDate: Date,
     endDate: Date,
@@ -76,6 +77,7 @@ export class SubscriptionsService {
             userData?.coupon && userData.coupon.length ? userData.coupon : null,
           coupon_applied_at: userData?.coupon ? startDate : null,
           coupon_expire_at: couponEndDate,
+          status: chargebeeSubscription.status ?? SubscriptionStatus.ACTIVE,
         },
         include: {
           studio: true,
