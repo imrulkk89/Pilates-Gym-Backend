@@ -164,8 +164,11 @@ const getIdentifyMetrics = (user: any) => {
 };
 
 async function main() {
-  console.log('Getting all users...');
+  console.log('Getting all non-deleted users...');
   const allUsers = await prisma.user.findMany({
+    where: {
+      deleted_at: null,
+    },
     include: {
       subscription: {
         include: {
