@@ -93,3 +93,10 @@ export const paymentOutstandingEmail = {
   fromEmail: 'team@notifications.prontopilates.com',
   fromName: 'Pronto Pilates Team',
 };
+
+export const bookingCancelDueToAccountDeletionEmail = {
+  subject: 'Your bookings have been cancelled due to account deletion',
+  templateId: 25,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+};

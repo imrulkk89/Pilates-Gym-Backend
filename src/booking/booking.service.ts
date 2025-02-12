@@ -18,6 +18,7 @@ import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import * as Sentry from '@sentry/nestjs';
 import { PrismaService } from 'src/prisma/prisma.service';
 import {
+  bookingCancelDueToAccountDeletionEmail,
   bookingCancelDueToDowngradeEmail,
   bookingCancelEmail,
   bookingSuccessEmail,
@@ -602,7 +603,10 @@ export class BookingService {
           totalClasses - bookings.length,
         );
 
-        await this.removeBookings(overBookedClasses);
+        await this.removeBookings(
+          overBookedClasses,
+          bookingCancelDueToDowngradeEmail,
+        );
       }
     } catch (error) {
       Sentry.getCurrentScope()
@@ -619,7 +623,10 @@ export class BookingService {
       const bookings = await this.findAfterDate(userId, date);
 
       if (bookings.length > 0) {
-        await this.removeBookings(bookings);
+        await this.removeBookings(
+          bookings,
+          bookingCancelDueToAccountDeletionEmail,
+        );
       }
     } catch (error) {
       Sentry.getCurrentScope()
@@ -630,7 +637,7 @@ export class BookingService {
     }
   }
 
-  private async removeBookings(bookings) {
+  private async removeBookings(bookings, bookingCancelEmail) {
     // Use `Promise.all` to wait for all async operations
     let removedBookings = await Promise.all(
       bookings.map(async (booking) => {
@@ -672,7 +679,7 @@ export class BookingService {
         }, '<ul>') + '</ul>';
 
       const options = {
-        ...bookingCancelDueToDowngradeEmail,
+        ...bookingCancelEmail,
         mergeData: {
           member_first_name: removedBookings[0].user.first_name,
           cancelled_classes: cancelledClassesList,
