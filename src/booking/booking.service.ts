@@ -515,6 +515,44 @@ export class BookingService {
     }
   }
 
+  async findAfterDate(userId: string, startDate: Date, timezone?: string) {
+    let beginDate = startDate;
+
+    if (timezone) {
+      beginDate = toZonedTime(beginDate, timezone);
+    }
+
+    let dayStart = startOfDay(beginDate);
+
+    if (timezone) {
+      dayStart = fromZonedTime(dayStart, timezone);
+    }
+
+    try {
+      const bookingsForDay = await this.prismaService.booking.findMany({
+        where: {
+          user_id: userId,
+          deleted_at: null,
+          date: {
+            gt: dayStart,
+          },
+        },
+        include: {
+          class: true,
+          activity: true,
+        },
+        orderBy: {
+          date: 'asc',
+        },
+      });
+
+      return bookingsForDay;
+    } catch (error) {
+      console.log(error);
+      Sentry.captureException(error);
+    }
+  }
+
   findOne(id: number) {
     return `This action returns a #${id} booking`;
   }
@@ -578,6 +616,23 @@ export class BookingService {
         .captureException(error);
 
       console.log('Failed to remove excess bookings: ', error);
+    }
+  }
+
+  async removeBookingsAfterDate(userId: string, date) {
+    try {
+      // Find all the bookings after given date
+      const bookings = await this.findAfterDate(userId, date);
+
+      if (bookings.length > 0) {
+        await this.removeBookings(bookings);
+      }
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Failed to remove bookings after a date')
+        .captureException(error);
+
+      console.log('Failed to remove excess bookings after a date: ', error);
     }
   }
 
