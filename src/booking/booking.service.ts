@@ -467,90 +467,84 @@ export class BookingService {
     return this.findByDateRange(userId, date, date, timezone);
   }
 
+  private getAdjustedDateRange(
+    startDate: Date,
+    endDate?: Date,
+    timezone?: string,
+  ) {
+    let beginDate = timezone ? toZonedTime(startDate, timezone) : startDate;
+    let closeDate = endDate
+      ? timezone
+        ? toZonedTime(endDate, timezone)
+        : endDate
+      : undefined;
+
+    let dayStart = startOfDay(beginDate);
+    let dayEnd = closeDate ? endOfDay(closeDate) : undefined;
+
+    if (timezone) {
+      dayStart = fromZonedTime(dayStart, timezone);
+      if (dayEnd) {
+        dayEnd = fromZonedTime(dayEnd, timezone);
+      }
+    }
+
+    return { dayStart, dayEnd };
+  }
+
+  private async findBookings(
+    userId: string,
+    startDate: Date,
+    endDate?: Date,
+    timezone?: string,
+  ) {
+    try {
+      const { dayStart, dayEnd } = this.getAdjustedDateRange(
+        startDate,
+        endDate,
+        timezone,
+      );
+
+      const whereCondition: any = {
+        user_id: userId,
+        deleted_at: null,
+        date: {
+          gt: dayStart,
+        },
+      };
+
+      if (dayEnd) {
+        whereCondition.date.lt = dayEnd;
+      }
+
+      return await this.prismaService.booking.findMany({
+        where: whereCondition,
+        include: {
+          class: true,
+          activity: true,
+        },
+        orderBy: {
+          date: 'asc',
+        },
+      });
+    } catch (error) {
+      console.error(error);
+      Sentry.captureException(error);
+      throw error;
+    }
+  }
+
   async findByDateRange(
     userId: string,
     startDate: Date,
     endDate: Date,
     timezone?: string,
   ) {
-    let beginDate = startDate;
-    let closeDate = endDate;
-
-    if (timezone) {
-      beginDate = toZonedTime(beginDate, timezone);
-      closeDate = toZonedTime(closeDate, timezone);
-    }
-
-    let dayStart = startOfDay(beginDate);
-    let dayEnd = endOfDay(closeDate);
-
-    if (timezone) {
-      dayStart = fromZonedTime(dayStart, timezone);
-      dayEnd = fromZonedTime(dayEnd, timezone);
-    }
-
-    try {
-      const bookingsForDay = await this.prismaService.booking.findMany({
-        where: {
-          user_id: userId,
-          deleted_at: null,
-          date: {
-            gt: dayStart,
-            lt: dayEnd,
-          },
-        },
-        include: {
-          class: true,
-          activity: true,
-        },
-        orderBy: {
-          date: 'asc',
-        },
-      });
-
-      return bookingsForDay;
-    } catch (error) {
-      console.log(error);
-      Sentry.captureException(error);
-    }
+    return this.findBookings(userId, startDate, endDate, timezone);
   }
 
   async findAfterDate(userId: string, startDate: Date, timezone?: string) {
-    let beginDate = startDate;
-
-    if (timezone) {
-      beginDate = toZonedTime(beginDate, timezone);
-    }
-
-    let dayStart = startOfDay(beginDate);
-
-    if (timezone) {
-      dayStart = fromZonedTime(dayStart, timezone);
-    }
-
-    try {
-      const bookingsForDay = await this.prismaService.booking.findMany({
-        where: {
-          user_id: userId,
-          deleted_at: null,
-          date: {
-            gt: dayStart,
-          },
-        },
-        include: {
-          class: true,
-          activity: true,
-        },
-        orderBy: {
-          date: 'asc',
-        },
-      });
-
-      return bookingsForDay;
-    } catch (error) {
-      console.log(error);
-      Sentry.captureException(error);
-    }
+    return this.findBookings(userId, startDate, undefined, timezone);
   }
 
   findOne(id: number) {
