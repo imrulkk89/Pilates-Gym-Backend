@@ -570,62 +570,7 @@ export class BookingService {
           totalClasses - bookings.length,
         );
 
-        // Use `Promise.all` to wait for all async operations
-        let removedBookings = await Promise.all(
-          overBookedClasses.map(async (booking) => {
-            try {
-              const removedBooking: any = await this.removeBooking(booking.id);
-              return removedBooking;
-            } catch (error) {
-              Sentry.getCurrentScope()
-                .setTransactionName(
-                  `Failed to remove booking for ID ${booking.id}`,
-                )
-                .captureException(error);
-
-              console.error(
-                `Failed to remove booking for ID ${booking.id}: `,
-                error,
-              );
-              return null;
-            }
-          }),
-        );
-
-        removedBookings = removedBookings
-          .filter((booking) => !!booking)
-          .sort((firstBooking, secondBooking) =>
-            firstBooking.date < secondBooking.date ? -1 : 1,
-          );
-
-        if (removedBookings.length) {
-          const cancelledClassesList =
-            removedBookings.reduce((acc, removedBooking: any) => {
-              // Generate the zoned date for the cancelled class
-              const removedBookingZonedDate = toZonedTime(
-                removedBooking.date,
-                removedBooking.studio.timezone,
-              );
-
-              // Append the formatted date to the cancelled classes list
-              const formattedDate = `${format(removedBookingZonedDate, 'iii. do MMM.')} at ${format(removedBookingZonedDate, 'p')} in ${removedBooking.studio.name}`;
-              return acc + `<li>${formattedDate}</li>`;
-            }, '<ul>') + '</ul>';
-
-          const options = {
-            ...bookingCancelDueToDowngradeEmail,
-            mergeData: {
-              member_first_name: removedBookings[0].user.first_name,
-              cancelled_classes: cancelledClassesList,
-            },
-          };
-
-          // Send the email
-          await this.socketLabsService.sendEmail(
-            removedBookings[0].user.email,
-            options,
-          );
-        }
+        await this.removeBookings(overBookedClasses);
       }
     } catch (error) {
       Sentry.getCurrentScope()
@@ -636,7 +581,64 @@ export class BookingService {
     }
   }
 
-  async removeBooking(id: string) {
+  private async removeBookings(bookings) {
+    // Use `Promise.all` to wait for all async operations
+    let removedBookings = await Promise.all(
+      bookings.map(async (booking) => {
+        try {
+          const removedBooking: any = await this.removeBooking(booking.id);
+          return removedBooking;
+        } catch (error) {
+          Sentry.getCurrentScope()
+            .setTransactionName(`Failed to remove booking for ID ${booking.id}`)
+            .captureException(error);
+
+          console.error(
+            `Failed to remove booking for ID ${booking.id}: `,
+            error,
+          );
+          return null;
+        }
+      }),
+    );
+
+    removedBookings = removedBookings
+      .filter((booking) => !!booking)
+      .sort((firstBooking, secondBooking) =>
+        firstBooking.date < secondBooking.date ? -1 : 1,
+      );
+
+    if (removedBookings.length) {
+      const cancelledClassesList =
+        removedBookings.reduce((acc, removedBooking: any) => {
+          // Generate the zoned date for the cancelled class
+          const removedBookingZonedDate = toZonedTime(
+            removedBooking.date,
+            removedBooking.studio.timezone,
+          );
+
+          // Append the formatted date to the cancelled classes list
+          const formattedDate = `${format(removedBookingZonedDate, 'iii. do MMM.')} at ${format(removedBookingZonedDate, 'p')} in ${removedBooking.studio.name}`;
+          return acc + `<li>${formattedDate}</li>`;
+        }, '<ul>') + '</ul>';
+
+      const options = {
+        ...bookingCancelDueToDowngradeEmail,
+        mergeData: {
+          member_first_name: removedBookings[0].user.first_name,
+          cancelled_classes: cancelledClassesList,
+        },
+      };
+
+      // Send the email
+      await this.socketLabsService.sendEmail(
+        removedBookings[0].user.email,
+        options,
+      );
+    }
+  }
+
+  private async removeBooking(id: string) {
     try {
       const removedBooking = await this.prismaService.booking.update({
         where: { id },
