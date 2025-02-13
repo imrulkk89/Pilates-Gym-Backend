@@ -732,7 +732,7 @@ export class UsersService {
         .captureException(error);
     }
 
-    const updatedUser = this.prismaService.user.update({
+    const updatedUser = await this.prismaService.user.update({
       where: { id: userId },
       data: {
         email: newUserEmail,
