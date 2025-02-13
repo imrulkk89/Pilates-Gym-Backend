@@ -1,21 +1,25 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Inject } from '@nestjs/common';
 import { PauseStatusGuard } from './pause-status.guard';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import {
+  SubscriptionRespositoryInterface,
+  SUBSCRIPTION_REPOSITORY_INTERFACE,
+} from 'src/subscriptions/repository/subscription.repository.interface';
 
 @Injectable()
 export class UnpauseStatusGuard extends PauseStatusGuard {
+  constructor(
+    @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
+    readonly subscriptionRepository: SubscriptionRespositoryInterface,
+  ) {
+    super(subscriptionRepository);
+  }
   protected userIsNotAllowed(status: string): boolean {
-    const NOT_ALLOWED: boolean = true;
-    const ALLOWED: boolean = false;
+    if (status === SubscriptionStatus.PAUSED) return this.ALLOWED;
+    return this.NOT_ALLOWED;
+  }
 
-    const canPerformAction = {
-      [SubscriptionStatus.PAUSED]: ALLOWED,
-      [SubscriptionStatus.CANCELED]: NOT_ALLOWED,
-      [SubscriptionStatus.ACTIVE]: NOT_ALLOWED,
-      [SubscriptionStatus.NON_RENEWING]: NOT_ALLOWED,
-      [SubscriptionStatus.SCHEDULED_CANCEL]: NOT_ALLOWED,
-    };
-
-    return canPerformAction[status] ?? NOT_ALLOWED;
+  protected getErrorMessage(status: string): string {
+    return `Subscription in ${SubscriptionStatus[status]} status cannot be unpaused.`;
   }
 }
