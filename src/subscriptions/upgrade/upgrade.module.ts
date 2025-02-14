@@ -8,12 +8,17 @@ import { HelperModule } from 'src/helpers/helper.module';
 import { SubscriptionsModule } from '../subscriptions.module';
 import { ScheduledUpgradeChargebeeHandler } from './handler/scheduled-upgrade-chargebee.handler';
 import { ScheduledUpgradeDatabaseHandler } from './handler/scheduled-upgrade-database.handler';
+import { InstantUpgradeChargebeeHandler } from './handler/instant-upgrade-chargebee.handler';
+import { UpdateDatabaseHandler } from './handler/update-database.handler';
+import { InvoiceModule } from 'src/invoice/invoice.module';
 
 @Module({
   providers: [
     UpgradeService,
     ScheduledUpgradeChargebeeHandler,
+    InstantUpgradeChargebeeHandler,
     ScheduledUpgradeDatabaseHandler,
+    UpdateDatabaseHandler,
     {
       provide: SUBSCRIPTION_REPOSITORY_INTERFACE,
       useClass: SubscriptionRepository,
@@ -23,6 +28,7 @@ import { ScheduledUpgradeDatabaseHandler } from './handler/scheduled-upgrade-dat
     PrismaModule,
     forwardRef(() => SubscriptionsModule),
     ChargebeeModule,
+    InvoiceModule,
     HelperModule,
   ],
   exports: [UpgradeService],

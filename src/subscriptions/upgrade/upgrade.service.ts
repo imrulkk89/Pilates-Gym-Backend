@@ -14,6 +14,8 @@ import { SubscriptionResponseDto } from '../dto/response/subscription-response.d
 import { SubscriptionsService } from '../subscriptions.service';
 import { ScheduledUpgradeChargebeeHandler } from './handler/scheduled-upgrade-chargebee.handler';
 import { ScheduledUpgradeDatabaseHandler } from './handler/scheduled-upgrade-database.handler';
+import { InstantUpgradeChargebeeHandler } from './handler/instant-upgrade-chargebee.handler';
+import { UpdateDatabaseHandler } from './handler/update-database.handler';
 
 @Injectable()
 export class UpgradeService {
@@ -28,9 +30,14 @@ export class UpgradeService {
     private readonly chargebeeService: ChargebeeService,
     private readonly scheduleUpgradeChargebeeHandler: ScheduledUpgradeChargebeeHandler,
     private readonly scheduledUpgradeDatabaseHandler: ScheduledUpgradeDatabaseHandler,
+    private readonly instantUpgradeChargebeeHandler: InstantUpgradeChargebeeHandler,
+    private readonly updateDatabaseHandler: UpdateDatabaseHandler,
   ) {
     this.strategies = {
-      [PlanUpdateType.INSTANT]: new InstantSubscriptionUpgradeStrategy(),
+      [PlanUpdateType.INSTANT]: new InstantSubscriptionUpgradeStrategy(
+        instantUpgradeChargebeeHandler,
+        updateDatabaseHandler,
+      ),
       [PlanUpdateType.SCHEDULED]: new ScheduledSubscriptionUpgradeStrategy(
         scheduleUpgradeChargebeeHandler,
         scheduledUpgradeDatabaseHandler,

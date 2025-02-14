@@ -18,14 +18,17 @@ export class InstantUpgradeChargebeeHandler extends BaseChainHandler<UpgradeCont
     const chargebeeFormattedPriceIds =
       this.subscriptionHelper.toChargebeeFormat(priceIds);
 
-    const { subscription: updatedChargebeeSubscription } =
-      await this.chargebeeService.updateSubscription(
-        subscriptionUpgradeInfo.chargebee_id,
-        chargebeeFormattedPriceIds,
-        { applyAtTermEnd: false },
-      );
+    const {
+      subscription: updatedChargebeeSubscription,
+      invoice: newChargebeeInvoice,
+    } = await this.chargebeeService.updateSubscription(
+      subscriptionUpgradeInfo.chargebee_id,
+      chargebeeFormattedPriceIds,
+      { applyAtTermEnd: false, forceTermReset: true },
+    );
 
     context.chargebeeSubscription = updatedChargebeeSubscription;
+    context.chargebeeInvoice = newChargebeeInvoice;
     return context;
   }
 }

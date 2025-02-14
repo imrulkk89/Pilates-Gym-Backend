@@ -7,6 +7,7 @@ import {
   SUBSCRIPTION_REPOSITORY_INTERFACE,
   SubscriptionRepositoryInterface,
 } from 'src/subscriptions/repository/subscription.repository.interface';
+import { InvoiceService } from 'src/invoice/invoice.service';
 
 @Injectable()
 export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
@@ -15,16 +16,27 @@ export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
     private readonly subscriptionsService: SubscriptionsService,
     private readonly subscriptionHelper: SubscriptionHelper,
+    private readonly invoiceService: InvoiceService,
   ) {
     super();
   }
   async execute(context: UpgradeContext): Promise<UpgradeContext> {
     // Update database with the new subscription details
-    const { userSubscription, subscriptionUpgradeInfo, chargebeeSubscription } =
-      context;
+    const {
+      userSubscription,
+      subscriptionUpgradeInfo,
+      chargebeeSubscription,
+      chargebeeInvoice,
+    } = context;
 
     const newPriceIds: string[] = this.subscriptionHelper.getNewPriceIds(
       chargebeeSubscription,
+    );
+
+    const newPlan = await this.subscriptionHelper.getSelectedPlan(newPriceIds);
+    const allAccessType = this.subscriptionHelper.getAllAccessType(
+      newPlan,
+      newPriceIds,
     );
 
     const updatedUserSubscription =
@@ -33,9 +45,18 @@ export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
         {
           price_ids: newPriceIds,
           item: subscriptionUpgradeInfo.item,
-          all_access: userSubscription.all_access,
+          all_access: allAccessType,
         },
       );
+
+    //Create invoice
+    await this.invoiceService.createOrUpdate(chargebeeInvoice);
+    for (const transaction of chargebeeInvoice.linked_payments) {
+      await this.invoiceService.createOrUpdateTransaction(
+        chargebeeInvoice,
+        transaction,
+      );
+    }
 
     context.userSubscription = await this.subscriptionsService.findByUserId(
       updatedUserSubscription.user_id,
