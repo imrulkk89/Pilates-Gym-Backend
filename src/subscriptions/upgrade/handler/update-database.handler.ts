@@ -8,6 +8,8 @@ import {
   SubscriptionRepositoryInterface,
 } from 'src/subscriptions/repository/subscription.repository.interface';
 import { InvoiceService } from 'src/invoice/invoice.service';
+import { Invoice as ChargebeeInvoice } from 'chargebee-typescript/lib/resources/invoice';
+import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
 export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
@@ -17,6 +19,7 @@ export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
     private readonly subscriptionsService: SubscriptionsService,
     private readonly subscriptionHelper: SubscriptionHelper,
     private readonly invoiceService: InvoiceService,
+    private readonly prismaService: PrismaService,
   ) {
     super();
   }
@@ -46,16 +49,22 @@ export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
           price_ids: newPriceIds,
           item: subscriptionUpgradeInfo.item,
           all_access: allAccessType,
+          credit_end_date: userSubscription.credit_end_date,
         },
       );
 
+    // update credits
+    await this.prismaService.user.update({
+      where: { id: userSubscription.user_id },
+      data: {
+        regular_credits: userSubscription.user.regular_credits,
+        non_expiring_credits: userSubscription.user.non_expiring_credits ?? 0,
+      },
+    });
+
     //Create invoice
-    await this.invoiceService.createOrUpdate(chargebeeInvoice);
-    for (const transaction of chargebeeInvoice.linked_payments) {
-      await this.invoiceService.createOrUpdateTransaction(
-        chargebeeInvoice,
-        transaction,
-      );
+    if (chargebeeInvoice) {
+      await this.createInvoice(chargebeeInvoice);
     }
 
     context.userSubscription = await this.subscriptionsService.findByUserId(
@@ -63,5 +72,15 @@ export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
     );
 
     return context;
+  }
+
+  protected async createInvoice(cbInvoice: ChargebeeInvoice): Promise<void> {
+    await this.invoiceService.createOrUpdate(cbInvoice);
+    for (const transaction of cbInvoice.linked_payments) {
+      await this.invoiceService.createOrUpdateTransaction(
+        cbInvoice,
+        transaction,
+      );
+    }
   }
 }

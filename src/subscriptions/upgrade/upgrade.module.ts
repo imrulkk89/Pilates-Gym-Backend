@@ -11,6 +11,8 @@ import { ScheduledUpgradeDatabaseHandler } from './handler/scheduled-upgrade-dat
 import { InstantUpgradeChargebeeHandler } from './handler/instant-upgrade-chargebee.handler';
 import { UpdateDatabaseHandler } from './handler/update-database.handler';
 import { InvoiceModule } from 'src/invoice/invoice.module';
+import { CreditUpgradeHandler } from './handler/credit-upgrade.handler';
+import { CreditHistoryModule } from 'src/credit-history/credit-history.module';
 
 @Module({
   providers: [
@@ -18,6 +20,7 @@ import { InvoiceModule } from 'src/invoice/invoice.module';
     ScheduledUpgradeChargebeeHandler,
     InstantUpgradeChargebeeHandler,
     ScheduledUpgradeDatabaseHandler,
+    CreditUpgradeHandler,
     UpdateDatabaseHandler,
     {
       provide: SUBSCRIPTION_REPOSITORY_INTERFACE,
@@ -29,6 +32,7 @@ import { InvoiceModule } from 'src/invoice/invoice.module';
     forwardRef(() => SubscriptionsModule),
     ChargebeeModule,
     InvoiceModule,
+    CreditHistoryModule,
     HelperModule,
   ],
   exports: [UpgradeService],
