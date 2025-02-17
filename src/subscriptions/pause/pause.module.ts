@@ -29,7 +29,7 @@ import { PaymentOutstandingEmailHandler } from './handler/payment-outstanding-em
 import { SUBSCRIPTION_REPOSITORY_INTERFACE } from '../repository/subscription.repository.interface';
 import { SubscriptionRepository } from '../repository/subscription.repository';
 import { UnpauseStatusGuard } from './guards/unpause-status.guard';
-import { ScheduledPauseWebhookDateHandler } from './handler/schedule-pause-webhook-update.handler';
+import { ScheduledPauseAdjustDateHandler } from './handler/schedule-pause-adjust-date.handler';
 
 @Module({
   providers: [
@@ -50,7 +50,7 @@ import { ScheduledPauseWebhookDateHandler } from './handler/schedule-pause-webho
     EmailHandler,
     ScheduledPauseUpdateSubscriptionHandler,
     ScheduledUnPauseUpdateSubscriptionHandler,
-    ScheduledPauseWebhookDateHandler,
+    ScheduledPauseAdjustDateHandler,
     PaymentOutstandingEmailHandler,
     {
       provide: SUBSCRIPTION_REPOSITORY_INTERFACE,

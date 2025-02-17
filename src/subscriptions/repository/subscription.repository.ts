@@ -4,7 +4,9 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionRespositoryInterface } from './subscription.repository.interface';
 
 @Injectable()
-export class SubscriptionRepository implements SubscriptionRespositoryInterface {
+export class SubscriptionRepository
+  implements SubscriptionRespositoryInterface
+{
   constructor(private readonly prismaService: PrismaService) {}
 
   async getSubscriptionByUserId(
