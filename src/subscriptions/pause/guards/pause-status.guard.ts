@@ -13,6 +13,9 @@ import {
 
 @Injectable()
 export class PauseStatusGuard implements CanActivate {
+  protected ALLOWED: boolean = false;
+  protected NOT_ALLOWED: boolean = true;
+
   constructor(
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
@@ -26,25 +29,17 @@ export class PauseStatusGuard implements CanActivate {
       await this.subscriptionRepository.getSubscriptionStatus(userId);
 
     if (this.userIsNotAllowed(subscriptionStatus)) {
-      throw new ForbiddenException(
-        'You are not allowed to perform this action!',
-      );
+      throw new ForbiddenException(this.getErrorMessage(subscriptionStatus));
     }
     return true;
   }
 
   protected userIsNotAllowed(status: string): boolean {
-    const NOT_ALLOWED: boolean = true;
-    const ALLOWED: boolean = false;
+    if (status === SubscriptionStatus.ACTIVE) return this.ALLOWED;
+    return this.NOT_ALLOWED;
+  }
 
-    const canPerformAction = {
-      [SubscriptionStatus.PAUSED]: NOT_ALLOWED,
-      [SubscriptionStatus.CANCELED]: NOT_ALLOWED,
-      [SubscriptionStatus.ACTIVE]: ALLOWED,
-      [SubscriptionStatus.NON_RENEWING]: NOT_ALLOWED,
-      [SubscriptionStatus.SCHEDULED_CANCEL]: NOT_ALLOWED,
-    };
-
-    return canPerformAction[status] ?? NOT_ALLOWED;
+  protected getErrorMessage(status: string): string {
+    return `Subscription in ${SubscriptionStatus[status]} status cannot be paused.`;
   }
 }
