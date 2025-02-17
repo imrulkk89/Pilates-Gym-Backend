@@ -23,6 +23,7 @@ class CapacitySettingsDto {
   @Expose() is_off_peak_registration_enabled: boolean;
   @Expose() peak_member_limit: number;
   @Expose() off_peak_member_limit: number;
+  @Expose() launch_date: Date;
   @Expose() created_at: Date;
   @Expose() updated_at: Date;
   @Expose() wait_list_strategy: string;

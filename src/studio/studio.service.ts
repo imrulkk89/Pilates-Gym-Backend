@@ -11,7 +11,6 @@ export class StudioService {
 
   async findAll() {
     const allStudios = await this.prismaService.homeStudio.findMany({
-      where: { capacity_settings: { is_pre_launch: false } },
       include: {
         country: true,
         state: true,
