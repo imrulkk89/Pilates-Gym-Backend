@@ -465,32 +465,20 @@ export class BookingService {
   }
 
   async findByDay(userId: string, date: Date, timezone?: string) {
-    return this.findByDateRange(userId, date, date, timezone);
+    return this.findBookings(userId, date, date, timezone);
   }
 
-  private getAdjustedDateRange(
+  async findByDateRange(
+    userId: string,
     startDate: Date,
-    endDate?: Date,
+    endDate: Date,
     timezone?: string,
   ) {
-    let beginDate = timezone ? toZonedTime(startDate, timezone) : startDate;
-    let closeDate = endDate
-      ? timezone
-        ? toZonedTime(endDate, timezone)
-        : endDate
-      : undefined;
+    return this.findBookings(userId, startDate, endDate, timezone);
+  }
 
-    let dayStart = startOfDay(beginDate);
-    let dayEnd = closeDate ? endOfDay(closeDate) : undefined;
-
-    if (timezone) {
-      dayStart = fromZonedTime(dayStart, timezone);
-      if (dayEnd) {
-        dayEnd = fromZonedTime(dayEnd, timezone);
-      }
-    }
-
-    return { dayStart, dayEnd };
+  findOne(id: number) {
+    return `This action returns a #${id} booking`;
   }
 
   private async findBookings(
@@ -500,11 +488,12 @@ export class BookingService {
     timezone?: string,
   ) {
     try {
-      const { dayStart, dayEnd } = this.getAdjustedDateRange(
-        startDate,
-        endDate,
-        timezone,
-      );
+      const { dayStart, dayEnd } =
+        this.bookingHelperService.getAdjustedDateRange(
+          startDate,
+          endDate,
+          timezone,
+        );
 
       const whereCondition: any = {
         user_id: userId,
@@ -533,23 +522,6 @@ export class BookingService {
       Sentry.captureException(error);
       throw error;
     }
-  }
-
-  async findByDateRange(
-    userId: string,
-    startDate: Date,
-    endDate: Date,
-    timezone?: string,
-  ) {
-    return this.findBookings(userId, startDate, endDate, timezone);
-  }
-
-  async findAfterDate(userId: string, startDate: Date, timezone?: string) {
-    return this.findBookings(userId, startDate, undefined, timezone);
-  }
-
-  findOne(id: number) {
-    return `This action returns a #${id} booking`;
   }
 
   async removeSingleBooking(id: string) {
@@ -594,7 +566,7 @@ export class BookingService {
   ) {
     try {
       // Find all the bookings within given date range
-      const bookings = await this.findByDateRange(userId, startDate, endDate);
+      const bookings = await this.findBookings(userId, startDate, endDate);
 
       // Check if bookings in the period are more than total classes allowed
       if (bookings.length > totalClasses) {
@@ -620,7 +592,7 @@ export class BookingService {
   async removeBookingsAfterDate(userId: string, date) {
     try {
       // Find all the bookings after given date
-      const bookings = await this.findAfterDate(userId, date);
+      const bookings = await this.findBookings(userId, date);
 
       if (bookings.length > 0) {
         await this.removeBookings(
