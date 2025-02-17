@@ -12,12 +12,10 @@ export class ScheduledPauseAdjustDateHandler extends BaseChainHandler<PauseConte
   protected async execute(context: PauseContext): Promise<PauseContext> {
     const { chargebeeSubscription } = context;
 
-    const adjustedResumeDate = new Date(
-      chargebeeSubscription.resume_date * 1000,
-    );
+    const adjustedPauseDate = new Date(chargebeeSubscription.pause_date * 1000);
 
-    const originalResumeDate = addMinutes(adjustedResumeDate, 10);
-    context.chargebeeSubscription.resume_date = getUnixTime(originalResumeDate);
+    const originalPauseDate = addMinutes(adjustedPauseDate, 10);
+    context.chargebeeSubscription.pause_date = getUnixTime(originalPauseDate);
 
     return context;
   }

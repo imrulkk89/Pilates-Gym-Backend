@@ -100,15 +100,20 @@ export class PauseSubscriptionHandler extends RollbackChainHandler<
       new Date(pauseInfo.pause_date),
       timezone,
     );
-    const pauseDate: Date = fromZonedTime(startOfDay(zonedPauseDate), timezone);
+
+    const startOfPauseDate: Date = startOfDay(zonedPauseDate);
+    const adjustedPauseDate: Date = subMinutes(startOfPauseDate, 10);
+    const pauseDate: Date = fromZonedTime(adjustedPauseDate, timezone);
 
     const zonedResumeDate: Date = toZonedTime(
       new Date(pauseInfo.resume_date),
       timezone,
     );
-    const startOfDayResumeDate: Date = startOfDay(zonedResumeDate);
-    const adjustedResumeDate: Date = subMinutes(startOfDayResumeDate, 10);
-    const resumeDate: Date = fromZonedTime(adjustedResumeDate, timezone);
+
+    const resumeDate: Date = fromZonedTime(
+      startOfDay(zonedResumeDate),
+      timezone,
+    );
 
     const subscriptionPauseAt: number = getUnixTime(pauseDate);
     const subscriptionResumeAt: number = getUnixTime(resumeDate);
