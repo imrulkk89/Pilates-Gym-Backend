@@ -17,9 +17,15 @@ export class ScheduledPauseAdjustDateHandler extends BaseChainHandler<PauseConte
     const originalPauseDate = addMinutes(adjustedPauseDate, 10);
     context.chargebeeSubscription.pause_date = getUnixTime(originalPauseDate);
 
-    //Unset next_billing_at to avoid updating NBD on our DB in pause repository
-    context.chargebeeSubscription.next_billing_at = undefined;
+    if (this.shouldUnsetNextBillingDate()) {
+      //Unset next_billing_at to avoid updating NBD on our DB in pause repository
+      context.chargebeeSubscription.next_billing_at = undefined;
+    }
 
     return context;
+  }
+
+  protected shouldUnsetNextBillingDate(): boolean {
+    return true;
   }
 }
