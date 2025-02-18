@@ -562,10 +562,14 @@ export class BookingService {
           totalClasses - bookings.length,
         );
 
-        await this.removeBookings(
-          overBookedClasses,
-          bookingCancelDueToDowngradeEmail,
-        );
+        const removedBookings = await this.removeBookings(overBookedClasses);
+
+        if (removedBookings.length > 0) {
+          await this.socketLabsService.sendBookingsCancelledEmail(
+            removedBookings,
+            bookingCancelDueToDowngradeEmail,
+          );
+        }
       }
     } catch (error) {
       Sentry.getCurrentScope()
@@ -582,10 +586,14 @@ export class BookingService {
       const bookings = await this.findBookings(userId, date);
 
       if (bookings.length > 0) {
-        await this.removeBookings(
-          bookings,
-          bookingCancelDueToAccountDeletionEmail,
-        );
+        const removedBookings = await this.removeBookings(bookings);
+
+        if (removedBookings.length > 0) {
+          await this.socketLabsService.sendBookingsCancelledEmail(
+            removedBookings,
+            bookingCancelDueToAccountDeletionEmail,
+          );
+        }
       }
     } catch (error) {
       Sentry.getCurrentScope()
@@ -596,7 +604,7 @@ export class BookingService {
     }
   }
 
-  private async removeBookings(bookings, bookingCancelEmail) {
+  private async removeBookings(bookings) {
     // Use `Promise.all` to wait for all async operations
     let removedBookings = await Promise.all(
       bookings.map(async (booking) => {
@@ -624,34 +632,7 @@ export class BookingService {
         firstBooking.date < secondBooking.date ? -1 : 1,
       );
 
-    if (removedBookings.length) {
-      const cancelledClassesList =
-        removedBookings.reduce((acc, removedBooking: any) => {
-          // Generate the zoned date for the cancelled class
-          const removedBookingZonedDate = toZonedTime(
-            removedBooking.date,
-            removedBooking.studio.timezone,
-          );
-
-          // Append the formatted date to the cancelled classes list
-          const formattedDate = `${format(removedBookingZonedDate, 'iii. do MMM.')} at ${format(removedBookingZonedDate, 'p')} in ${removedBooking.studio.name}`;
-          return acc + `<li>${formattedDate}</li>`;
-        }, '<ul>') + '</ul>';
-
-      const options = {
-        ...bookingCancelEmail,
-        mergeData: {
-          member_first_name: removedBookings[0].user.first_name,
-          cancelled_classes: cancelledClassesList,
-        },
-      };
-
-      // Send the email
-      await this.socketLabsService.sendEmail(
-        removedBookings[0].user.email,
-        options,
-      );
-    }
+    return removedBookings;
   }
 
   private async removeBooking(id: string) {
