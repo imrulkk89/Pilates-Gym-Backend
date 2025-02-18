@@ -9,6 +9,7 @@ import { SubscriptionsModule } from '../subscriptions.module';
 import { ScheduledUpgradeChargebeeHandler } from './handler/scheduled-upgrade-chargebee.handler';
 import { ScheduledUpgradeDatabaseHandler } from './handler/scheduled-upgrade-database.handler';
 import { InstantUpgradeChargebeeHandler } from './handler/instant-upgrade-chargebee.handler';
+import { InstantUpgradeRenewalDateHandler } from './handler/instant-upgrade-renewal-date.handler';
 import { UpdateDatabaseHandler } from './handler/update-database.handler';
 import { InvoiceModule } from 'src/invoice/invoice.module';
 import { CreditUpgradeHandler } from './handler/credit-upgrade.handler';
@@ -19,6 +20,7 @@ import { CreditHistoryModule } from 'src/credit-history/credit-history.module';
     UpgradeService,
     ScheduledUpgradeChargebeeHandler,
     InstantUpgradeChargebeeHandler,
+    InstantUpgradeRenewalDateHandler,
     ScheduledUpgradeDatabaseHandler,
     CreditUpgradeHandler,
     UpdateDatabaseHandler,

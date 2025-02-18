@@ -2,7 +2,7 @@ import { Injectable, Inject } from '@nestjs/common';
 import { PauseStatusGuard } from './pause-status.guard';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import {
-  SubscriptionRespositoryInterface,
+  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from 'src/subscriptions/repository/subscription.repository.interface';
 
@@ -10,7 +10,7 @@ import {
 export class UnpauseStatusGuard extends PauseStatusGuard {
   constructor(
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
-    readonly subscriptionRepository: SubscriptionRespositoryInterface,
+    readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {
     super(subscriptionRepository);
   }

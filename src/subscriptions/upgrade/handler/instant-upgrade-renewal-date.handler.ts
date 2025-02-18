@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { toZonedTime } from 'date-fns-tz';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { getUnixTime, startOfDay } from 'date-fns';
 import { Result } from 'chargebee-typescript/lib/result';
 import { UpgradeContext } from './context/upgrade-context';
@@ -10,7 +10,7 @@ import { exponentialBackoff } from 'src/helpers/exp-backoff';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 
 @Injectable()
-export class RenewalDateHandler extends BaseChainHandler<UpgradeContext> {
+export class InstantUpgradeRenewalDateHandler extends BaseChainHandler<UpgradeContext> {
   constructor(readonly chargebeeService: ChargebeeService) {
     super();
   }
@@ -46,6 +46,11 @@ export class RenewalDateHandler extends BaseChainHandler<UpgradeContext> {
       toZonedTime(currentRenewalDate, studioTimezone),
     );
 
-    return getUnixTime(newRenewalDate);
+    const newRenewalDateInUTC: Date = fromZonedTime(
+      newRenewalDate,
+      studioTimezone,
+    );
+
+    return getUnixTime(newRenewalDateInUTC);
   }
 }

@@ -40,7 +40,7 @@ export type ChargebeeDetails = {
   status: string;
 };
 
-export type ChargebeeSubscriptionOptions = {
+export type ChargebeeSubscriptionUpdateOptions = {
   applyAtTermEnd?: boolean;
   forceTermReset?: boolean;
 };

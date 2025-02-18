@@ -3,7 +3,6 @@ import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
 import { UpgradeContext } from './context/upgrade-context';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
-
 @Injectable()
 export class InstantUpgradeChargebeeHandler extends BaseChainHandler<UpgradeContext> {
   constructor(
@@ -18,17 +17,15 @@ export class InstantUpgradeChargebeeHandler extends BaseChainHandler<UpgradeCont
     const chargebeeFormattedPriceIds =
       this.subscriptionHelper.toChargebeeFormat(priceIds);
 
-    const {
-      subscription: updatedChargebeeSubscription,
-      invoice: newChargebeeInvoice,
-    } = await this.chargebeeService.updateSubscription(
-      subscriptionUpgradeInfo.chargebee_id,
-      chargebeeFormattedPriceIds,
-      { applyAtTermEnd: false, forceTermReset: true },
-    );
+    const { subscription, invoice } =
+      await this.chargebeeService.updateSubscription(
+        subscriptionUpgradeInfo.chargebee_id,
+        chargebeeFormattedPriceIds,
+        { applyAtTermEnd: false, forceTermReset: true },
+      );
 
-    context.chargebeeSubscription = updatedChargebeeSubscription;
-    context.chargebeeInvoice = newChargebeeInvoice;
+    context.chargebeeSubscription = subscription;
+    context.chargebeeInvoice = invoice;
     return context;
   }
 }

@@ -4,7 +4,7 @@ import { UpgradeContext } from './context/upgrade-context';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { SubscriptionResponseDto } from 'src/subscriptions/dto/response/subscription-response.dto';
 import { endOfDay, subDays } from 'date-fns';
-import { toZonedTime } from 'date-fns-tz';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
 import { ChargebeeDetails } from 'src/chargebee/types';
 import { CreditHistoryService } from 'src/credit-history/credit-history.service';
@@ -38,7 +38,7 @@ export class CreditUpgradeHandler extends BaseChainHandler<UpgradeContext> {
       );
 
     context.userSubscription.user.regular_credits = newPlan.total_class;
-    context.userSubscription.user.non_expiring_credits =
+    context.userSubscription.user.non_expiring_credits +=
       currentCreditStatus?.remaining_credits ?? 0;
     context.userSubscription.credit_end_date = newCreditEndDate;
     return context;
@@ -49,9 +49,18 @@ export class CreditUpgradeHandler extends BaseChainHandler<UpgradeContext> {
     userSubscription: SubscriptionResponseDto,
   ): Date {
     // Calculate new credit end date
-    const studioTimezone = userSubscription.studio.timezone;
-    const newRenewalDate = new Date(cbSubscription.next_billing_at * 1000);
-    const newCreditEndDate = subDays(newRenewalDate, 1);
-    return endOfDay(toZonedTime(newCreditEndDate, studioTimezone));
+    const studioTimezone: string = userSubscription.studio.timezone;
+    const newRenewalDate: Date = new Date(
+      cbSubscription.next_billing_at * 1000,
+    );
+    const newCreditEndDate: Date = subDays(newRenewalDate, 1);
+    const endOfCreditEndDate: Date = endOfDay(
+      toZonedTime(newCreditEndDate, studioTimezone),
+    );
+    const endOfCreditEndDateInUTC: Date = fromZonedTime(
+      endOfCreditEndDate,
+      studioTimezone,
+    );
+    return endOfCreditEndDateInUTC;
   }
 }
