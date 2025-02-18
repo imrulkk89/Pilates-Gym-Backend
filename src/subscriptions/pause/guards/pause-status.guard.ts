@@ -10,6 +10,7 @@ import {
   SubscriptionRespositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from 'src/subscriptions/repository/subscription.repository.interface';
+import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
 
 @Injectable()
 export class PauseStatusGuard implements CanActivate {
@@ -25,21 +26,21 @@ export class PauseStatusGuard implements CanActivate {
     const request = context.switchToHttp().getRequest();
     const userId: string = request.user['sub'];
 
-    const subscriptionStatus: string =
-      await this.subscriptionRepository.getSubscriptionStatus(userId);
+    const subscription: SubscriptionDetails =
+      await this.subscriptionRepository.getSubscriptionByUserId(userId);
 
-    if (this.userIsNotAllowed(subscriptionStatus)) {
-      throw new ForbiddenException(this.getErrorMessage(subscriptionStatus));
+    if (this.userIsNotAllowed(subscription)) {
+      throw new ForbiddenException(this.getErrorMessage(subscription.status));
     }
     return true;
   }
 
-  protected userIsNotAllowed(status: string): boolean {
-    if (status === SubscriptionStatus.ACTIVE) return this.ALLOWED;
+  protected userIsNotAllowed(subscription: SubscriptionDetails): boolean {
+    if (subscription.status === SubscriptionStatus.ACTIVE) return this.ALLOWED;
     return this.NOT_ALLOWED;
   }
 
   protected getErrorMessage(status: string): string {
-    return `Subscription in ${SubscriptionStatus[status]} status cannot be paused.`;
+    return `Subscription in ${status} status cannot be paused.`;
   }
 }
