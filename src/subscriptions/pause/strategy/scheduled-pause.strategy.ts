@@ -8,6 +8,7 @@ import { ScheduledPauseUpdateSubscriptionHandler } from '../handler/schedule-pau
 import { EmailHandler } from '../handler/email.handler';
 import { UnpauseSubscriptionHandler } from '../handler/unpause-subscription.handler';
 import { ScheduledUnPauseUpdateSubscriptionHandler } from '../handler/schedule-unpause-update-subscription.handler';
+import { ScheduledPauseAdjustDateHandler } from '../handler/schedule-pause-adjust-date.handler';
 
 export class ScheduledPauseStrategy implements PauseActionStrategy {
   constructor(
@@ -17,11 +18,13 @@ export class ScheduledPauseStrategy implements PauseActionStrategy {
     private readonly analyticsHandler: AnalyticsHandler,
     private readonly unpauseSubscriptionHandler: UnpauseSubscriptionHandler,
     private readonly scheduledUnpauseUpdateSubscriptionHandler: ScheduledUnPauseUpdateSubscriptionHandler,
+    private readonly scheduledPauseAdjustDateHandler: ScheduledPauseAdjustDateHandler,
     private readonly emailHandler: EmailHandler,
   ) {}
 
   async activate(context: PauseContext): Promise<SubscriptionDetails> {
     this.pauseSubscriptionHandler
+      .setNext(this.scheduledPauseAdjustDateHandler)
       .setNext(this.schedulePauseUpdateHandler)
       .setNext(this.cancelScheduledClassHandler)
       .setNext(this.analyticsHandler)
