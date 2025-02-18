@@ -464,24 +464,7 @@ export class BookingService {
     return modifiedBookings;
   }
 
-  async findByDay(userId: string, date: Date, timezone?: string) {
-    return this.findBookings(userId, date, date, timezone);
-  }
-
-  async findByDateRange(
-    userId: string,
-    startDate: Date,
-    endDate: Date,
-    timezone?: string,
-  ) {
-    return this.findBookings(userId, startDate, endDate, timezone);
-  }
-
-  findOne(id: number) {
-    return `This action returns a #${id} booking`;
-  }
-
-  private async findBookings(
+  async findBookings(
     userId: string,
     startDate: Date,
     endDate?: Date,
@@ -518,8 +501,12 @@ export class BookingService {
         },
       });
     } catch (error) {
-      console.error(error);
-      Sentry.captureException(error);
+      Sentry.getCurrentScope()
+        .setTransactionName('Find bookings error')
+        .captureException(error);
+
+      console.error('Find bookings error: ', error);
+
       throw error;
     }
   }
@@ -625,6 +612,7 @@ export class BookingService {
             `Failed to remove booking for ID ${booking.id}: `,
             error,
           );
+
           return null;
         }
       }),
