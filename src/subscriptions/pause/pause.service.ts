@@ -28,6 +28,7 @@ import {
   SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from '../repository/subscription.repository.interface';
+import { ScheduledPauseAdjustDateHandler } from './handler/schedule-pause-adjust-date.handler';
 
 @Injectable()
 export class PauseService {
@@ -51,6 +52,7 @@ export class PauseService {
     private readonly schedulePauseUpdateHandler: ScheduledPauseUpdateSubscriptionHandler,
     private readonly invoiceService: InvoiceService,
     private readonly paymentOutstandingEmailHandler: PaymentOutstandingEmailHandler,
+    private readonly scheduledPauseAdjustDateHandler: ScheduledPauseAdjustDateHandler,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {
@@ -76,6 +78,7 @@ export class PauseService {
         analyticsHandler,
         unpauseSubscriptionHandler,
         scheduledUnpauseUpdateSubscriptionHandler,
+        scheduledPauseAdjustDateHandler,
         emailHandler,
       ),
     };
