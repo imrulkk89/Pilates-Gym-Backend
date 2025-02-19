@@ -66,7 +66,7 @@ export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
       where: { id: userSubscription.user_id },
       data: {
         regular_credits: userSubscription.user.regular_credits,
-        non_expiring_credits: userSubscription.user.non_expiring_credits ?? 0,
+        non_expiring_credits: userSubscription.user.non_expiring_credits,
       },
     });
 

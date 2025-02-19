@@ -76,12 +76,11 @@ export class CreditUpgradeHandler extends BaseChainHandler<UpgradeContext> {
     const existingNonExpiringCredits: number | null =
       userSubscription.user.non_expiring_credits;
 
-    if (existingNonExpiringCredits === null) {
-      return currentCreditStatus?.remaining_credits ?? 0;
-    }
+    const remainingCredits: number =
+      currentCreditStatus?.remaining_credits ?? 0;
 
-    return (
-      existingNonExpiringCredits + (currentCreditStatus?.remaining_credits ?? 0)
-    );
+    if (userSubscription.user.non_expiring_credits) return remainingCredits;
+
+    return existingNonExpiringCredits + remainingCredits;
   }
 }
