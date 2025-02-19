@@ -7,6 +7,9 @@ import {
   SUBSCRIPTION_REPOSITORY_INTERFACE,
   SubscriptionRepositoryInterface,
 } from 'src/subscriptions/repository/subscription.repository.interface';
+import { InvoiceService } from 'src/invoice/invoice.service';
+import { Invoice as ChargebeeInvoice } from 'chargebee-typescript/lib/resources/invoice';
+import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
 export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
@@ -15,16 +18,28 @@ export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
     private readonly subscriptionsService: SubscriptionsService,
     private readonly subscriptionHelper: SubscriptionHelper,
+    private readonly invoiceService: InvoiceService,
+    private readonly prismaService: PrismaService,
   ) {
     super();
   }
   async execute(context: UpgradeContext): Promise<UpgradeContext> {
     // Update database with the new subscription details
-    const { userSubscription, subscriptionUpgradeInfo, chargebeeSubscription } =
-      context;
+    const {
+      userSubscription,
+      subscriptionUpgradeInfo,
+      chargebeeSubscription,
+      chargebeeInvoice,
+    } = context;
 
     const newPriceIds: string[] = this.subscriptionHelper.getNewPriceIds(
       chargebeeSubscription,
+    );
+
+    const newPlan = await this.subscriptionHelper.getSelectedPlan(newPriceIds);
+    const allAccessType = this.subscriptionHelper.getAllAccessType(
+      newPlan,
+      newPriceIds,
     );
 
     const updatedUserSubscription =
@@ -33,14 +48,47 @@ export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
         {
           price_ids: newPriceIds,
           item: subscriptionUpgradeInfo.item,
-          all_access: userSubscription.all_access,
+          all_access: allAccessType,
+          credit_start_date: new Date(
+            chargebeeSubscription.current_term_start * 1000,
+          ),
+          credit_end_date: userSubscription.credit_end_date,
+          start_date: new Date(chargebeeSubscription.current_term_start * 1000),
+          end_date: new Date(chargebeeSubscription.current_term_end * 1000),
+          next_billing_date: new Date(
+            chargebeeSubscription.next_billing_at * 1000,
+          ),
         },
       );
+
+    // update credits
+    await this.prismaService.user.update({
+      where: { id: userSubscription.user_id },
+      data: {
+        regular_credits: userSubscription.user.regular_credits,
+        non_expiring_credits: userSubscription.user.non_expiring_credits,
+      },
+    });
+
+    //Create invoice
+    if (chargebeeInvoice) {
+      await this.createInvoice(chargebeeInvoice);
+    }
 
     context.userSubscription = await this.subscriptionsService.findByUserId(
       updatedUserSubscription.user_id,
     );
 
     return context;
+  }
+
+  protected async createInvoice(cbInvoice: ChargebeeInvoice): Promise<void> {
+    await this.invoiceService.createOrUpdate(cbInvoice);
+    for (const transaction of cbInvoice.linked_payments) {
+      await this.invoiceService.createOrUpdateTransaction(
+        cbInvoice,
+        transaction,
+      );
+    }
   }
 }

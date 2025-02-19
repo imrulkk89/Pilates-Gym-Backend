@@ -18,7 +18,7 @@ export class PauseStatusGuard implements CanActivate {
 
   constructor(
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
-    private readonly subscriptionRepository: SubscriptionRepositoryInterface,
+    readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
