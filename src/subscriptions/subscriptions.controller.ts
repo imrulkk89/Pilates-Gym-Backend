@@ -20,6 +20,7 @@ import { PauseStatusGuard } from './pause/guards/pause-status.guard';
 import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { UnpauseDto } from './dto/unpause.dto';
 import { PendingInvoiceGuard } from 'src/invoice/guards/pending-invoice.guard';
+import { FutureStatusGuard } from './guards/future-status.guard';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -45,7 +46,12 @@ export class SubscriptionsController {
     return await this.subscriptionsService.cancelSubscription(userId, body);
   }
 
-  @UseGuards(JwtOrTokenAuthGuard, PauseStatusGuard, PendingInvoiceGuard)
+  @UseGuards(
+    JwtOrTokenAuthGuard,
+    FutureStatusGuard,
+    PauseStatusGuard,
+    PendingInvoiceGuard,
+  )
   @Post('pause')
   async pauseSubscription(
     @Req() req: Request,
@@ -93,7 +99,7 @@ export class SubscriptionsController {
     );
   } */
 
-  @UseGuards(AccessTokenGuard, PauseStatusGuard)
+  @UseGuards(AccessTokenGuard, FutureStatusGuard, PauseStatusGuard)
   @Patch()
   async udpate(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
     const userId = req.user['sub'];
