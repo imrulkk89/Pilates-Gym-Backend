@@ -49,7 +49,15 @@ export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
           price_ids: newPriceIds,
           item: subscriptionUpgradeInfo.item,
           all_access: allAccessType,
+          credit_start_date: new Date(
+            chargebeeSubscription.current_term_start * 1000,
+          ),
           credit_end_date: userSubscription.credit_end_date,
+          start_date: new Date(chargebeeSubscription.current_term_start * 1000),
+          end_date: new Date(chargebeeSubscription.current_term_end * 1000),
+          next_billing_date: new Date(
+            chargebeeSubscription.next_billing_at * 1000,
+          ),
         },
       );
 

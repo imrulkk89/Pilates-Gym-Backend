@@ -3,6 +3,7 @@ import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
 import { UpgradeContext } from './context/upgrade-context';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
+
 @Injectable()
 export class InstantUpgradeChargebeeHandler extends BaseChainHandler<UpgradeContext> {
   constructor(

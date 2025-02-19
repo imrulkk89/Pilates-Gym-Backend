@@ -32,14 +32,15 @@ export class CreditUpgradeHandler extends BaseChainHandler<UpgradeContext> {
     const newPlan: ChargebeeDetails =
       await this.subscriptionHelper.getSelectedPlan(newPriceIds);
 
-    const currentCreditStatus: CreditStatus =
-      await this.creditHistoryService.getCurrentMonthCreditStatus(
-        userSubscription.user_id,
-      );
+    const updatedNonExpiringCredits: number | undefined =
+      await this.updateNonExpiringCredits(userSubscription);
+
+    if (updatedNonExpiringCredits) {
+      context.userSubscription.user.non_expiring_credits =
+        updatedNonExpiringCredits;
+    }
 
     context.userSubscription.user.regular_credits = newPlan.total_class;
-    context.userSubscription.user.non_expiring_credits +=
-      currentCreditStatus?.remaining_credits ?? 0;
     context.userSubscription.credit_end_date = newCreditEndDate;
     return context;
   }
@@ -62,5 +63,25 @@ export class CreditUpgradeHandler extends BaseChainHandler<UpgradeContext> {
       studioTimezone,
     );
     return endOfCreditEndDateInUTC;
+  }
+
+  protected async updateNonExpiringCredits(
+    userSubscription: SubscriptionResponseDto,
+  ): Promise<number | undefined> {
+    const currentCreditStatus: CreditStatus =
+      await this.creditHistoryService.getCurrentMonthCreditStatus(
+        userSubscription.user_id,
+      );
+
+    const existingNonExpiringCredits: number | null =
+      userSubscription.user.non_expiring_credits;
+
+    if (existingNonExpiringCredits === null) {
+      return currentCreditStatus?.remaining_credits ?? 0;
+    }
+
+    return (
+      existingNonExpiringCredits + (currentCreditStatus?.remaining_credits ?? 0)
+    );
   }
 }
