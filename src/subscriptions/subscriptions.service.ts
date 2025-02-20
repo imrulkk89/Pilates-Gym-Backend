@@ -24,7 +24,7 @@ import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { getCouponEndDate } from 'src/subscriptions/helpers';
 import {
-  SubscriptionRespositoryInterface,
+  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from './repository/subscription.repository.interface';
 
@@ -37,11 +37,12 @@ export class SubscriptionsService {
     private readonly kisiService: KisiService,
     private readonly invoiceService: InvoiceService,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
-    private readonly subscriptionRepository: SubscriptionRespositoryInterface,
+    private readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {}
 
   async create(
     chargebeeId: string,
+    chargebeeSubscription: any,
     billingPeriod: string,
     startDate: Date,
     endDate: Date,
@@ -76,6 +77,7 @@ export class SubscriptionsService {
             userData?.coupon && userData.coupon.length ? userData.coupon : null,
           coupon_applied_at: userData?.coupon ? startDate : null,
           coupon_expire_at: couponEndDate,
+          status: chargebeeSubscription.status ?? SubscriptionStatus.ACTIVE,
         },
         include: {
           studio: true,

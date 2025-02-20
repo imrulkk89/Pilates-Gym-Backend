@@ -1,8 +1,8 @@
 export const SUBSCRIPTION_REPOSITORY_INTERFACE = Symbol(
-  'SubscriptionRespositoryInterface',
+  'SubscriptionRepositoryInterface',
 );
 
-export interface SubscriptionRespositoryInterface {
+export interface SubscriptionRepositoryInterface {
   getSubscriptionByUserId(
     userId: string,
     params?: { include?: any },
@@ -14,4 +14,10 @@ export interface SubscriptionRespositoryInterface {
   ): Promise<any>;
 
   getSubscriptionStatus(userId: string): Promise<string>;
+
+  updateSubscription(
+    userId: string,
+    data: any,
+    params?: { include?: any },
+  ): Promise<any>;
 }

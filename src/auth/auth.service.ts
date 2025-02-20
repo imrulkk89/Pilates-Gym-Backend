@@ -38,17 +38,6 @@ export class AuthService {
 
   async register(createUserDto: CreateUserDto) {
     try {
-      //check if user exists
-      const userExist: User = await this.usersService.findUserByEmail(
-        createUserDto.email,
-      );
-
-      if (userExist) {
-        throw new BadRequestException(
-          'An account already exists with this email address.',
-        );
-      }
-
       //Hash password
       const hashedPassword: string = await this.hashData(
         createUserDto.password,
