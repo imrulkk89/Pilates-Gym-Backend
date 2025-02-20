@@ -28,6 +28,8 @@ import {
   SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from '../repository/subscription.repository.interface';
+import { ScheduledPauseAdjustDateHandler } from './handler/schedule-pause-adjust-date.handler';
+import { WebhookPauseAdjustDateHandler } from './handler/webhook-pause-adjust-date.handler';
 
 @Injectable()
 export class PauseService {
@@ -51,6 +53,8 @@ export class PauseService {
     private readonly schedulePauseUpdateHandler: ScheduledPauseUpdateSubscriptionHandler,
     private readonly invoiceService: InvoiceService,
     private readonly paymentOutstandingEmailHandler: PaymentOutstandingEmailHandler,
+    private readonly scheduledPauseAdjustDateHandler: ScheduledPauseAdjustDateHandler,
+    private readonly webhookPauseAdjustDateHandler: WebhookPauseAdjustDateHandler,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {
@@ -76,6 +80,7 @@ export class PauseService {
         analyticsHandler,
         unpauseSubscriptionHandler,
         scheduledUnpauseUpdateSubscriptionHandler,
+        scheduledPauseAdjustDateHandler,
         emailHandler,
       ),
     };
@@ -239,6 +244,7 @@ export class PauseService {
     scheduledPauseStartHandler
       .setNext(this.renewalDateHandler)
       .setNext(this.pauseSubscriptionHandler)
+      .setNext(this.webhookPauseAdjustDateHandler)
       .setNext(this.updateSubscriptionHandler)
       .setNext(this.revokeDoorAccessHandler)
       .setNext(this.analyticsHandler)

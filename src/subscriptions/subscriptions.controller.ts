@@ -20,6 +20,7 @@ import { PauseStatusGuard } from './pause/guards/pause-status.guard';
 import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { UnpauseDto } from './dto/unpause.dto';
 import { PendingInvoiceGuard } from 'src/invoice/guards/pending-invoice.guard';
+import { UnpauseStatusGuard } from './pause/guards/unpause-status.guard';
 import { UpgradeService } from './upgrade/upgrade.service';
 
 @Controller('subscriptions')
@@ -57,7 +58,7 @@ export class SubscriptionsController {
     return await this.pauseService.activatePause(userId, body);
   }
 
-  @UseGuards(JwtOrTokenAuthGuard)
+  @UseGuards(JwtOrTokenAuthGuard, UnpauseStatusGuard)
   @Post('unpause')
   async unpauseSubscription(@Req() req: Request, @Body() body: UnpauseDto) {
     const userId: string = req.user['sub'];

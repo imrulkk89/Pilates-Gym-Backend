@@ -28,6 +28,9 @@ import { InvoiceModule } from 'src/invoice/invoice.module';
 import { PaymentOutstandingEmailHandler } from './handler/payment-outstanding-email.handler';
 import { SUBSCRIPTION_REPOSITORY_INTERFACE } from '../repository/subscription.repository.interface';
 import { SubscriptionRepository } from '../repository/subscription.repository';
+import { UnpauseStatusGuard } from './guards/unpause-status.guard';
+import { ScheduledPauseAdjustDateHandler } from './handler/schedule-pause-adjust-date.handler';
+import { WebhookPauseAdjustDateHandler } from './handler/webhook-pause-adjust-date.handler';
 
 @Module({
   providers: [
@@ -48,11 +51,14 @@ import { SubscriptionRepository } from '../repository/subscription.repository';
     EmailHandler,
     ScheduledPauseUpdateSubscriptionHandler,
     ScheduledUnPauseUpdateSubscriptionHandler,
+    ScheduledPauseAdjustDateHandler,
+    WebhookPauseAdjustDateHandler,
     PaymentOutstandingEmailHandler,
     {
       provide: SUBSCRIPTION_REPOSITORY_INTERFACE,
       useClass: SubscriptionRepository,
     },
+    UnpauseStatusGuard,
   ],
   imports: [
     PrismaModule,
