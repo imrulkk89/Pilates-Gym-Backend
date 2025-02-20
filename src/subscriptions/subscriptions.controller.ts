@@ -21,12 +21,15 @@ import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { UnpauseDto } from './dto/unpause.dto';
 import { PendingInvoiceGuard } from 'src/invoice/guards/pending-invoice.guard';
 import { FutureStatusGuard } from './guards/future-status.guard';
+import { UnpauseStatusGuard } from './pause/guards/unpause-status.guard';
+import { UpgradeService } from './upgrade/upgrade.service';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
   constructor(
     private readonly subscriptionsService: SubscriptionsService,
     private readonly pauseService: PauseService,
+    private readonly upgradeService: UpgradeService,
   ) {}
 
   @UseGuards(AccessTokenGuard)
@@ -61,7 +64,7 @@ export class SubscriptionsController {
     return await this.pauseService.activatePause(userId, body);
   }
 
-  @UseGuards(JwtOrTokenAuthGuard)
+  @UseGuards(JwtOrTokenAuthGuard, UnpauseStatusGuard)
   @Post('unpause')
   async unpauseSubscription(@Req() req: Request, @Body() body: UnpauseDto) {
     const userId: string = req.user['sub'];
@@ -149,8 +152,9 @@ export class SubscriptionsController {
 
   @UseGuards(AccessTokenGuard, PauseStatusGuard)
   @Patch('upgrade-plan')
-  async updatePlan(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
+  async upgradePlan(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
     const userId = req.user['sub'];
-    return await this.subscriptionsService.upgradePlan(userId, body);
+    //return await this.subscriptionsService.upgradePlan(userId, body);
+    return await this.upgradeService.upgradeSubscription(userId, body);
   }
 }

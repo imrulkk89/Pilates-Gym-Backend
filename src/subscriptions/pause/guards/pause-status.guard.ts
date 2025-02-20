@@ -7,44 +7,40 @@ import {
 } from '@nestjs/common';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import {
-  SubscriptionRespositoryInterface,
+  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from 'src/subscriptions/repository/subscription.repository.interface';
+import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
 
 @Injectable()
 export class PauseStatusGuard implements CanActivate {
+  protected ALLOWED: boolean = false;
+  protected NOT_ALLOWED: boolean = true;
+
   constructor(
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
-    private readonly subscriptionRepository: SubscriptionRespositoryInterface,
+    readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
     const userId: string = request.user['sub'];
 
-    const subscriptionStatus: string =
-      await this.subscriptionRepository.getSubscriptionStatus(userId);
+    const subscription: SubscriptionDetails =
+      await this.subscriptionRepository.getSubscriptionByUserId(userId);
 
-    if (this.userIsNotAllowed(subscriptionStatus)) {
-      throw new ForbiddenException(
-        'You are not allowed to perform this action!',
-      );
+    if (this.userIsNotAllowed(subscription)) {
+      throw new ForbiddenException(this.getErrorMessage(subscription.status));
     }
     return true;
   }
 
-  protected userIsNotAllowed(status: string): boolean {
-    const NOT_ALLOWED: boolean = true;
-    const ALLOWED: boolean = false;
+  protected userIsNotAllowed(subscription: SubscriptionDetails): boolean {
+    if (subscription.status === SubscriptionStatus.ACTIVE) return this.ALLOWED;
+    return this.NOT_ALLOWED;
+  }
 
-    const canPerformAction = {
-      [SubscriptionStatus.PAUSED]: NOT_ALLOWED,
-      [SubscriptionStatus.CANCELED]: NOT_ALLOWED,
-      [SubscriptionStatus.ACTIVE]: ALLOWED,
-      [SubscriptionStatus.NON_RENEWING]: NOT_ALLOWED,
-      [SubscriptionStatus.SCHEDULED_CANCEL]: NOT_ALLOWED,
-    };
-
-    return canPerformAction[status] ?? NOT_ALLOWED;
+  protected getErrorMessage(status: string): string {
+    return `Subscription in ${status} status cannot be paused.`;
   }
 }
