@@ -22,7 +22,6 @@ import { UnpauseDto } from './dto/unpause.dto';
 import { PendingInvoiceGuard } from 'src/invoice/guards/pending-invoice.guard';
 import { UnpauseStatusGuard } from './pause/guards/unpause-status.guard';
 import { UpgradeService } from './upgrade/upgrade.service';
-import { UnpauseStatusGuard } from './pause/guards/unpause-status.guard';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
