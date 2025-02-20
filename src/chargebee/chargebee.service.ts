@@ -16,6 +16,7 @@ import delay from 'src/helpers/delay';
 import {
   ChargebeeDetails,
   ChargebeeRequestOptions,
+  ChargebeeSubscriptionUpdateOptions,
   SubscriptionList,
 } from './types';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
@@ -504,7 +505,10 @@ export class ChargebeeService {
   async updateSubscription(
     chargebee_subscription_id: string,
     subscriptionItems: any,
-    { applyAtTermEnd = false }: { applyAtTermEnd?: boolean } = {},
+    {
+      applyAtTermEnd = false,
+      forceTermReset = false,
+    }: ChargebeeSubscriptionUpdateOptions = {},
   ): Promise<any> {
     const result = await this.chargebee.subscription
       .update_for_items(chargebee_subscription_id, {
@@ -513,6 +517,7 @@ export class ChargebeeService {
         prorate: false,
         end_of_term: applyAtTermEnd,
         subscription_items: subscriptionItems,
+        force_term_reset: forceTermReset,
       })
       .request();
 

@@ -28,7 +28,7 @@ export class PauseStatusGuard implements CanActivate {
 
     const subscription: SubscriptionDetails =
       await this.subscriptionRepository.getSubscriptionByUserId(userId);
-
+    
     if (this.userIsNotAllowed(subscription)) {
       throw new ForbiddenException(this.getErrorMessage(subscription.status));
     }

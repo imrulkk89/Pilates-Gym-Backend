@@ -39,3 +39,8 @@ export type ChargebeeDetails = {
   period_unit: string;
   status: string;
 };
+
+export type ChargebeeSubscriptionUpdateOptions = {
+  applyAtTermEnd?: boolean;
+  forceTermReset?: boolean;
+};
