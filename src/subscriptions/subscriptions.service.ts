@@ -27,6 +27,7 @@ import {
   SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from './repository/subscription.repository.interface';
+import { SegmentEventNames } from 'src/segment/common/events';
 
 @Injectable()
 export class SubscriptionsService {
@@ -190,44 +191,51 @@ export class SubscriptionsService {
     userId: string,
     cancelSubscriptionDto: CancelSubscriptionDto,
   ): Promise<Subscription> {
-    let updatedSubscription = await this.prismaService.subscription.update({
-      where: { user_id: userId },
-      data: { status: SubscriptionStatus.NON_RENEWING },
-      include: {
-        studio: true,
-        user: { include: { country: true } },
-        chargebee: { include: { item_details: true } },
-      },
-    });
+    try {
+      const currentSubscription = await this.findByUserId(userId);
 
-    const chargebeeResult = await this.chargebeeService.cancelSubscription(
-      updatedSubscription.chargebee_id,
-    );
+      const isFutureSub =
+        currentSubscription.status === SubscriptionStatus.FUTURE;
 
-    if (!chargebeeResult || chargebeeResult?.status !== 'non_renewing') {
-      updatedSubscription = await this.prismaService.subscription.update({
-        where: { user_id: userId },
-        data: { status: SubscriptionStatus.ACTIVE },
+      await this.chargebeeService.cancelSubscription(
+        currentSubscription.chargebee_id,
+        currentSubscription.status,
+      );
+
+      const updatedStatus = isFutureSub
+        ? SubscriptionStatus.CANCELED
+        : SubscriptionStatus.NON_RENEWING;
+
+      const updatedSubscription = await this.prismaService.subscription.update({
+        where: { id: currentSubscription.id },
+        data: { status: updatedStatus },
         include: {
           studio: true,
           user: { include: { country: true } },
           chargebee: { include: { item_details: true } },
         },
       });
-    } else {
-      const isRoaming = !!updatedSubscription?.all_access;
 
       try {
+        const eventName = isFutureSub
+          ? SegmentEventNames.MEMBER_CANCELLED
+          : SegmentEventNames.MEMBER_SCHEDULED_CANCEL;
+
         await this.analyticsService.track(
-          'MEMBER_SCHEDULED_CANCEL',
+          eventName,
           { userId },
           {
             studio_id: updatedSubscription.studio_id,
             studio: updatedSubscription.studio.name,
             plan: updatedSubscription.chargebee.name,
             plan_cadence: updatedSubscription.billing_period,
-            all_access: isRoaming,
-            scheduled_cancel_date: updatedSubscription.end_date,
+            all_access: !!updatedSubscription?.all_access,
+            scheduled_cancel_date: isFutureSub
+              ? new Date()
+              : updatedSubscription.end_date,
+            membership_cancel_date: isFutureSub
+              ? new Date()
+              : updatedSubscription.end_date,
             membership_end_date: updatedSubscription.end_date,
             membership_start_date: updatedSubscription.start_date,
             country: updatedSubscription.user.country.name,
@@ -241,14 +249,23 @@ export class SubscriptionsService {
 
         // Update user-level membership status in Segment identify
         await this.analyticsService.identify(userId, {
-          membership_status: SubscriptionStatus.NON_RENEWING,
+          membership_status: updatedStatus,
         });
       } catch (error) {
-        Sentry.captureException(error);
+        Sentry.getCurrentScope()
+          .setTransactionName('Segment Error')
+          .captureException(error);
       }
-    }
 
-    return updatedSubscription;
+      return updatedSubscription;
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Cancel Subscription')
+        .captureException(error);
+
+      // Re-throw error to alert the FE
+      throw error;
+    }
   }
 
   async pauseSubscription(
