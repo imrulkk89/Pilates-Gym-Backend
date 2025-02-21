@@ -18,6 +18,7 @@ import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import * as Sentry from '@sentry/nestjs';
 import { PrismaService } from 'src/prisma/prisma.service';
 import {
+  bookingCancelDueToAccountDeletionEmail,
   bookingCancelDueToDowngradeEmail,
   bookingCancelEmail,
   bookingSuccessEmail,
@@ -463,42 +464,34 @@ export class BookingService {
     return modifiedBookings;
   }
 
-  async findByDay(userId: string, date: Date, timezone?: string) {
-    return this.findByDateRange(userId, date, date, timezone);
-  }
-
-  async findByDateRange(
+  async findBookingsByDate(
     userId: string,
     startDate: Date,
-    endDate: Date,
+    endDate?: Date,
     timezone?: string,
   ) {
-    let beginDate = startDate;
-    let closeDate = endDate;
-
-    if (timezone) {
-      beginDate = toZonedTime(beginDate, timezone);
-      closeDate = toZonedTime(closeDate, timezone);
-    }
-
-    let dayStart = startOfDay(beginDate);
-    let dayEnd = endOfDay(closeDate);
-
-    if (timezone) {
-      dayStart = fromZonedTime(dayStart, timezone);
-      dayEnd = fromZonedTime(dayEnd, timezone);
-    }
-
     try {
-      const bookingsForDay = await this.prismaService.booking.findMany({
-        where: {
-          user_id: userId,
-          deleted_at: null,
-          date: {
-            gt: dayStart,
-            lt: dayEnd,
-          },
+      const { dayStart, dayEnd } =
+        this.bookingHelperService.getAdjustedDateRange(
+          startDate,
+          endDate,
+          timezone,
+        );
+
+      const whereCondition: any = {
+        user_id: userId,
+        deleted_at: null,
+        date: {
+          gt: dayStart,
         },
+      };
+
+      if (dayEnd) {
+        whereCondition.date.lt = dayEnd;
+      }
+
+      return await this.prismaService.booking.findMany({
+        where: whereCondition,
         include: {
           class: true,
           activity: true,
@@ -507,16 +500,15 @@ export class BookingService {
           date: 'asc',
         },
       });
-
-      return bookingsForDay;
     } catch (error) {
-      console.log(error);
-      Sentry.captureException(error);
-    }
-  }
+      Sentry.getCurrentScope()
+        .setTransactionName('Find bookings error')
+        .captureException(error);
 
-  findOne(id: number) {
-    return `This action returns a #${id} booking`;
+      console.error('Find bookings error: ', error);
+
+      throw error;
+    }
   }
 
   async removeSingleBooking(id: string) {
@@ -561,7 +553,7 @@ export class BookingService {
   ) {
     try {
       // Find all the bookings within given date range
-      const bookings = await this.findByDateRange(userId, startDate, endDate);
+      const bookings = await this.findBookingsByDate(userId, startDate, endDate);
 
       // Check if bookings in the period are more than total classes allowed
       if (bookings.length > totalClasses) {
@@ -570,60 +562,12 @@ export class BookingService {
           totalClasses - bookings.length,
         );
 
-        // Use `Promise.all` to wait for all async operations
-        let removedBookings = await Promise.all(
-          overBookedClasses.map(async (booking) => {
-            try {
-              const removedBooking: any = await this.removeBooking(booking.id);
-              return removedBooking;
-            } catch (error) {
-              Sentry.getCurrentScope()
-                .setTransactionName(
-                  `Failed to remove booking for ID ${booking.id}`,
-                )
-                .captureException(error);
+        const removedBookings = await this.removeBookings(overBookedClasses);
 
-              console.error(
-                `Failed to remove booking for ID ${booking.id}: `,
-                error,
-              );
-              return null;
-            }
-          }),
-        );
-
-        removedBookings = removedBookings
-          .filter((booking) => !!booking)
-          .sort((firstBooking, secondBooking) =>
-            firstBooking.date < secondBooking.date ? -1 : 1,
-          );
-
-        if (removedBookings.length) {
-          const cancelledClassesList =
-            removedBookings.reduce((acc, removedBooking: any) => {
-              // Generate the zoned date for the cancelled class
-              const removedBookingZonedDate = toZonedTime(
-                removedBooking.date,
-                removedBooking.studio.timezone,
-              );
-
-              // Append the formatted date to the cancelled classes list
-              const formattedDate = `${format(removedBookingZonedDate, 'iii. do MMM.')} at ${format(removedBookingZonedDate, 'p')} in ${removedBooking.studio.name}`;
-              return acc + `<li>${formattedDate}</li>`;
-            }, '<ul>') + '</ul>';
-
-          const options = {
-            ...bookingCancelDueToDowngradeEmail,
-            mergeData: {
-              member_first_name: removedBookings[0].user.first_name,
-              cancelled_classes: cancelledClassesList,
-            },
-          };
-
-          // Send the email
-          await this.socketLabsService.sendEmail(
-            removedBookings[0].user.email,
-            options,
+        if (removedBookings.length > 0) {
+          await this.socketLabsService.sendBookingsCancelledEmail(
+            removedBookings,
+            bookingCancelDueToDowngradeEmail,
           );
         }
       }
@@ -636,7 +580,62 @@ export class BookingService {
     }
   }
 
-  async removeBooking(id: string) {
+  async removeBookingsAfterDate(userId: string, date) {
+    try {
+      // Find all the bookings after given date
+      const bookings = await this.findBookingsByDate(userId, date);
+
+      if (bookings.length > 0) {
+        const removedBookings = await this.removeBookings(bookings);
+
+        if (removedBookings.length > 0) {
+          await this.socketLabsService.sendBookingsCancelledEmail(
+            removedBookings,
+            bookingCancelDueToAccountDeletionEmail,
+          );
+        }
+      }
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Failed to remove bookings after a date')
+        .captureException(error);
+
+      console.log('Failed to remove excess bookings after a date: ', error);
+    }
+  }
+
+  private async removeBookings(bookings) {
+    // Use `Promise.all` to wait for all async operations
+    let removedBookings = await Promise.all(
+      bookings.map(async (booking) => {
+        try {
+          const removedBooking: any = await this.removeBooking(booking.id);
+          return removedBooking;
+        } catch (error) {
+          Sentry.getCurrentScope()
+            .setTransactionName(`Failed to remove booking for ID ${booking.id}`)
+            .captureException(error);
+
+          console.error(
+            `Failed to remove booking for ID ${booking.id}: `,
+            error,
+          );
+
+          return null;
+        }
+      }),
+    );
+
+    removedBookings = removedBookings
+      .filter((booking) => !!booking)
+      .sort((firstBooking, secondBooking) =>
+        firstBooking.date < secondBooking.date ? -1 : 1,
+      );
+
+    return removedBookings;
+  }
+
+  private async removeBooking(id: string) {
     try {
       const removedBooking = await this.prismaService.booking.update({
         where: { id },
