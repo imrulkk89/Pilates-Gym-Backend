@@ -464,7 +464,7 @@ export class BookingService {
     return modifiedBookings;
   }
 
-  async findBookings(
+  async findBookingsByDate(
     userId: string,
     startDate: Date,
     endDate?: Date,
@@ -553,7 +553,7 @@ export class BookingService {
   ) {
     try {
       // Find all the bookings within given date range
-      const bookings = await this.findBookings(userId, startDate, endDate);
+      const bookings = await this.findBookingsByDate(userId, startDate, endDate);
 
       // Check if bookings in the period are more than total classes allowed
       if (bookings.length > totalClasses) {
@@ -583,7 +583,7 @@ export class BookingService {
   async removeBookingsAfterDate(userId: string, date) {
     try {
       // Find all the bookings after given date
-      const bookings = await this.findBookings(userId, date);
+      const bookings = await this.findBookingsByDate(userId, date);
 
       if (bookings.length > 0) {
         const removedBookings = await this.removeBookings(bookings);

@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import * as Sentry from '@sentry/nestjs';
 import { SocketLabsClient, MergeData } from '@socketlabs/email';
 import { format, toZonedTime } from 'date-fns-tz';
+import { BookingWithUserAndStudio } from 'src/booking/types';
 
 @Injectable()
 export class SocketlabsService {
@@ -127,9 +128,9 @@ export class SocketlabsService {
     }
   }
 
-  async sendBookingsCancelledEmail(removedBookings, emailTemplate) {
+  async sendBookingsCancelledEmail(removedBookings: BookingWithUserAndStudio[], emailTemplate) {
     const cancelledClassesList =
-      removedBookings.reduce((acc, removedBooking: any) => {
+      removedBookings.reduce((acc: string, removedBooking: BookingWithUserAndStudio) => {
         // Generate the zoned date for the cancelled class
         const removedBookingZonedDate = toZonedTime(
           removedBooking.date,

@@ -33,3 +33,14 @@ export type BookingWithClassAndStudio = Prisma.BookingGetPayload<{
     studio: { include: { booking_settings: true } };
   };
 }>;
+
+export type BookingWithUserAndStudio = Prisma.BookingGetPayload<{
+  include: {
+    user: {
+      include: {
+        subscription: { include: { chargebee: true } };
+      };
+    };
+    studio: { include: { booking_settings: true } };
+  };
+}>;
