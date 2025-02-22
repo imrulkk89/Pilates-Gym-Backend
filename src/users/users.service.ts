@@ -159,7 +159,7 @@ export class UsersService {
       const subscriptionId = subscription.id;
       const billingPeriod = createUserDto.billing_period;
       const startDate = new Date(
-        subscription.current_term_start ?? subscription.start_date * 1000,
+        (subscription.current_term_start ?? subscription.start_date) * 1000,
       );
 
       let termEndDate = subscription.current_term_end;
