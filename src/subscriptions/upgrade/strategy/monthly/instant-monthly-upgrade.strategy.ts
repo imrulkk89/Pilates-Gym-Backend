@@ -1,12 +1,12 @@
 import { UpgradeActionStrategy } from 'src/subscriptions/types/subscription';
-import { UpgradeContext } from '../handler/context/upgrade-context';
+import { UpgradeContext } from '../../handler/context/upgrade-context';
 import { SubscriptionResponseDto } from 'src/subscriptions/dto/response/subscription-response.dto';
-import { UpdateDatabaseHandler } from '../handler/update-database.handler';
-import { InstantUpgradeChargebeeHandler } from '../handler/instant-upgrade-chargebee.handler';
-import { CreditUpgradeHandler } from '../handler/credit-upgrade.handler';
-import { InstantUpgradeRenewalDateHandler } from '../handler/instant-upgrade-renewal-date.handler';
+import { UpdateDatabaseHandler } from '../../handler/update-database.handler';
+import { InstantUpgradeChargebeeHandler } from '../../handler/instant-upgrade-chargebee.handler';
+import { CreditUpgradeHandler } from '../../handler/credit-upgrade.handler';
+import { InstantUpgradeRenewalDateHandler } from '../../handler/instant-upgrade-renewal-date.handler';
 
-export class InstantSubscriptionUpgradeStrategy
+export class InstantMonthlySubscriptionUpgradeStrategy
   implements UpgradeActionStrategy
 {
   constructor(

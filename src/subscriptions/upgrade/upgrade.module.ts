@@ -14,12 +14,14 @@ import { UpdateDatabaseHandler } from './handler/update-database.handler';
 import { InvoiceModule } from 'src/invoice/invoice.module';
 import { CreditUpgradeHandler } from './handler/credit-upgrade.handler';
 import { CreditHistoryModule } from 'src/credit-history/credit-history.module';
+import { InstantAnnualUpgradeChargebeeHandler } from './handler/instant-annual-upgrade-chargebee.handler';
 
 @Module({
   providers: [
     UpgradeService,
     ScheduledUpgradeChargebeeHandler,
     InstantUpgradeChargebeeHandler,
+    InstantAnnualUpgradeChargebeeHandler,
     InstantUpgradeRenewalDateHandler,
     ScheduledUpgradeDatabaseHandler,
     CreditUpgradeHandler,
