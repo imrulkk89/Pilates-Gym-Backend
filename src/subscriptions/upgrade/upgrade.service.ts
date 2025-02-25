@@ -6,8 +6,8 @@ import {
 } from '../repository/subscription.repository.interface';
 import { UpgradeActionStrategy, PlanUpdateType } from '../types/subscription';
 import { UpgradeContext } from './handler/context/upgrade-context';
-import { InstantSubscriptionUpgradeStrategy } from './strategy/instant-upgrade.strategy';
-import { ScheduledSubscriptionUpgradeStrategy } from './strategy/scheduled-upgrade.strategy';
+import { InstantMonthlySubscriptionUpgradeStrategy } from './strategy/monthly/instant-monthly-upgrade.strategy';
+import { ScheduledMonthlySubscriptionUpgradeStrategy } from './strategy/monthly/scheduled-monthly-upgrade.strategy';
 import { UpdateSubscriptionDto } from '../dto/update-subscription.dto';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { SubscriptionResponseDto } from '../dto/response/subscription-response.dto';
@@ -18,10 +18,17 @@ import { InstantUpgradeChargebeeHandler } from './handler/instant-upgrade-charge
 import { UpdateDatabaseHandler } from './handler/update-database.handler';
 import { CreditUpgradeHandler } from './handler/credit-upgrade.handler';
 import { InstantUpgradeRenewalDateHandler } from './handler/instant-upgrade-renewal-date.handler';
+import { InstantAnnualSubscriptionUpgradeStrategy } from './strategy/annual/instant-annual-upgrade.strategy';
+import { ScheduledAnnualSubscriptionUpgradeStrategy } from './strategy/annual/scheduled-annual-upgrade.strategy';
+import { InstantAnnualUpgradeChargebeeHandler } from './handler/instant-annual-upgrade-chargebee.handler';
 
 @Injectable()
 export class UpgradeService {
-  private readonly strategies: {
+  private readonly monthlyStrategies: {
+    [key in PlanUpdateType]: UpgradeActionStrategy;
+  };
+
+  private readonly annualStrategies: {
     [key in PlanUpdateType]: UpgradeActionStrategy;
   };
 
@@ -36,18 +43,30 @@ export class UpgradeService {
     private readonly instantUpgradeRenewalDateHandler: InstantUpgradeRenewalDateHandler,
     private readonly creditUpgradeHandler: CreditUpgradeHandler,
     private readonly updateDatabaseHandler: UpdateDatabaseHandler,
+    private readonly instantAnnualUpgradeChargebeeHandler: InstantAnnualUpgradeChargebeeHandler,
   ) {
-    this.strategies = {
-      [PlanUpdateType.INSTANT]: new InstantSubscriptionUpgradeStrategy(
+    this.monthlyStrategies = {
+      [PlanUpdateType.INSTANT]: new InstantMonthlySubscriptionUpgradeStrategy(
         instantUpgradeChargebeeHandler,
         instantUpgradeRenewalDateHandler,
         creditUpgradeHandler,
         updateDatabaseHandler,
       ),
-      [PlanUpdateType.SCHEDULED]: new ScheduledSubscriptionUpgradeStrategy(
-        scheduleUpgradeChargebeeHandler,
-        scheduledUpgradeDatabaseHandler,
+      [PlanUpdateType.SCHEDULED]:
+        new ScheduledMonthlySubscriptionUpgradeStrategy(
+          scheduleUpgradeChargebeeHandler,
+          scheduledUpgradeDatabaseHandler,
+        ),
+    };
+
+    this.annualStrategies = {
+      [PlanUpdateType.INSTANT]: new InstantAnnualSubscriptionUpgradeStrategy(
+        instantAnnualUpgradeChargebeeHandler,
       ),
+      [PlanUpdateType.SCHEDULED]:
+        new ScheduledAnnualSubscriptionUpgradeStrategy(
+          scheduleUpgradeChargebeeHandler,
+        ),
     };
   }
 
@@ -65,7 +84,7 @@ export class UpgradeService {
     return [userSubscription, chargebeeSubscription];
   }
 
-  async upgradeSubscription(
+  async upgradeMonthlySubscription(
     userId: string,
     subscriptionData: UpdateSubscriptionDto,
   ): Promise<SubscriptionResponseDto> {
@@ -78,7 +97,24 @@ export class UpgradeService {
       chargebeeDetails,
     );
 
-    const strategy = this.strategies[subscriptionData.upgrade_type];
+    const strategy = this.monthlyStrategies[subscriptionData.upgrade_type];
+    return strategy.upgrade(context);
+  }
+
+  async upgradeAnnualSubscription(
+    userId: string,
+    subscriptionData: UpdateSubscriptionDto,
+  ): Promise<SubscriptionResponseDto> {
+    const [userSubscription, chargebeeDetails] =
+      await this.getSubscriptionInfoByUserId(userId);
+
+    const context = new UpgradeContext(
+      subscriptionData,
+      userSubscription,
+      chargebeeDetails,
+    );
+
+    const strategy = this.annualStrategies[subscriptionData.upgrade_type];
     return strategy.upgrade(context);
   }
 }
