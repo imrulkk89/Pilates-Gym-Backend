@@ -27,6 +27,7 @@ import {
   SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from './repository/subscription.repository.interface';
+import { DowngradeSubscriptionDto } from './dto/downgrade-subscription.dto';
 
 @Injectable()
 export class SubscriptionsService {
@@ -987,7 +988,7 @@ export class SubscriptionsService {
 
   async downgradePlan(
     userId: string,
-    subscriptionData: UpdateSubscriptionDto,
+    subscriptionData: DowngradeSubscriptionDto,
   ): Promise<Subscription> {
     let userSubscription: any =
       await this.subscriptionRepository.getSubscriptionByUserId(userId, {
