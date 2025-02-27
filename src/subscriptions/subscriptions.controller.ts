@@ -22,6 +22,7 @@ import { UnpauseDto } from './dto/unpause.dto';
 import { PendingInvoiceGuard } from 'src/invoice/guards/pending-invoice.guard';
 import { UpgradeService } from './upgrade/upgrade.service';
 import { UnpauseStatusGuard } from './pause/guards/unpause-status.guard';
+import { DowngradeSubscriptionDto } from './dto/downgrade-subscription.dto';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -138,7 +139,7 @@ export class SubscriptionsController {
   @Patch('downgrade-plan')
   async downgradePlan(
     @Req() req: Request,
-    @Body() body: UpdateSubscriptionDto,
+    @Body() body: DowngradeSubscriptionDto,
   ) {
     const userId = req.user['sub'];
     return await this.subscriptionsService.downgradePlan(userId, body);
