@@ -23,6 +23,7 @@ import { PendingInvoiceGuard } from 'src/invoice/guards/pending-invoice.guard';
 import { FutureStatusGuard } from './guards/future-status.guard';
 import { UnpauseStatusGuard } from './pause/guards/unpause-status.guard';
 import { UpgradeService } from './upgrade/upgrade.service';
+import { PlanCadenceType } from './types/subscription';
 import { DowngradeSubscriptionDto } from './dto/downgrade-subscription.dto';
 
 @Controller('subscriptions')
@@ -156,6 +157,9 @@ export class SubscriptionsController {
   async upgradePlan(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
     const userId = req.user['sub'];
     //return await this.subscriptionsService.upgradePlan(userId, body);
-    return await this.upgradeService.upgradeSubscription(userId, body);
+    if (body.cadence_type === PlanCadenceType.ANNUAL) {
+      return await this.upgradeService.upgradeAnnualSubscription(userId, body);
+    }
+    return await this.upgradeService.upgradeMonthlySubscription(userId, body);
   }
 }

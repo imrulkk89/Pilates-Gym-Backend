@@ -58,6 +58,7 @@ export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
           next_billing_date: new Date(
             chargebeeSubscription.next_billing_at * 1000,
           ),
+          billing_period: chargebeeSubscription.billing_period_unit,
         },
       );
 
