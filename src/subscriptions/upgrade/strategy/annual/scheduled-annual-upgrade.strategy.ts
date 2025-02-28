@@ -9,6 +9,7 @@ export class ScheduledAnnualSubscriptionUpgradeStrategy
   constructor(
     private readonly ScheduledUpgradeChargebeeHandler: ScheduledUpgradeChargebeeHandler,
   ) {}
+
   async upgrade(context: UpgradeContext): Promise<SubscriptionResponseDto> {
     const finalContext =
       await this.ScheduledUpgradeChargebeeHandler.handle(context);

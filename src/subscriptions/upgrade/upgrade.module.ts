@@ -15,7 +15,6 @@ import { InvoiceModule } from 'src/invoice/invoice.module';
 import { CreditUpgradeHandler } from './handler/credit-upgrade.handler';
 import { CreditHistoryModule } from 'src/credit-history/credit-history.module';
 import { InstantAnnualUpgradeChargebeeHandler } from './handler/instant-annual-upgrade-chargebee.handler';
-import { AnnualSubscriptionCreditUpgradeHandler } from './handler/annual-subscription-credit-upgrade.handler';
 import { SchedulerModule } from 'src/scheduler/scheduler.module';
 import { AnnualSubscriptionCreditRenewHandler } from './handler/annual-subscription-credit-renew.handler';
 
@@ -26,7 +25,6 @@ import { AnnualSubscriptionCreditRenewHandler } from './handler/annual-subscript
     InstantUpgradeChargebeeHandler,
     InstantAnnualUpgradeChargebeeHandler,
     InstantUpgradeRenewalDateHandler,
-    AnnualSubscriptionCreditUpgradeHandler,
     ScheduledUpgradeDatabaseHandler,
     CreditUpgradeHandler,
     UpdateDatabaseHandler,

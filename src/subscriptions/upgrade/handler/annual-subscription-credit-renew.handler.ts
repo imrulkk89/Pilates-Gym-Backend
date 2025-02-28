@@ -11,9 +11,10 @@ export class AnnualSubscriptionCreditRenewHandler extends BaseChainHandler<Upgra
   constructor(readonly schedulerService: SchedulerService) {
     super();
   }
+
   async execute(context: UpgradeContext): Promise<UpgradeContext> {
     const { userSubscription } = context;
-    const executeAt: Date = this.getCornJobExecutionTime(userSubscription);
+    const executeAt: Date = this.getCronJobExecutionTime(userSubscription);
 
     this.schedulerService.createOrUpdateSchedule(
       executeAt,
@@ -25,7 +26,7 @@ export class AnnualSubscriptionCreditRenewHandler extends BaseChainHandler<Upgra
     return context;
   }
 
-  protected getCornJobExecutionTime(
+  protected getCronJobExecutionTime(
     userSubscription: SubscriptionResponseDto,
   ): Date {
     if (userSubscription.user.email.includes('prontotest.com')) {
