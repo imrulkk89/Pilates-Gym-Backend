@@ -92,10 +92,10 @@ export class UpgradeService {
     return [userSubscription, chargebeeSubscription];
   }
 
-  async upgradeMonthlySubscription(
+  protected async getUpgradeContext(
     userId: string,
     subscriptionData: UpdateSubscriptionDto,
-  ): Promise<SubscriptionResponseDto> {
+  ): Promise<UpgradeContext> {
     const [userSubscription, chargebeeDetails] =
       await this.getSubscriptionInfoByUserId(userId);
 
@@ -104,6 +104,14 @@ export class UpgradeService {
       userSubscription,
       chargebeeDetails,
     );
+    return context;
+  }
+
+  async upgradeMonthlySubscription(
+    userId: string,
+    subscriptionData: UpdateSubscriptionDto,
+  ): Promise<SubscriptionResponseDto> {
+    const context = await this.getUpgradeContext(userId, subscriptionData);
 
     const strategy = this.monthlyStrategies[subscriptionData.upgrade_type];
     return strategy.upgrade(context);
@@ -113,14 +121,7 @@ export class UpgradeService {
     userId: string,
     subscriptionData: UpdateSubscriptionDto,
   ): Promise<SubscriptionResponseDto> {
-    const [userSubscription, chargebeeDetails] =
-      await this.getSubscriptionInfoByUserId(userId);
-
-    const context = new UpgradeContext(
-      subscriptionData,
-      userSubscription,
-      chargebeeDetails,
-    );
+    const context = await this.getUpgradeContext(userId, subscriptionData);
 
     const strategy = this.annualStrategies[subscriptionData.upgrade_type];
     return strategy.upgrade(context);
