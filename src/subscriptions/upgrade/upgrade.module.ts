@@ -14,16 +14,23 @@ import { UpdateDatabaseHandler } from './handler/update-database.handler';
 import { InvoiceModule } from 'src/invoice/invoice.module';
 import { CreditUpgradeHandler } from './handler/credit-upgrade.handler';
 import { CreditHistoryModule } from 'src/credit-history/credit-history.module';
+import { InstantAnnualUpgradeChargebeeHandler } from './handler/instant-annual-upgrade-chargebee.handler';
+import { AnnualSubscriptionCreditUpgradeHandler } from './handler/annual-subscription-credit-upgrade.handler';
+import { SchedulerModule } from 'src/scheduler/scheduler.module';
+import { AnnualSubscriptionCreditRenewHandler } from './handler/annual-subscription-credit-renew.handler';
 
 @Module({
   providers: [
     UpgradeService,
     ScheduledUpgradeChargebeeHandler,
     InstantUpgradeChargebeeHandler,
+    InstantAnnualUpgradeChargebeeHandler,
     InstantUpgradeRenewalDateHandler,
+    AnnualSubscriptionCreditUpgradeHandler,
     ScheduledUpgradeDatabaseHandler,
     CreditUpgradeHandler,
     UpdateDatabaseHandler,
+    AnnualSubscriptionCreditRenewHandler,
     {
       provide: SUBSCRIPTION_REPOSITORY_INTERFACE,
       useClass: SubscriptionRepository,
@@ -36,6 +43,7 @@ import { CreditHistoryModule } from 'src/credit-history/credit-history.module';
     InvoiceModule,
     CreditHistoryModule,
     HelperModule,
+    SchedulerModule,
   ],
   exports: [UpgradeService],
 })

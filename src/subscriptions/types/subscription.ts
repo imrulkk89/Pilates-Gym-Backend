@@ -21,9 +21,9 @@ export type ChargebeeSubscriptionPriceId = {
   item_price_id: string;
 };
 
-export enum PlanChangeType {
-  UPGRADE = 'UPGRADE',
-  DOWNGRADE = 'DOWNGRADE',
+export enum PlanCadenceType {
+  MONTHLY = 'MONTHLY',
+  ANNUAL = 'ANNUAL',
 }
 
 export enum PlanUpdateType {

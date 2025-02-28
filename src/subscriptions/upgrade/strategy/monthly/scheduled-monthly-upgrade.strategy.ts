@@ -1,10 +1,10 @@
 import { UpgradeActionStrategy } from 'src/subscriptions/types/subscription';
-import { UpgradeContext } from '../handler/context/upgrade-context';
-import { ScheduledUpgradeChargebeeHandler } from '../handler/scheduled-upgrade-chargebee.handler';
-import { ScheduledUpgradeDatabaseHandler } from '../handler/scheduled-upgrade-database.handler';
+import { UpgradeContext } from '../../handler/context/upgrade-context';
+import { ScheduledUpgradeChargebeeHandler } from '../../handler/scheduled-upgrade-chargebee.handler';
+import { ScheduledUpgradeDatabaseHandler } from '../../handler/scheduled-upgrade-database.handler';
 import { SubscriptionResponseDto } from 'src/subscriptions/dto/response/subscription-response.dto';
 
-export class ScheduledSubscriptionUpgradeStrategy
+export class ScheduledMonthlySubscriptionUpgradeStrategy
   implements UpgradeActionStrategy
 {
   constructor(
