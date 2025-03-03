@@ -22,6 +22,7 @@ import { InstantAnnualSubscriptionUpgradeStrategy } from './strategy/annual/inst
 import { ScheduledAnnualSubscriptionUpgradeStrategy } from './strategy/annual/scheduled-annual-upgrade.strategy';
 import { InstantAnnualUpgradeChargebeeHandler } from './handler/instant-annual-upgrade-chargebee.handler';
 import { AnnualSubscriptionCreditRenewHandler } from './handler/annual-subscription-credit-renew.handler';
+import { ScheduledAnnualUpgradeChargebeeHandler } from './handler/scheduled-annual-upgrade-chargebee.handler';
 
 @Injectable()
 export class UpgradeService {
@@ -46,6 +47,7 @@ export class UpgradeService {
     private readonly updateDatabaseHandler: UpdateDatabaseHandler,
     private readonly instantAnnualUpgradeChargebeeHandler: InstantAnnualUpgradeChargebeeHandler,
     private readonly annualSubscriptionCreditRenewHandler: AnnualSubscriptionCreditRenewHandler,
+    private readonly scheduledAnnualUpgradeChargebeeHandler: ScheduledAnnualUpgradeChargebeeHandler,
   ) {
     this.monthlyStrategies = {
       [PlanUpdateType.INSTANT]: new InstantMonthlySubscriptionUpgradeStrategy(
@@ -71,7 +73,8 @@ export class UpgradeService {
       ),
       [PlanUpdateType.SCHEDULED]:
         new ScheduledAnnualSubscriptionUpgradeStrategy(
-          scheduleUpgradeChargebeeHandler,
+          scheduledAnnualUpgradeChargebeeHandler,
+          scheduledUpgradeDatabaseHandler,
         ),
     };
   }

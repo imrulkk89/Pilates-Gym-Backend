@@ -17,6 +17,7 @@ import { CreditHistoryModule } from 'src/credit-history/credit-history.module';
 import { InstantAnnualUpgradeChargebeeHandler } from './handler/instant-annual-upgrade-chargebee.handler';
 import { SchedulerModule } from 'src/scheduler/scheduler.module';
 import { AnnualSubscriptionCreditRenewHandler } from './handler/annual-subscription-credit-renew.handler';
+import { ScheduledAnnualUpgradeChargebeeHandler } from './handler/scheduled-annual-upgrade-chargebee.handler';
 
 @Module({
   providers: [
@@ -29,6 +30,7 @@ import { AnnualSubscriptionCreditRenewHandler } from './handler/annual-subscript
     CreditUpgradeHandler,
     UpdateDatabaseHandler,
     AnnualSubscriptionCreditRenewHandler,
+    ScheduledAnnualUpgradeChargebeeHandler,
     {
       provide: SUBSCRIPTION_REPOSITORY_INTERFACE,
       useClass: SubscriptionRepository,
