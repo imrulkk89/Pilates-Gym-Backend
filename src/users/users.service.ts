@@ -30,6 +30,7 @@ import { PushToken } from './types';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { HelperService } from 'src/helpers/helper.service';
 import { PauseService } from 'src/subscriptions/pause/pause.service';
+import { BookingService } from 'src/booking/booking.service';
 
 @Injectable()
 export class UsersService {
@@ -37,6 +38,7 @@ export class UsersService {
     private prismaService: PrismaService,
     private readonly chargebeeService: ChargebeeService,
     private readonly subscriptionService: SubscriptionsService,
+    private readonly bookingService: BookingService,
     private readonly pauseService: PauseService,
     private readonly kisiService: KisiService,
     private readonly invoiceService: InvoiceService,
@@ -730,7 +732,7 @@ export class UsersService {
         .captureException(error);
     }
 
-    return this.prismaService.user.update({
+    const updatedUser = await this.prismaService.user.update({
       where: { id: userId },
       data: {
         email: newUserEmail,
@@ -738,5 +740,10 @@ export class UsersService {
         deleted_at: deletedAt,
       },
     });
+
+    // Remove bookings made after account has been deleted
+    this.bookingService.removeBookingsAfterDate(userId, deletedAt);
+
+    return updatedUser;
   }
 }

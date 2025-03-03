@@ -13,12 +13,14 @@ import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 import { AnalyticsModule } from 'src/segment/analytics.module';
 import { HelperModule } from 'src/helpers/helper.module';
 import { PauseModule } from 'src/subscriptions/pause/pause.module';
+import { BookingModule } from 'src/booking/booking.module';
 
 @Module({
   imports: [
     PrismaModule,
     ChargebeeModule,
     SubscriptionsModule,
+    BookingModule,
     PauseModule,
     DnsModule,
     KisiModule,
