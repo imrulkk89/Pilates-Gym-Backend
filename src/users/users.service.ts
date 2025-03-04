@@ -38,6 +38,7 @@ import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { HelperService } from 'src/helpers/helper.service';
 import { PauseService } from 'src/subscriptions/pause/pause.service';
 import { addPeriodToDate } from 'src/subscriptions/helpers';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 @Injectable()
 export class UsersService {
@@ -262,7 +263,11 @@ export class UsersService {
         }
 
         // Re-instate Kisi access, in case user is signing up again
-        await this.kisiService.updateUserAccess(kisiMember.id, true);
+        // Disable Kisi access if a future member (re-instated on membership start)
+        await this.kisiService.updateUserAccess(
+          kisiMember.id,
+          newSubscription.status !== SubscriptionStatus.FUTURE,
+        );
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Signup - Kisi error')
