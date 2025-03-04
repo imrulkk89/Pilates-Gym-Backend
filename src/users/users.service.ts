@@ -26,7 +26,7 @@ import { SchedulerService } from 'src/scheduler/scheduler.service';
 import delay from 'src/helpers/delay';
 import { emailUpdateKisiEmail } from 'src/common/constants/email';
 import { UserTokenDto } from './dto/user-token.dto';
-import { PushToken } from './types';
+import { PushToken, UserWithCountry } from './types';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { HelperService } from 'src/helpers/helper.service';
 import { PauseService } from 'src/subscriptions/pause/pause.service';
@@ -49,7 +49,7 @@ export class UsersService {
     private readonly helperService: HelperService,
   ) {}
 
-  async create(createUserDto: CreateUserDto): Promise<User> {
+  async create(createUserDto: CreateUserDto): Promise<UserWithCountry> {
     try {
       const studio = await this.prismaService.homeStudio.findUnique({
         where: { id: createUserDto.studio_id },
@@ -136,6 +136,9 @@ export class UsersService {
           regular_credits: selectedPlan.total_class,
           country_id: createUserDto.country_id,
           billing_address: createUserDto.billing_address,
+        },
+        include: {
+          country: true,
         },
       });
 
