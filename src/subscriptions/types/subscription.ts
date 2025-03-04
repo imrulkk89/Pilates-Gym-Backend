@@ -8,3 +8,10 @@ export type SubscriptionDetails = Prisma.SubscriptionGetPayload<{
     coupon_details: true;
   };
 }>;
+
+export type SubscriptionWithUserStudio = Prisma.SubscriptionGetPayload<{
+  include: {
+    studio: true;
+    user: true;
+  };
+}>;
