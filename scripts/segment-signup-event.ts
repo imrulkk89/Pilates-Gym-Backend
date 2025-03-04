@@ -41,6 +41,7 @@ const track = async (event: string, userId: string, properties: any = {}) => {
       event,
       userId,
       properties,
+      timestamp: properties?.sign_up_date ?? new Date(),
     });
 
     console.log(`Segment: User ${userId} tracked signup event successful.`);
@@ -59,7 +60,7 @@ const getEventMetrics = (user: UserWithRelatedData) => {
     plan_cadence: user.subscription?.billing_period ?? null,
     all_access: user.subscription?.all_access ?? null,
     subscription_create_date: user.subscription?.created_at ?? null,
-    membership_start_date: user.subscription?.start_date ?? null,
+    membership_start_date: user.subscription?.created_at ?? null, // For backfilling signup, created_at is more accurate
     country: user.country.name,
   };
 };
