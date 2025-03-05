@@ -47,4 +47,16 @@ export class SubscriptionRepository
       ...params,
     });
   }
+  
+  updateSubscription(
+    userId: string,
+    data: any,
+    params?: { include?: any },
+  ): Promise<any> {
+    return this.prismaService.subscription.update({
+      where: { user_id: userId },
+      data,
+      ...params,
+    });
+  }
 }

@@ -47,7 +47,7 @@ import { PauseService } from 'src/subscriptions/pause/pause.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
 import delay from 'src/helpers/delay';
 import {
-  SubscriptionRespositoryInterface,
+  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from 'src/subscriptions/repository/subscription.repository.interface';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
@@ -72,7 +72,7 @@ export class WebhookService {
     private readonly schedulerService: SchedulerService,
     private readonly pauseService: PauseService,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
-    private readonly subscriptionRepository: SubscriptionRespositoryInterface,
+    private readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {
     this.init();
   }
@@ -814,8 +814,9 @@ export class WebhookService {
       }
 
       // Find bookings by day
-      const bookingsForDay = await this.bookingService.findByDay(
+      const bookingsForDay = await this.bookingService.findBookingsByDate(
         user.id,
+        data.created_at,
         data.created_at,
         studio?.timezone,
       );

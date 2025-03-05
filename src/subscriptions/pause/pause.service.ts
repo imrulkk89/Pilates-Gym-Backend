@@ -3,7 +3,6 @@ import { formatISO } from 'date-fns';
 import { PauseActionStrategy, PauseType } from '../types/pauseType';
 import { PauseSubscriptionDto } from '../dto/pause-subscription.dto';
 import { PauseContext } from './handler/context/pause-context';
-import { PauseRepository } from './repository/pause.repository';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { RenewalDateHandler } from './handler/renewal-date.handler';
@@ -26,9 +25,11 @@ import { ScheduledUnPauseUpdateSubscriptionHandler } from './handler/schedule-un
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { PaymentOutstandingEmailHandler } from './handler/payment-outstanding-email.handler';
 import {
-  SubscriptionRespositoryInterface,
+  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from '../repository/subscription.repository.interface';
+import { ScheduledPauseAdjustDateHandler } from './handler/schedule-pause-adjust-date.handler';
+import { WebhookPauseAdjustDateHandler } from './handler/webhook-pause-adjust-date.handler';
 
 @Injectable()
 export class PauseService {
@@ -52,8 +53,10 @@ export class PauseService {
     private readonly schedulePauseUpdateHandler: ScheduledPauseUpdateSubscriptionHandler,
     private readonly invoiceService: InvoiceService,
     private readonly paymentOutstandingEmailHandler: PaymentOutstandingEmailHandler,
+    private readonly scheduledPauseAdjustDateHandler: ScheduledPauseAdjustDateHandler,
+    private readonly webhookPauseAdjustDateHandler: WebhookPauseAdjustDateHandler,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
-    private readonly subscriptionRepository: SubscriptionRespositoryInterface,
+    private readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {
     this.strategies = {
       [PauseType.INSTANT]: new InstantPauseStrategy(
@@ -77,6 +80,7 @@ export class PauseService {
         analyticsHandler,
         unpauseSubscriptionHandler,
         scheduledUnpauseUpdateSubscriptionHandler,
+        scheduledPauseAdjustDateHandler,
         emailHandler,
       ),
     };
@@ -240,6 +244,7 @@ export class PauseService {
     scheduledPauseStartHandler
       .setNext(this.renewalDateHandler)
       .setNext(this.pauseSubscriptionHandler)
+      .setNext(this.webhookPauseAdjustDateHandler)
       .setNext(this.updateSubscriptionHandler)
       .setNext(this.revokeDoorAccessHandler)
       .setNext(this.analyticsHandler)
