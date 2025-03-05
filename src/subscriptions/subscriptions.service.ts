@@ -743,10 +743,8 @@ export class SubscriptionsService {
     } catch (error) {
       console.log(error);
       Sentry.captureException(error);
-      const newError: any = new Error('Failed to add All-Access.');
-      newError.original = error;
 
-      throw newError;
+      throw error;
     }
   }
 

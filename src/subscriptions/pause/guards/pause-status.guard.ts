@@ -38,9 +38,10 @@ export class PauseStatusGuard implements CanActivate {
     const ALLOWED: boolean = false;
 
     const canPerformAction = {
+      [SubscriptionStatus.ACTIVE]: ALLOWED,
+      [SubscriptionStatus.FUTURE]: ALLOWED,
       [SubscriptionStatus.PAUSED]: NOT_ALLOWED,
       [SubscriptionStatus.CANCELED]: NOT_ALLOWED,
-      [SubscriptionStatus.ACTIVE]: ALLOWED,
       [SubscriptionStatus.NON_RENEWING]: NOT_ALLOWED,
       [SubscriptionStatus.SCHEDULED_CANCEL]: NOT_ALLOWED,
     };
