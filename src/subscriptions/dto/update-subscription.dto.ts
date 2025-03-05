@@ -1,14 +1,22 @@
 import { PartialType } from '@nestjs/mapped-types';
+import { IsDate, IsOptional, IsString } from 'class-validator';
 import { CreateSubscriptionDto } from './create-subscription.dto';
-import { IsNotEmpty, IsString } from 'class-validator';
 import { PlanCadenceType, PlanUpdateType } from '../types/subscription';
 
 export class UpdateSubscriptionDto extends PartialType(CreateSubscriptionDto) {
-  @IsNotEmpty()
-  @IsString()
-  cadence_type: PlanCadenceType;
+  @IsOptional()
+  @IsDate()
+  credit_start_date?: Date;
 
-  @IsNotEmpty()
+  @IsOptional()
+  @IsDate()
+  credit_end_date?: Date;
+
+  @IsOptional()
   @IsString()
-  upgrade_type: PlanUpdateType = PlanUpdateType.SCHEDULED;
+  cadence_type?: PlanCadenceType;
+
+  @IsOptional()
+  @IsString()
+  upgrade_type?: PlanUpdateType = PlanUpdateType.SCHEDULED;
 }
