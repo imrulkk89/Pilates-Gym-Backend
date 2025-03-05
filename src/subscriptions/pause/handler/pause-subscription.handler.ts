@@ -1,5 +1,5 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { getUnixTime, startOfDay } from 'date-fns';
+import { getUnixTime, startOfDay, subMinutes } from 'date-fns';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
 import { PauseContext } from './context/pause-context';
@@ -100,12 +100,16 @@ export class PauseSubscriptionHandler extends RollbackChainHandler<
       new Date(pauseInfo.pause_date),
       timezone,
     );
-    const pauseDate: Date = fromZonedTime(startOfDay(zonedPauseDate), timezone);
+
+    const startOfPauseDate: Date = startOfDay(zonedPauseDate);
+    const adjustedPauseDate: Date = subMinutes(startOfPauseDate, 10);
+    const pauseDate: Date = fromZonedTime(adjustedPauseDate, timezone);
 
     const zonedResumeDate: Date = toZonedTime(
       new Date(pauseInfo.resume_date),
       timezone,
     );
+
     const resumeDate: Date = fromZonedTime(
       startOfDay(zonedResumeDate),
       timezone,
