@@ -24,14 +24,14 @@ export const addPeriodToDate = (
   return add(date, { [`${periodUnit}s`]: period });
 };
 
-const getDowngradePlan = (
+const getNewPlan = (
   subscription: SubscriptionResponseDto,
 ): ScheduleChangesDto =>
   subscription.scheduled_changes.find(
     (change: ScheduleChangesDto) => change.old_item !== 'Roaming',
   );
 
-const getDowngradeRoaming = (
+const getNewPlanRoaming = (
   subscription: SubscriptionResponseDto,
   downgradePlan: any,
 ): boolean => {
@@ -116,8 +116,8 @@ const getDiscountPrice = (
 export const getNextBillingAmount = (
   subscription: SubscriptionResponseDto,
 ): BillDetailsDto => {
-  const downgradePlan = getDowngradePlan(subscription);
-  const downgradeRoaming = getDowngradeRoaming(subscription, downgradePlan);
+  const newPlan = getNewPlan(subscription);
+  const newPlanRoaming = getNewPlanRoaming(subscription, newPlan);
 
   const chargebeeItem = subscription?.chargebee.item_details.find(
     (item) => item?.period_unit === subscription?.billing_period,
@@ -127,15 +127,14 @@ export const getNextBillingAmount = (
   const isRoaming = !!subscription?.all_access;
 
   // If downgradeRoaming exists, then roaming will be removed next period
-  const isNextRoaming = isRoaming && !downgradeRoaming;
+  const isNextRoaming = isRoaming && !newPlanRoaming;
 
-  const singleDowngradePlanBill =
-    downgradePlan?.chargebee_price.price / 100 +
-    downgradePlan?.chargebee_price.tax / 100;
+  const singleNewPlanBill =
+    newPlan?.chargebee_price.price / 100 + newPlan?.chargebee_price.tax / 100;
 
-  const downgradePlanBill = isNextRoaming
-    ? singleDowngradePlanBill + roamingPrice
-    : singleDowngradePlanBill;
+  const newPlanBill = isNextRoaming
+    ? singleNewPlanBill + roamingPrice
+    : singleNewPlanBill;
 
   const singleBill = chargebeeItem?.price / 100 + chargebeeItem?.tax / 100;
   const nextBill =
@@ -146,7 +145,7 @@ export const getNextBillingAmount = (
   const couponDetails = subscription.coupon_details;
 
   const discountPrice = getDiscountPrice(
-    downgradePlan ? downgradePlanBill : nextBill,
+    newPlan ? newPlanBill : nextBill,
     couponDetails,
     subscription,
   );
@@ -156,6 +155,14 @@ export const getNextBillingAmount = (
   if (!couponEndDate)
     couponEndDate = getCouponEndDate(couponDetails, subscription);
 
+  let newPlanOrder = 'same';
+
+  if (newPlan?.chargebee_price.price < chargebeeItem?.price) {
+    newPlanOrder = 'downgrade';
+  } else if (newPlan?.chargebee_price.price > chargebeeItem?.price) {
+    newPlanOrder = 'upgrade';
+  }
+
   return {
     amount: singleBill,
     period: subscription.billing_period,
@@ -163,8 +170,9 @@ export const getNextBillingAmount = (
     isNextRoaming,
     roamingPrice: roamingPrice,
     nextBill: nextBill,
-    downgradePlan,
-    downgradePlanBill,
+    newPlanOrder,
+    newPlan,
+    newPlanBill,
     discountPrice: discountPrice?.toString(), // converted to string, since 0 is a valid value
     couponEndDate,
   };

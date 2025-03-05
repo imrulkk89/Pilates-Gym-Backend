@@ -167,8 +167,8 @@ export class SubscriptionsService {
       },
     );
 
-    const billdetails = getNextBillingAmount(result);
-    result = { ...result, bill_details: billdetails };
+    const billDetails = getNextBillingAmount(result);
+    result = { ...result, bill_details: billDetails };
 
     return plainToInstance(SubscriptionResponseDto, result, {
       excludeExtraneousValues: true,
