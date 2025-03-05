@@ -22,8 +22,8 @@ export interface SubscriptionRepositoryInterface {
     data: UpdateSubscriptionDto,
     params?: { include?: any },
   ): Promise<any>;
-  
-  updateSubscription(
+
+  updateSubscriptionByUserId(
     userId: string,
     data: any,
     params?: { include?: any },

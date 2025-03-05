@@ -43,7 +43,7 @@ export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
     );
 
     const updatedUserSubscription =
-      await this.subscriptionRepository.updateSubscription(
+      await this.subscriptionRepository.updateSubscriptionByUserId(
         userSubscription.user_id,
         {
           price_ids: newPriceIds,

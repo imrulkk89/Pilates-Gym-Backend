@@ -46,7 +46,7 @@ export class SubscriptionRepository implements SubscriptionRepositoryInterface {
     });
   }
 
-  updateSubscription(
+  updateSubscriptionByUserId(
     userId: string,
     data: any,
     params?: { include?: any },
