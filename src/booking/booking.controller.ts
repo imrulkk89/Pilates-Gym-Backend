@@ -49,11 +49,6 @@ export class BookingController {
     return this.bookingService.findAll(userId, options);
   }
 
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.bookingService.findOne(+id);
-  }
-
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.bookingService.removeSingleBooking(id);
