@@ -15,12 +15,14 @@ import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { AuthDto } from './dto/auth.dto';
 import { RefreshTokenGuard } from 'src/common/guard/refreshToken.guard';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
+import { UserExistsGuard } from './guards/user-exists.guard';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
 
 @Controller('auth')
 export class AuthController {
   constructor(private authService: AuthService) {}
 
+  @UseGuards(UserExistsGuard)
   @Post('register')
   async register(@Body() createUserDto: CreateUserDto) {
     return this.authService.register(createUserDto);

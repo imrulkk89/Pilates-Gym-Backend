@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Subscription } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionRespositoryInterface } from './subscription.repository.interface';
+import { UpdateSubscriptionDto } from '../dto/update-subscription.dto';
 
 @Injectable()
 export class SubscriptionRepository
@@ -33,5 +34,17 @@ export class SubscriptionRepository
     const subscription: Subscription =
       await this.getSubscriptionByUserId(userId);
     return subscription.status;
+  }
+
+  async update(
+    id: string,
+    data: UpdateSubscriptionDto,
+    params?: { include?: any },
+  ): Promise<any> {
+    return await this.prismaService.subscription.update({
+      where: { id },
+      data,
+      ...params,
+    });
   }
 }

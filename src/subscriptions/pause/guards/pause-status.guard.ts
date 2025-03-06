@@ -36,7 +36,13 @@ export class PauseStatusGuard implements CanActivate {
   }
 
   protected userIsNotAllowed(subscription: SubscriptionDetails): boolean {
-    if (subscription.status === SubscriptionStatus.ACTIVE) return this.ALLOWED;
+    if (
+      subscription.status === SubscriptionStatus.ACTIVE ||
+      subscription.status === SubscriptionStatus.FUTURE
+    ) {
+      return this.ALLOWED;
+    }
+
     return this.NOT_ALLOWED;
   }
 

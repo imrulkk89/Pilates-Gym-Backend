@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { User } from '@prisma/client';
+import { ScheduledJobType, User } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
@@ -31,7 +31,11 @@ import {
   isSameMinute,
 } from 'date-fns';
 import { renewalFailedEmail } from 'src/common/constants/email';
-import { getNextBillingAmount } from 'src/subscriptions/helpers';
+import {
+  getCreditEndDate,
+  getCreditStartDate,
+  getNextBillingAmount,
+} from 'src/subscriptions/helpers';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import {
   fromTimestampInSeconds,
@@ -46,6 +50,8 @@ import {
   SubscriptionRespositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from 'src/subscriptions/repository/subscription.repository.interface';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { SubscriptionWithUserStudio } from 'src/subscriptions/types/subscription';
 
 @Injectable()
 export class WebhookService {
@@ -63,6 +69,7 @@ export class WebhookService {
     private readonly socketlabsService: SocketlabsService,
     private readonly configService: ConfigService,
     private readonly chargebeeService: ChargebeeService,
+    private readonly schedulerService: SchedulerService,
     private readonly pauseService: PauseService,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRespositoryInterface,
@@ -968,6 +975,85 @@ export class WebhookService {
         .captureException(error);
 
       return;
+    }
+  }
+
+  async futureSubscriptionStarted(chargebeeContent: ContentDTO) {
+    try {
+      const subscriptionData = chargebeeContent.subscription;
+      const invoiceData = chargebeeContent.invoice;
+
+      const subscription: SubscriptionWithUserStudio =
+        await this.subscriptionRepository.getSubscriptionByChargebeeId(
+          subscriptionData.id,
+          {
+            include: {
+              studio: true,
+              user: true,
+            },
+          },
+        );
+
+      if (!subscription) return;
+
+      // Update subscription dates, status
+      const startDate = new Date(subscriptionData.current_term_start * 1000);
+      const endDate = new Date(subscriptionData.current_term_end * 1000);
+
+      const updatedSubscription = await this.subscriptionRepository.update(
+        subscription.id,
+        {
+          status: subscriptionData.status,
+          next_billing_date: new Date(subscriptionData.next_billing_at * 1000),
+          start_date: startDate,
+          end_date: endDate,
+          credit_start_date: getCreditStartDate(
+            startDate,
+            subscription.studio.timezone,
+          ),
+          credit_end_date: getCreditEndDate(
+            startDate,
+            subscription.studio.timezone,
+          ),
+        },
+      );
+
+      // Set annual cron, if needed
+      if (subscription.billing_period === 'year') {
+        let executeAt: Date = updatedSubscription.credit_end_date;
+
+        if (subscription.user.email.includes('prontotest.com')) {
+          executeAt = addMinutes(new Date(), 10);
+        }
+
+        this.schedulerService.createOrUpdateSchedule(
+          executeAt,
+          ScheduledJobType.ANNUAL_SUBS_CREDIT_RENEW,
+          true,
+          {
+            subscription_id: updatedSubscription.id,
+          },
+        );
+      }
+
+      // Save invoice - invoice is optional in this webhook (such as for 100% discount members)
+      if (invoiceData?.id) {
+        await this.invoiceService.createOrUpdate(invoiceData);
+        for (const transaction of invoiceData.linked_payments) {
+          await this.invoiceService.createOrUpdateTransaction(
+            invoiceData,
+            transaction,
+          );
+        }
+      }
+
+      // Grant Kisi access
+      await this.kisiService.updateUserAccess(subscription.user.kisi_id, true);
+    } catch (error) {
+      console.error(error);
+      Sentry.getCurrentScope()
+        .setTransactionName('Chargebee Webhook - Start Subscription')
+        .captureException(error);
     }
   }
 }

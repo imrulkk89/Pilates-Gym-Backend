@@ -1,3 +1,5 @@
+import { UpdateSubscriptionDto } from '../dto/update-subscription.dto';
+
 export const SUBSCRIPTION_REPOSITORY_INTERFACE = Symbol(
   'SubscriptionRespositoryInterface',
 );
@@ -14,4 +16,10 @@ export interface SubscriptionRespositoryInterface {
   ): Promise<any>;
 
   getSubscriptionStatus(userId: string): Promise<string>;
+
+  update(
+    id: string,
+    data: UpdateSubscriptionDto,
+    params?: { include?: any },
+  ): Promise<any>;
 }

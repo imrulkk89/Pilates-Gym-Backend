@@ -15,6 +15,7 @@ import chargebeeSync from 'helpers/chargebee-sync';
 import delay from 'src/helpers/delay';
 import { ChargebeeRequestOptions, SubscriptionList } from './types';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 @Injectable()
 export class ChargebeeService {
@@ -367,11 +368,18 @@ export class ChargebeeService {
     }
   }
 
-  async cancelSubscription(chargebee_subscription_id: string): Promise<any> {
+  async cancelSubscription(
+    chargebee_subscription_id: string,
+    currentStatus: string,
+  ): Promise<any> {
+    const options = { cancel_option: 'end_of_term' };
+
+    if (currentStatus === SubscriptionStatus.FUTURE) {
+      options.cancel_option = 'immediately';
+    }
+
     const result = await this.chargebee.subscription
-      .cancel_for_items(chargebee_subscription_id, {
-        end_of_term: true,
-      })
+      .cancel_for_items(chargebee_subscription_id, options)
       .request();
 
     return result.subscription;
