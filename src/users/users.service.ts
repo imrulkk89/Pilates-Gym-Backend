@@ -33,10 +33,11 @@ import { SchedulerService } from 'src/scheduler/scheduler.service';
 import delay from 'src/helpers/delay';
 import { emailUpdateKisiEmail } from 'src/common/constants/email';
 import { UserTokenDto } from './dto/user-token.dto';
-import { PushToken } from './types';
+import { PushToken, UserWithCountry } from './types';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { HelperService } from 'src/helpers/helper.service';
 import { PauseService } from 'src/subscriptions/pause/pause.service';
+import { BookingService } from 'src/booking/booking.service';
 import { addPeriodToDate } from 'src/subscriptions/helpers';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
@@ -46,6 +47,7 @@ export class UsersService {
     private prismaService: PrismaService,
     private readonly chargebeeService: ChargebeeService,
     private readonly subscriptionService: SubscriptionsService,
+    private readonly bookingService: BookingService,
     private readonly pauseService: PauseService,
     private readonly kisiService: KisiService,
     private readonly invoiceService: InvoiceService,
@@ -56,7 +58,7 @@ export class UsersService {
     private readonly helperService: HelperService,
   ) {}
 
-  async create(createUserDto: CreateUserDto): Promise<User> {
+  async create(createUserDto: CreateUserDto): Promise<UserWithCountry> {
     try {
       let subscriptionStartDate = await this.helperService.getCurrentDate();
 
@@ -154,6 +156,9 @@ export class UsersService {
           regular_credits: selectedPlan.total_class,
           country_id: createUserDto.country_id,
           billing_address: createUserDto.billing_address,
+        },
+        include: {
+          country: true,
         },
       });
 
@@ -773,7 +778,7 @@ export class UsersService {
         .captureException(error);
     }
 
-    return this.prismaService.user.update({
+    const updatedUser = await this.prismaService.user.update({
       where: { id: userId },
       data: {
         email: newUserEmail,
@@ -781,5 +786,10 @@ export class UsersService {
         deleted_at: deletedAt,
       },
     });
+
+    // Remove bookings made after account has been deleted
+    this.bookingService.removeBookingsAfterDate(userId, deletedAt);
+
+    return updatedUser;
   }
 }

@@ -814,8 +814,9 @@ export class WebhookService {
       }
 
       // Find bookings by day
-      const bookingsForDay = await this.bookingService.findByDay(
+      const bookingsForDay = await this.bookingService.findBookingsByDate(
         user.id,
+        data.created_at,
         data.created_at,
         studio?.timezone,
       );
