@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as Sentry from '@sentry/nestjs';
 import { SocketLabsClient, MergeData } from '@socketlabs/email';
+import { format, toZonedTime } from 'date-fns-tz';
+import { BookingWithUserAndStudio } from 'src/booking/types';
 
 @Injectable()
 export class SocketlabsService {
@@ -124,5 +126,31 @@ export class SocketlabsService {
       Sentry.captureException(error);
       console.log('ERROR:', error);
     }
+  }
+
+  async sendBookingsCancelledEmail(removedBookings: BookingWithUserAndStudio[], emailTemplate) {
+    const cancelledClassesList =
+      removedBookings.reduce((acc: string, removedBooking: BookingWithUserAndStudio) => {
+        // Generate the zoned date for the cancelled class
+        const removedBookingZonedDate = toZonedTime(
+          removedBooking.date,
+          removedBooking.studio.timezone,
+        );
+
+        // Append the formatted date to the cancelled classes list
+        const formattedDate = `${format(removedBookingZonedDate, 'iii. do MMM.')} at ${format(removedBookingZonedDate, 'p')} in ${removedBooking.studio.name}`;
+        return acc + `<li>${formattedDate}</li>`;
+      }, '<ul>') + '</ul>';
+
+    const options = {
+      ...emailTemplate,
+      mergeData: {
+        member_first_name: removedBookings[0].user.first_name,
+        cancelled_classes: cancelledClassesList,
+      },
+    };
+
+    // Send the email
+    await this.sendEmail(removedBookings[0].user.email, options);
   }
 }

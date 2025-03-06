@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { isWithinInterval, isAfter } from 'date-fns';
+import { isWithinInterval, isAfter, startOfDay, endOfDay } from 'date-fns';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
 import { CreditRepository } from 'src/credit-history/interfaces/credit-history.interface';
 import {
@@ -85,5 +86,30 @@ export class BookingHelperService {
     }
 
     return false;
+  }
+
+  getAdjustedDateRange(
+    startDate: Date,
+    endDate?: Date,
+    timezone?: string,
+  ) {
+    let beginDate = timezone ? toZonedTime(startDate, timezone) : startDate;
+    let closeDate = undefined;
+
+    if (endDate) {
+      closeDate = timezone ? toZonedTime(endDate, timezone) : endDate;
+    }
+
+    let dayStart = startOfDay(beginDate);
+    let dayEnd = closeDate ? endOfDay(closeDate) : undefined;
+
+    if (timezone) {
+      dayStart = fromZonedTime(dayStart, timezone);
+      if (dayEnd) {
+        dayEnd = fromZonedTime(dayEnd, timezone);
+      }
+    }
+
+    return { dayStart, dayEnd };
   }
 }
