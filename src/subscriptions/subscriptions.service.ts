@@ -19,7 +19,7 @@ import { SubscriptionStatus } from './types/subscriptionStatus';
 import { plainToInstance } from 'class-transformer';
 import { SubscriptionResponseDto } from './dto/response/subscription-response.dto';
 import { getNextBillingAmount } from './helpers';
-import { ChargebeePlanPrice } from 'src/sync/types';
+import { ChargebeePlanPrice } from 'src/chargebee/types';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { getCouponEndDate } from 'src/subscriptions/helpers';
