@@ -6,7 +6,7 @@ import { SubscriptionResponseDto } from 'src/subscriptions/dto/response/subscrip
 import { endOfDay, subDays, addMonths } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
-import { ChargebeeDetails } from 'src/chargebee/types';
+import { ChargebeePlanPrice } from 'src/chargebee/types';
 import { CreditHistoryService } from 'src/credit-history/credit-history.service';
 import { CreditStatus } from 'src/credit-history/types';
 
@@ -29,7 +29,7 @@ export class CreditUpgradeHandler extends BaseChainHandler<UpgradeContext> {
       chargebeeSubscription,
     );
 
-    const newPlan: ChargebeeDetails =
+    const newPlan: ChargebeePlanPrice =
       await this.subscriptionHelper.getSelectedPlan(newPriceIds);
 
     const updatedNonExpiringCredits: number | undefined =
