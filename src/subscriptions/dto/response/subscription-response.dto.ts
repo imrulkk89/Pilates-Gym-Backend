@@ -235,7 +235,6 @@ export class BillDetailsDto {
   @Expose() isRoaming: boolean;
   @Expose() isNextRoaming: boolean;
   @Expose() roamingPrice: number;
-  @Expose() newPlanOrder: string;
   @Expose() nextBill: number;
   @Expose() newPlan?: ScheduleChangesDto;
   @Expose() newPlanBill?: number;

@@ -33,7 +33,7 @@ const getNewPlan = (
 
 const getNewPlanRoaming = (
   subscription: SubscriptionResponseDto,
-  downgradePlan: any,
+  newPlan: any,
 ): boolean => {
   if (!subscription.all_access) return false;
 
@@ -45,7 +45,7 @@ const getNewPlanRoaming = (
   }
 
   // Or losing an entitlement
-  return !downgradePlan?.chargebee_price.entitlements.includes('roaming');
+  return !newPlan?.chargebee_price.entitlements.includes('roaming');
 };
 
 const calculateDiscount = (originalPrice: number, discount = 0): number => {
@@ -155,14 +155,6 @@ export const getNextBillingAmount = (
   if (!couponEndDate)
     couponEndDate = getCouponEndDate(couponDetails, subscription);
 
-  let newPlanOrder = 'same';
-
-  if (newPlan?.chargebee_price.price < chargebeeItem?.price) {
-    newPlanOrder = 'downgrade';
-  } else if (newPlan?.chargebee_price.price > chargebeeItem?.price) {
-    newPlanOrder = 'upgrade';
-  }
-
   return {
     amount: singleBill,
     period: subscription.billing_period,
@@ -170,7 +162,6 @@ export const getNextBillingAmount = (
     isNextRoaming,
     roamingPrice: roamingPrice,
     nextBill: nextBill,
-    newPlanOrder,
     newPlan,
     newPlanBill,
     discountPrice: discountPrice?.toString(), // converted to string, since 0 is a valid value
