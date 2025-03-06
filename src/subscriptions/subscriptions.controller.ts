@@ -24,6 +24,7 @@ import { UpgradeService } from './upgrade/upgrade.service';
 import { UnpauseStatusGuard } from './pause/guards/unpause-status.guard';
 import { PlanCadenceType } from './types/subscription';
 import { DowngradeSubscriptionDto } from './dto/downgrade-subscription.dto';
+import { CancelScheduledChangeDto } from './dto/cancel-scheduled-change.dto';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -155,5 +156,15 @@ export class SubscriptionsController {
       return await this.upgradeService.upgradeAnnualSubscription(userId, body);
     }
     return await this.upgradeService.upgradeMonthlySubscription(userId, body);
+  }
+
+  @UseGuards(AccessTokenGuard, PauseStatusGuard)
+  @Post('scheduled-change/cancel')
+  async removeScheduledChanges(
+    @Req() req: Request,
+    @Body() body: CancelScheduledChangeDto,
+  ) {
+    const userId = req.user['sub'];
+    return await this.upgradeService.cancelScheduledChanges(userId, body);
   }
 }

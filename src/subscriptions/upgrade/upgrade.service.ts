@@ -22,6 +22,8 @@ import { InstantAnnualSubscriptionUpgradeStrategy } from './strategy/annual/inst
 import { ScheduledAnnualSubscriptionUpgradeStrategy } from './strategy/annual/scheduled-annual-upgrade.strategy';
 import { InstantAnnualUpgradeChargebeeHandler } from './handler/instant-annual-upgrade-chargebee.handler';
 import { AnnualSubscriptionCreditRenewHandler } from './handler/annual-subscription-credit-renew.handler';
+import { CancelScheduledChangeDto } from '../dto/cancel-scheduled-change.dto';
+import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
 export class UpgradeService {
@@ -46,6 +48,7 @@ export class UpgradeService {
     private readonly updateDatabaseHandler: UpdateDatabaseHandler,
     private readonly instantAnnualUpgradeChargebeeHandler: InstantAnnualUpgradeChargebeeHandler,
     private readonly annualSubscriptionCreditRenewHandler: AnnualSubscriptionCreditRenewHandler,
+    private readonly prismaService: PrismaService,
   ) {
     this.monthlyStrategies = {
       [PlanUpdateType.INSTANT]: new InstantMonthlySubscriptionUpgradeStrategy(
@@ -123,5 +126,26 @@ export class UpgradeService {
 
     const strategy = this.annualStrategies[subscriptionData.upgrade_type];
     return strategy.upgrade(context);
+  }
+
+  async cancelScheduledChanges(
+    userId: string,
+    subscriptionData: CancelScheduledChangeDto,
+  ): Promise<SubscriptionResponseDto> {
+    const removeScheduledChanges =
+      await this.chargebeeService.cancelSubscriptionScheduledChanges(
+        subscriptionData.chargebee_id,
+      );
+
+    if (removeScheduledChanges) {
+      await this.prismaService.scheduledSubscriptionChange.delete({
+        where: { id: subscriptionData.scheduled_change_id },
+      });
+    }
+
+    const updatedSubscriptionInfo =
+      await this.subscriptionsService.findByUserId(userId);
+
+    return updatedSubscriptionInfo;
   }
 }
