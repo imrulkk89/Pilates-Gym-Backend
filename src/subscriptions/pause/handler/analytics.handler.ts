@@ -53,7 +53,6 @@ export class AnalyticsHandler extends BaseChainHandler<PauseContext> {
         membership_status: subscriptionDetails.status,
       });
     } catch (error) {
-      console.log(error);
       Sentry.captureException(error);
     }
 

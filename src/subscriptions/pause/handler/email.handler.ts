@@ -48,7 +48,6 @@ export class EmailHandler extends BaseChainHandler<PauseContext> {
 
       await this.socketLabsService.sendEmail(user.email, options);
     } catch (error) {
-      console.log(error);
       Sentry.getCurrentScope()
         .setTransactionName('Pause - Email error')
         .captureException(error);
