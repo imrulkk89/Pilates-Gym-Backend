@@ -8,7 +8,7 @@ import { UpgradeActionStrategy, PlanUpdateType } from '../types/subscription';
 import { UpgradeContext } from './handler/context/upgrade-context';
 import { InstantMonthlySubscriptionUpgradeStrategy } from './strategy/monthly/instant-monthly-upgrade.strategy';
 import { ScheduledMonthlySubscriptionUpgradeStrategy } from './strategy/monthly/scheduled-monthly-upgrade.strategy';
-import { UpdateSubscriptionDto } from '../dto/update-subscription.dto';
+import { UpgradeSubscriptionDto } from '../dto/upgrade-subscription.dto';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { SubscriptionResponseDto } from '../dto/response/subscription-response.dto';
 import { SubscriptionsService } from '../subscriptions.service';
@@ -95,7 +95,7 @@ export class UpgradeService {
 
   protected async getUpgradeContext(
     userId: string,
-    subscriptionData: UpdateSubscriptionDto,
+    subscriptionData: UpgradeSubscriptionDto,
   ): Promise<UpgradeContext> {
     const [userSubscription, chargebeeDetails] =
       await this.getSubscriptionInfoByUserId(userId);
@@ -110,7 +110,7 @@ export class UpgradeService {
 
   async upgradeMonthlySubscription(
     userId: string,
-    subscriptionData: UpdateSubscriptionDto,
+    subscriptionData: UpgradeSubscriptionDto,
   ): Promise<SubscriptionResponseDto> {
     const context = await this.getUpgradeContext(userId, subscriptionData);
 
@@ -120,7 +120,7 @@ export class UpgradeService {
 
   async upgradeAnnualSubscription(
     userId: string,
-    subscriptionData: UpdateSubscriptionDto,
+    subscriptionData: UpgradeSubscriptionDto,
   ): Promise<SubscriptionResponseDto> {
     const context = await this.getUpgradeContext(userId, subscriptionData);
 
