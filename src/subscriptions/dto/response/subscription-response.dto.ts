@@ -236,8 +236,8 @@ export class BillDetailsDto {
   @Expose() isNextRoaming: boolean;
   @Expose() roamingPrice: number;
   @Expose() nextBill: number;
-  @Expose() newPlan?: ScheduleChangesDto;
-  @Expose() newPlanBill?: number;
+  @Expose() downgradePlan?: ScheduleChangesDto;
+  @Expose() downgradePlanBill?: number;
   @Expose() discountPrice?: string;
   @Expose() couponEndDate?: Date;
 }

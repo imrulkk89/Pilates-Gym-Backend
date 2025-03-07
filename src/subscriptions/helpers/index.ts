@@ -162,8 +162,8 @@ export const getNextBillingAmount = (
     isNextRoaming,
     roamingPrice: roamingPrice,
     nextBill: nextBill,
-    newPlan,
-    newPlanBill,
+    downgradePlan: newPlan,
+    downgradePlanBill: newPlanBill,
     discountPrice: discountPrice?.toString(), // converted to string, since 0 is a valid value
     couponEndDate,
   };
