@@ -14,7 +14,7 @@ import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
 import chargebeeSync from 'helpers/chargebee-sync';
 import delay from 'src/helpers/delay';
 import {
-  ChargebeeDetails,
+  ChargebeePlanPrice,
   ChargebeeRequestOptions,
   ChargebeeSubscriptionUpdateOptions,
   SubscriptionList,
@@ -260,7 +260,7 @@ export class ChargebeeService {
     return result;
   }
 
-  async findAll(): Promise<ChargebeeDetails[]> {
+  async findAll(): Promise<ChargebeePlanPrice[]> {
     return await this.prismaService.$queryRaw`
     SELECT 
       CI.name, 
@@ -287,7 +287,7 @@ export class ChargebeeService {
     `;
   }
 
-  async findPlan(priceId: string): Promise<ChargebeeDetails> {
+  async findPlan(priceId: string): Promise<ChargebeePlanPrice> {
     return await this.prismaService.$queryRaw`SELECT 
      CI.name, 
      CI.description, 

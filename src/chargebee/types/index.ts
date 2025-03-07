@@ -19,13 +19,13 @@ export type ChargebeeRequestOptions = {
   headers?: any;
 };
 
-export type ChargebeeDetails = {
+export type ChargebeePlanPrice = {
   name: string;
-  description: string;
+  description: string | null;
   family_id: string;
   type: string;
-  total_class: number;
-  class_price: number;
+  total_class: number | null;
+  class_price: number | null;
   item_id: string;
   price_id: string;
   price: number;
