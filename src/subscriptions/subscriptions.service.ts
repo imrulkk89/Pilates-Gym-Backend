@@ -185,6 +185,32 @@ export class SubscriptionsService {
     });
   }
 
+  async getCouponEndDate(userId: string): Promise<Date> {
+    try {
+      const subscription = await this.prismaService.subscription.findUnique({
+        where: { user_id: userId },
+        include: { coupon_details: true },
+      });
+
+      if (!subscription) {
+        throw new HttpException(
+          'Subscription not found!',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      return await this.calculateCouponEndDate(
+        subscription.coupon,
+        subscription.coupon_applied_at,
+      );
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Subscriptions: Coupon End Date')
+        .captureException(error);
+      throw error; // Alert frontend
+    }
+  }
+
   async cancelSubscription(
     userId: string,
     cancelSubscriptionDto: CancelSubscriptionDto,

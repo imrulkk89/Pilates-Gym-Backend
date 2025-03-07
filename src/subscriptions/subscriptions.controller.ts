@@ -40,6 +40,13 @@ export class SubscriptionsController {
     return await this.subscriptionsService.findByUserId(userId);
   }
 
+  @UseGuards(JwtOrTokenAuthGuard)
+  @Post('get-coupon-end-date')
+  async getCouponEndDate(@Req() req: Request) {
+    const userId = req.user['sub'];
+    return await this.subscriptionsService.getCouponEndDate(userId);
+  }
+
   @UseGuards(AccessTokenGuard)
   @Post('cancel')
   async cancelSubscription(
