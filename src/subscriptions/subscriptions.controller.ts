@@ -158,7 +158,7 @@ export class SubscriptionsController {
     return await this.upgradeService.upgradeMonthlySubscription(userId, body);
   }
 
-  @UseGuards(AccessTokenGuard, PauseStatusGuard)
+  @UseGuards(JwtOrTokenAuthGuard, PauseStatusGuard)
   @Post('scheduled-change/cancel')
   async removeScheduledChanges(
     @Req() req: Request,

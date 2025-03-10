@@ -24,6 +24,7 @@ import { InstantAnnualUpgradeChargebeeHandler } from './handler/instant-annual-u
 import { AnnualSubscriptionCreditRenewHandler } from './handler/annual-subscription-credit-renew.handler';
 import { CancelScheduledChangeDto } from '../dto/cancel-scheduled-change.dto';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 
 @Injectable()
 export class UpgradeService {
@@ -108,6 +109,7 @@ export class UpgradeService {
     return context;
   }
 
+  @CatchWithSentry('Plan Upgrade Error: Upgrade Monthly Plan')
   async upgradeMonthlySubscription(
     userId: string,
     subscriptionData: UpdateSubscriptionDto,
@@ -118,6 +120,7 @@ export class UpgradeService {
     return strategy.upgrade(context);
   }
 
+  @CatchWithSentry('Plan Upgrade Error: Upgrade Plan')
   async upgradeAnnualSubscription(
     userId: string,
     subscriptionData: UpdateSubscriptionDto,
@@ -128,6 +131,7 @@ export class UpgradeService {
     return strategy.upgrade(context);
   }
 
+  @CatchWithSentry('Plan Upgrade Error: Cancel Scheduled Changes')
   async cancelScheduledChanges(
     userId: string,
     subscriptionData: CancelScheduledChangeDto,
