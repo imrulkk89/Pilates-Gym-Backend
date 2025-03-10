@@ -49,6 +49,7 @@ export const mockUserWithSubscription: UserWithSubscription = {
     start_date: new Date(),
     end_date: new Date(),
     activated_date: null,
+    pause_type: null,
     pause_date: null,
     resume_date: null,
     next_billing_date: new Date(),
@@ -60,6 +61,8 @@ export const mockUserWithSubscription: UserWithSubscription = {
     updated_at: new Date(),
     billing_period: 'month',
     coupon: null,
+    coupon_expire_at: null,
+    coupon_applied_at: null,
     chargebee: {
       id: '123',
       order: 1,

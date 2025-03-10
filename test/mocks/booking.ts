@@ -45,6 +45,9 @@ export const mockFullBooking: BookingWithClassAndStudio = {
     updated_at: new Date(),
     class_type: {
       id: '123',
+      deleted_at: null,
+      is_visible: true,
+      class_level_id: '123',
       name: 'Foundation',
       description:
         'Suitable for clients with mixed-level ability.\n' +

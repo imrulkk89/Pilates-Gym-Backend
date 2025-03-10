@@ -2,6 +2,10 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import { mockDeep, DeepMockProxy } from 'jest-mock-extended';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
+import { BullBoardModule } from '@bull-board/nestjs';
+import { ExpressAdapter } from '@bull-board/express';
+import { getQueueToken } from '@nestjs/bullmq';
 import { BookingService } from './booking.service';
 import { WaitlistService } from './waitlist.service';
 import { BookingHelperService } from './booking-helper.service';
@@ -29,16 +33,21 @@ import { mockUserWithSubscription } from 'test/mocks/user';
 import { mockCreditStatus, mockCreditTransaction } from 'test/mocks/credits';
 import { mockActivity } from 'test/mocks/activity';
 import { mockScheduledJob } from 'test/mocks/scheduled-job';
+import { SUBSCRIPTION_REPOSITORY_INTERFACE } from 'src/subscriptions/repository/subscription.repository.interface';
+import { SubscriptionRepository } from 'src/subscriptions/repository/subscription.repository';
+import { mockSubscriptionDetails } from 'src/subscriptions/pause/handler/__tests__/__mocks__/constants.mocks';
 
 describe('BookingService', () => {
+  let module: TestingModule;
   let service: BookingService;
   let prisma: DeepMockProxy<PrismaClient>;
   let socketLabs: SocketlabsService;
   let scheduler: SchedulerService;
   let analyticsService: AnalyticsService;
+  let subscriptionRepository: SubscriptionRepository;
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
+    module = await Test.createTestingModule({
       imports: [
         PrismaModule,
         CreditHistoryModule,
@@ -49,6 +58,11 @@ describe('BookingService', () => {
         InvoiceModule,
         ConfigModule,
         SchedulerModule,
+        ScheduleModule.forRoot(),
+        BullBoardModule.forRoot({
+          route: '/queues',
+          adapter: ExpressAdapter,
+        }),
       ],
       providers: [
         BookingService,
@@ -59,10 +73,16 @@ describe('BookingService', () => {
           provide: CREDIT_HISTORY_REPOSITORY,
           useClass: NewCreditHistoryRepository,
         },
+        {
+          provide: SUBSCRIPTION_REPOSITORY_INTERFACE,
+          useClass: SubscriptionRepository,
+        },
       ],
     })
       .overrideProvider(PrismaService)
       .useValue(mockDeep<PrismaClient>())
+      .overrideProvider(getQueueToken('crons')) // prevent open handle with Redis
+      .useValue({ add: jest.fn() })
       .compile();
 
     service = module.get<BookingService>(BookingService);
@@ -70,6 +90,21 @@ describe('BookingService', () => {
     socketLabs = module.get<SocketlabsService>(SocketlabsService);
     scheduler = module.get<SchedulerService>(SchedulerService);
     analyticsService = module.get<AnalyticsService>(AnalyticsService);
+    subscriptionRepository = module.get<SubscriptionRepository>(
+      SUBSCRIPTION_REPOSITORY_INTERFACE,
+    );
+
+    subscriptionRepository.getSubscriptionByUserId = jest
+      .fn()
+      .mockResolvedValueOnce(mockSubscriptionDetails);
+
+    scheduler.createOrUpdateSchedule = jest
+      .fn()
+      .mockResolvedValueOnce(mockScheduledJob);
+  });
+
+  afterAll(async () => {
+    await module.close();
   });
 
   it('should be defined', () => {
@@ -142,9 +177,6 @@ describe('BookingService', () => {
       prisma.activity.create.mockResolvedValueOnce(mockActivity);
       socketLabs.sendEmail = jest.fn().mockResolvedValueOnce({});
       analyticsService.track = jest.fn().mockResolvedValueOnce({});
-      scheduler.createOrUpdateSchedule = jest
-        .fn()
-        .mockResolvedValueOnce(mockScheduledJob);
 
       await expect(
         service.create(mockNewBooking.user_id, mockNewBooking),
