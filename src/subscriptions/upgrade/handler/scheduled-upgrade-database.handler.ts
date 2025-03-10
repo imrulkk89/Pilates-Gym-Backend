@@ -3,7 +3,7 @@ import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
 import { UpgradeContext } from './context/upgrade-context';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
-import { ChargebeeDetails } from 'src/chargebee/types';
+import { ChargebeePlanPrice } from 'src/chargebee/types';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 
 @Injectable()
@@ -29,10 +29,10 @@ export class ScheduledUpgradeDatabaseHandler extends BaseChainHandler<UpgradeCon
       price_ids: subscriptionUpgradeInfo.price_ids,
     };
 
-    const oldPlan: ChargebeeDetails =
+    const oldPlan: ChargebeePlanPrice =
       await this.subscriptionHelper.getSelectedPlan(oldPlanIds.price_ids);
 
-    const newPlan: ChargebeeDetails =
+    const newPlan: ChargebeePlanPrice =
       await this.subscriptionHelper.getSelectedPlan(newPlanIds.price_ids);
 
     await this.prismaService.scheduledSubscriptionChange.create({
