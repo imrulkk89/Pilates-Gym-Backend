@@ -82,7 +82,7 @@ export class SubscriptionsService {
           status: chargebeeSubscription.status ?? SubscriptionStatus.ACTIVE,
         },
         include: {
-          studio: true,
+          studio: { include: { capacity_settings: true } },
           user: { include: { country: true } },
           chargebee: true,
           coupon_details: true,
@@ -96,6 +96,8 @@ export class SubscriptionsService {
         const properties: any = {
           studio_id: userData.studio_id,
           studio: subscription.studio.name,
+          studio_opening_date:
+            subscription.studio.capacity_settings.launch_date,
           plan: subscription.chargebee.name,
           plan_cadence: subscription.billing_period,
           all_access: isRoaming,

@@ -30,6 +30,7 @@ import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
     AnalyticsModule,
     InvoiceModule,
     SchedulerModule,
+    JwtModule,
   ],
   controllers: [BookingController],
   providers: [

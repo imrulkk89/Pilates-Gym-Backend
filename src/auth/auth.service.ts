@@ -19,6 +19,7 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
 import { resetPasswordEmail } from 'src/common/constants/email';
 import { getIdentifyMetrics } from 'src/segment/common/metrics';
+import { UserWithCountry } from 'src/users/types';
 
 type Token = {
   accessToken: string;
@@ -42,7 +43,7 @@ export class AuthService {
       const hashedPassword: string = await this.hashData(
         createUserDto.password,
       );
-      const newUser: User = await this.usersService.create({
+      const newUser: UserWithCountry = await this.usersService.create({
         ...createUserDto,
         password: hashedPassword,
       });
@@ -95,6 +96,31 @@ export class AuthService {
         newUser.id,
       );
 
+      // Send Signup event on Segment
+      try {
+        await this.analyticsService.track(
+          'SIGNUP',
+          { userId: newUser.id },
+          {
+            sign_up_date: newUser.created_at,
+            studio_opening_date:
+              subscription.studio.capacity_settings.launch_date,
+            studio_id: subscription.studio_id,
+            studio: subscription.studio.name,
+            plan: subscription.chargebee.name,
+            plan_cadence: subscription.billing_period,
+            all_access: subscription.all_access,
+            subscription_create_date: subscription.created_at,
+            membership_start_date: subscription.start_date,
+            country: newUser.country.name,
+          },
+        );
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Segment')
+          .captureException(error);
+      }
+
       // Send welcome email
       await this.socketlabsService.sendWelcomeEmail(newUser.email, {
         mergeData: {
@@ -108,7 +134,9 @@ export class AuthService {
         subscription,
       };
     } catch (error) {
-      Sentry.captureException(error);
+      Sentry.getCurrentScope()
+        .setTransactionName('Signup')
+        .captureException(error);
       throw new HttpException(
         error?.error_msg ?? 'Error signing up',
         HttpStatus.BAD_REQUEST,

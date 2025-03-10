@@ -52,6 +52,7 @@ import {
 } from 'src/subscriptions/repository/subscription.repository.interface';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { SubscriptionWithUserStudio } from 'src/subscriptions/types/subscription';
+import { HelperService } from 'src/helpers/helper.service';
 
 @Injectable()
 export class WebhookService {
@@ -70,6 +71,7 @@ export class WebhookService {
     private readonly configService: ConfigService,
     private readonly chargebeeService: ChargebeeService,
     private readonly schedulerService: SchedulerService,
+    private readonly helperService: HelperService,
     private readonly pauseService: PauseService,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
@@ -373,6 +375,13 @@ export class WebhookService {
           regular_credits: 0,
         },
       });
+
+      // Remove future bookings, if any
+      // Don't send email, since that depends on cancellation cause
+      await this.bookingService.removeBookingsAfterDate(
+        user.id,
+        await this.helperService.getCurrentDate(),
+      );
 
       const isRoaming = !!subscription?.all_access;
 
@@ -818,7 +827,7 @@ export class WebhookService {
         user.id,
         data.created_at,
         data.created_at,
-        studio?.timezone,
+        { timezone: studio?.timezone },
       );
 
       // Filter by class time window

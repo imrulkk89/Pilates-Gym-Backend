@@ -15,6 +15,7 @@ import { PauseModule } from 'src/subscriptions/pause/pause.module';
 import { SUBSCRIPTION_REPOSITORY_INTERFACE } from 'src/subscriptions/repository/subscription.repository.interface';
 import { SubscriptionRepository } from 'src/subscriptions/repository/subscription.repository';
 import { SchedulerModule } from 'src/scheduler/scheduler.module';
+import { HelperModule } from 'src/helpers/helper.module';
 
 @Module({
   controllers: [WebhookController],
@@ -37,6 +38,7 @@ import { SchedulerModule } from 'src/scheduler/scheduler.module';
     SocketlabsModule,
     ChargebeeModule,
     SchedulerModule,
+    HelperModule,
     PauseModule,
   ],
 })
