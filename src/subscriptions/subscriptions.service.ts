@@ -24,10 +24,11 @@ import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { getCouponEndDate } from 'src/subscriptions/helpers';
 import {
-  SubscriptionRespositoryInterface,
+  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from './repository/subscription.repository.interface';
 import { SegmentEventNames } from 'src/segment/common/events';
+import { DowngradeSubscriptionDto } from './dto/downgrade-subscription.dto';
 
 @Injectable()
 export class SubscriptionsService {
@@ -38,7 +39,7 @@ export class SubscriptionsService {
     private readonly kisiService: KisiService,
     private readonly invoiceService: InvoiceService,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
-    private readonly subscriptionRepository: SubscriptionRespositoryInterface,
+    private readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {}
 
   async create(
@@ -1006,7 +1007,7 @@ export class SubscriptionsService {
 
   async downgradePlan(
     userId: string,
-    subscriptionData: UpdateSubscriptionDto,
+    subscriptionData: DowngradeSubscriptionDto,
   ): Promise<Subscription> {
     let userSubscription: any =
       await this.subscriptionRepository.getSubscriptionByUserId(userId, {

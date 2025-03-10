@@ -45,4 +45,8 @@ export class CreateBookingDto implements Prisma.BookingUncheckedCreateInput {
   @IsNotEmpty()
   @IsEnum(CreditType)
   credit_type: CreditType;
+
+  @IsOptional()
+  @IsBoolean()
+  is_admin_action?: boolean = false;
 }

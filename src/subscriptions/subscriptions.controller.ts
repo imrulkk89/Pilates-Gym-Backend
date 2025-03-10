@@ -22,12 +22,17 @@ import { UnpauseDto } from './dto/unpause.dto';
 import { PendingInvoiceGuard } from 'src/invoice/guards/pending-invoice.guard';
 import { UnpauseStatusGuard } from './pause/guards/unpause-status.guard';
 import { FutureStatusGuard } from './guards/future-status.guard';
+import { UnpauseStatusGuard } from './pause/guards/unpause-status.guard';
+import { UpgradeService } from './upgrade/upgrade.service';
+import { PlanCadenceType } from './types/subscription';
+import { DowngradeSubscriptionDto } from './dto/downgrade-subscription.dto';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
   constructor(
     private readonly subscriptionsService: SubscriptionsService,
     private readonly pauseService: PauseService,
+    private readonly upgradeService: UpgradeService,
   ) {}
 
   @UseGuards(AccessTokenGuard)
@@ -142,7 +147,7 @@ export class SubscriptionsController {
   @Patch('downgrade-plan')
   async downgradePlan(
     @Req() req: Request,
-    @Body() body: UpdateSubscriptionDto,
+    @Body() body: DowngradeSubscriptionDto,
   ) {
     const userId = req.user['sub'];
     return await this.subscriptionsService.downgradePlan(userId, body);
@@ -150,8 +155,12 @@ export class SubscriptionsController {
 
   @UseGuards(AccessTokenGuard, PauseStatusGuard)
   @Patch('upgrade-plan')
-  async updatePlan(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
+  async upgradePlan(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
     const userId = req.user['sub'];
-    return await this.subscriptionsService.upgradePlan(userId, body);
+    //return await this.subscriptionsService.upgradePlan(userId, body);
+    if (body.cadence_type === PlanCadenceType.ANNUAL) {
+      return await this.upgradeService.upgradeAnnualSubscription(userId, body);
+    }
+    return await this.upgradeService.upgradeMonthlySubscription(userId, body);
   }
 }

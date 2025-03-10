@@ -1,0 +1,48 @@
+import { forwardRef, Module } from '@nestjs/common';
+import { ChargebeeModule } from 'src/chargebee/chargebee.module';
+import { PrismaModule } from 'src/prisma/prisma.module';
+import { UpgradeService } from './upgrade.service';
+import { SubscriptionRepository } from '../repository/subscription.repository';
+import { SUBSCRIPTION_REPOSITORY_INTERFACE } from '../repository/subscription.repository.interface';
+import { HelperModule } from 'src/helpers/helper.module';
+import { SubscriptionsModule } from '../subscriptions.module';
+import { ScheduledUpgradeChargebeeHandler } from './handler/scheduled-upgrade-chargebee.handler';
+import { ScheduledUpgradeDatabaseHandler } from './handler/scheduled-upgrade-database.handler';
+import { InstantUpgradeChargebeeHandler } from './handler/instant-upgrade-chargebee.handler';
+import { InstantUpgradeRenewalDateHandler } from './handler/instant-upgrade-renewal-date.handler';
+import { UpdateDatabaseHandler } from './handler/update-database.handler';
+import { InvoiceModule } from 'src/invoice/invoice.module';
+import { CreditUpgradeHandler } from './handler/credit-upgrade.handler';
+import { CreditHistoryModule } from 'src/credit-history/credit-history.module';
+import { InstantAnnualUpgradeChargebeeHandler } from './handler/instant-annual-upgrade-chargebee.handler';
+import { SchedulerModule } from 'src/scheduler/scheduler.module';
+import { AnnualSubscriptionCreditRenewHandler } from './handler/annual-subscription-credit-renew.handler';
+
+@Module({
+  providers: [
+    UpgradeService,
+    ScheduledUpgradeChargebeeHandler,
+    InstantUpgradeChargebeeHandler,
+    InstantAnnualUpgradeChargebeeHandler,
+    InstantUpgradeRenewalDateHandler,
+    ScheduledUpgradeDatabaseHandler,
+    CreditUpgradeHandler,
+    UpdateDatabaseHandler,
+    AnnualSubscriptionCreditRenewHandler,
+    {
+      provide: SUBSCRIPTION_REPOSITORY_INTERFACE,
+      useClass: SubscriptionRepository,
+    },
+  ],
+  imports: [
+    PrismaModule,
+    forwardRef(() => SubscriptionsModule),
+    ChargebeeModule,
+    InvoiceModule,
+    CreditHistoryModule,
+    HelperModule,
+    SchedulerModule,
+  ],
+  exports: [UpgradeService],
+})
+export class UpgradeModule {}

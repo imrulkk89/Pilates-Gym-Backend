@@ -20,7 +20,7 @@ import { RemoveBulkBookingDto } from './dto/remove-bulk-booking.dto';
 export class BookingController {
   constructor(private readonly bookingService: BookingService) {}
 
-  @UseGuards(AccessTokenGuard, BookGuard)
+  @UseGuards(JwtOrTokenAuthGuard, BookGuard)
   @Post()
   create(@Req() req: Request, @Body() createBookingDto: any) {
     const userId = req.user['sub'];

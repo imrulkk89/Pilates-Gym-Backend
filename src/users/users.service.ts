@@ -40,6 +40,7 @@ import { PauseService } from 'src/subscriptions/pause/pause.service';
 import { BookingService } from 'src/booking/booking.service';
 import { addPeriodToDate } from 'src/subscriptions/helpers';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { BookingService } from 'src/booking/booking.service';
 
 @Injectable()
 export class UsersService {
