@@ -145,9 +145,16 @@ export class UpgradeService {
       );
 
     if (removeScheduledChanges) {
-      await this.prismaService.scheduledSubscriptionChange.delete({
-        where: { id: subscriptionData.scheduled_change_id },
-      });
+      const scheduledChanges =
+        await this.prismaService.scheduledSubscriptionChange.findMany({
+          where: { subscription_id: subscriptionData.subscription_id },
+        });
+
+      for (const change of scheduledChanges) {
+        await this.prismaService.scheduledSubscriptionChange.delete({
+          where: { id: change.id },
+        });
+      }
     }
 
     const updatedSubscriptionInfo =

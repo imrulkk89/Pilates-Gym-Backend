@@ -3,7 +3,7 @@ import { IsNotEmpty, IsString } from 'class-validator';
 export class CancelScheduledChangeDto {
   @IsNotEmpty()
   @IsString()
-  scheduled_change_id: string;
+  subscription_id: string;
 
   @IsNotEmpty()
   @IsString()
