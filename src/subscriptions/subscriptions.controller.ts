@@ -143,7 +143,7 @@ export class SubscriptionsController {
     return await this.subscriptionsService.activatePlan(userId, body);
   }
 
-  @UseGuards(AccessTokenGuard, PauseStatusGuard)
+  @UseGuards(JwtOrTokenAuthGuard, PauseStatusGuard)
   @Patch('downgrade-plan')
   async downgradePlan(
     @Req() req: Request,
@@ -153,11 +153,11 @@ export class SubscriptionsController {
     return await this.subscriptionsService.downgradePlan(userId, body);
   }
 
-  @UseGuards(AccessTokenGuard, PauseStatusGuard)
+  @UseGuards(JwtOrTokenAuthGuard, PauseStatusGuard)
   @Patch('upgrade-plan')
   async upgradePlan(@Req() req: Request, @Body() body: UpgradeSubscriptionDto) {
     const userId = req.user['sub'];
-    //return await this.subscriptionsService.upgradePlan(userId, body);
+
     if (body.cadence_type === PlanCadenceType.ANNUAL) {
       return await this.upgradeService.upgradeAnnualSubscription(userId, body);
     }
