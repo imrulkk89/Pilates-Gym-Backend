@@ -213,23 +213,27 @@ export class SubscriptionDTO {
   status: string;
 
   @IsNumber()
-  current_term_start: number;
-
-  @IsNumber()
-  current_term_end: number;
+  @IsOptional()
+  current_term_start?: number;
 
   @IsNumber()
   @IsOptional()
-  next_billing_at: number;
+  current_term_end?: number;
+
+  @IsNumber()
+  @IsOptional()
+  next_billing_at?: number;
 
   @IsNumber()
   created_at: number;
 
   @IsNumber()
-  started_at: number;
+  @IsOptional()
+  started_at?: number;
 
   @IsNumber()
-  activated_at: number;
+  @IsOptional()
+  activated_at?: number;
 
   @IsNumber()
   updated_at: number;

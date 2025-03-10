@@ -91,17 +91,21 @@ export class BookingHelperService {
   getAdjustedDateRange(
     startDate: Date,
     endDate?: Date,
-    timezone?: string,
+    {
+      timezone,
+      includeFullEndDay = true,
+    }: { timezone?: string; includeFullEndDay?: boolean } = {},
   ) {
-    let beginDate = timezone ? toZonedTime(startDate, timezone) : startDate;
-    let closeDate = undefined;
+    const beginDate = timezone ? toZonedTime(startDate, timezone) : startDate;
+    let dayStart = startOfDay(beginDate);
+
+    let dayEnd = undefined;
 
     if (endDate) {
-      closeDate = timezone ? toZonedTime(endDate, timezone) : endDate;
-    }
+      const closeDate = timezone ? toZonedTime(endDate, timezone) : endDate;
 
-    let dayStart = startOfDay(beginDate);
-    let dayEnd = closeDate ? endOfDay(closeDate) : undefined;
+      dayEnd = includeFullEndDay ? endOfDay(closeDate) : startOfDay(closeDate);
+    }
 
     if (timezone) {
       dayStart = fromZonedTime(dayStart, timezone);

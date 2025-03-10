@@ -788,7 +788,10 @@ export class UsersService {
     });
 
     // Remove bookings made after account has been deleted
-    this.bookingService.removeBookingsAfterDate(userId, deletedAt);
+    await this.bookingService.removeBookingsAfterAccountDeletion(
+      userId,
+      deletedAt,
+    );
 
     return updatedUser;
   }
