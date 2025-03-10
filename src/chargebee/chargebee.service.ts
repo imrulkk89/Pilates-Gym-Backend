@@ -754,4 +754,12 @@ export class ChargebeeService {
 
     return result.subscription;
   }
+
+  async cancelSubscriptionScheduledChanges(
+    subscriptionId: string,
+  ): Promise<ChargebeeSubscription> {
+    return await this.chargebee.subscription
+      .remove_scheduled_changes(subscriptionId)
+      .request();
+  }
 }
