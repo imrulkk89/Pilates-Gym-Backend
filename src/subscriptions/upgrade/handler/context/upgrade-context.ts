@@ -1,16 +1,16 @@
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { Invoice as ChargebeeInvoice } from 'chargebee-typescript/lib/resources/invoice';
 import { SubscriptionResponseDto } from 'src/subscriptions/dto/response/subscription-response.dto';
-import { UpdateSubscriptionDto } from 'src/subscriptions/dto/update-subscription.dto';
+import { UpgradeSubscriptionDto } from 'src/subscriptions/dto/upgrade-subscription.dto';
 
 export class UpgradeContext {
-  subscriptionUpgradeInfo: UpdateSubscriptionDto;
+  subscriptionUpgradeInfo: UpgradeSubscriptionDto;
   userSubscription: SubscriptionResponseDto;
   chargebeeSubscription: ChargebeeSubscription;
   chargebeeInvoice: ChargebeeInvoice;
 
   constructor(
-    subscriptionUpgradeInfo: UpdateSubscriptionDto,
+    subscriptionUpgradeInfo: UpgradeSubscriptionDto,
     userSubscription: SubscriptionResponseDto,
     chargebeeSubscription: ChargebeeSubscription,
     chargebeeInvoice?: ChargebeeInvoice,

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ChargebeeDetails } from 'src/chargebee/types';
+import { ChargebeePlanPrice } from 'src/chargebee/types';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { ChargebeeSubscriptionPriceId } from 'src/subscriptions/types/subscription';
@@ -21,8 +21,8 @@ export class SubscriptionHelper {
     }));
   }
 
-  async getSelectedPlan(priceIds: string[]): Promise<ChargebeeDetails> {
-    const chargebeeInfo: ChargebeeDetails[] =
+  async getSelectedPlan(priceIds: string[]): Promise<ChargebeePlanPrice> {
+    const chargebeeInfo: ChargebeePlanPrice[] =
       await this.chargebeeService.findAll();
 
     return chargebeeInfo.find(
@@ -31,7 +31,7 @@ export class SubscriptionHelper {
     );
   }
 
-  getAllAccessType(selectedPlan: ChargebeeDetails, priceIds: string[]) {
+  getAllAccessType(selectedPlan: ChargebeePlanPrice, priceIds: string[]) {
     const isRoaming =
       selectedPlan.entitlements.includes('roaming') ||
       priceIds.find((price: string) => price.includes('Roaming'));
