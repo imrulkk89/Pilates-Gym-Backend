@@ -174,20 +174,32 @@ model User {
   non_expiring_credits  Int             @default(0)
   has_late_cancellation Boolean         @default(false)
   tokens                Json?
+  referrer_id           String?         
   created_at            DateTime        @default(now())
   updated_at            DateTime        @updatedAt
   deleted_at            DateTime?
   billing_address       Json?
   country_id            String?
   invoice               Invoice[]
-  waitlist              StudioWaitlist?
+  waitlist              StudioWaitlist? 
   subscription          Subscription?
   country               Country?        @relation(fields: [country_id], references: [id])
   Booking               Booking[]
   interactions          Interaction[]
-  credit_history        CreditHistory[]
+  credit_history        CreditHistory[] 
   activity              Activity[]
   notifications         Notification[]
+  inviter               Invite?         @relation("Inviter")
+  invitees              Invite[]        @relation("Invitee")
+}
+
+model Invite {
+  id         String   @id @default(uuid())
+  inviter_id String   @unique
+  invitee_id String   @unique
+  created_at DateTime @default(now())
+  inviter    User     @relation("Inviter", fields: [inviter_id], references: [id])
+  invitee    User     @relation("Invitee", fields: [invitee_id], references: [id])
 }
 
 model Subscription {

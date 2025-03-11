@@ -457,6 +457,16 @@ export class UsersService {
     });
   }
 
+  async findUserByEmailWithInviter(email: string): Promise<any> {
+    return this.prismaService.user.findUnique({
+      where: {
+        email: email.toLowerCase(),
+        deleted_at: null,
+      },
+      include: { subscription: true, inviter: true },
+    });
+  }
+
   async findUserByResetToken(token: string): Promise<User | null> {
     return this.prismaService.user.findFirst({
       where: {

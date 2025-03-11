@@ -786,7 +786,7 @@ export class WebhookService {
         throw new Error('No email on kisi webhook data.');
       }
 
-      const user = (await this.userService.findUserByEmail(
+      const user = (await this.userService.findUserByEmailWithInviter(
         data.actor_email,
       )) as any;
       if (!user) throw new Error('No user found');
@@ -871,6 +871,10 @@ export class WebhookService {
       // Check-in user for all matching classes
       // Consecutive bookings will both be checked-in at once
       if (filteredBookings.length) {
+        let classAttended = false;
+        const classAttendedBefore =
+          await this.activityService.hasUserAttendedAnyClass(user.id);
+
         await Promise.all(
           filteredBookings.map(async (booking) => {
             // Only update successful unlock events
@@ -891,6 +895,8 @@ export class WebhookService {
                   event_name: ActivityTypes[ActivityType.BOOKING_ATTENDED],
                   type: ActivityType.BOOKING_ATTENDED,
                 });
+
+                classAttended = true;
               }
             } else {
               // Create new activity with unlock failed event
@@ -899,6 +905,24 @@ export class WebhookService {
             }
           }),
         );
+
+        // Provide non expiry credits to the referrer if invited user attended class for the first time
+        if (user.inviter && classAttended && !classAttendedBefore) {
+          try {
+            await this.prismaService.user.update({
+              where: { id: user.inviter.inviter_id },
+              data: {
+                non_expiring_credits: { increment: 3 },
+              },
+            });
+          } catch (error) {
+            console.log('Error while providing credits to referrer: ', error);
+
+            Sentry.getCurrentScope()
+              .setTransactionName('Referral credits')
+              .captureException(error);
+          }
+        }
       } else {
         // Create new activity, without booking
         await this.activityService.create(activity);
