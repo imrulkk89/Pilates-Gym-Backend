@@ -123,7 +123,7 @@ export class UpgradeService {
     return strategy.upgrade(context);
   }
 
-  @CatchWithSentry('Plan Upgrade Error: Upgrade Plan')
+  @CatchWithSentry('Plan Upgrade Error: Upgrade Annual Plan')
   async upgradeAnnualSubscription(
     userId: string,
     subscriptionData: UpgradeSubscriptionDto,
