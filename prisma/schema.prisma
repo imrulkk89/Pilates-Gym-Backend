@@ -174,7 +174,6 @@ model User {
   non_expiring_credits  Int             @default(0)
   has_late_cancellation Boolean         @default(false)
   tokens                Json?
-  referrer_id           String?         
   created_at            DateTime        @default(now())
   updated_at            DateTime        @updatedAt
   deleted_at            DateTime?
