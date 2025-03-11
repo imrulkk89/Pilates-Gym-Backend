@@ -457,7 +457,7 @@ export class UsersService {
     });
   }
 
-  async findUserByEmailWithInviter(email: string): Promise<any> {
+  async findUserWithInviter(email: string): Promise<any> {
     return this.prismaService.user.findUnique({
       where: {
         email: email.toLowerCase(),

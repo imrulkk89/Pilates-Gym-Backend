@@ -786,7 +786,7 @@ export class WebhookService {
         throw new Error('No email on kisi webhook data.');
       }
 
-      const user = (await this.userService.findUserByEmailWithInviter(
+      const user = (await this.userService.findUserWithInviter(
         data.actor_email,
       )) as any;
       if (!user) throw new Error('No user found');
