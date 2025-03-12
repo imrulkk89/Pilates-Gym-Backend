@@ -22,6 +22,7 @@ import { UnpauseDto } from './dto/unpause.dto';
 import { PendingInvoiceGuard } from 'src/invoice/guards/pending-invoice.guard';
 import { UnpauseStatusGuard } from './pause/guards/unpause-status.guard';
 import { FutureStatusGuard } from './guards/future-status.guard';
+import { StudioLaunchedGuard } from 'src/studio/guards/studio-launched.guard';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -131,7 +132,7 @@ export class SubscriptionsController {
     return await this.subscriptionsService.removeRoaming(userId, body);
   }
 
-  @UseGuards(AccessTokenGuard)
+  @UseGuards(AccessTokenGuard, StudioLaunchedGuard)
   @Patch('activate-plan')
   async activatePlan(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
     const userId = req.user['sub'];

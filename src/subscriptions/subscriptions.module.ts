@@ -11,10 +11,9 @@ import { PauseStatusGuard } from './pause/guards/pause-status.guard';
 import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { JwtModule } from '@nestjs/jwt';
 import { HelperModule } from 'src/helpers/helper.module';
-import {
-  SUBSCRIPTION_REPOSITORY_INTERFACE,
-} from './repository/subscription.repository.interface';
+import { SUBSCRIPTION_REPOSITORY_INTERFACE } from './repository/subscription.repository.interface';
 import { SubscriptionRepository } from './repository/subscription.repository';
+import { StudioModule } from 'src/studio/studio.module';
 
 @Module({
   providers: [
@@ -33,6 +32,7 @@ import { SubscriptionRepository } from './repository/subscription.repository';
     KisiModule,
     InvoiceModule,
     PauseModule,
+    StudioModule,
     JwtModule,
     HelperModule,
   ],
