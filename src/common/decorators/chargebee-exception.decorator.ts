@@ -23,7 +23,7 @@ export function ChargebeeException() {
           error = {
             statusCode: HttpStatus.PAYMENT_REQUIRED,
             message: 'Your card was declined and the payment was unsuccessful.',
-            error: 'Payment Error',
+            error: 'Payment Failed!',
           };
         }
         throw error;
