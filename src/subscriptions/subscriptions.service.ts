@@ -14,20 +14,20 @@ import {
   startOfDay,
   subDays,
 } from 'date-fns';
-import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { SubscriptionStatus } from './types/subscriptionStatus';
 import { plainToInstance } from 'class-transformer';
 import { SubscriptionResponseDto } from './dto/response/subscription-response.dto';
 import { getNextBillingAmount } from './helpers';
-import { ChargebeePlanPrice } from 'src/sync/types';
+import { ChargebeePlanPrice } from 'src/chargebee/types';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { getCouponEndDate } from 'src/subscriptions/helpers';
 import {
-  SubscriptionRespositoryInterface,
+  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from './repository/subscription.repository.interface';
 import { SegmentEventNames } from 'src/segment/common/events';
+import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 
 @Injectable()
 export class SubscriptionsService {
@@ -38,7 +38,7 @@ export class SubscriptionsService {
     private readonly kisiService: KisiService,
     private readonly invoiceService: InvoiceService,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
-    private readonly subscriptionRepository: SubscriptionRespositoryInterface,
+    private readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {}
 
   async create(
@@ -171,8 +171,8 @@ export class SubscriptionsService {
       },
     );
 
-    const billdetails = getNextBillingAmount(result);
-    result = { ...result, bill_details: billdetails };
+    const billDetails = getNextBillingAmount(result);
+    result = { ...result, bill_details: billDetails };
 
     return plainToInstance(SubscriptionResponseDto, result, {
       excludeExtraneousValues: true,
@@ -187,6 +187,32 @@ export class SubscriptionsService {
         chargebee: true,
       },
     });
+  }
+
+  async getCouponEndDate(userId: string): Promise<Date> {
+    try {
+      const subscription = await this.prismaService.subscription.findUnique({
+        where: { user_id: userId },
+        include: { coupon_details: true },
+      });
+
+      if (!subscription) {
+        throw new HttpException(
+          'Subscription not found!',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      return await this.calculateCouponEndDate(
+        subscription.coupon,
+        subscription.coupon_applied_at,
+      );
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Subscriptions: Coupon End Date')
+        .captureException(error);
+      throw error; // Alert frontend
+    }
   }
 
   async cancelSubscription(

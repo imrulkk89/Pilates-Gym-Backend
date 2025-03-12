@@ -16,6 +16,8 @@ import { SUBSCRIPTION_REPOSITORY_INTERFACE } from 'src/subscriptions/repository/
 import { SubscriptionRepository } from 'src/subscriptions/repository/subscription.repository';
 import { SchedulerModule } from 'src/scheduler/scheduler.module';
 import { HelperModule } from 'src/helpers/helper.module';
+import { NotificationsModule } from 'src/notifications/notifications.module';
+import { PushModule } from 'src/push/push.module';
 
 @Module({
   controllers: [WebhookController],
@@ -40,6 +42,8 @@ import { HelperModule } from 'src/helpers/helper.module';
     SchedulerModule,
     HelperModule,
     PauseModule,
+    NotificationsModule,
+    PushModule,
   ],
 })
 export class WebhookModule {}

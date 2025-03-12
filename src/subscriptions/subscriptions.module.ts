@@ -14,6 +14,7 @@ import { HelperModule } from 'src/helpers/helper.module';
 import { SUBSCRIPTION_REPOSITORY_INTERFACE } from './repository/subscription.repository.interface';
 import { SubscriptionRepository } from './repository/subscription.repository';
 import { StudioModule } from 'src/studio/studio.module';
+import { UpgradeModule } from './upgrade/upgrade.module';
 
 @Module({
   providers: [
@@ -35,6 +36,7 @@ import { StudioModule } from 'src/studio/studio.module';
     StudioModule,
     JwtModule,
     HelperModule,
+    UpgradeModule,
   ],
   exports: [SubscriptionsService],
   controllers: [SubscriptionsController],
