@@ -10,5 +10,5 @@ export class UpgradeSubscriptionDto extends PartialType(CreateSubscriptionDto) {
 
   @IsNotEmpty()
   @IsString()
-  upgrade_type: PlanUpdateType = PlanUpdateType.SCHEDULED;
+  upgrade_type: PlanUpdateType;
 }

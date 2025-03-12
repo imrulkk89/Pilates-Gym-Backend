@@ -23,6 +23,7 @@ import { PendingInvoiceGuard } from 'src/invoice/guards/pending-invoice.guard';
 import { UpgradeService } from './upgrade/upgrade.service';
 import { UnpauseStatusGuard } from './pause/guards/unpause-status.guard';
 import { PlanCadenceType } from './types/subscription';
+import { CancelScheduledChangeDto } from './dto/cancel-scheduled-change.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 
 @Controller('subscriptions')
@@ -143,7 +144,7 @@ export class SubscriptionsController {
     return await this.subscriptionsService.activatePlan(userId, body);
   }
 
-  @UseGuards(AccessTokenGuard, PauseStatusGuard)
+  @UseGuards(JwtOrTokenAuthGuard, PauseStatusGuard)
   @Patch('downgrade-plan')
   async downgradePlan(
     @Req() req: Request,
@@ -153,14 +154,24 @@ export class SubscriptionsController {
     return await this.subscriptionsService.downgradePlan(userId, body);
   }
 
-  @UseGuards(AccessTokenGuard, PauseStatusGuard)
+  @UseGuards(JwtOrTokenAuthGuard, PauseStatusGuard)
   @Patch('upgrade-plan')
   async upgradePlan(@Req() req: Request, @Body() body: UpgradeSubscriptionDto) {
     const userId = req.user['sub'];
-    //return await this.subscriptionsService.upgradePlan(userId, body);
+
     if (body.cadence_type === PlanCadenceType.ANNUAL) {
       return await this.upgradeService.upgradeAnnualSubscription(userId, body);
     }
     return await this.upgradeService.upgradeMonthlySubscription(userId, body);
+  }
+
+  @UseGuards(JwtOrTokenAuthGuard, PauseStatusGuard)
+  @Post('scheduled-change/cancel')
+  async removeScheduledChanges(
+    @Req() req: Request,
+    @Body() body: CancelScheduledChangeDto,
+  ) {
+    const userId = req.user['sub'];
+    return await this.upgradeService.cancelScheduledChanges(userId, body);
   }
 }

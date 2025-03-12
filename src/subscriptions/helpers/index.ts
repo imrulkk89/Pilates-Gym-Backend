@@ -38,7 +38,7 @@ const getNewPlanRoaming = (
   if (!subscription.all_access) return false;
 
   if (subscription.all_access === 'purchased') {
-    // If downgrading roaming addon
+    // If downgrading/upgrading roaming addon
     return !!subscription.scheduled_changes.find(
       (change: ScheduleChangesDto) => change.old_item === 'Roaming',
     );
