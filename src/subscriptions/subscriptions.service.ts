@@ -1152,7 +1152,7 @@ export class SubscriptionsService {
     let userSubscription: any =
       await this.subscriptionRepository.getSubscriptionByUserId(userId, {
         include: {
-          studio: true,
+          studio: { include: { capacity_settings: true } },
           chargebee: true,
           user: { include: { country: true } },
         },
@@ -1227,6 +1227,7 @@ export class SubscriptionsService {
         startOfDay(creditStartStudioTimezone),
         timezone,
       );
+
       const creditEndDate = fromZonedTime(
         addMonths(endOfDay(subDays(creditStartStudioTimezone, 1)), 1),
         timezone,
@@ -1238,9 +1239,9 @@ export class SubscriptionsService {
           price_ids: newPriceIds,
           item: subscriptionData.item,
           all_access: allAccessType,
-          status: SubscriptionStatus.ACTIVE,
+          status: subscription.status,
           start_date: new Date(subscription.current_term_start * 1000),
-          end_date: new Date(subscription.current_term_end * 1000),
+          end_date: new Date(subscription.next_billing_at * 1000),
           credit_start_date: creditStartDate,
           credit_end_date: creditEndDate,
           activated_date: new Date(subscription.activated_at * 1000),
@@ -1293,7 +1294,7 @@ export class SubscriptionsService {
 
       try {
         await this.analyticsService.track(
-          'REACTIVATE_CANCELLED_PLAN',
+          SegmentEventNames.REACTIVATE_CANCELLED_PLAN,
           { userId },
           {
             old_plan: oldPlan.find((item) => !item.includes('Roaming')),
@@ -1312,7 +1313,7 @@ export class SubscriptionsService {
         // Update user-level membership plan in Segment identify
         await this.analyticsService.identify(userId, {
           plan: userSubscription.chargebee.name,
-          membership_status: SubscriptionStatus.ACTIVE,
+          membership_status: userSubscription.status,
           // Handle all-access downgrade
           all_access: !!userSubscription.all_access,
           home_studio: userSubscription.studio.name,
