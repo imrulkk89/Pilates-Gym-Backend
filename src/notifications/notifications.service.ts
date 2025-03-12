@@ -1,10 +1,17 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { PrismaService } from 'src/prisma/prisma.service';
+import * as Sentry from '@sentry/nestjs';
 import { Notification } from '@prisma/client';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { NullableType } from 'src/common/types';
+import { NotificationDto } from './dto/notificaton.dto';
+import { PushService } from 'src/push/push.service';
 
 @Injectable()
 export class NotificationsService {
-  constructor(private prismaService: PrismaService) {}
+  constructor(
+    private prismaService: PrismaService,
+    private pushService: PushService,
+  ) {}
 
   findByUserId(
     userId: string,
@@ -50,5 +57,27 @@ export class NotificationsService {
         is_read: true,
       },
     });
+  }
+
+  async create(
+    notification: NotificationDto,
+  ): Promise<NullableType<Notification>> {
+    try {
+      const newNotification = await this.prismaService.notification.create({
+        data: notification,
+      });
+
+      await this.pushService.sendToUser(newNotification);
+
+      return newNotification;
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Create notification')
+        .captureException(error);
+
+      console.log('Failed to create notification: ', error);
+
+      throw error;
+    }
   }
 }

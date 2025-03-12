@@ -33,13 +33,14 @@ import { SchedulerService } from 'src/scheduler/scheduler.service';
 import delay from 'src/helpers/delay';
 import { emailUpdateKisiEmail } from 'src/common/constants/email';
 import { UserTokenDto } from './dto/user-token.dto';
-import { PushToken, UserWithCountry } from './types';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { HelperService } from 'src/helpers/helper.service';
 import { PauseService } from 'src/subscriptions/pause/pause.service';
 import { BookingService } from 'src/booking/booking.service';
 import { addPeriodToDate } from 'src/subscriptions/helpers';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { UserWithCountry } from './types';
+import { PushToken } from 'src/push/types/push-token';
 
 @Injectable()
 export class UsersService {

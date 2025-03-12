@@ -53,6 +53,8 @@ import {
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { SubscriptionWithUserStudio } from 'src/subscriptions/types/subscription';
 import { HelperService } from 'src/helpers/helper.service';
+import { getFullName } from 'src/users/helpers';
+import { NotificationsService } from 'src/notifications/notifications.service';
 
 @Injectable()
 export class WebhookService {
@@ -75,6 +77,7 @@ export class WebhookService {
     private readonly pauseService: PauseService,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRespositoryInterface,
+    private readonly notificationService: NotificationsService,
   ) {
     this.init();
   }
@@ -908,20 +911,7 @@ export class WebhookService {
 
         // Provide non expiry credits to the referrer if invited user attended class for the first time
         if (user.inviter && classAttended && !classAttendedBefore) {
-          try {
-            await this.prismaService.user.update({
-              where: { id: user.inviter.inviter_id },
-              data: {
-                non_expiring_credits: { increment: 3 },
-              },
-            });
-          } catch (error) {
-            console.log('Error while providing credits to referrer: ', error);
-
-            Sentry.getCurrentScope()
-              .setTransactionName('Referral credits')
-              .captureException(error);
-          }
+          await this.giveCreditsToReferrer(user);
         }
       } else {
         // Create new activity, without booking
@@ -1088,5 +1078,27 @@ export class WebhookService {
         .setTransactionName('Chargebee Webhook - Start Subscription')
         .captureException(error);
     }
+  }
+
+  private async giveCreditsToReferrer(user: any) {
+    await this.prismaService.user.update({
+      where: { id: user.inviter.inviter_id },
+      data: {
+        non_expiring_credits: { increment: 3 },
+      },
+    });
+
+    const referrer = await this.userService.findUserById(
+      user.inviter.inviter_id,
+    );
+
+    await this.notificationService.create({
+      user_id: referrer.id,
+      title: `You've earned 3 credits for inviting ${getFullName(user)}!`,
+      description: `${getFullName(user)} has just finished her first class at a Pronto Pilates Studio! 
+        To thank you for assisting her onboarding, we’ve credited your account with 3 free class credits. 
+        Feel free to use these to join any of our classes, just like you would with paid credits.
+      `,
+    });
   }
 }
