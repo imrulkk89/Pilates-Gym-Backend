@@ -6,7 +6,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import {
-  SubscriptionRespositoryInterface,
+  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from 'src/subscriptions/repository/subscription.repository.interface';
 import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
@@ -20,7 +20,7 @@ import { isAfter } from 'date-fns';
 export class StudioLaunchedGuard implements CanActivate {
   constructor(
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
-    readonly subscriptionRepository: SubscriptionRespositoryInterface,
+    readonly subscriptionRepository: SubscriptionRepositoryInterface,
     readonly studioService: StudioService,
   ) {}
 
