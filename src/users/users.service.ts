@@ -22,6 +22,7 @@ import { KisiService } from 'src/kisi/kisi.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import {
+  addDays,
   addMinutes,
   addMonths,
   endOfDay,
@@ -41,6 +42,8 @@ import { addPeriodToDate } from 'src/subscriptions/helpers';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { UserWithCountry } from './types';
 import { PushToken } from 'src/push/types/push-token';
+
+const FREE_TRIAL_DAYS = 5;
 
 @Injectable()
 export class UsersService {
@@ -106,12 +109,21 @@ export class UsersService {
         timezone,
       );
 
+      let freeTrialEndDate = 0;
+
+      // Set free trial end date if user is free trial user based on inviter id
+      if (createUserDto.inviter_id) {
+        freeTrialEndDate =
+          addDays(subStartDate, FREE_TRIAL_DAYS).getTime() / 1000;
+      }
+
       const { subscription, invoice } =
         await this.chargebeeService.findOrCreateSubscription(
           customerId,
           subscriptionItems,
           couponIds,
           subStartDate,
+          freeTrialEndDate,
           { homeStudio: studio.name },
         );
 
@@ -166,19 +178,26 @@ export class UsersService {
       const subscriptionId = subscription.id;
       const billingPeriod = createUserDto.billing_period;
       const startDate = new Date(
-        (subscription.current_term_start ?? subscription.start_date) * 1000,
+        (subscription.current_term_start ??
+          subscription.start_date ??
+          subscription.trial_start) * 1000,
       );
 
       let termEndDate = subscription.current_term_end;
 
       // if creating a future subscription, subscription.current_term_end is undefined
-      if (!termEndDate) {
+      if (subscription.status === SubscriptionStatus.FUTURE) {
         termEndDate =
           addPeriodToDate(
             startDate,
             subscription.billing_period,
             subscription.billing_period_unit,
           ).getTime() / 1000;
+      }
+
+      // if creating a free trial subscription, subscription end date is free trial end date
+      if (subscription.status === SubscriptionStatus.IN_TRIAL) {
+        termEndDate = freeTrialEndDate;
       }
 
       const endDate = new Date(termEndDate * 1000);
@@ -224,6 +243,10 @@ export class UsersService {
             subscription_id: newSubscription.id,
           },
         );
+      }
+
+      if (createUserDto.inviter_id) {
+        await this.createInvite(createUserDto.inviter_id, user.id);
       }
 
       // Create invoice
@@ -448,6 +471,20 @@ export class UsersService {
     });
   }
 
+  async getUserInfoById(id: string): Promise<any> {
+    return this.prismaService.user.findUnique({
+      where: {
+        id: id,
+        deleted_at: null,
+      },
+      select: {
+        email: true,
+        first_name: true,
+        last_name: true,
+      },
+    });
+  }
+
   async findUserByEmail(email: string): Promise<User | null> {
     return this.prismaService.user.findUnique({
       where: {
@@ -466,6 +503,22 @@ export class UsersService {
       },
       include: { subscription: true, inviter: true },
     });
+  }
+
+  async createInvite(inviterId: string, inviteeId: string): Promise<void> {
+    try {
+      this.prismaService.invite.create({
+        data: {
+          inviter_id: inviterId,
+          invitee_id: inviteeId,
+        },
+      });
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Create invite error')
+        .captureException(error);
+      throw new HttpException(error, HttpStatus.NOT_ACCEPTABLE);
+    }
   }
 
   async findUserByResetToken(token: string): Promise<User | null> {
