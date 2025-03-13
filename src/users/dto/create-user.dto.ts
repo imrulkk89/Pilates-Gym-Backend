@@ -49,6 +49,10 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   @IsString()
   id?: string;
 
+  @IsOptional()
+  @IsString()
+  inviter_id?: string;
+
   @IsNotEmpty()
   @IsString()
   first_name: string;
