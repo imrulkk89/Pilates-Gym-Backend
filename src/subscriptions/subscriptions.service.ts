@@ -212,7 +212,12 @@ export class SubscriptionsService {
         where: { id: currentSubscription.id },
         data: { status: updatedStatus },
         include: {
-          studio: true,
+          studio: {
+            include: {
+              booking_settings: true,
+              capacity_settings: true,
+            },
+          },
           user: { include: { country: true } },
           chargebee: { include: { item_details: true } },
         },
