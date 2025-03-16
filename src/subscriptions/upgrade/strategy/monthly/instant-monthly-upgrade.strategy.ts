@@ -5,6 +5,7 @@ import { UpdateDatabaseHandler } from '../../handler/update-database.handler';
 import { InstantUpgradeChargebeeHandler } from '../../handler/instant-upgrade-chargebee.handler';
 import { CreditUpgradeHandler } from '../../handler/credit-upgrade.handler';
 import { InstantUpgradeRenewalDateHandler } from '../../handler/instant-upgrade-renewal-date.handler';
+import { AnalyticsHandler } from '../../handler/analytics.handler';
 
 export class InstantMonthlySubscriptionUpgradeStrategy
   implements UpgradeActionStrategy
@@ -14,12 +15,14 @@ export class InstantMonthlySubscriptionUpgradeStrategy
     private readonly instantUpgradeRenewalDateHandler: InstantUpgradeRenewalDateHandler,
     private readonly creditUpgradeHandler: CreditUpgradeHandler,
     private readonly updateDatabaseHandler: UpdateDatabaseHandler,
+    private readonly analyticsHandler: AnalyticsHandler,
   ) {}
   async upgrade(context: UpgradeContext): Promise<SubscriptionResponseDto> {
     this.instantUpgradeChargebeeHandler
       .setNext(this.instantUpgradeRenewalDateHandler)
       .setNext(this.creditUpgradeHandler)
-      .setNext(this.updateDatabaseHandler);
+      .setNext(this.updateDatabaseHandler)
+      .setNext(this.analyticsHandler);
 
     const finalContext =
       await this.instantUpgradeChargebeeHandler.handle(context);
