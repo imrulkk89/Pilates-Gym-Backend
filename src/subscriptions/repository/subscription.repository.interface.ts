@@ -20,4 +20,6 @@ export interface SubscriptionRepositoryInterface {
     data: any,
     params?: { include?: any },
   ): Promise<any>;
+
+  getMemberKisiId(userId: string): Promise<number>;
 }
