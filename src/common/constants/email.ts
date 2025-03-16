@@ -100,3 +100,10 @@ export const bookingCancelDueToAccountDeletionEmail = {
   fromEmail: 'team@notifications.prontopilates.com',
   fromName: 'Pronto Pilates Team',
 };
+
+export const scheduledUpgradePlanEmail = {
+  subject: 'Your plan upgrade is scheduled',
+  templateId: 28,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+};
