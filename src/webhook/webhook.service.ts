@@ -188,7 +188,7 @@ export class WebhookService {
         timezone,
       );
       const creditEndDate = fromZonedTime(
-        addMonths(endOfDay(subDays(startDateStudioTimeZone, 1)), 1),
+        endOfDay(subDays(addMonths(startDateStudioTimeZone, 1), 1)),
         timezone,
       );
 

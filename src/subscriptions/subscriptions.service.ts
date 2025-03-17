@@ -1183,7 +1183,7 @@ export class SubscriptionsService {
         timezone,
       );
       const creditEndDate = fromZonedTime(
-        addMonths(endOfDay(subDays(creditStartStudioTimezone, 1)), 1),
+        endOfDay(subDays(addMonths(creditStartStudioTimezone, 1), 1)),
         timezone,
       );
 
