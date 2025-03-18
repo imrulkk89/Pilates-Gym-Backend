@@ -21,6 +21,7 @@ import {
 } from './types';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { ChargebeeException } from 'src/common/decorators/chargebee-exception.decorator';
 
 @Injectable()
 export class ChargebeeService {
@@ -514,6 +515,7 @@ export class ChargebeeService {
     return result.subscription;
   }
 
+  @ChargebeeException()
   async updateSubscription(
     chargebee_subscription_id: string,
     subscriptionItems: any,
