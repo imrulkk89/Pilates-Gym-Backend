@@ -23,7 +23,6 @@ import {
   addMonths,
   endOfDay,
   isBefore,
-  isSameSecond,
   isSameDay,
   startOfDay,
   subDays,
@@ -33,10 +32,7 @@ import {
 import { renewalFailedEmail } from 'src/common/constants/email';
 import { getNextBillingAmount } from 'src/subscriptions/helpers';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import {
-  fromTimestampInSeconds,
-  toTimestampInSeconds,
-} from 'src/helpers/date-converters';
+import { fromTimestampInSeconds } from 'src/helpers/date-converters';
 import { InvoiceType } from 'src/segment/types/invoiceType';
 import { ContentDTO } from './dto/chargebee-webhook.dto';
 import { PauseService } from 'src/subscriptions/pause/pause.service';

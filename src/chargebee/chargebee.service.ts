@@ -25,6 +25,7 @@ import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { addMinutes, isSameSecond, startOfDay } from 'date-fns';
 import {
   fromTimestampInSeconds,
+  getNearestStartOfDay,
   toTimestampInSeconds,
 } from 'src/helpers/date-converters';
 
@@ -750,7 +751,7 @@ export class ChargebeeService {
 
     // This time is set to 1:00 AM of the day
     const adjustedNbd = fromZonedTime(
-      addMinutes(startOfDay(nbdStudioTimezone), 60),
+      addMinutes(getNearestStartOfDay(nbdStudioTimezone), 60),
       timezone,
     );
 
