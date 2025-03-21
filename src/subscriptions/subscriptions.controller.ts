@@ -88,31 +88,11 @@ export class SubscriptionsController {
     );
   }
 
-  /* @UseGuards(JwtOrTokenAuthGuard)
-  @Post('reactivate-pause')
-  async reactivatePauseSubs(
-    @Req() req: Request,
-    @Body() body: ReactivateSubsDto,
-  ) {
-    const userId = req.user['sub'];
-    return await this.subscriptionsService.reactivatePausedSubs(
-      userId,
-      body.chargebee_id,
-    );
-  } */
-
   @UseGuards(AccessTokenGuard, PauseStatusGuard)
   @Patch()
   async udpate(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
     const userId = req.user['sub'];
     return await this.subscriptionsService.update(userId, body);
-  }
-
-  @UseGuards(AccessTokenGuard, PauseStatusGuard)
-  @Patch('update-items')
-  async updateItems(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
-    const userId = req.user['sub'];
-    return await this.subscriptionsService.updateItems(userId, body);
   }
 
   @UseGuards(AccessTokenGuard, PauseStatusGuard)

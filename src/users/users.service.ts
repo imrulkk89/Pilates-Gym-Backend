@@ -85,6 +85,7 @@ export class UsersService {
         timezone,
       );
 
+      // TODO: Update to override price on chargebee if studio uses a different version
       const { subscription, invoice } =
         await this.chargebeeService.findOrCreateSubscription(
           customerId,
@@ -171,6 +172,12 @@ export class UsersService {
           creditEndDate,
           { ...createUserDto, id: user.id },
         );
+
+      // Create subscription items records
+      await this.subscriptionService.createSubscriptionItems(
+        newSubscription.id,
+        priceIds,
+      );
 
       if (newSubscription.billing_period === 'year') {
         let executeAt: Date = newSubscription.credit_end_date;
@@ -285,8 +292,11 @@ export class UsersService {
 
           const priceId = subscription.subscription_items.find(
             (item: any) => item.item_price_id !== 'Roaming',
-          )?.item_price_id;
-          const plan = await this.chargebeeService.findByPriceId(priceId);
+          );
+          const plan = await this.chargebeeService.findByPriceVersionId(
+            priceId?.item_price_id,
+            priceId?.unit_price,
+          );
 
           // Figure out roaming status
           const isRoaming =

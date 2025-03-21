@@ -1,3 +1,5 @@
+import { Prisma } from '@prisma/client';
+
 export const SUBSCRIPTION_REPOSITORY_INTERFACE = Symbol(
   'SubscriptionRespositoryInterface',
 );
@@ -5,12 +7,12 @@ export const SUBSCRIPTION_REPOSITORY_INTERFACE = Symbol(
 export interface SubscriptionRespositoryInterface {
   getSubscriptionByUserId(
     userId: string,
-    params?: { include?: any },
+    params?: { include?: Prisma.SubscriptionInclude },
   ): Promise<any>;
 
   getSubscriptionByChargebeeId(
     chargebeeId: string,
-    params?: { include?: any },
+    params?: { include?: Prisma.SubscriptionInclude },
   ): Promise<any>;
 
   getSubscriptionStatus(userId: string): Promise<string>;

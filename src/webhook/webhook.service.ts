@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { User } from '@prisma/client';
+import { PriceType, SubscriptionItem, User } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
@@ -89,6 +89,10 @@ export class WebhookService {
           {
             include: {
               scheduled_changes: true,
+              subscription_items: {
+                include: { price: true },
+                where: { removed_at: null },
+              },
               studio: true,
               chargebee: true,
             },
@@ -114,6 +118,29 @@ export class WebhookService {
 
         if (planChange) {
           subscriptionItem = planChange.new_item;
+
+          // * New Structure for Subscription Items
+          // Remove old plan from subscription_items
+          await this.prismaService.subscriptionItem.update({
+            where: {
+              id: subscription.subscription_items.find(
+                (item: SubscriptionItem) => item.type === PriceType.PLAN,
+              ).id,
+            },
+            data: {
+              removed_at: new Date(),
+            },
+          });
+
+          // * New Structure for Subscription Items
+          // Create new plan in subscription_items
+          await this.prismaService.subscriptionItem.create({
+            data: {
+              subscription_id: subscription.id,
+              type: PriceType.PLAN,
+              price_id: planChange.new_price_id,
+            },
+          });
 
           await this.prismaService.scheduledSubscriptionChange.delete({
             where: { id: planChange.id },
@@ -213,6 +240,10 @@ export class WebhookService {
           studio: true,
           user: { include: { country: true } },
           chargebee: { include: { item_details: true } },
+          subscription_items: {
+            include: { price: true },
+            where: { removed_at: null },
+          },
           scheduled_changes: {
             include: {
               chargebee_item: true,
@@ -232,6 +263,20 @@ export class WebhookService {
         if (removeRoamingChange) {
           await this.prismaService.scheduledSubscriptionChange.delete({
             where: { id: removeRoamingChange.id },
+          });
+
+          // * New Structure for Subscription Items
+          const roamingItem = subscription.subscription_items.find(
+            (item) => item.type === PriceType.ADDON,
+          );
+
+          await this.prismaService.subscriptionItem.update({
+            where: {
+              id: roamingItem.id,
+            },
+            data: {
+              removed_at: new Date(),
+            },
           });
 
           try {
