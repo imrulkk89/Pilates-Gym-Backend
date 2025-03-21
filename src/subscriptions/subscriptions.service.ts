@@ -7,14 +7,7 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import { KisiService } from 'src/kisi/kisi.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
-import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
-import {
-  addMonths,
-  endOfDay,
-  getUnixTime,
-  startOfDay,
-  subDays,
-} from 'date-fns';
+import { addMonths, endOfDay, startOfDay, subDays } from 'date-fns';
 import { SubscriptionStatus } from './types/subscriptionStatus';
 import { plainToInstance } from 'class-transformer';
 import { SubscriptionResponseDto } from './dto/response/subscription-response.dto';
