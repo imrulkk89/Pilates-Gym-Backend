@@ -4,3 +4,5 @@ export enum TimeMachineStatus {
   SUCCEEDED = 'succeeded',
   FAILED = 'failed',
 }
+
+export type NullableType<T> = T | null;

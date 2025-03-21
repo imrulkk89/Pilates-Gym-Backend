@@ -70,6 +70,7 @@ model CapacitySettings {
   id                               String           @id @default(uuid())
   studio_id                        String           @unique
   is_pre_launch                    Boolean          @default(false)
+  launch_date                      DateTime?
   is_peak_registration_enabled     Boolean          @default(false)
   is_off_peak_registration_enabled Boolean          @default(false)
   peak_member_limit                Int?
@@ -184,14 +185,25 @@ model User {
   billing_address       Json?
   country_id            String?
   invoice               Invoice[]
-  waitlist              StudioWaitlist?
+  waitlist              StudioWaitlist? 
   subscription          Subscription?
   country               Country?        @relation(fields: [country_id], references: [id])
   Booking               Booking[]
   interactions          Interaction[]
-  credit_history        CreditHistory[]
+  credit_history        CreditHistory[] 
   activity              Activity[]
   notifications         Notification[]
+  inviter               Invite?         @relation("Inviter")
+  invitees              Invite[]        @relation("Invitee")
+}
+
+model Invite {
+  id         String   @id @default(uuid())
+  inviter_id String   @unique
+  invitee_id String   @unique
+  created_at DateTime @default(now())
+  inviter    User     @relation("Inviter", fields: [inviter_id], references: [id])
+  invitee    User     @relation("Invitee", fields: [invitee_id], references: [id])
 }
 
 model Subscription {

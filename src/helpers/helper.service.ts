@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
-import { TimeMachineStatus } from './types';
+import { TimeMachineStatus } from 'src/common/types';
 
 @Injectable()
 export class HelperService {
