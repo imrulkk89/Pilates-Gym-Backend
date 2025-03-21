@@ -21,6 +21,12 @@ import {
 } from './types';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { ChargebeeException } from 'src/common/decorators/chargebee-exception.decorator';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
+import { addMinutes, isSameSecond, startOfDay } from 'date-fns';
+import {
+  fromTimestampInSeconds,
+  toTimestampInSeconds,
+} from 'src/helpers/date-converters';
 
 @Injectable()
 export class ChargebeeService {
@@ -729,6 +735,39 @@ export class ChargebeeService {
       .request();
 
     return result;
+  }
+
+  async adjustNextBillingDate(
+    chargebeeId: string,
+    nextBillingDate: Date,
+    endDate: Date,
+    timezone: string,
+  ): Promise<{ next_billing_date: Date; end_date: Date }> {
+    let next_billing_date = nextBillingDate;
+    let end_date = endDate;
+
+    const nbdStudioTimezone = toZonedTime(nextBillingDate, timezone);
+
+    // This time is set to 1:00 AM of the day
+    const adjustedNbd = fromZonedTime(
+      addMinutes(startOfDay(nbdStudioTimezone), 60),
+      timezone,
+    );
+
+    if (!isSameSecond(nextBillingDate, adjustedNbd)) {
+      const { subscription: updatedChargebeeSub } =
+        await this.updateNextBillingDate(
+          chargebeeId,
+          toTimestampInSeconds(adjustedNbd),
+        );
+
+      next_billing_date = fromTimestampInSeconds(
+        updatedChargebeeSub.next_billing_at,
+      );
+      end_date = fromTimestampInSeconds(updatedChargebeeSub.current_term_end);
+    }
+
+    return { next_billing_date, end_date };
   }
 
   async updateNextBillingDate(

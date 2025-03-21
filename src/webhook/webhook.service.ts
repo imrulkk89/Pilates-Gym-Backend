@@ -155,28 +155,21 @@ export class WebhookService {
       const timezone = subscription.studio.timezone;
 
       // Check NBD and update to 1:00 AM of day, if needed
-      let endDate = fromTimestampInSeconds(subscriptionData.current_term_end);
       let nextBillingDate = fromTimestampInSeconds(
         subscriptionData.next_billing_at,
       );
-      const nbdStudioTimezone = toZonedTime(nextBillingDate, timezone);
-      const adjustedNbd = fromZonedTime(
-        addMinutes(startOfDay(nbdStudioTimezone), 60),
-        timezone,
-      ); // This time is set to 1:00 AM of the day
+      let endDate = fromTimestampInSeconds(subscriptionData.current_term_end);
 
-      if (!isSameSecond(nextBillingDate, adjustedNbd)) {
-        const { subscription: updatedChargebeeSub } =
-          await this.chargebeeService.updateNextBillingDate(
-            subscription.chargebee_id,
-            toTimestampInSeconds(adjustedNbd),
-          );
-
-        nextBillingDate = fromTimestampInSeconds(
-          updatedChargebeeSub.next_billing_at,
+      const { next_billing_date, end_date } =
+        await this.chargebeeService.adjustNextBillingDate(
+          subscription.chargebee_id,
+          nextBillingDate,
+          endDate,
+          timezone,
         );
-        endDate = fromTimestampInSeconds(updatedChargebeeSub.current_term_end);
-      }
+
+      nextBillingDate = next_billing_date;
+      endDate = end_date;
 
       // Calculate new Credit dates
       const startDateStudioTimeZone = toZonedTime(
