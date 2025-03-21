@@ -22,7 +22,7 @@ import {
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { ChargebeeException } from 'src/common/decorators/chargebee-exception.decorator';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import { addMinutes, isSameSecond, startOfDay } from 'date-fns';
+import { addMinutes, isSameSecond } from 'date-fns';
 import {
   fromTimestampInSeconds,
   getNearestStartOfDay,
