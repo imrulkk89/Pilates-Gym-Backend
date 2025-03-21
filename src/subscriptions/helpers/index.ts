@@ -11,7 +11,6 @@ import {
   pauseStartEmail,
   scheduledPauseEndedEmail,
   paymentOutstandingEmail,
-  scheduledUpgradePlanEmail,
 } from 'src/common/constants/email';
 
 export const addPeriodToDate = (
@@ -190,8 +189,4 @@ export const planLabel = {
   'Enthusiast-Plan': 'Enthusiast Plan',
   'Lifestyle-Plan': 'Lifestyle Plan',
   'Off-Peak-Plan': 'Off-Peak Plan',
-};
-
-export const planUpgradeEmailTemplateMapping = {
-  SCHEDULED: scheduledUpgradePlanEmail,
 };

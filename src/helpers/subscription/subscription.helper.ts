@@ -3,6 +3,7 @@ import { ChargebeePlanPrice } from 'src/chargebee/types';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { ChargebeeSubscriptionPriceId } from 'src/subscriptions/types/subscription';
+import { scheduledChangePlanEmail } from 'src/common/constants/email';
 
 @Injectable()
 export class SubscriptionHelper {
@@ -54,5 +55,35 @@ export class SubscriptionHelper {
     });
 
     return newPriceIds;
+  }
+
+  getPlanName(item: string): string {
+    const planName = {
+      'Casual-Plan': 'Casual',
+      'Enthusiast-Plan': 'Enthusiast',
+      'Lifestyle-Plan': 'Lifestyle',
+      'Off-Peak-Plan': 'Off-Peak',
+    };
+
+    return planName[item];
+  }
+
+  getPlanLabel(item: string): string {
+    const planLabel = {
+      'Casual-Plan': 'Casual Plan',
+      'Enthusiast-Plan': 'Enthusiast Plan',
+      'Lifestyle-Plan': 'Lifestyle Plan',
+      'Off-Peak-Plan': 'Off-Peak Plan',
+    };
+
+    return planLabel[item];
+  }
+
+  getUpgradeEmailTemplateMapping(UpgradeEmailType: string): any {
+    const mapper = {
+      SCHEDULED: scheduledChangePlanEmail,
+    };
+
+    return mapper[UpgradeEmailType];
   }
 }
