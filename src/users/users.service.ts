@@ -145,8 +145,20 @@ export class UsersService {
       const subscriptionId = subscription.id;
       const billingPeriod = createUserDto.billing_period;
       const startDate = new Date(subscription.current_term_start * 1000);
-      const endDate = new Date(subscription.current_term_end * 1000);
-      const nextBillingDate = new Date(subscription.next_billing_at * 1000);
+
+      let nextBillingDate = new Date(subscription.next_billing_at * 1000);
+      let endDate = new Date(subscription.current_term_end * 1000);
+
+      const { next_billing_date, end_date } =
+        await this.chargebeeService.adjustNextBillingDate(
+          subscriptionId,
+          nextBillingDate,
+          endDate,
+          timezone,
+        );
+
+      nextBillingDate = next_billing_date;
+      endDate = end_date;
 
       // Credit dates are start and end of day
       const startDateStudioTimeZone = toZonedTime(startDate, timezone);
