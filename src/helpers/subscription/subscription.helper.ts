@@ -3,9 +3,29 @@ import { ChargebeePlanPrice } from 'src/chargebee/types';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { ChargebeeSubscriptionPriceId } from 'src/subscriptions/types/subscription';
+import {
+  scheduledChangePlanEmail,
+  instantChangePlanEmail,
+} from 'src/common/constants/email';
 
 @Injectable()
 export class SubscriptionHelper {
+  private _planId: string;
+
+  private planLabelMapper = {
+    'Casual-Plan': 'Casual Plan',
+    'Enthusiast-Plan': 'Enthusiast Plan',
+    'Lifestyle-Plan': 'Lifestyle Plan',
+    'Off-Peak-Plan': 'Off-Peak Plan',
+  };
+
+  private planNameMapper = {
+    'Casual-Plan': 'Casual',
+    'Enthusiast-Plan': 'Enthusiast',
+    'Lifestyle-Plan': 'Lifestyle',
+    'Off-Peak-Plan': 'Off-Peak',
+  };
+
   constructor(private readonly chargebeeService: ChargebeeService) {}
 
   removeRoaming(priceIds: string[]): string[] {
@@ -54,5 +74,32 @@ export class SubscriptionHelper {
     });
 
     return newPriceIds;
+  }
+
+  set planId(chargebeePlanId: string) {
+    this._planId = chargebeePlanId;
+  }
+
+  get planName(): string {
+    if (this._planId) {
+      return this.planNameMapper[this._planId];
+    }
+    return '';
+  }
+
+  get planLabel(): string {
+    if (this._planId) {
+      return this.planLabelMapper[this._planId];
+    }
+    return '';
+  }
+
+  getUpgradeEmailTemplateMapping(UpgradeEmailType: string): any {
+    const mapper = {
+      SCHEDULED: scheduledChangePlanEmail,
+      INSTANT: instantChangePlanEmail,
+    };
+
+    return mapper[UpgradeEmailType];
   }
 }

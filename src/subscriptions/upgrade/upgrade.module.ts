@@ -18,6 +18,8 @@ import { InstantAnnualUpgradeChargebeeHandler } from './handler/instant-annual-u
 import { SchedulerModule } from 'src/scheduler/scheduler.module';
 import { AnnualSubscriptionCreditRenewHandler } from './handler/annual-subscription-credit-renew.handler';
 import { ScheduledAnnualUpgradeChargebeeHandler } from './handler/scheduled-annual-upgrade-chargebee.handler';
+import { EmailHandler } from './handler/email.handler';
+import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 
 @Module({
   providers: [
@@ -31,6 +33,7 @@ import { ScheduledAnnualUpgradeChargebeeHandler } from './handler/scheduled-annu
     UpdateDatabaseHandler,
     AnnualSubscriptionCreditRenewHandler,
     ScheduledAnnualUpgradeChargebeeHandler,
+    EmailHandler,
     {
       provide: SUBSCRIPTION_REPOSITORY_INTERFACE,
       useClass: SubscriptionRepository,
@@ -44,6 +47,7 @@ import { ScheduledAnnualUpgradeChargebeeHandler } from './handler/scheduled-annu
     CreditHistoryModule,
     HelperModule,
     SchedulerModule,
+    SocketlabsModule,
   ],
   exports: [UpgradeService],
 })

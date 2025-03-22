@@ -26,6 +26,7 @@ import { CancelScheduledChangeDto } from '../dto/cancel-scheduled-change.dto';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { ScheduledAnnualUpgradeChargebeeHandler } from './handler/scheduled-annual-upgrade-chargebee.handler';
+import { EmailHandler } from './handler/email.handler';
 
 @Injectable()
 export class UpgradeService {
@@ -52,6 +53,7 @@ export class UpgradeService {
     private readonly annualSubscriptionCreditRenewHandler: AnnualSubscriptionCreditRenewHandler,
     private readonly scheduledAnnualUpgradeChargebeeHandler: ScheduledAnnualUpgradeChargebeeHandler,
     private readonly prismaService: PrismaService,
+    private readonly emailHandler: EmailHandler,
   ) {
     this.monthlyStrategies = {
       [PlanUpdateType.INSTANT]: new InstantMonthlySubscriptionUpgradeStrategy(
@@ -59,11 +61,13 @@ export class UpgradeService {
         instantUpgradeRenewalDateHandler,
         creditUpgradeHandler,
         updateDatabaseHandler,
+        emailHandler,
       ),
       [PlanUpdateType.SCHEDULED]:
         new ScheduledMonthlySubscriptionUpgradeStrategy(
           scheduleUpgradeChargebeeHandler,
           scheduledUpgradeDatabaseHandler,
+          emailHandler,
         ),
     };
 
@@ -74,11 +78,13 @@ export class UpgradeService {
         creditUpgradeHandler,
         updateDatabaseHandler,
         annualSubscriptionCreditRenewHandler,
+        emailHandler,
       ),
       [PlanUpdateType.SCHEDULED]:
         new ScheduledAnnualSubscriptionUpgradeStrategy(
           scheduledAnnualUpgradeChargebeeHandler,
           scheduledUpgradeDatabaseHandler,
+          emailHandler,
         ),
     };
   }
