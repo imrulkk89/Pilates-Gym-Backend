@@ -76,8 +76,8 @@ export class SubscriptionHelper {
     return newPriceIds;
   }
 
-  set planId(chargebeeId: string) {
-    this._planId = chargebeeId;
+  set planId(chargebeePlanId: string) {
+    this._planId = chargebeePlanId;
   }
 
   get planName(): string {

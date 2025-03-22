@@ -70,18 +70,18 @@ export class EmailHandler extends BaseChainHandler<UpgradeContext> {
         plan_period: scheduledPlanPeriod,
         cta_link: `${this.configService.get('CLIENT_URL')}/manage-membership`,
       };
-    } else {
-      const planPeriod =
-        userSubscription.billing_period === 'month' ? 'Monthly' : 'Annual';
-
-      this.subscriptionHelper.planId = userSubscription.item;
-
-      return {
-        member_first_name: userSubscription.user.first_name,
-        new_plan: this.subscriptionHelper.planLabel,
-        plan_period: planPeriod,
-        cta_link: `${this.configService.get('CLIENT_URL')}/manage-membership`,
-      };
     }
+
+    const planPeriod =
+      userSubscription.billing_period === 'month' ? 'Monthly' : 'Annual';
+
+    this.subscriptionHelper.planId = userSubscription.item;
+
+    return {
+      member_first_name: userSubscription.user.first_name,
+      new_plan: this.subscriptionHelper.planLabel,
+      plan_period: planPeriod,
+      cta_link: `${this.configService.get('CLIENT_URL')}/manage-membership`,
+    };
   }
 }
