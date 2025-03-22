@@ -32,9 +32,10 @@ export class EmailHandler extends BaseChainHandler<UpgradeContext> {
 
     const options = {
       ...template,
-      mergeData: {
-        ...this.getEmailOptions(userSubscription),
-      },
+      mergeData: this.getEmailOptions(
+        userSubscription,
+        subscriptionUpgradeInfo.upgrade_type,
+      ),
     };
 
     await this.socketLabsService.sendEmail(userEmail, options);
@@ -42,26 +43,45 @@ export class EmailHandler extends BaseChainHandler<UpgradeContext> {
     return context;
   }
 
-  protected getEmailOptions(userSubscription: SubscriptionResponseDto) {
-    const timezone = userSubscription.studio.timezone;
-    const renewalDate = userSubscription.next_billing_date;
-    const zonedPlanStartDate = toZonedTime(renewalDate, timezone);
+  protected getEmailOptions(
+    userSubscription: SubscriptionResponseDto,
+    planUpdateType: PlanUpdateType,
+  ): Record<string, any> {
+    if (planUpdateType === PlanUpdateType.SCHEDULED) {
+      const timezone = userSubscription.studio.timezone;
+      const renewalDate = userSubscription.next_billing_date;
+      const zonedPlanStartDate = toZonedTime(renewalDate, timezone);
 
-    const scheduledPlan = userSubscription.scheduled_changes.find(
-      (change) => change.old_item !== 'Roaming',
-    );
+      const scheduledPlan = userSubscription.scheduled_changes.find(
+        (change) => change.old_item !== 'Roaming',
+      );
 
-    const scheduledPlanPeriod =
-      scheduledPlan.chargebee_price.period_unit === 'month'
-        ? 'Monthly'
-        : 'Annual';
+      const scheduledPlanPeriod =
+        scheduledPlan.chargebee_price.period_unit === 'month'
+          ? 'Monthly'
+          : 'Annual';
 
-    return {
-      member_first_name: userSubscription.user.first_name,
-      new_plan_start_date: format(zonedPlanStartDate, 'dd LLL yyyy'),
-      new_plan: this.subscriptionHelper.getPlanLabel(scheduledPlan.new_item),
-      plan_period: scheduledPlanPeriod,
-      cta_link: `${this.configService.get('CLIENT_URL')}/manage-membership`,
-    };
+      this.subscriptionHelper.planId = scheduledPlan.new_item;
+
+      return {
+        member_first_name: userSubscription.user.first_name,
+        new_plan_start_date: format(zonedPlanStartDate, 'dd LLL yyyy'),
+        new_plan: this.subscriptionHelper.planLabel,
+        plan_period: scheduledPlanPeriod,
+        cta_link: `${this.configService.get('CLIENT_URL')}/manage-membership`,
+      };
+    } else {
+      const planPeriod =
+        userSubscription.billing_period === 'month' ? 'Monthly' : 'Annual';
+
+      this.subscriptionHelper.planId = userSubscription.item;
+
+      return {
+        member_first_name: userSubscription.user.first_name,
+        new_plan: this.subscriptionHelper.planLabel,
+        plan_period: planPeriod,
+        cta_link: `${this.configService.get('CLIENT_URL')}/manage-membership`,
+      };
+    }
   }
 }
