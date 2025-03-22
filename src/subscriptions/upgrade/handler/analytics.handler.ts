@@ -2,11 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
 import { UpgradeContext } from './context/upgrade-context';
 import { AnalyticsService } from 'src/segment/analytics.service';
-import { HelperService } from 'src/helpers/helper.service';
 import { SubscriptionResponseDto } from 'src/subscriptions/dto/response/subscription-response.dto';
-import { planLabel } from 'src/subscriptions/helpers';
 import { PlanUpdateType } from 'src/subscriptions/types/subscription';
 import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
+import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
 
 type AnalyticsOptions = {
   eventName: string;
@@ -17,7 +16,7 @@ type AnalyticsOptions = {
 export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
   constructor(
     private readonly analyticsService: AnalyticsService,
-    private readonly helperService: HelperService,
+    private readonly subscriptionHelpers: SubscriptionHelper,
   ) {
     super();
   }
@@ -52,13 +51,15 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
       (change) => change.old_item !== 'Roaming',
     );
 
+    this.subscriptionHelpers.planId = scheduledPlan.new_item;
+
     const commonProperties: any = {
       all_access: allAccess,
       country: 'Australia',
       membership_start_date: userSubscription.start_date,
       new_plan: scheduledPlan?.new_price_id,
       old_plan: scheduledPlan?.old_price_id,
-      plan: planLabel[scheduledPlan?.new_item],
+      plan: this.subscriptionHelpers.planLabel,
       plan_cadence: scheduledPlan?.chargebee_price.period_unit,
       renewal_date: userSubscription.next_billing_date,
       studio: userSubscription.studio.name,

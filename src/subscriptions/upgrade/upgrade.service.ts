@@ -64,6 +64,7 @@ export class UpgradeService {
         creditUpgradeHandler,
         updateDatabaseHandler,
         analyticsHandler,
+        emailHandler,
       ),
       [PlanUpdateType.SCHEDULED]:
         new ScheduledMonthlySubscriptionUpgradeStrategy(
@@ -82,6 +83,7 @@ export class UpgradeService {
         updateDatabaseHandler,
         annualSubscriptionCreditRenewHandler,
         analyticsHandler,
+        emailHandler,
       ),
       [PlanUpdateType.SCHEDULED]:
         new ScheduledAnnualSubscriptionUpgradeStrategy(
