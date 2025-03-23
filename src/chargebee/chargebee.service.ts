@@ -21,11 +21,10 @@ import {
 } from './types';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { ChargebeeException } from 'src/common/decorators/chargebee-exception.decorator';
-import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import { addMinutes, isSameSecond } from 'date-fns';
+import { isSameSecond } from 'date-fns';
 import {
   fromTimestampInSeconds,
-  getNearestStartOfDay,
+  getAdjustedNbd,
   toTimestampInSeconds,
 } from 'src/helpers/date-converters';
 
@@ -747,13 +746,7 @@ export class ChargebeeService {
     let next_billing_date = nextBillingDate;
     let end_date = endDate;
 
-    const nbdStudioTimezone = toZonedTime(nextBillingDate, timezone);
-
-    // This time is set to 1:00 AM of the day
-    const adjustedNbd = fromZonedTime(
-      addMinutes(getNearestStartOfDay(nbdStudioTimezone), 60),
-      timezone,
-    );
+    const adjustedNbd = getAdjustedNbd(nextBillingDate, timezone);
 
     if (!isSameSecond(nextBillingDate, adjustedNbd)) {
       const { subscription: updatedChargebeeSub } =
