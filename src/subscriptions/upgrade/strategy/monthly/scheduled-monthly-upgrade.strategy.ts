@@ -22,8 +22,8 @@ export class ScheduledMonthlySubscriptionUpgradeStrategy
     this.scheduledUpgradeChargebeeHandler
       .setNext(this.scheduleUpgradeDatabaseHandler)
       .setNext(this.allowDoorAccessHandler)
-      .setNext(this.emailHandler)
-      .setNext(this.analyticsHandler);
+      .setNext(this.analyticsHandler)
+      .setNext(this.emailHandler);
 
     const finalContext =
       await this.scheduledUpgradeChargebeeHandler.handle(context);

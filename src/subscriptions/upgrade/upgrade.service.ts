@@ -29,6 +29,7 @@ import { ScheduledAnnualUpgradeChargebeeHandler } from './handler/scheduled-annu
 import { EmailHandler } from './handler/email.handler';
 import { AnalyticsHandler } from './handler/analytics.handler';
 import { AllowDoorAccessHandler } from './handler/allow-door-access.handler';
+import { ScheduledCancelAnalyticsHandler } from './handler/scheduled-cancel-analytics.handler';
 
 @Injectable()
 export class UpgradeService {
@@ -58,6 +59,7 @@ export class UpgradeService {
     private readonly emailHandler: EmailHandler,
     private readonly analyticsHandler: AnalyticsHandler,
     private readonly allowDoorAccessHandler: AllowDoorAccessHandler,
+    private readonly scheduledCancelAnalyticsHandler: ScheduledCancelAnalyticsHandler,
   ) {
     this.monthlyStrategies = {
       [PlanUpdateType.INSTANT]: new InstantMonthlySubscriptionUpgradeStrategy(
@@ -67,6 +69,7 @@ export class UpgradeService {
         updateDatabaseHandler,
         analyticsHandler,
         allowDoorAccessHandler,
+        emailHandler,
       ),
       [PlanUpdateType.SCHEDULED]:
         new ScheduledMonthlySubscriptionUpgradeStrategy(
@@ -86,6 +89,7 @@ export class UpgradeService {
         updateDatabaseHandler,
         annualSubscriptionCreditRenewHandler,
         analyticsHandler,
+        emailHandler,
       ),
       [PlanUpdateType.SCHEDULED]:
         new ScheduledAnnualSubscriptionUpgradeStrategy(
@@ -157,6 +161,8 @@ export class UpgradeService {
       await this.chargebeeService.cancelSubscriptionScheduledChanges(
         subscriptionData.chargebee_id,
       );
+
+    await this.scheduledCancelAnalyticsHandler.execute(userId);
 
     if (removeScheduledChanges) {
       const scheduledChanges =

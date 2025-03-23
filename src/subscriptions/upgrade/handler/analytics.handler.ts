@@ -2,11 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
 import { UpgradeContext } from './context/upgrade-context';
 import { AnalyticsService } from 'src/segment/analytics.service';
-import { HelperService } from 'src/helpers/helper.service';
 import { SubscriptionResponseDto } from 'src/subscriptions/dto/response/subscription-response.dto';
-import { planLabel } from 'src/subscriptions/helpers';
 import { PlanUpdateType } from 'src/subscriptions/types/subscription';
 import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
+import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
+import { UpgradeSubscriptionDto } from 'src/subscriptions/dto/upgrade-subscription.dto';
 
 type AnalyticsOptions = {
   eventName: string;
@@ -16,8 +16,8 @@ type AnalyticsOptions = {
 @Injectable()
 export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
   constructor(
-    private readonly analyticsService: AnalyticsService,
-    private readonly helperService: HelperService,
+    readonly analyticsService: AnalyticsService,
+    readonly subscriptionHelpers: SubscriptionHelper,
   ) {
     super();
   }
@@ -28,9 +28,12 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
 
     const userId: string = userSubscription.user_id;
 
+    const upgradeAction = this.getUpgradeAction(subscriptionUpgradeInfo);
+
     const analyticsData = this.getAnalyticsOptions(
-      subscriptionUpgradeInfo.upgrade_type as PlanUpdateType,
+      upgradeAction,
       userSubscription,
+      subscriptionUpgradeInfo,
     );
 
     await this.analyticsService.track(
@@ -42,31 +45,78 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
     return context;
   }
 
+  protected getUpgradeAction(
+    subscriptionUpgradeInfo: UpgradeSubscriptionDto,
+  ): string {
+    if (subscriptionUpgradeInfo.upgrade_type === PlanUpdateType.SCHEDULED) {
+      return PlanUpdateType.SCHEDULED;
+    }
+
+    return PlanUpdateType.INSTANT;
+  }
+
   protected getAnalyticsOptions(
     action: string,
     userSubscription: SubscriptionResponseDto,
+    subscriptionUpgradeInfo: UpgradeSubscriptionDto,
   ): AnalyticsOptions {
     const allAccess = !!userSubscription.all_access;
 
-    const scheduledPlan = userSubscription.scheduled_changes.find(
-      (change) => change.old_item !== 'Roaming',
+    const oldPriceIds: string[] = subscriptionUpgradeInfo.price_ids;
+
+    const oldPlanPriceId: string = oldPriceIds.find(
+      (priceId) => !priceId.includes('Roaming'),
     );
 
-    const commonProperties: any = {
+    const newPlanPriceId: string = userSubscription.price_ids.find(
+      (priceId) => !priceId.includes('Roaming'),
+    );
+
+    this.subscriptionHelpers.planId = userSubscription.item;
+
+    let commonProperties: any = {
       all_access: allAccess,
       country: 'Australia',
       membership_start_date: userSubscription.start_date,
-      new_plan: scheduledPlan?.new_price_id,
-      old_plan: scheduledPlan?.old_price_id,
-      plan: planLabel[scheduledPlan?.new_item],
-      plan_cadence: scheduledPlan?.chargebee_price.period_unit,
+      new_plan: newPlanPriceId,
+      old_plan: oldPlanPriceId,
+      plan: this.subscriptionHelpers.planLabel,
+      plan_cadence: userSubscription.billing_period,
       renewal_date: userSubscription.next_billing_date,
       studio: userSubscription.studio.name,
       studio_id: userSubscription.studio_id,
+      type: 'Upgrade',
+    };
+
+    if (action === PlanUpdateType.SCHEDULED) {
+      const scheduledPlan = userSubscription.scheduled_changes.find(
+        (change) => change.old_item !== 'Roaming',
+      );
+
+      this.subscriptionHelpers.planId = scheduledPlan.new_item;
+
+      commonProperties = {
+        ...commonProperties,
+        new_plan: scheduledPlan?.new_price_id,
+        old_plan: scheduledPlan?.old_price_id,
+        plan: this.subscriptionHelpers.planLabel,
+        plan_cadence: scheduledPlan?.chargebee_price.period_unit,
+        changed_cadence: true,
+      };
+
+      return {
+        eventName: 'PLAN_CHANGE_SCHEDULED',
+        properties: commonProperties,
+      };
+    }
+
+    commonProperties = {
+      ...commonProperties,
+      changed_cadence: true,
     };
 
     return {
-      eventName: 'UPGRADE_PLAN',
+      eventName: 'PLAN_CHANGED',
       properties: commonProperties,
     };
   }
