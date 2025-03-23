@@ -8,6 +8,7 @@ import { KisiService } from 'src/kisi/kisi.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import {
+  addHours,
   addMonths,
   endOfDay,
   getUnixTime,
@@ -1144,7 +1145,7 @@ export class SubscriptionsService {
 
     const currentDateStudioTimeZone = toZonedTime(new Date(), timezone);
     const subStartDate = fromZonedTime(
-      startOfDay(currentDateStudioTimeZone),
+      addHours(startOfDay(currentDateStudioTimeZone), 1),
       timezone,
     );
 
@@ -1205,22 +1206,10 @@ export class SubscriptionsService {
         timezone,
       );
 
-      // Check NBD and update to 1:00 AM of day, if needed
       let nextBillingDate = fromTimestampInSeconds(
         subscription.next_billing_at,
       );
       let endDate = fromTimestampInSeconds(subscription.current_term_end);
-
-      const { next_billing_date, end_date } =
-        await this.chargebeeService.adjustNextBillingDate(
-          subscriptionData.chargebee_id,
-          nextBillingDate,
-          endDate,
-          timezone,
-        );
-
-      nextBillingDate = next_billing_date;
-      endDate = end_date;
 
       const creditStartDate = fromZonedTime(
         startOfDay(creditStartStudioTimezone),

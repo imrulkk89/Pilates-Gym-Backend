@@ -21,7 +21,14 @@ import { InvoiceService } from 'src/invoice/invoice.service';
 import { KisiService } from 'src/kisi/kisi.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
-import { addMinutes, addMonths, endOfDay, startOfDay, subDays } from 'date-fns';
+import {
+  addHours,
+  addMinutes,
+  addMonths,
+  endOfDay,
+  startOfDay,
+  subDays,
+} from 'date-fns';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import delay from 'src/helpers/delay';
 import { emailUpdateKisiEmail } from 'src/common/constants/email';
@@ -81,7 +88,7 @@ export class UsersService {
 
       const currentDateStudioTimeZone = toZonedTime(today, timezone);
       const subStartDate = fromZonedTime(
-        startOfDay(currentDateStudioTimeZone),
+        addHours(startOfDay(currentDateStudioTimeZone), 1),
         timezone,
       );
 
@@ -145,20 +152,8 @@ export class UsersService {
       const subscriptionId = subscription.id;
       const billingPeriod = createUserDto.billing_period;
       const startDate = new Date(subscription.current_term_start * 1000);
-
-      let nextBillingDate = new Date(subscription.next_billing_at * 1000);
-      let endDate = new Date(subscription.current_term_end * 1000);
-
-      const { next_billing_date, end_date } =
-        await this.chargebeeService.adjustNextBillingDate(
-          subscriptionId,
-          nextBillingDate,
-          endDate,
-          timezone,
-        );
-
-      nextBillingDate = next_billing_date;
-      endDate = end_date;
+      const endDate = new Date(subscription.current_term_end * 1000);
+      const nextBillingDate = new Date(subscription.next_billing_at * 1000);
 
       // Credit dates are start and end of day
       const startDateStudioTimeZone = toZonedTime(startDate, timezone);
