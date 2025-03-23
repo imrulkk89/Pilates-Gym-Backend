@@ -42,12 +42,17 @@ export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
       newPriceIds,
     );
 
+    const newPlanItem = subscriptionUpgradeInfo.item;
+
+    // keeping old price_ids for segment analytics
+    context.subscriptionUpgradeInfo.price_ids = userSubscription.price_ids;
+
     const updatedUserSubscription =
       await this.subscriptionRepository.updateSubscription(
         userSubscription.user_id,
         {
           price_ids: newPriceIds,
-          item: subscriptionUpgradeInfo.item,
+          item: newPlanItem,
           all_access: allAccessType,
           credit_start_date: new Date(
             chargebeeSubscription.current_term_start * 1000,

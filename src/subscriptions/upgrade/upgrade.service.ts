@@ -28,6 +28,7 @@ import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorat
 import { ScheduledAnnualUpgradeChargebeeHandler } from './handler/scheduled-annual-upgrade-chargebee.handler';
 import { EmailHandler } from './handler/email.handler';
 import { AnalyticsHandler } from './handler/analytics.handler';
+import { ScheduledCancelAnalyticsHandler } from './handler/scheduled-cancel-analytics.handler';
 
 @Injectable()
 export class UpgradeService {
@@ -56,6 +57,7 @@ export class UpgradeService {
     private readonly prismaService: PrismaService,
     private readonly emailHandler: EmailHandler,
     private readonly analyticsHandler: AnalyticsHandler,
+    private readonly scheduledCancelAnalyticsHandler: ScheduledCancelAnalyticsHandler,
   ) {
     this.monthlyStrategies = {
       [PlanUpdateType.INSTANT]: new InstantMonthlySubscriptionUpgradeStrategy(
@@ -155,6 +157,8 @@ export class UpgradeService {
       await this.chargebeeService.cancelSubscriptionScheduledChanges(
         subscriptionData.chargebee_id,
       );
+
+    await this.scheduledCancelAnalyticsHandler.execute(userId);
 
     if (removeScheduledChanges) {
       const scheduledChanges =

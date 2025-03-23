@@ -19,8 +19,8 @@ export class ScheduledAnnualSubscriptionUpgradeStrategy
   async upgrade(context: UpgradeContext): Promise<SubscriptionResponseDto> {
     this.scheduledAnnualUpgradeChargebeeHandler
       .setNext(this.scheduleUpgradeDatabaseHandler)
-      .setNext(this.emailHandler)
-      .setNext(this.analyticsHandler);
+      .setNext(this.analyticsHandler)
+      .setNext(this.emailHandler);
 
     const finalContext =
       await this.scheduledAnnualUpgradeChargebeeHandler.handle(context);

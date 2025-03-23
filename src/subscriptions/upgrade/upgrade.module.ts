@@ -22,6 +22,7 @@ import { EmailHandler } from './handler/email.handler';
 import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 import { AnalyticsHandler } from './handler/analytics.handler';
 import { AnalyticsModule } from 'src/segment/analytics.module';
+import { ScheduledCancelAnalyticsHandler } from './handler/scheduled-cancel-analytics.handler';
 
 @Module({
   providers: [
@@ -37,6 +38,7 @@ import { AnalyticsModule } from 'src/segment/analytics.module';
     ScheduledAnnualUpgradeChargebeeHandler,
     EmailHandler,
     AnalyticsHandler,
+    ScheduledCancelAnalyticsHandler,
     {
       provide: SUBSCRIPTION_REPOSITORY_INTERFACE,
       useClass: SubscriptionRepository,
