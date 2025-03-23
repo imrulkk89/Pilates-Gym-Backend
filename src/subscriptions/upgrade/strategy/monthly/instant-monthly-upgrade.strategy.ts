@@ -6,7 +6,7 @@ import { InstantUpgradeChargebeeHandler } from '../../handler/instant-upgrade-ch
 import { CreditUpgradeHandler } from '../../handler/credit-upgrade.handler';
 import { InstantUpgradeRenewalDateHandler } from '../../handler/instant-upgrade-renewal-date.handler';
 import { AnalyticsHandler } from '../../handler/analytics.handler';
-import { AllowDoorAccessHandler } from '../../handler/allow-door-access.handler';
+import { AllAccessHandler } from '../../handler/all-access.handler';
 import { EmailHandler } from '../../handler/email.handler';
 
 export class InstantMonthlySubscriptionUpgradeStrategy
@@ -18,7 +18,7 @@ export class InstantMonthlySubscriptionUpgradeStrategy
     private readonly creditUpgradeHandler: CreditUpgradeHandler,
     private readonly updateDatabaseHandler: UpdateDatabaseHandler,
     private readonly analyticsHandler: AnalyticsHandler,
-    private readonly allowDoorAccessHandler: AllowDoorAccessHandler,
+    private readonly allAccessHandler: AllAccessHandler,
     private readonly emailHandler: EmailHandler,
   ) {}
   async upgrade(context: UpgradeContext): Promise<SubscriptionResponseDto> {
@@ -26,7 +26,7 @@ export class InstantMonthlySubscriptionUpgradeStrategy
       .setNext(this.instantUpgradeRenewalDateHandler)
       .setNext(this.creditUpgradeHandler)
       .setNext(this.updateDatabaseHandler)
-      .setNext(this.allowDoorAccessHandler)
+      .setNext(this.allAccessHandler)
       .setNext(this.analyticsHandler)
       .setNext(this.emailHandler);
 

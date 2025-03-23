@@ -46,7 +46,9 @@ export class SubscriptionRepository implements SubscriptionRepositoryInterface {
   }
 
   async getMemberKisiId(userId: string): Promise<number> {
-    const subscription = await this.getSubscriptionByUserId(userId);
+    const subscription = await this.getSubscriptionByUserId(userId, {
+      include: { user: true },
+    });
     return subscription.user.kisi_id;
   }
 }

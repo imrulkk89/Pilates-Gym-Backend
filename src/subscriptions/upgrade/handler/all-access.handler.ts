@@ -7,11 +7,12 @@ import {
   SubscriptionRepositoryInterface,
 } from 'src/subscriptions/repository/subscription.repository.interface';
 import { SubscriptionResponseDto } from 'src/subscriptions/dto/response/subscription-response.dto';
-import { getNewPlanRoaming } from 'src/subscriptions/helpers';
 import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
+import { UpgradeSubscriptionDto } from 'src/subscriptions/dto/upgrade-subscription.dto';
+import { PlanUpdateType } from 'src/subscriptions/types/subscription';
 
 @Injectable()
-export class AllowDoorAccessHandler extends BaseChainHandler<UpgradeContext> {
+export class AllAccessHandler extends BaseChainHandler<UpgradeContext> {
   constructor(
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
@@ -22,14 +23,14 @@ export class AllowDoorAccessHandler extends BaseChainHandler<UpgradeContext> {
 
   @CatchWithSentry('Upgrade - Allow door access error')
   async execute(context: UpgradeContext): Promise<UpgradeContext> {
-    const { userSubscription } = context;
+    const { userSubscription, subscriptionUpgradeInfo } = context;
 
     const memberKisiId: number =
       await this.subscriptionRepository.getMemberKisiId(
         userSubscription.user_id,
       );
 
-    if (this.isAllAccessAllowed(userSubscription)) {
+    if (this.isAllAccessAllowed(userSubscription, subscriptionUpgradeInfo)) {
       await this.kisiService.assignRoles(memberKisiId, { allAccess: true });
     }
 
@@ -38,11 +39,15 @@ export class AllowDoorAccessHandler extends BaseChainHandler<UpgradeContext> {
 
   protected isAllAccessAllowed(
     userSubscription: SubscriptionResponseDto,
+    subscriptionUpgradeInfo: UpgradeSubscriptionDto,
   ): boolean {
-    const scheduledPlan = userSubscription.scheduled_changes.find(
-      (change) => change.old_item !== 'Roaming',
-    );
+    if (subscriptionUpgradeInfo.upgrade_type === PlanUpdateType.SCHEDULED)
+      return false;
 
-    return getNewPlanRoaming(userSubscription, scheduledPlan);
+    if (!userSubscription.all_access) return false;
+
+    if (userSubscription.all_access === 'purchased') return true;
+
+    if (userSubscription.all_access === 'included') return true;
   }
 }
