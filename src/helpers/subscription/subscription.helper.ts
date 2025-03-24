@@ -102,4 +102,14 @@ export class SubscriptionHelper {
 
     return mapper[UpgradeEmailType];
   }
+
+  getPlanType(planPriceId: string) {
+    if (planPriceId.includes('-Monthly')) {
+      return 'Monthly';
+    } else if (planPriceId.includes('-Yearly')) {
+      return 'Yearly';
+    } else {
+      return 'Unknown';
+    }
+  }
 }

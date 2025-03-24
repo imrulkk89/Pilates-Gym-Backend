@@ -24,7 +24,6 @@ import { AnalyticsHandler } from './handler/analytics.handler';
 import { AnalyticsModule } from 'src/segment/analytics.module';
 import { AllAccessHandler } from './handler/all-access.handler';
 import { KisiModule } from 'src/kisi/kisi.module';
-import { ScheduledCancelAnalyticsHandler } from './handler/scheduled-cancel-analytics.handler';
 
 @Module({
   providers: [
@@ -41,7 +40,6 @@ import { ScheduledCancelAnalyticsHandler } from './handler/scheduled-cancel-anal
     EmailHandler,
     AnalyticsHandler,
     AllAccessHandler,
-    ScheduledCancelAnalyticsHandler,
     {
       provide: SUBSCRIPTION_REPOSITORY_INTERFACE,
       useClass: SubscriptionRepository,
