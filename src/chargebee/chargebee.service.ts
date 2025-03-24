@@ -20,6 +20,7 @@ import {
   SubscriptionList,
 } from './types';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { ChargebeeException } from 'src/common/decorators/chargebee-exception.decorator';
 import { isSameSecond } from 'date-fns';
 import {
@@ -62,7 +63,7 @@ export class ChargebeeService {
     return await this.chargebee.subscription.list(options).request();
   }
 
-  async getSubscriptionForCustomer(customerId: string) {
+  async getSubscriptionForCustomer(customerId: string): Promise<Subscription> {
     const subscription = await this.chargebee.subscription
       .subscriptions_for_customer(customerId)
       .request();
@@ -186,12 +187,14 @@ export class ChargebeeService {
     subscriptionItems: any,
     couponIds: string[],
     startDate: Date = new Date(),
+    trialEnd: number = 0,
     { homeStudio = null }: { homeStudio?: string } = {},
   ): Promise<any> {
     const result = await this.chargebee.subscription
       .create_with_items(chargebee_customer_id, {
         subscription_items: subscriptionItems,
         start_date: startDate.getTime() / 1000, // timestamp(UTC) in seconds
+        trial_end: trialEnd,
         coupon_ids: couponIds,
       })
       .param({
@@ -207,6 +210,7 @@ export class ChargebeeService {
     subscriptionItems: any,
     couponIds: string[],
     startDate: Date = new Date(),
+    trialEndDate: number = 0,
     { homeStudio = null }: { homeStudio?: string } = {},
   ): Promise<any> {
     // Search for subscription by customer ID
@@ -261,6 +265,7 @@ export class ChargebeeService {
       subscriptionItems,
       couponIds,
       startDate,
+      trialEndDate,
       { homeStudio },
     );
 
@@ -276,7 +281,8 @@ export class ChargebeeService {
       CI.type, 
       CI.total_class, 
       CI.class_price, 
-      CI.item_id, 
+      CI.item_id,
+      CT.id,
       CT.price_id, 
       CT.price,
       CT.pricing_model,
@@ -290,7 +296,8 @@ export class ChargebeeService {
       CI.status
     FROM public."ChargebeeInfo" AS CI
     LEFT JOIN public."ChargebeeItem" AS CT ON CI.item_id = CT.item
-    LEFT JOIN public."Country" AS CO ON CT.country_id = CO.id;
+    LEFT JOIN public."Country" AS CO ON CT.country_id = CO.id
+    WHERE CT.is_default = true;
     `;
   }
 
@@ -339,6 +346,7 @@ export class ChargebeeService {
     FROM public."ChargebeeInfo" AS CI
     INNER JOIN public."ChargebeeItem" AS CT 
     ON CI.item_id = CT.item AND CI.status = 'active' AND (CI.type = 'plan' OR CI.type = 'addon')
+    WHERE CT.is_default = true
     ORDER BY CI.order ASC;
   `;
   }
@@ -406,11 +414,18 @@ export class ChargebeeService {
     }
   }
 
-  async cancelSubscription(chargebee_subscription_id: string): Promise<any> {
+  async cancelSubscription(
+    chargebee_subscription_id: string,
+    currentStatus: string,
+  ): Promise<any> {
+    const options = { cancel_option: 'end_of_term' };
+
+    if (currentStatus === SubscriptionStatus.FUTURE) {
+      options.cancel_option = 'immediately';
+    }
+
     const result = await this.chargebee.subscription
-      .cancel_for_items(chargebee_subscription_id, {
-        end_of_term: true,
-      })
+      .cancel_for_items(chargebee_subscription_id, options)
       .request();
 
     return result.subscription;
@@ -640,9 +655,14 @@ export class ChargebeeService {
     });
   }
 
-  async findByPriceId(priceId: string) {
+  async findByPriceVersionId(priceId: string, price: number) {
     return this.prismaService.chargebeeItem.findUnique({
-      where: { price_id: priceId },
+      where: {
+        price_version_id: {
+          price_id: priceId,
+          price: price,
+        },
+      },
       include: {
         chargebee: true,
       },

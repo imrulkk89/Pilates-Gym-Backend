@@ -20,8 +20,10 @@ import { PauseStatusGuard } from './pause/guards/pause-status.guard';
 import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { UnpauseDto } from './dto/unpause.dto';
 import { PendingInvoiceGuard } from 'src/invoice/guards/pending-invoice.guard';
-import { UpgradeService } from './upgrade/upgrade.service';
 import { UnpauseStatusGuard } from './pause/guards/unpause-status.guard';
+import { FutureStatusGuard } from './guards/future-status.guard';
+import { StudioLaunchedGuard } from 'src/studio/guards/studio-launched.guard';
+import { UpgradeService } from './upgrade/upgrade.service';
 import { PlanCadenceType } from './types/subscription';
 import { CancelScheduledChangeDto } from './dto/cancel-scheduled-change.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
@@ -58,7 +60,12 @@ export class SubscriptionsController {
     return await this.subscriptionsService.cancelSubscription(userId, body);
   }
 
-  @UseGuards(JwtOrTokenAuthGuard, PauseStatusGuard, PendingInvoiceGuard)
+  @UseGuards(
+    JwtOrTokenAuthGuard,
+    FutureStatusGuard,
+    PauseStatusGuard,
+    PendingInvoiceGuard,
+  )
   @Post('pause')
   async pauseSubscription(
     @Req() req: Request,
@@ -93,31 +100,11 @@ export class SubscriptionsController {
     );
   }
 
-  /* @UseGuards(JwtOrTokenAuthGuard)
-  @Post('reactivate-pause')
-  async reactivatePauseSubs(
-    @Req() req: Request,
-    @Body() body: ReactivateSubsDto,
-  ) {
-    const userId = req.user['sub'];
-    return await this.subscriptionsService.reactivatePausedSubs(
-      userId,
-      body.chargebee_id,
-    );
-  } */
-
-  @UseGuards(AccessTokenGuard, PauseStatusGuard)
+  @UseGuards(AccessTokenGuard, FutureStatusGuard, PauseStatusGuard)
   @Patch()
   async udpate(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
     const userId = req.user['sub'];
     return await this.subscriptionsService.update(userId, body);
-  }
-
-  @UseGuards(AccessTokenGuard, PauseStatusGuard)
-  @Patch('update-items')
-  async updateItems(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
-    const userId = req.user['sub'];
-    return await this.subscriptionsService.updateItems(userId, body);
   }
 
   @UseGuards(AccessTokenGuard, PauseStatusGuard)
@@ -137,7 +124,7 @@ export class SubscriptionsController {
     return await this.subscriptionsService.removeRoaming(userId, body);
   }
 
-  @UseGuards(AccessTokenGuard)
+  @UseGuards(AccessTokenGuard, StudioLaunchedGuard)
   @Patch('activate-plan')
   async activatePlan(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
     const userId = req.user['sub'];

@@ -17,6 +17,13 @@ export type SubscriptionDetails = Prisma.SubscriptionGetPayload<{
   };
 }>;
 
+export type SubscriptionWithUserStudio = Prisma.SubscriptionGetPayload<{
+  include: {
+    studio: true;
+    user: true;
+  };
+}>;
+
 export type ChargebeeSubscriptionPriceId = {
   item_price_id: string;
 };
