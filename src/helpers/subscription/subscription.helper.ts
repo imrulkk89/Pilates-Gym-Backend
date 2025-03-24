@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Scope } from '@nestjs/common';
 import { ChargebeePlanPrice } from 'src/chargebee/types';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
@@ -8,7 +8,8 @@ import {
   instantChangePlanEmail,
 } from 'src/common/constants/email';
 
-@Injectable()
+//A new instance of SubscriptionHelper will be created every time it is injected into another class.
+@Injectable({ scope: Scope.TRANSIENT })
 export class SubscriptionHelper {
   private _planId: string;
 
@@ -103,13 +104,9 @@ export class SubscriptionHelper {
     return mapper[UpgradeEmailType];
   }
 
-  getPlanType(planPriceId: string) {
-    if (planPriceId.includes('-Monthly')) {
-      return 'Monthly';
-    } else if (planPriceId.includes('-Yearly')) {
-      return 'Yearly';
-    } else {
-      return 'Unknown';
-    }
+  getPlanCadence(planPriceId: string) {
+    if (planPriceId.includes('-Monthly')) return 'Monthly';
+    if (planPriceId.includes('-Yearly')) return 'Yearly';
+    return 'Unknown';
   }
 }

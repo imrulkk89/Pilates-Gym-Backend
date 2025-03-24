@@ -154,7 +154,6 @@ export class UpgradeService {
     return strategy.upgrade(context);
   }
 
-  @CatchWithSentry('Plan Upgrade Error: Cancel Scheduled Changes', false)
   async cancelScheduledChanges(
     userId: string,
     subscriptionData: CancelScheduledChangeDto,
@@ -164,7 +163,8 @@ export class UpgradeService {
         subscriptionData.chargebee_id,
       );
 
-    await this.scheduledCancelAnalyticsTracker(userId);
+    const userSubscription: SubscriptionResponseDto =
+      await this.subscriptionsService.findByUserId(userId);
 
     if (removeScheduledChanges) {
       const scheduledChanges =
@@ -179,15 +179,19 @@ export class UpgradeService {
       }
     }
 
+    await this.scheduledCancelAnalyticsTracker(userSubscription);
+
     const updatedSubscriptionInfo =
       await this.subscriptionsService.findByUserId(userId);
 
     return updatedSubscriptionInfo;
   }
 
-  private async scheduledCancelAnalyticsTracker(userId: string): Promise<void> {
-    const userSubscription: SubscriptionResponseDto =
-      await this.subscriptionsService.findByUserId(userId);
+  @CatchWithSentry('Plan Upgrade Error: Cancel Scheduled Changes', false)
+  private async scheduledCancelAnalyticsTracker(
+    userSubscription: SubscriptionResponseDto,
+  ): Promise<void> {
+    const userId: string = userSubscription.user.id;
 
     const scheduledPlan = userSubscription.scheduled_changes.find(
       (change) => change.old_item !== 'Roaming',
@@ -201,6 +205,8 @@ export class UpgradeService {
 
     const eventName = 'SCHEDULED_CHANGE_CANCELLED';
 
+    const scheduledPlanPriceDetail = scheduledPlan?.chargebee_price;
+
     const properties: any = {
       all_access: allAccess,
       country: 'Australia',
@@ -208,7 +214,9 @@ export class UpgradeService {
       new_plan: scheduledPlan?.new_price_id,
       old_plan: scheduledPlan?.old_price_id,
       plan: this.subscriptionHelpers.planLabel,
-      plan_cadence: userSubscription.billing_period,
+      new_plan_price: scheduledPlanPriceDetail?.price ?? 0,
+      currency: scheduledPlanPriceDetail?.currency ?? '',
+      plan_cadence: scheduledPlanPriceDetail?.period_unit ?? '',
       renewal_date: userSubscription.next_billing_date,
       studio: userSubscription.studio.name,
       studio_id: userSubscription.studio_id,
