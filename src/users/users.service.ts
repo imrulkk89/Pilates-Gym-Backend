@@ -22,6 +22,7 @@ import { KisiService } from 'src/kisi/kisi.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import {
+  addHours,
   addDays,
   addMinutes,
   addMonths,
@@ -105,7 +106,7 @@ export class UsersService {
         timezone,
       );
       const subStartDate = fromZonedTime(
-        startOfDay(currentDateStudioTimeZone),
+        addHours(startOfDay(currentDateStudioTimeZone), 1),
         timezone,
       );
 

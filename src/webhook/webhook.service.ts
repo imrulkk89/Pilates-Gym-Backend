@@ -23,7 +23,6 @@ import {
   addMonths,
   endOfDay,
   isBefore,
-  isSameSecond,
   isSameDay,
   startOfDay,
   subDays,
@@ -37,10 +36,7 @@ import {
   getNextBillingAmount,
 } from 'src/subscriptions/helpers';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import {
-  fromTimestampInSeconds,
-  toTimestampInSeconds,
-} from 'src/helpers/date-converters';
+import { fromTimestampInSeconds } from 'src/helpers/date-converters';
 import { InvoiceType } from 'src/segment/types/invoiceType';
 import { ContentDTO } from './dto/chargebee-webhook.dto';
 import { PauseService } from 'src/subscriptions/pause/pause.service';
@@ -193,29 +189,22 @@ export class WebhookService {
 
       const timezone = subscription.studio.timezone;
 
-      // Check NBD and update to start of day, if needed
-      let endDate = fromTimestampInSeconds(subscriptionData.current_term_end);
+      // Check NBD and update to 1:00 AM of day, if needed
       let nextBillingDate = fromTimestampInSeconds(
         subscriptionData.next_billing_at,
       );
-      const nbdStudioTimezone = toZonedTime(nextBillingDate, timezone);
-      const adjustedNbd = fromZonedTime(
-        startOfDay(nbdStudioTimezone),
-        timezone,
-      );
+      let endDate = fromTimestampInSeconds(subscriptionData.current_term_end);
 
-      if (!isSameSecond(nextBillingDate, adjustedNbd)) {
-        const { subscription: updatedChargebeeSub } =
-          await this.chargebeeService.updateNextBillingDate(
-            subscription.chargebee_id,
-            toTimestampInSeconds(adjustedNbd),
-          );
-
-        nextBillingDate = fromTimestampInSeconds(
-          updatedChargebeeSub.next_billing_at,
+      const { next_billing_date, end_date } =
+        await this.chargebeeService.adjustNextBillingDate(
+          subscription.chargebee_id,
+          nextBillingDate,
+          endDate,
+          timezone,
         );
-        endDate = fromTimestampInSeconds(updatedChargebeeSub.current_term_end);
-      }
+
+      nextBillingDate = next_billing_date;
+      endDate = end_date;
 
       // Calculate new Credit dates
       const startDateStudioTimeZone = toZonedTime(
