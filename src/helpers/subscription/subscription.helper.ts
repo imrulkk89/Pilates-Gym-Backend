@@ -9,7 +9,7 @@ import {
 } from 'src/common/constants/email';
 
 //A new instance of SubscriptionHelper will be created every time it is injected into another class.
-@Injectable({ scope: Scope.TRANSIENT })
+@Injectable({ scope: Scope.REQUEST })
 export class SubscriptionHelper {
   private _planId: string;
 
