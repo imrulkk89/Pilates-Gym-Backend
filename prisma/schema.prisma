@@ -30,6 +30,7 @@ model HomeStudio {
   city              String?
   address_1         String?
   address_2         String?
+  plan_set_id       String?
   seat              Int?
   occupied          Int?
   machine           Int?
@@ -45,11 +46,32 @@ model HomeStudio {
   capacity_settings CapacitySettings?
   country           Country?          @relation(fields: [country_id], references: [id])
   state             State?            @relation(fields: [state_id], references: [id])
+  plan_set          PlanSet?          @relation(fields: [plan_set_id], references: [id])
   opening_hours     OpeningHours?
   schedules         Schedule[]
   waitlist          StudioWaitlist[]
   subscriptions     Subscription[]
   bookings          Booking[]
+}
+
+model PlanSet {
+  id              String         @id @default(uuid())
+  name            String         @unique
+  created_at      DateTime       @default(now())
+  updated_at      DateTime       @updatedAt
+  archived_at     DateTime?
+  studio          HomeStudio[]
+  plan_set_prices PlanSetPrice[]
+}
+
+model PlanSetPrice {
+  id          String        @id @default(uuid())
+  plan_set_id String
+  price_id    String
+  created_at  DateTime      @default(now())
+  updated_at  DateTime      @updatedAt
+  plan_set    PlanSet       @relation(fields: [plan_set_id], references: [id])
+  price       ChargebeeItem @relation(fields: [price_id], references: [id])
 }
 
 model OpeningHours {
@@ -145,6 +167,7 @@ model ChargebeeItem {
   town                        Town?                         @relation(fields: [town_id], references: [id])
   ScheduledSubscriptionChange ScheduledSubscriptionChange[]
   subscription_items          SubscriptionItem[]
+  plan_set_prices             PlanSetPrice[]
 
   @@unique([price_id, price], name: "price_version_id")
 }
