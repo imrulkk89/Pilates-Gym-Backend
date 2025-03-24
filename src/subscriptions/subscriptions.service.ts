@@ -1206,10 +1206,10 @@ export class SubscriptionsService {
         timezone,
       );
 
-      let nextBillingDate = fromTimestampInSeconds(
+      const nextBillingDate = fromTimestampInSeconds(
         subscription.next_billing_at,
       );
-      let endDate = fromTimestampInSeconds(subscription.current_term_end);
+      const endDate = fromTimestampInSeconds(subscription.current_term_end);
 
       const creditStartDate = fromZonedTime(
         startOfDay(creditStartStudioTimezone),
