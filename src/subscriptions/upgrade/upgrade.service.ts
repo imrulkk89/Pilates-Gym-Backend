@@ -28,7 +28,8 @@ import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorat
 import { ScheduledAnnualUpgradeChargebeeHandler } from './handler/scheduled-annual-upgrade-chargebee.handler';
 import { EmailHandler } from './handler/email.handler';
 import { AnalyticsHandler } from './handler/analytics.handler';
-import { ScheduledCancelAnalyticsHandler } from './handler/scheduled-cancel-analytics.handler';
+import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
+import { AnalyticsService } from 'src/segment/analytics.service';
 
 @Injectable()
 export class UpgradeService {
@@ -57,7 +58,8 @@ export class UpgradeService {
     private readonly prismaService: PrismaService,
     private readonly emailHandler: EmailHandler,
     private readonly analyticsHandler: AnalyticsHandler,
-    private readonly scheduledCancelAnalyticsHandler: ScheduledCancelAnalyticsHandler,
+    private readonly analyticsService: AnalyticsService,
+    private readonly subscriptionHelpers: SubscriptionHelper,
   ) {
     this.monthlyStrategies = {
       [PlanUpdateType.INSTANT]: new InstantMonthlySubscriptionUpgradeStrategy(
@@ -148,7 +150,7 @@ export class UpgradeService {
     return strategy.upgrade(context);
   }
 
-  @CatchWithSentry('Plan Upgrade Error: Cancel Scheduled Changes')
+  @CatchWithSentry('Plan Upgrade Error: Cancel Scheduled Changes', false)
   async cancelScheduledChanges(
     userId: string,
     subscriptionData: CancelScheduledChangeDto,
@@ -158,7 +160,7 @@ export class UpgradeService {
         subscriptionData.chargebee_id,
       );
 
-    await this.scheduledCancelAnalyticsHandler.execute(userId);
+    await this.scheduledCancelAnalyticsTracker(userId);
 
     if (removeScheduledChanges) {
       const scheduledChanges =
@@ -177,5 +179,39 @@ export class UpgradeService {
       await this.subscriptionsService.findByUserId(userId);
 
     return updatedSubscriptionInfo;
+  }
+
+  private async scheduledCancelAnalyticsTracker(userId: string): Promise<void> {
+    const userSubscription: SubscriptionResponseDto =
+      await this.subscriptionsService.findByUserId(userId);
+
+    const scheduledPlan = userSubscription.scheduled_changes.find(
+      (change) => change.old_item !== 'Roaming',
+    );
+
+    const allAccess = !!userSubscription.all_access;
+    this.subscriptionHelpers.planId = scheduledPlan.new_item;
+
+    const oldPlanPeriod = userSubscription.billing_period;
+    const newPlanPeriod = scheduledPlan.chargebee_price.period_unit;
+
+    const eventName = 'SCHEDULED_CHANGE_CANCELLED';
+
+    const properties: any = {
+      all_access: allAccess,
+      country: 'Australia',
+      membership_start_date: userSubscription.start_date,
+      new_plan: scheduledPlan?.new_price_id,
+      old_plan: scheduledPlan?.old_price_id,
+      plan: this.subscriptionHelpers.planLabel,
+      plan_cadence: userSubscription.billing_period,
+      renewal_date: userSubscription.next_billing_date,
+      studio: userSubscription.studio.name,
+      studio_id: userSubscription.studio_id,
+      type: 'Upgrade',
+      changed_cadence: oldPlanPeriod !== newPlanPeriod,
+    };
+
+    await this.analyticsService.track(eventName, { userId }, properties);
   }
 }
