@@ -109,4 +109,11 @@ export class SubscriptionHelper {
     if (planPriceId.includes('-Yearly')) return 'Yearly';
     return 'Unknown';
   }
+
+  async getPlanPriceDetails(planPriceId: string): Promise<ChargebeePlanPrice> {
+    const chargebeeInfo: ChargebeePlanPrice[] =
+      await this.chargebeeService.findAll();
+
+    return chargebeeInfo.find((item) => item.price_id === planPriceId);
+  }
 }
