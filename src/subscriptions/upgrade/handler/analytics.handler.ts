@@ -66,6 +66,9 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
 
     this.subscriptionHelpers.planId = userSubscription.item;
 
+    const newPlanPriceDetail =
+      userSubscription?.bill_details?.downgradePlan?.chargebee_price;
+
     const commonProperties: any = {
       all_access: allAccess,
       country: 'Australia',
@@ -73,6 +76,8 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
       new_plan: '',
       old_plan: '',
       plan: this.subscriptionHelpers.planLabel,
+      new_plan_price: newPlanPriceDetail?.price ?? 0,
+      currency: newPlanPriceDetail?.currency ?? '',
       plan_cadence: userSubscription.billing_period,
       renewal_date: userSubscription.next_billing_date,
       studio: userSubscription.studio.name,
@@ -93,6 +98,8 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
       const oldPlanPeriod = userSubscription.billing_period;
       const newPlanPeriod = scheduledPlan.chargebee_price.period_unit;
 
+      const scheduledPlanPriceDetail = scheduledPlan?.chargebee_price;
+
       return {
         eventName,
         properties: {
@@ -100,7 +107,9 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
           new_plan: scheduledPlan?.new_price_id,
           old_plan: scheduledPlan?.old_price_id,
           plan: this.subscriptionHelpers.planLabel,
-          plan_cadence: scheduledPlan?.chargebee_price.period_unit,
+          new_plan_price: scheduledPlanPriceDetail?.price ?? 0,
+          currency: scheduledPlanPriceDetail?.currency ?? '',
+          plan_cadence: scheduledPlanPriceDetail?.period_unit ?? '',
           changed_cadence: oldPlanPeriod !== newPlanPeriod,
         },
       };
@@ -116,8 +125,10 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
       (priceId) => !priceId.includes('Roaming'),
     );
 
-    const oldPlanPeriod = this.subscriptionHelpers.getPlanType(oldPlanPriceId);
-    const newPlanPeriod = this.subscriptionHelpers.getPlanType(newPlanPriceId);
+    const oldPlanPeriod =
+      this.subscriptionHelpers.getPlanCadence(oldPlanPriceId);
+    const newPlanPeriod =
+      this.subscriptionHelpers.getPlanCadence(newPlanPriceId);
 
     return {
       eventName,
