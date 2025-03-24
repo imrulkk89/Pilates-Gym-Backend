@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import { getUnixTime, startOfDay } from 'date-fns';
+import { addHours, getUnixTime, startOfDay } from 'date-fns';
 import { Result } from 'chargebee-typescript/lib/result';
 import { UpgradeContext } from './context/upgrade-context';
 import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
@@ -42,8 +42,10 @@ export class InstantUpgradeRenewalDateHandler extends BaseChainHandler<UpgradeCo
       cbSubscription.next_billing_at * 1000,
     );
 
-    const newRenewalDate: Date = startOfDay(
-      toZonedTime(currentRenewalDate, studioTimezone),
+    // Set renewal date to 1:00 AM of the day
+    const newRenewalDate: Date = addHours(
+      startOfDay(toZonedTime(currentRenewalDate, studioTimezone)),
+      1,
     );
 
     const newRenewalDateInUTC: Date = fromZonedTime(

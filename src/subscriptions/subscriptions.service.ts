@@ -8,6 +8,7 @@ import { KisiService } from 'src/kisi/kisi.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import {
+  addHours,
   addMonths,
   endOfDay,
   getUnixTime,
@@ -27,6 +28,7 @@ import {
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from './repository/subscription.repository.interface';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
+import { fromTimestampInSeconds } from 'src/helpers/date-converters';
 
 @Injectable()
 export class SubscriptionsService {
@@ -1143,7 +1145,7 @@ export class SubscriptionsService {
 
     const currentDateStudioTimeZone = toZonedTime(new Date(), timezone);
     const subStartDate = fromZonedTime(
-      startOfDay(currentDateStudioTimeZone),
+      addHours(startOfDay(currentDateStudioTimeZone), 1),
       timezone,
     );
 
@@ -1204,6 +1206,11 @@ export class SubscriptionsService {
         timezone,
       );
 
+      const nextBillingDate = fromTimestampInSeconds(
+        subscription.next_billing_at,
+      );
+      const endDate = fromTimestampInSeconds(subscription.current_term_end);
+
       const creditStartDate = fromZonedTime(
         startOfDay(creditStartStudioTimezone),
         timezone,
@@ -1221,11 +1228,11 @@ export class SubscriptionsService {
           all_access: allAccessType,
           status: SubscriptionStatus.ACTIVE,
           start_date: new Date(subscription.current_term_start * 1000),
-          end_date: new Date(subscription.current_term_end * 1000),
+          end_date: endDate,
           credit_start_date: creditStartDate,
           credit_end_date: creditEndDate,
           activated_date: new Date(subscription.activated_at * 1000),
-          next_billing_date: new Date(subscription.next_billing_at * 1000),
+          next_billing_date: nextBillingDate,
         },
         include: {
           studio: true,
