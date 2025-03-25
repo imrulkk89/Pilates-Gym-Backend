@@ -8,3 +8,15 @@ export type SubscriptionDetails = Prisma.SubscriptionGetPayload<{
     coupon_details: true;
   };
 }>;
+
+export type PlanSetPriceWithPrice = Prisma.PlanSetPriceGetPayload<{
+  include: {
+    price: true;
+  };
+}>;
+
+export type PlanSetPriceWithInfo = Prisma.PlanSetPriceGetPayload<{
+  include: {
+    price: { include: { chargebee: true } };
+  };
+}>;
