@@ -13,9 +13,22 @@ import {
 import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
 import chargebeeSync from 'helpers/chargebee-sync';
 import delay from 'src/helpers/delay';
-import { ChargebeeRequestOptions, SubscriptionList } from './types';
+import {
+  ChargebeePlanPrice,
+  ChargebeeRequestOptions,
+  ChargebeeSubscriptionUpdateOptions,
+  SubscriptionList,
+} from './types';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
 import { PlanSetPriceWithPrice } from 'src/subscriptions/types/subscription';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { ChargebeeException } from 'src/common/decorators/chargebee-exception.decorator';
+import { isSameSecond } from 'date-fns';
+import {
+  fromTimestampInSeconds,
+  getAdjustedNbd,
+  toTimestampInSeconds,
+} from 'src/helpers/date-converters';
 
 @Injectable()
 export class ChargebeeService {
@@ -175,12 +188,14 @@ export class ChargebeeService {
     subscriptionItems: any,
     couponIds: string[],
     startDate: Date = new Date(),
+    trialEnd: number = 0,
     { homeStudio = null }: { homeStudio?: string } = {},
   ): Promise<any> {
     const result = await this.chargebee.subscription
       .create_with_items(chargebee_customer_id, {
         subscription_items: subscriptionItems,
         start_date: startDate.getTime() / 1000, // timestamp(UTC) in seconds
+        trial_end: trialEnd,
         coupon_ids: couponIds,
       })
       .param({
@@ -196,6 +211,7 @@ export class ChargebeeService {
     subscriptionItems: any,
     couponIds: string[],
     startDate: Date = new Date(),
+    trialEndDate: number = 0,
     { homeStudio = null }: { homeStudio?: string } = {},
   ): Promise<any> {
     // Search for subscription by customer ID
@@ -250,13 +266,14 @@ export class ChargebeeService {
       subscriptionItems,
       couponIds,
       startDate,
+      trialEndDate,
       { homeStudio },
     );
 
     return result;
   }
 
-  async findAll(): Promise<any[]> {
+  async findAll(): Promise<ChargebeePlanPrice[]> {
     return await this.prismaService.$queryRaw`
     SELECT 
       CI.name, 
@@ -283,6 +300,33 @@ export class ChargebeeService {
     LEFT JOIN public."Country" AS CO ON CT.country_id = CO.id
     WHERE CT.is_default = true;
     `;
+  }
+
+  async findPlan(priceId: string): Promise<ChargebeePlanPrice> {
+    return await this.prismaService.$queryRaw`SELECT 
+     CI.name, 
+     CI.description, 
+     CI.family_id, 
+     CI.type, 
+     CI.total_class, 
+     CI.class_price, 
+     CI.item_id, 
+     CT.price_id, 
+     CT.price,
+     CT.pricing_model,
+     CT.country_id,
+     CT.entitlements,
+     CO.name AS country_name,
+     CT.tax,
+     CT.currency,
+     CT.period,
+     CT.period_unit,
+     CI.status
+    FROM public."ChargebeeInfo" AS CI
+      LEFT JOIN public."ChargebeeItem" AS CT ON CI.item_id = CT.item
+      LEFT JOIN public."Country" AS CO ON CT.country_id = CO.id
+    WHERE CT.price_id = ${priceId};
+  `;
   }
 
   async findAllPlans(): Promise<any[]> {
@@ -400,11 +444,18 @@ export class ChargebeeService {
     }
   }
 
-  async cancelSubscription(chargebee_subscription_id: string): Promise<any> {
+  async cancelSubscription(
+    chargebee_subscription_id: string,
+    currentStatus: string,
+  ): Promise<any> {
+    const options = { cancel_option: 'end_of_term' };
+
+    if (currentStatus === SubscriptionStatus.FUTURE) {
+      options.cancel_option = 'immediately';
+    }
+
     const result = await this.chargebee.subscription
-      .cancel_for_items(chargebee_subscription_id, {
-        end_of_term: true,
-      })
+      .cancel_for_items(chargebee_subscription_id, options)
       .request();
 
     return result.subscription;
@@ -503,10 +554,14 @@ export class ChargebeeService {
     return result.subscription;
   }
 
+  @ChargebeeException()
   async updateSubscription(
     chargebee_subscription_id: string,
     subscriptionItems: any,
-    { applyAtTermEnd = false }: { applyAtTermEnd?: boolean } = {},
+    {
+      applyAtTermEnd = false,
+      forceTermReset = false,
+    }: ChargebeeSubscriptionUpdateOptions = {},
   ): Promise<any> {
     const result = await this.chargebee.subscription
       .update_for_items(chargebee_subscription_id, {
@@ -515,6 +570,7 @@ export class ChargebeeService {
         prorate: false,
         end_of_term: applyAtTermEnd,
         subscription_items: subscriptionItems,
+        force_term_reset: forceTermReset,
       })
       .request();
 
@@ -793,6 +849,33 @@ export class ChargebeeService {
     return result;
   }
 
+  async adjustNextBillingDate(
+    chargebeeId: string,
+    nextBillingDate: Date,
+    endDate: Date,
+    timezone: string,
+  ): Promise<{ next_billing_date: Date; end_date: Date }> {
+    let next_billing_date = nextBillingDate;
+    let end_date = endDate;
+
+    const adjustedNbd = getAdjustedNbd(nextBillingDate, timezone);
+
+    if (!isSameSecond(nextBillingDate, adjustedNbd)) {
+      const { subscription: updatedChargebeeSub } =
+        await this.updateNextBillingDate(
+          chargebeeId,
+          toTimestampInSeconds(adjustedNbd),
+        );
+
+      next_billing_date = fromTimestampInSeconds(
+        updatedChargebeeSub.next_billing_at,
+      );
+      end_date = fromTimestampInSeconds(updatedChargebeeSub.current_term_end);
+    }
+
+    return { next_billing_date, end_date };
+  }
+
   async updateNextBillingDate(
     subscriptionId: string,
     nextBillingDate: number,
@@ -817,5 +900,13 @@ export class ChargebeeService {
       .request();
 
     return result.subscription;
+  }
+
+  async cancelSubscriptionScheduledChanges(
+    subscriptionId: string,
+  ): Promise<ChargebeeSubscription> {
+    return await this.chargebee.subscription
+      .remove_scheduled_changes(subscriptionId)
+      .request();
   }
 }

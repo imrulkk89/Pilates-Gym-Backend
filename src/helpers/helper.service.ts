@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
-import { TimeMachineStatus } from './types';
+import { TimeMachineStatus } from 'src/common/types';
 
 @Injectable()
 export class HelperService {
@@ -46,4 +46,8 @@ export class HelperService {
 
     return new Date();
   }
+
+  public toTitleCase = (word: string) => {
+    return word.charAt(0).toUpperCase() + word.substring(1).toLowerCase();
+  };
 }

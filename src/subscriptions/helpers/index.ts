@@ -1,5 +1,13 @@
+
 import { Coupon, PriceType } from '@prisma/client';
-import { add, differenceInMonths } from 'date-fns';
+import {
+  add,
+  addMonths,
+  differenceInMonths,
+  endOfDay,
+  startOfDay,
+  subDays,
+} from 'date-fns';
 import {
   ScheduleChangesDto,
   SubscriptionResponseDto,
@@ -12,6 +20,7 @@ import {
   scheduledPauseEndedEmail,
   paymentOutstandingEmail,
 } from 'src/common/constants/email';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 
 export const addPeriodToDate = (
   date: Date,
@@ -24,28 +33,28 @@ export const addPeriodToDate = (
   return add(date, { [`${periodUnit}s`]: period });
 };
 
-const getDowngradePlan = (
+const getNewPlan = (
   subscription: SubscriptionResponseDto,
 ): ScheduleChangesDto =>
   subscription.scheduled_changes.find(
     (change: ScheduleChangesDto) => change.old_item !== 'Roaming',
   );
 
-const getDowngradeRoaming = (
+export const getNewPlanRoaming = (
   subscription: SubscriptionResponseDto,
-  downgradePlan: any,
+  newPlan: any,
 ): boolean => {
   if (!subscription.all_access) return false;
 
   if (subscription.all_access === 'purchased') {
-    // If downgrading roaming addon
+    // If downgrading/upgrading roaming addon
     return !!subscription.scheduled_changes.find(
       (change: ScheduleChangesDto) => change.old_item === 'Roaming',
     );
   }
 
   // Or losing an entitlement
-  return !downgradePlan?.chargebee_price.entitlements.includes('roaming');
+  return !newPlan?.chargebee_price.entitlements.includes('roaming');
 };
 
 const calculateDiscount = (originalPrice: number, discount = 0): number => {
@@ -116,8 +125,8 @@ const getDiscountPrice = (
 export const getNextBillingAmount = (
   subscription: SubscriptionResponseDto,
 ): BillDetailsDto => {
-  const downgradePlan = getDowngradePlan(subscription);
-  const downgradeRoaming = getDowngradeRoaming(subscription, downgradePlan);
+  const newPlan = getNewPlan(subscription);
+  const newPlanRoaming = getNewPlanRoaming(subscription, newPlan);
 
   const chargebeeItem = subscription?.subscription_items.find(
     (item) => item.type === PriceType.PLAN,
@@ -130,15 +139,14 @@ export const getNextBillingAmount = (
   const isRoaming = !!subscription?.all_access;
 
   // If downgradeRoaming exists, then roaming will be removed next period
-  const isNextRoaming = isRoaming && !downgradeRoaming;
+  const isNextRoaming = isRoaming && !newPlanRoaming;
 
-  const singleDowngradePlanBill =
-    downgradePlan?.chargebee_price.price / 100 +
-    downgradePlan?.chargebee_price.tax / 100;
+  const singleNewPlanBill =
+    newPlan?.chargebee_price.price / 100 + newPlan?.chargebee_price.tax / 100;
 
-  const downgradePlanBill = isNextRoaming
-    ? singleDowngradePlanBill + roamingPrice
-    : singleDowngradePlanBill;
+  const newPlanBill = isNextRoaming
+    ? singleNewPlanBill + roamingPrice
+    : singleNewPlanBill;
 
   const singleBill =
     chargebeeItem?.price?.price / 100 + chargebeeItem?.price?.tax / 100;
@@ -150,7 +158,7 @@ export const getNextBillingAmount = (
   const couponDetails = subscription.coupon_details;
 
   const discountPrice = getDiscountPrice(
-    downgradePlan ? downgradePlanBill : nextBill,
+    newPlan ? newPlanBill : nextBill,
     couponDetails,
     subscription,
   );
@@ -167,9 +175,9 @@ export const getNextBillingAmount = (
     isNextRoaming,
     roamingPrice: roamingPrice,
     nextBill: nextBill,
-    downgradePlan,
-    downgradePlanBill,
     downgradePlanPeriod: downgradePlan?.chargebee_price.period_unit,
+    downgradePlan: newPlan,
+    downgradePlanBill: newPlanBill,
     discountPrice: discountPrice?.toString(), // converted to string, since 0 is a valid value
     couponEndDate,
   };
@@ -181,4 +189,17 @@ export const pauseEmailTemplateMapping = {
   scheduled: pauseScheduledEmail,
   end_scheduled: scheduledPauseEndedEmail,
   payment_outstanding: paymentOutstandingEmail,
+};
+
+export const getCreditStartDate = (startDate: Date, timezone: string): Date => {
+  const startDateStudioTimeZone = toZonedTime(startDate, timezone);
+  return fromZonedTime(startOfDay(startDateStudioTimeZone), timezone);
+};
+
+export const getCreditEndDate = (startDate: Date, timezone: string): Date => {
+  const startDateStudioTimeZone = toZonedTime(startDate, timezone);
+  return fromZonedTime(
+    addMonths(endOfDay(subDays(startDateStudioTimeZone, 1)), 1),
+    timezone,
+  );
 };

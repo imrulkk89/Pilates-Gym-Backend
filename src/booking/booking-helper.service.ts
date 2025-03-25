@@ -4,7 +4,7 @@ import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
 import { CreditRepository } from 'src/credit-history/interfaces/credit-history.interface';
 import {
-  SubscriptionRespositoryInterface,
+  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from 'src/subscriptions/repository/subscription.repository.interface';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
@@ -15,7 +15,7 @@ export class BookingHelperService {
     @Inject(CREDIT_HISTORY_REPOSITORY)
     private readonly creditHistoryRepository: CreditRepository,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
-    private readonly subscriptionRepository: SubscriptionRespositoryInterface,
+    private readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {}
 
   async isCreditAvailable(
@@ -91,17 +91,21 @@ export class BookingHelperService {
   getAdjustedDateRange(
     startDate: Date,
     endDate?: Date,
-    timezone?: string,
+    {
+      timezone,
+      includeFullEndDay = true,
+    }: { timezone?: string; includeFullEndDay?: boolean } = {},
   ) {
-    let beginDate = timezone ? toZonedTime(startDate, timezone) : startDate;
-    let closeDate = undefined;
+    const beginDate = timezone ? toZonedTime(startDate, timezone) : startDate;
+    let dayStart = startOfDay(beginDate);
+
+    let dayEnd = undefined;
 
     if (endDate) {
-      closeDate = timezone ? toZonedTime(endDate, timezone) : endDate;
-    }
+      const closeDate = timezone ? toZonedTime(endDate, timezone) : endDate;
 
-    let dayStart = startOfDay(beginDate);
-    let dayEnd = closeDate ? endOfDay(closeDate) : undefined;
+      dayEnd = includeFullEndDay ? endOfDay(closeDate) : startOfDay(closeDate);
+    }
 
     if (timezone) {
       dayStart = fromZonedTime(dayStart, timezone);

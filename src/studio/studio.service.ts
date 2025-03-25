@@ -10,7 +10,6 @@ export class StudioService {
 
   async findAll() {
     const allStudios = await this.prismaService.homeStudio.findMany({
-      where: { capacity_settings: { is_pre_launch: false } },
       include: {
         country: true,
         state: true,
@@ -95,7 +94,32 @@ export class StudioService {
   @LogExecutionTime()
   async findAllByState(stateId: string) {
     const allStudiosInState = await this.prismaService.homeStudio.findMany({
-      where: { state_id: stateId },
+      where: { 
+        state_id: stateId,
+        capacity_settings: {
+          or: [
+            {
+              launch_date: { gte: new Date() },
+              is_peak_registration_enabled: true,
+              is_pre_launch: true
+            },
+            {
+              or: [
+                { launch_date: null },
+                { launch_date: { lt: new Date() } }
+              ],
+              is_peak_registration_enabled: true
+            },
+            {
+              or: [
+                { launch_date: null },
+                { launch_date: { lt: new Date() } }
+              ],
+              is_off_peak_registration_enabled: true
+            }
+          ],
+        }
+      },
       include: {
         capacity_settings: true,
         plan_set: {
