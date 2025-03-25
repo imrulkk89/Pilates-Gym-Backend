@@ -3,6 +3,8 @@ import { UpgradeContext } from '../../handler/context/upgrade-context';
 import { ScheduledUpgradeChargebeeHandler } from '../../handler/scheduled-upgrade-chargebee.handler';
 import { ScheduledUpgradeDatabaseHandler } from '../../handler/scheduled-upgrade-database.handler';
 import { SubscriptionResponseDto } from 'src/subscriptions/dto/response/subscription-response.dto';
+import { EmailHandler } from '../../handler/email.handler';
+import { AnalyticsHandler } from '../../handler/analytics.handler';
 
 export class ScheduledMonthlySubscriptionUpgradeStrategy
   implements UpgradeActionStrategy
@@ -10,12 +12,15 @@ export class ScheduledMonthlySubscriptionUpgradeStrategy
   constructor(
     private readonly scheduledUpgradeChargebeeHandler: ScheduledUpgradeChargebeeHandler,
     private readonly scheduleUpgradeDatabaseHandler: ScheduledUpgradeDatabaseHandler,
+    private readonly emailHandler: EmailHandler,
+    private readonly analyticsHandler: AnalyticsHandler,
   ) {}
 
   async upgrade(context: UpgradeContext): Promise<SubscriptionResponseDto> {
-    this.scheduledUpgradeChargebeeHandler.setNext(
-      this.scheduleUpgradeDatabaseHandler,
-    );
+    this.scheduledUpgradeChargebeeHandler
+      .setNext(this.scheduleUpgradeDatabaseHandler)
+      .setNext(this.analyticsHandler)
+      .setNext(this.emailHandler);
 
     const finalContext =
       await this.scheduledUpgradeChargebeeHandler.handle(context);

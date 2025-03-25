@@ -7,7 +7,14 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import { KisiService } from 'src/kisi/kisi.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
-import { addHours, addMonths, endOfDay, startOfDay, subDays } from 'date-fns';
+import {
+  addHours,
+  addMonths,
+  endOfDay,
+  getUnixTime,
+  startOfDay,
+  subDays,
+} from 'date-fns';
 import { SubscriptionStatus } from './types/subscriptionStatus';
 import { plainToInstance } from 'class-transformer';
 import { SubscriptionResponseDto } from './dto/response/subscription-response.dto';
@@ -22,6 +29,7 @@ import {
 } from './repository/subscription.repository.interface';
 import { SegmentEventNames } from 'src/segment/common/events';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
+import { fromTimestampInSeconds } from 'src/helpers/date-converters';
 
 @Injectable()
 export class SubscriptionsService {
@@ -1146,6 +1154,11 @@ export class SubscriptionsService {
         new Date(subscription.current_term_start * 1000),
         timezone,
       );
+
+      const nextBillingDate = fromTimestampInSeconds(
+        subscription.next_billing_at,
+      );
+      const endDate = fromTimestampInSeconds(subscription.current_term_end);
 
       const creditStartDate = fromZonedTime(
         startOfDay(creditStartStudioTimezone),

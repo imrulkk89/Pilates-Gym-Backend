@@ -1,6 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { PriceType, SubscriptionItem, ScheduledJobType, User } from '@prisma/client';
+import {
+  PriceType,
+  SubscriptionItem,
+  ScheduledJobType,
+  User,
+} from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';

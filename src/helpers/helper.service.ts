@@ -46,4 +46,8 @@ export class HelperService {
 
     return new Date();
   }
+
+  public toTitleCase = (word: string) => {
+    return word.charAt(0).toUpperCase() + word.substring(1).toLowerCase();
+  };
 }
