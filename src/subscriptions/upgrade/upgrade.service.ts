@@ -128,9 +128,7 @@ export class UpgradeService {
     return context;
   }
 
-  @CatchWithSentry('Plan Upgrade Error: Upgrade Monthly Plan', {
-    rethrowError: true,
-  })
+  @CatchWithSentry('Plan Upgrade Error: Upgrade Monthly Plan')
   async upgradeMonthlySubscription(
     userId: string,
     subscriptionData: UpgradeSubscriptionDto,
@@ -141,9 +139,7 @@ export class UpgradeService {
     return strategy.upgrade(context);
   }
 
-  @CatchWithSentry('Plan Upgrade Error: Upgrade Annual Plan', {
-    rethrowError: true,
-  })
+  @CatchWithSentry('Plan Upgrade Error: Upgrade Annual Plan')
   async upgradeAnnualSubscription(
     userId: string,
     subscriptionData: UpgradeSubscriptionDto,
@@ -163,7 +159,7 @@ export class UpgradeService {
         subscriptionData.chargebee_id,
       );
 
-    const userSubscription: SubscriptionResponseDto =
+    const subscriptionWithChanges: SubscriptionResponseDto =
       await this.subscriptionsService.findByUserId(userId);
 
     if (removeScheduledChanges) {
@@ -179,7 +175,7 @@ export class UpgradeService {
       }
     }
 
-    await this.scheduledCancelAnalyticsTracker(userSubscription);
+    await this.scheduledCancelAnalyticsTracker(subscriptionWithChanges);
 
     const updatedSubscriptionInfo =
       await this.subscriptionsService.findByUserId(userId);
@@ -188,7 +184,7 @@ export class UpgradeService {
   }
 
   @CatchWithSentry('Plan Upgrade Error: Cancel Scheduled Changes', {
-    rethrowError: true,
+    rethrowError: false,
   })
   private async scheduledCancelAnalyticsTracker(
     userSubscription: SubscriptionResponseDto,

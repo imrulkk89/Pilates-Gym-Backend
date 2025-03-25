@@ -2,7 +2,7 @@ import * as Sentry from '@sentry/nestjs';
 
 export function CatchWithSentry(
   transactionName: string,
-  { rethrowError = true }: { rethrowError?: boolean },
+  { rethrowError = true }: { rethrowError?: boolean } = {},
 ) {
   return function (
     target: any,

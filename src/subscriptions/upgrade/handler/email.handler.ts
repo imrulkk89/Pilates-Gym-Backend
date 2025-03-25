@@ -20,7 +20,7 @@ export class EmailHandler extends BaseChainHandler<UpgradeContext> {
     super();
   }
 
-  @CatchWithSentry('Upgrade - Email error', { rethrowError: true })
+  @CatchWithSentry('Upgrade - Email error')
   async execute(context: UpgradeContext): Promise<UpgradeContext> {
     const { subscriptionUpgradeInfo, userSubscription } = context;
 
