@@ -39,7 +39,7 @@ const getNewPlan = (
     (change: ScheduleChangesDto) => change.old_item !== 'Roaming',
   );
 
-const getNewPlanRoaming = (
+export const getNewPlanRoaming = (
   subscription: SubscriptionResponseDto,
   newPlan: any,
 ): boolean => {
