@@ -28,6 +28,7 @@ import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorat
 import { ScheduledAnnualUpgradeChargebeeHandler } from './handler/scheduled-annual-upgrade-chargebee.handler';
 import { EmailHandler } from './handler/email.handler';
 import { AnalyticsHandler } from './handler/analytics.handler';
+import { AllAccessHandler } from './handler/all-access.handler';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
 import { AnalyticsService } from 'src/segment/analytics.service';
 
@@ -58,6 +59,7 @@ export class UpgradeService {
     private readonly prismaService: PrismaService,
     private readonly emailHandler: EmailHandler,
     private readonly analyticsHandler: AnalyticsHandler,
+    private readonly allAccessHandler: AllAccessHandler,
     private readonly analyticsService: AnalyticsService,
     private readonly subscriptionHelpers: SubscriptionHelper,
   ) {
@@ -68,6 +70,7 @@ export class UpgradeService {
         creditUpgradeHandler,
         updateDatabaseHandler,
         analyticsHandler,
+        allAccessHandler,
         emailHandler,
       ),
       [PlanUpdateType.SCHEDULED]:
@@ -88,6 +91,7 @@ export class UpgradeService {
         annualSubscriptionCreditRenewHandler,
         analyticsHandler,
         emailHandler,
+        allAccessHandler,
       ),
       [PlanUpdateType.SCHEDULED]:
         new ScheduledAnnualSubscriptionUpgradeStrategy(

@@ -22,6 +22,8 @@ import { EmailHandler } from './handler/email.handler';
 import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 import { AnalyticsHandler } from './handler/analytics.handler';
 import { AnalyticsModule } from 'src/segment/analytics.module';
+import { AllAccessHandler } from './handler/all-access.handler';
+import { KisiModule } from 'src/kisi/kisi.module';
 
 @Module({
   providers: [
@@ -37,6 +39,7 @@ import { AnalyticsModule } from 'src/segment/analytics.module';
     ScheduledAnnualUpgradeChargebeeHandler,
     EmailHandler,
     AnalyticsHandler,
+    AllAccessHandler,
     {
       provide: SUBSCRIPTION_REPOSITORY_INTERFACE,
       useClass: SubscriptionRepository,
@@ -52,6 +55,7 @@ import { AnalyticsModule } from 'src/segment/analytics.module';
     SchedulerModule,
     SocketlabsModule,
     AnalyticsModule,
+    KisiModule,
   ],
   exports: [UpgradeService],
 })
