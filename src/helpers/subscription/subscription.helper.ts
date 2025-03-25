@@ -9,7 +9,7 @@ import {
 } from 'src/common/constants/email';
 
 //A new instance of SubscriptionHelper will be created every time it is injected into another class.
-@Injectable({ scope: Scope.TRANSIENT })
+@Injectable({ scope: Scope.REQUEST })
 export class SubscriptionHelper {
   private _planId: string;
 
@@ -108,5 +108,12 @@ export class SubscriptionHelper {
     if (planPriceId.includes('-Monthly')) return 'Monthly';
     if (planPriceId.includes('-Yearly')) return 'Yearly';
     return 'Unknown';
+  }
+
+  async getPlanPriceDetails(planPriceId: string): Promise<ChargebeePlanPrice> {
+    const chargebeeInfo: ChargebeePlanPrice[] =
+      await this.chargebeeService.findAll();
+
+    return chargebeeInfo.find((item) => item.price_id === planPriceId);
   }
 }

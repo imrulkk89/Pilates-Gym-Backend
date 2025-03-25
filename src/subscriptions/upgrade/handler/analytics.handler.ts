@@ -22,7 +22,7 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
     super();
   }
 
-  @CatchWithSentry('Upgrade - Analytics error', false)
+  @CatchWithSentry('Upgrade - Analytics error', { rethrowError: false })
   async execute(context: UpgradeContext): Promise<UpgradeContext> {
     const { subscriptionUpgradeInfo, userSubscription } = context;
 
@@ -30,7 +30,7 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
 
     const upgradeAction = this.getUpgradeAction(subscriptionUpgradeInfo);
 
-    const analyticsData = this.getAnalyticsOptions(
+    const analyticsData = await this.getAnalyticsOptions(
       upgradeAction,
       userSubscription,
       subscriptionUpgradeInfo,
@@ -55,19 +55,16 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
     return PlanUpdateType.INSTANT;
   }
 
-  protected getAnalyticsOptions(
+  protected async getAnalyticsOptions(
     action: string,
     userSubscription: SubscriptionResponseDto,
     subscriptionUpgradeInfo: UpgradeSubscriptionDto,
-  ): AnalyticsOptions {
+  ): Promise<AnalyticsOptions> {
     const allAccess = !!userSubscription.all_access;
 
     let eventName: string = 'PLAN_CHANGED';
 
     this.subscriptionHelpers.planId = userSubscription.item;
-
-    const newPlanPriceDetail =
-      userSubscription?.bill_details?.downgradePlan?.chargebee_price;
 
     const commonProperties: any = {
       all_access: allAccess,
@@ -76,8 +73,8 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
       new_plan: '',
       old_plan: '',
       plan: this.subscriptionHelpers.planLabel,
-      new_plan_price: newPlanPriceDetail?.price ?? 0,
-      currency: newPlanPriceDetail?.currency ?? '',
+      new_plan_price: 0,
+      currency: '',
       plan_cadence: userSubscription.billing_period,
       renewal_date: userSubscription.next_billing_date,
       studio: userSubscription.studio.name,
@@ -107,7 +104,9 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
           new_plan: scheduledPlan?.new_price_id,
           old_plan: scheduledPlan?.old_price_id,
           plan: this.subscriptionHelpers.planLabel,
-          new_plan_price: scheduledPlanPriceDetail?.price ?? 0,
+          new_plan_price: scheduledPlanPriceDetail?.price
+            ? scheduledPlanPriceDetail.price / 100
+            : 0,
           currency: scheduledPlanPriceDetail?.currency ?? '',
           plan_cadence: scheduledPlanPriceDetail?.period_unit ?? '',
           changed_cadence: oldPlanPeriod !== newPlanPeriod,
@@ -130,12 +129,19 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
     const newPlanPeriod =
       this.subscriptionHelpers.getPlanCadence(newPlanPriceId);
 
+    const newPlanPriceDetail =
+      await this.subscriptionHelpers.getPlanPriceDetails(newPlanPriceId);
+
     return {
       eventName,
       properties: {
         ...commonProperties,
         new_plan: newPlanPriceId,
         old_plan: oldPlanPriceId,
+        new_plan_price: newPlanPriceDetail?.price
+          ? newPlanPriceDetail.price / 100
+          : 0,
+        currency: newPlanPriceDetail?.currency ?? '',
         changed_cadence: oldPlanPeriod !== newPlanPeriod,
       },
     };

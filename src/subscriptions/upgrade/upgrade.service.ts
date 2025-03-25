@@ -163,7 +163,7 @@ export class UpgradeService {
         subscriptionData.chargebee_id,
       );
 
-    const userSubscription: SubscriptionResponseDto =
+    const subscriptionWithChanges: SubscriptionResponseDto =
       await this.subscriptionsService.findByUserId(userId);
 
     if (removeScheduledChanges) {
@@ -179,7 +179,7 @@ export class UpgradeService {
       }
     }
 
-    await this.scheduledCancelAnalyticsTracker(userSubscription);
+    await this.scheduledCancelAnalyticsTracker(subscriptionWithChanges);
 
     const updatedSubscriptionInfo =
       await this.subscriptionsService.findByUserId(userId);
@@ -187,7 +187,9 @@ export class UpgradeService {
     return updatedSubscriptionInfo;
   }
 
-  @CatchWithSentry('Plan Upgrade Error: Cancel Scheduled Changes', false)
+  @CatchWithSentry('Plan Upgrade Error: Cancel Scheduled Changes', {
+    rethrowError: false,
+  })
   private async scheduledCancelAnalyticsTracker(
     userSubscription: SubscriptionResponseDto,
   ): Promise<void> {
@@ -214,7 +216,9 @@ export class UpgradeService {
       new_plan: scheduledPlan?.new_price_id,
       old_plan: scheduledPlan?.old_price_id,
       plan: this.subscriptionHelpers.planLabel,
-      new_plan_price: scheduledPlanPriceDetail?.price ?? 0,
+      new_plan_price: scheduledPlanPriceDetail?.price
+        ? scheduledPlanPriceDetail.price / 100
+        : 0,
       currency: scheduledPlanPriceDetail?.currency ?? '',
       plan_cadence: scheduledPlanPriceDetail?.period_unit ?? '',
       renewal_date: userSubscription.next_billing_date,
