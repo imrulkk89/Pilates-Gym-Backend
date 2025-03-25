@@ -21,7 +21,14 @@ import { InvoiceService } from 'src/invoice/invoice.service';
 import { KisiService } from 'src/kisi/kisi.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
-import { addMinutes, addMonths, endOfDay, startOfDay, subDays } from 'date-fns';
+import {
+  addHours,
+  addMinutes,
+  addMonths,
+  endOfDay,
+  startOfDay,
+  subDays,
+} from 'date-fns';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import delay from 'src/helpers/delay';
 import { emailUpdateKisiEmail } from 'src/common/constants/email';
@@ -81,7 +88,7 @@ export class UsersService {
 
       const currentDateStudioTimeZone = toZonedTime(today, timezone);
       const subStartDate = fromZonedTime(
-        startOfDay(currentDateStudioTimeZone),
+        addHours(startOfDay(currentDateStudioTimeZone), 1),
         timezone,
       );
 
