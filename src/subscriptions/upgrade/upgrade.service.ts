@@ -27,6 +27,9 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { ScheduledAnnualUpgradeChargebeeHandler } from './handler/scheduled-annual-upgrade-chargebee.handler';
 import { EmailHandler } from './handler/email.handler';
+import { AnalyticsHandler } from './handler/analytics.handler';
+import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
+import { AnalyticsService } from 'src/segment/analytics.service';
 
 @Injectable()
 export class UpgradeService {
@@ -54,6 +57,9 @@ export class UpgradeService {
     private readonly scheduledAnnualUpgradeChargebeeHandler: ScheduledAnnualUpgradeChargebeeHandler,
     private readonly prismaService: PrismaService,
     private readonly emailHandler: EmailHandler,
+    private readonly analyticsHandler: AnalyticsHandler,
+    private readonly analyticsService: AnalyticsService,
+    private readonly subscriptionHelpers: SubscriptionHelper,
   ) {
     this.monthlyStrategies = {
       [PlanUpdateType.INSTANT]: new InstantMonthlySubscriptionUpgradeStrategy(
@@ -61,6 +67,7 @@ export class UpgradeService {
         instantUpgradeRenewalDateHandler,
         creditUpgradeHandler,
         updateDatabaseHandler,
+        analyticsHandler,
         emailHandler,
       ),
       [PlanUpdateType.SCHEDULED]:
@@ -68,6 +75,7 @@ export class UpgradeService {
           scheduleUpgradeChargebeeHandler,
           scheduledUpgradeDatabaseHandler,
           emailHandler,
+          analyticsHandler,
         ),
     };
 
@@ -78,6 +86,7 @@ export class UpgradeService {
         creditUpgradeHandler,
         updateDatabaseHandler,
         annualSubscriptionCreditRenewHandler,
+        analyticsHandler,
         emailHandler,
       ),
       [PlanUpdateType.SCHEDULED]:
@@ -85,6 +94,7 @@ export class UpgradeService {
           scheduledAnnualUpgradeChargebeeHandler,
           scheduledUpgradeDatabaseHandler,
           emailHandler,
+          analyticsHandler,
         ),
     };
   }
@@ -140,7 +150,6 @@ export class UpgradeService {
     return strategy.upgrade(context);
   }
 
-  @CatchWithSentry('Plan Upgrade Error: Cancel Scheduled Changes')
   async cancelScheduledChanges(
     userId: string,
     subscriptionData: CancelScheduledChangeDto,
@@ -149,6 +158,9 @@ export class UpgradeService {
       await this.chargebeeService.cancelSubscriptionScheduledChanges(
         subscriptionData.chargebee_id,
       );
+
+    const subscriptionWithChanges: SubscriptionResponseDto =
+      await this.subscriptionsService.findByUserId(userId);
 
     if (removeScheduledChanges) {
       const scheduledChanges =
@@ -163,9 +175,55 @@ export class UpgradeService {
       }
     }
 
+    await this.scheduledCancelAnalyticsTracker(subscriptionWithChanges);
+
     const updatedSubscriptionInfo =
       await this.subscriptionsService.findByUserId(userId);
 
     return updatedSubscriptionInfo;
+  }
+
+  @CatchWithSentry('Plan Upgrade Error: Cancel Scheduled Changes', {
+    rethrowError: false,
+  })
+  private async scheduledCancelAnalyticsTracker(
+    userSubscription: SubscriptionResponseDto,
+  ): Promise<void> {
+    const userId: string = userSubscription.user.id;
+
+    const scheduledPlan = userSubscription.scheduled_changes.find(
+      (change) => change.old_item !== 'Roaming',
+    );
+
+    const allAccess = !!userSubscription.all_access;
+    this.subscriptionHelpers.planId = scheduledPlan.new_item;
+
+    const oldPlanPeriod = userSubscription.billing_period;
+    const newPlanPeriod = scheduledPlan.chargebee_price.period_unit;
+
+    const eventName = 'SCHEDULED_CHANGE_CANCELLED';
+
+    const scheduledPlanPriceDetail = scheduledPlan?.chargebee_price;
+
+    const properties: any = {
+      all_access: allAccess,
+      country: 'Australia',
+      membership_start_date: userSubscription.start_date,
+      new_plan: scheduledPlan?.new_price_id,
+      old_plan: scheduledPlan?.old_price_id,
+      plan: this.subscriptionHelpers.planLabel,
+      new_plan_price: scheduledPlanPriceDetail?.price
+        ? scheduledPlanPriceDetail.price / 100
+        : 0,
+      currency: scheduledPlanPriceDetail?.currency ?? '',
+      plan_cadence: scheduledPlanPriceDetail?.period_unit ?? '',
+      renewal_date: userSubscription.next_billing_date,
+      studio: userSubscription.studio.name,
+      studio_id: userSubscription.studio_id,
+      type: 'Upgrade',
+      changed_cadence: oldPlanPeriod !== newPlanPeriod,
+    };
+
+    await this.analyticsService.track(eventName, { userId }, properties);
   }
 }
