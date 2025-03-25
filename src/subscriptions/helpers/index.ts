@@ -1,4 +1,3 @@
-
 import { Coupon, PriceType } from '@prisma/client';
 import {
   add,
@@ -175,7 +174,7 @@ export const getNextBillingAmount = (
     isNextRoaming,
     roamingPrice: roamingPrice,
     nextBill: nextBill,
-    downgradePlanPeriod: downgradePlan?.chargebee_price.period_unit,
+    downgradePlanPeriod: newPlan?.chargebee_price.period_unit,
     downgradePlan: newPlan,
     downgradePlanBill: newPlanBill,
     discountPrice: discountPrice?.toString(), // converted to string, since 0 is a valid value

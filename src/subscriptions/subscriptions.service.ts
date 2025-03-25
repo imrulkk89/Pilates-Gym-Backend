@@ -7,14 +7,7 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import { KisiService } from 'src/kisi/kisi.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
-import {
-  addHours,
-  addMonths,
-  endOfDay,
-  getUnixTime,
-  startOfDay,
-  subDays,
-} from 'date-fns';
+import { addHours, addMonths, endOfDay, startOfDay, subDays } from 'date-fns';
 import { SubscriptionStatus } from './types/subscriptionStatus';
 import { plainToInstance } from 'class-transformer';
 import { SubscriptionResponseDto } from './dto/response/subscription-response.dto';
@@ -1147,11 +1140,6 @@ export class SubscriptionsService {
         timezone,
       );
 
-      const nextBillingDate = fromTimestampInSeconds(
-        subscription.next_billing_at,
-      );
-      const endDate = fromTimestampInSeconds(subscription.current_term_end);
-
       const creditStartDate = fromZonedTime(
         startOfDay(creditStartStudioTimezone),
         timezone,
@@ -1181,11 +1169,13 @@ export class SubscriptionsService {
           all_access: allAccessType,
           status: subscription.status,
           start_date: new Date(subscription.current_term_start * 1000),
-          end_date: new Date(subscription.next_billing_at * 1000),
+          end_date: fromTimestampInSeconds(subscription.current_term_end),
           credit_start_date: creditStartDate,
           credit_end_date: creditEndDate,
           activated_date: new Date(subscription.activated_at * 1000),
-          next_billing_date: new Date(subscription.next_billing_at * 1000),
+          next_billing_date: fromTimestampInSeconds(
+            subscription.next_billing_at,
+          ),
           subscription_items: {
             create: {
               price_id: newPlanPrice.price_id,

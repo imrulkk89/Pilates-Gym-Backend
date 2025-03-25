@@ -94,31 +94,25 @@ export class StudioService {
   @LogExecutionTime()
   async findAllByState(stateId: string) {
     const allStudiosInState = await this.prismaService.homeStudio.findMany({
-      where: { 
+      where: {
         state_id: stateId,
         capacity_settings: {
-          or: [
+          OR: [
             {
               launch_date: { gte: new Date() },
               is_peak_registration_enabled: true,
-              is_pre_launch: true
+              is_pre_launch: true,
             },
             {
-              or: [
-                { launch_date: null },
-                { launch_date: { lt: new Date() } }
-              ],
-              is_peak_registration_enabled: true
+              OR: [{ launch_date: null }, { launch_date: { lt: new Date() } }],
+              is_peak_registration_enabled: true,
             },
             {
-              or: [
-                { launch_date: null },
-                { launch_date: { lt: new Date() } }
-              ],
-              is_off_peak_registration_enabled: true
-            }
+              OR: [{ launch_date: null }, { launch_date: { lt: new Date() } }],
+              is_off_peak_registration_enabled: true,
+            },
           ],
-        }
+        },
       },
       include: {
         capacity_settings: true,
