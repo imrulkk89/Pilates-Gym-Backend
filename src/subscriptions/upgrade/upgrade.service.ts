@@ -4,7 +4,11 @@ import {
   SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from '../repository/subscription.repository.interface';
-import { UpgradeActionStrategy, PlanUpdateType } from '../types/subscription';
+import {
+  UpgradeActionStrategy,
+  PlanUpdateType,
+  PlanCadenceType,
+} from '../types/subscription';
 import { UpgradeContext } from './handler/context/upgrade-context';
 import { InstantMonthlySubscriptionUpgradeStrategy } from './strategy/monthly/instant-monthly-upgrade.strategy';
 import { ScheduledMonthlySubscriptionUpgradeStrategy } from './strategy/monthly/scheduled-monthly-upgrade.strategy';
@@ -185,6 +189,29 @@ export class UpgradeService {
       await this.subscriptionsService.findByUserId(userId);
 
     return updatedSubscriptionInfo;
+  }
+
+  async upgradeWebhookResolver(
+    userId: string,
+    newPriceIds: string[],
+  ): Promise<void> {
+    const [userSubscription, chargebeeSubscription] =
+      await this.getSubscriptionInfoByUserId(userId);
+
+    const subscriptionData: UpgradeSubscriptionDto = {
+      price_ids: newPriceIds,
+      cadence_type: PlanCadenceType.ANY,
+      upgrade_type: PlanUpdateType.INSTANT, // Scheduled upgrade will turn into an instant upgrade type when the subscription_renewed webhook hits
+    };
+
+    const context = new UpgradeContext(
+      subscriptionData,
+      userSubscription,
+      chargebeeSubscription,
+    );
+
+    this.analyticsHandler.setNext(this.emailHandler);
+    await this.analyticsHandler.handle(context);
   }
 
   @CatchWithSentry('Plan Upgrade Error: Cancel Scheduled Changes', {

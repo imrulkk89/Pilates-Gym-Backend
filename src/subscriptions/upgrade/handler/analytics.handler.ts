@@ -8,7 +8,7 @@ import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorat
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
 import { UpgradeSubscriptionDto } from 'src/subscriptions/dto/upgrade-subscription.dto';
 
-type AnalyticsOptions = {
+export type AnalyticsOptions = {
   eventName: string;
   properties: any;
 };

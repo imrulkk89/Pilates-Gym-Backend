@@ -24,6 +24,7 @@ export type ChargebeeSubscriptionPriceId = {
 export enum PlanCadenceType {
   MONTHLY = 'MONTHLY',
   ANNUAL = 'ANNUAL',
+  ANY = 'ANY',
 }
 
 export enum PlanUpdateType {

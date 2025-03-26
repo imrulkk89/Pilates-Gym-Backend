@@ -54,6 +54,8 @@ import {
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { SubscriptionWithUserStudio } from 'src/subscriptions/types/subscription';
 import { HelperService } from 'src/helpers/helper.service';
+import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
+import { UpgradeService } from 'src/subscriptions/upgrade/upgrade.service';
 
 @Injectable()
 export class WebhookService {
@@ -76,6 +78,8 @@ export class WebhookService {
     private readonly pauseService: PauseService,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
+    private readonly subscriptionHelpers: SubscriptionHelper,
+    private readonly subscriptionUpgradeService: UpgradeService,
   ) {
     this.init();
   }
@@ -158,17 +162,17 @@ export class WebhookService {
           await this.prismaService.scheduledSubscriptionChange.delete({
             where: { id: planChange.id },
           });
+
+          // resolve webhook for subscription upgrade
+          await this.subscriptionUpgradeService.upgradeWebhookResolver(
+            subscription.user_id,
+            priceIds,
+          );
         }
       }
 
-      // check for roaming
-      const chargebeeInfo = await this.chargebeeService.findAll();
-
-      const selectedPlan = chargebeeInfo.find(
-        (item) =>
-          item.price_id ===
-          priceIds.find((price) => !price.includes('Roaming')),
-      );
+      const selectedPlan =
+        await this.subscriptionHelpers.getSelectedPlan(priceIds);
 
       if (selectedPlan.item_id !== subscriptionItem) {
         subscriptionItem = selectedPlan.item_id;
@@ -182,15 +186,10 @@ export class WebhookService {
         selectedPlan.entitlements.includes('roaming') ||
         priceIds.find((price) => price.includes('Roaming'));
 
-      let allAccessType = null;
-
-      if (isRoaming) {
-        if (selectedPlan.entitlements.includes('roaming')) {
-          allAccessType = 'included';
-        } else {
-          allAccessType = 'purchased';
-        }
-      }
+      const allAccessType = this.subscriptionHelpers.getAllAccessType(
+        selectedPlan,
+        priceIds,
+      );
 
       const timezone = subscription.studio.timezone;
 
@@ -272,7 +271,7 @@ export class WebhookService {
           });
 
           const roamingItem = subscription.subscription_items.find(
-            (item) => item.type === PriceType.ADDON,
+            (item: SubscriptionItem) => item.type === PriceType.ADDON,
           );
 
           // Older user who have not yet been migrated via script will not have this
