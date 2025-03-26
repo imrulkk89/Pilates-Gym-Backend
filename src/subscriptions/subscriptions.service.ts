@@ -8,6 +8,7 @@ import { KisiService } from 'src/kisi/kisi.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { addHours, addMonths, endOfDay, startOfDay, subDays } from 'date-fns';
+import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { SubscriptionStatus } from './types/subscriptionStatus';
 import { plainToInstance } from 'class-transformer';
 import { SubscriptionResponseDto } from './dto/response/subscription-response.dto';
@@ -22,7 +23,6 @@ import {
 } from './repository/subscription.repository.interface';
 import { PlanSetPriceWithInfo } from './types/subscription';
 import { SegmentEventNames } from 'src/segment/common/events';
-import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { fromTimestampInSeconds } from 'src/helpers/date-converters';
 
 @Injectable()
@@ -1031,7 +1031,9 @@ export class SubscriptionsService {
 
       try {
         await this.analyticsService.track(
-          'DOWNGRADE_PLAN',
+          subscriptionData.is_admin_action
+            ? 'ADMIN_DOWNGRADE_PLAN'
+            : 'DOWNGRADE_PLAN',
           { userId },
           {
             old_plan: oldPriceId,
