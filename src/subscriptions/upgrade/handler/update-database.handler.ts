@@ -10,6 +10,7 @@ import {
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { Invoice as ChargebeeInvoice } from 'chargebee-typescript/lib/resources/invoice';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { PriceType } from '@prisma/client';
 
 @Injectable()
 export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
@@ -36,6 +37,20 @@ export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
       chargebeeSubscription,
     );
 
+    // Using prisma service to avoid importing chargebee service for merge conflict resolution
+    const newPrices = await this.prismaService.planSetPrice.findMany({
+      where: {
+        plan_set_id: userSubscription.studio.plan_set_id,
+        price: {
+          price_id: { in: newPriceIds },
+        },
+      },
+      include: { price: { include: { chargebee: true } } },
+    });
+    const newPlanPrice = newPrices.find(
+      (planPrice) => !planPrice.price.price_id.includes('Roaming'),
+    );
+
     const newPlan = await this.subscriptionHelper.getSelectedPlan(newPriceIds);
     const allAccessType = this.subscriptionHelper.getAllAccessType(
       newPlan,
@@ -48,10 +63,24 @@ export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
     context.subscriptionUpgradeInfo.price_ids = userSubscription.price_ids;
 
     const updatedUserSubscription =
-      await this.subscriptionRepository.updateSubscription(
+      await this.subscriptionRepository.updateSubscriptionByUserId(
         userSubscription.user_id,
         {
           price_ids: newPriceIds,
+          subscription_items: {
+            create: {
+              price_id: newPlanPrice.price_id,
+              type: PriceType.PLAN,
+            },
+            update: {
+              where: {
+                id: userSubscription.subscription_items.find(
+                  (item) => item.type === PriceType.PLAN,
+                )?.id,
+              },
+              data: { removed_at: new Date() },
+            },
+          },
           item: newPlanItem,
           all_access: allAccessType,
           credit_start_date: new Date(

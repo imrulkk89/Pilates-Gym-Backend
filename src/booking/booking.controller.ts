@@ -13,12 +13,14 @@ import { Request } from 'express';
 import { BookingService } from './booking.service';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { BookGuard } from './guards/book.guard';
+import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
+import { RemoveBulkBookingDto } from './dto/remove-bulk-booking.dto';
 
 @Controller('booking')
 export class BookingController {
   constructor(private readonly bookingService: BookingService) {}
 
-  @UseGuards(AccessTokenGuard, BookGuard)
+  @UseGuards(JwtOrTokenAuthGuard, BookGuard)
   @Post()
   create(@Req() req: Request, @Body() createBookingDto: any) {
     const userId = req.user['sub'];
@@ -49,6 +51,23 @@ export class BookingController {
     return this.bookingService.findAll(userId, options);
   }
 
+  @UseGuards(JwtOrTokenAuthGuard)
+  @Post('remove-bulk')
+  removeAfterDate(
+    @Req() req: Request,
+    @Body() removeBulkDto: RemoveBulkBookingDto,
+  ) {
+    const userId = req.user['sub'];
+
+    return this.bookingService.removeBookingsBetweenDates(
+      userId,
+      removeBulkDto.start_date,
+      removeBulkDto.end_date,
+      removeBulkDto.timezone,
+    );
+  }
+
+  @UseGuards(AccessTokenGuard)
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.bookingService.removeSingleBooking(id);

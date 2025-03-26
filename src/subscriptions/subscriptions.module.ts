@@ -13,6 +13,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { HelperModule } from 'src/helpers/helper.module';
 import { SUBSCRIPTION_REPOSITORY_INTERFACE } from './repository/subscription.repository.interface';
 import { SubscriptionRepository } from './repository/subscription.repository';
+import { StudioModule } from 'src/studio/studio.module';
 import { UpgradeModule } from './upgrade/upgrade.module';
 
 @Module({
@@ -32,6 +33,7 @@ import { UpgradeModule } from './upgrade/upgrade.module';
     KisiModule,
     InvoiceModule,
     PauseModule,
+    StudioModule,
     JwtModule,
     HelperModule,
     UpgradeModule,

@@ -17,6 +17,25 @@ export type SubscriptionDetails = Prisma.SubscriptionGetPayload<{
   };
 }>;
 
+export type PlanSetPriceWithPrice = Prisma.PlanSetPriceGetPayload<{
+  include: {
+    price: true;
+  };
+}>;
+
+export type PlanSetPriceWithInfo = Prisma.PlanSetPriceGetPayload<{
+  include: {
+    price: { include: { chargebee: true } };
+  };
+}>;
+
+export type SubscriptionWithUserStudio = Prisma.SubscriptionGetPayload<{
+  include: {
+    studio: true;
+    user: true;
+  };
+}>;
+
 export type ChargebeeSubscriptionPriceId = {
   item_price_id: string;
 };
@@ -34,14 +53,3 @@ export enum PlanUpdateType {
 export interface UpgradeActionStrategy {
   upgrade(context: UpgradeContext): Promise<SubscriptionResponseDto>;
 }
-export type PlanSetPriceWithPrice = Prisma.PlanSetPriceGetPayload<{
-  include: {
-    price: true;
-  };
-}>;
-
-export type PlanSetPriceWithInfo = Prisma.PlanSetPriceGetPayload<{
-  include: {
-    price: { include: { chargebee: true } };
-  };
-}>;

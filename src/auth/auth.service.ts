@@ -39,17 +39,6 @@ export class AuthService {
 
   async register(createUserDto: CreateUserDto) {
     try {
-      //check if user exists
-      const userExist: User = await this.usersService.findUserByEmail(
-        createUserDto.email,
-      );
-
-      if (userExist) {
-        throw new BadRequestException(
-          'An account already exists with this email address.',
-        );
-      }
-
       //Hash password
       const hashedPassword: string = await this.hashData(
         createUserDto.password,
@@ -114,6 +103,8 @@ export class AuthService {
           { userId: newUser.id },
           {
             sign_up_date: newUser.created_at,
+            studio_opening_date:
+              subscription.studio.capacity_settings.launch_date,
             studio_id: subscription.studio_id,
             studio: subscription.studio.name,
             plan: subscription.chargebee.name,

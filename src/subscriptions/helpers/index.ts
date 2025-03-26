@@ -1,5 +1,12 @@
 import { Coupon, PriceType } from '@prisma/client';
-import { add, differenceInMonths } from 'date-fns';
+import {
+  add,
+  addMonths,
+  differenceInMonths,
+  endOfDay,
+  startOfDay,
+  subDays,
+} from 'date-fns';
 import {
   ScheduleChangesDto,
   SubscriptionResponseDto,
@@ -12,6 +19,7 @@ import {
   scheduledPauseEndedEmail,
   paymentOutstandingEmail,
 } from 'src/common/constants/email';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 
 export const addPeriodToDate = (
   date: Date,
@@ -166,9 +174,9 @@ export const getNextBillingAmount = (
     isNextRoaming,
     roamingPrice: roamingPrice,
     nextBill: nextBill,
+    downgradePlanPeriod: newPlan?.chargebee_price.period_unit,
     downgradePlan: newPlan,
     downgradePlanBill: newPlanBill,
-    downgradePlanPeriod: newPlan?.chargebee_price.period_unit,
     discountPrice: discountPrice?.toString(), // converted to string, since 0 is a valid value
     couponEndDate,
   };
@@ -180,4 +188,17 @@ export const pauseEmailTemplateMapping = {
   scheduled: pauseScheduledEmail,
   end_scheduled: scheduledPauseEndedEmail,
   payment_outstanding: paymentOutstandingEmail,
+};
+
+export const getCreditStartDate = (startDate: Date, timezone: string): Date => {
+  const startDateStudioTimeZone = toZonedTime(startDate, timezone);
+  return fromZonedTime(startOfDay(startDateStudioTimeZone), timezone);
+};
+
+export const getCreditEndDate = (startDate: Date, timezone: string): Date => {
+  const startDateStudioTimeZone = toZonedTime(startDate, timezone);
+  return fromZonedTime(
+    addMonths(endOfDay(subDays(startDateStudioTimeZone, 1)), 1),
+    timezone,
+  );
 };

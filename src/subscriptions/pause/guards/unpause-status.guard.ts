@@ -1,11 +1,11 @@
 import { Injectable, Inject } from '@nestjs/common';
+import { PauseType } from '@prisma/client';
 import { PauseStatusGuard } from './pause-status.guard';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import {
   SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from 'src/subscriptions/repository/subscription.repository.interface';
-import { PauseType } from '@prisma/client';
 import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
 
 @Injectable()
