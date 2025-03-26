@@ -49,6 +49,7 @@ class StudioDto {
   @Expose() long: string | null;
   @Expose() state_id: string;
   @Expose() country_id: string;
+  @Expose() plan_set_id: string;
   @Expose() postal_code: string | null;
   @Expose() timezone: string;
   @Expose() created_at: Date;
@@ -180,6 +181,8 @@ class ChargebeePriceDto {
   @Expose() item: string;
   @Expose() price_id: string;
   @Expose() price: number;
+  @Expose() price_version: number;
+  @Expose() is_default: boolean;
   @Expose() pricing_model: string;
   @Expose() country_id: string;
   @Expose() entitlements: string[];
@@ -191,6 +194,10 @@ class ChargebeePriceDto {
   @Expose() period_unit: string;
   @Expose() created_at: Date;
   @Expose() updated_at: Date;
+
+  @Type(() => ChargebeeItemDto)
+  @Expose()
+  chargebee: ChargebeeItemDto;
 }
 
 export class ScheduleChangesDto {
@@ -238,8 +245,17 @@ export class BillDetailsDto {
   @Expose() nextBill: number;
   @Expose() downgradePlan?: ScheduleChangesDto;
   @Expose() downgradePlanBill?: number;
+  @Expose() downgradePlanPeriod?: string;
   @Expose() discountPrice?: string;
   @Expose() couponEndDate?: Date;
+}
+
+export class SubscriptionItemDto {
+  @Expose() id: string;
+  @Expose() price_id: string;
+  @Expose() subscription_id: string;
+  @Expose() type: string;
+  @Expose() price: ChargebeePriceDto;
 }
 
 export class SubscriptionResponseDto {
@@ -269,6 +285,10 @@ export class SubscriptionResponseDto {
   @Expose() coupon: string;
   @Expose() coupon_applied_at: Date | null;
   @Expose() coupon_expire_at: Date | null;
+
+  @Type(() => SubscriptionItemDto)
+  @Expose()
+  subscription_items: SubscriptionItemDto[];
 
   @Type(() => ScheduleChangesDto)
   @Expose()

@@ -27,6 +27,7 @@ import {
   getAdjustedNbd,
   toTimestampInSeconds,
 } from 'src/helpers/date-converters';
+import { PlanSetPriceWithPrice } from 'src/subscriptions/types/subscription';
 
 @Injectable()
 export class ChargebeeService {
@@ -62,7 +63,7 @@ export class ChargebeeService {
     return await this.chargebee.subscription.list(options).request();
   }
 
-  async getSubscriptionForCustomer(customerId: string) {
+  async getSubscriptionForCustomer(customerId: string): Promise<Subscription> {
     const subscription = await this.chargebee.subscription
       .subscriptions_for_customer(customerId)
       .request();
@@ -276,7 +277,8 @@ export class ChargebeeService {
       CI.type, 
       CI.total_class, 
       CI.class_price, 
-      CI.item_id, 
+      CI.item_id,
+      CT.id,
       CT.price_id, 
       CT.price,
       CT.pricing_model,
@@ -290,7 +292,8 @@ export class ChargebeeService {
       CI.status
     FROM public."ChargebeeInfo" AS CI
     LEFT JOIN public."ChargebeeItem" AS CT ON CI.item_id = CT.item
-    LEFT JOIN public."Country" AS CO ON CT.country_id = CO.id;
+    LEFT JOIN public."Country" AS CO ON CT.country_id = CO.id
+    WHERE CT.is_default = true;
     `;
   }
 
@@ -339,8 +342,35 @@ export class ChargebeeService {
     FROM public."ChargebeeInfo" AS CI
     INNER JOIN public."ChargebeeItem" AS CT 
     ON CI.item_id = CT.item AND CI.status = 'active' AND (CI.type = 'plan' OR CI.type = 'addon')
+    WHERE CT.is_default = true
     ORDER BY CI.order ASC;
   `;
+  }
+
+  async findAllPlansByStudioId(studioId: string): Promise<any[]> {
+    try {
+      const studio = await this.prismaService.homeStudio.findUnique({
+        where: { id: studioId },
+      });
+
+      const prices = await this.prismaService.planSetPrice.findMany({
+        where: { plan_set_id: studio.plan_set_id },
+        include: { price: { include: { chargebee: true } } },
+      });
+
+      return prices.map((planSetPrice) => ({
+        ...planSetPrice,
+        ...planSetPrice.price, // ChargebeeItem data
+        ...planSetPrice.price.chargebee, // ChargebeeInfo data
+      }));
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Plans: findAllPlansByStudioId')
+        .captureException(error);
+
+      // Alert the FE and prevent charges
+      throw error;
+    }
   }
 
   async findAllShopItems(): Promise<any[]> {
@@ -358,8 +388,11 @@ export class ChargebeeService {
       CT.period_unit,
       CI.meta_data
     FROM public."ChargebeeInfo" AS CI
-    INNER JOIN public."ChargebeeItem" AS CT 
-    ON CI.item_id = CT.item AND CI.status = 'active' AND (CI.item_id = 'Pronto-Grip-Socks')
+    INNER JOIN public."ChargebeeItem" AS CT ON 
+      CI.item_id = CT.item 
+      AND CT.is_default = true 
+      AND CI.status = 'active' 
+      AND (CI.item_id = 'Pronto-Grip-Socks')
     ORDER BY CI.order ASC;
   `;
   }
@@ -640,9 +673,14 @@ export class ChargebeeService {
     });
   }
 
-  async findByPriceId(priceId: string) {
+  async findByPriceVersionId(priceId: string, price: number) {
     return this.prismaService.chargebeeItem.findUnique({
-      where: { price_id: priceId },
+      where: {
+        price_version_id: {
+          price_id: priceId,
+          price: price,
+        },
+      },
       include: {
         chargebee: true,
       },
@@ -657,15 +695,78 @@ export class ChargebeeService {
     return result;
   }
 
+  async getPlanSetPrice(customerId: string, priceId: string) {
+    try {
+      const user = await this.prismaService.user.findUnique({
+        where: { chargebee_id: customerId },
+        include: {
+          subscription: { include: { studio: true } },
+        },
+      });
+
+      return await this.prismaService.planSetPrice.findFirst({
+        where: {
+          plan_set_id: user.subscription.studio.plan_set_id,
+          price: {
+            price_id: priceId,
+          },
+        },
+        include: { price: true },
+      });
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Plans: getPlanSetPrice')
+        .captureException(error);
+
+      // Alert the FE and prevent charges
+      throw error;
+    }
+  }
+
+  async getPricesFromPlanSet(planSetId: string, priceIds: string[]) {
+    try {
+      return await this.prismaService.planSetPrice.findMany({
+        where: {
+          plan_set_id: planSetId,
+          price: {
+            price_id: { in: priceIds },
+          },
+        },
+        include: { price: { include: { chargebee: true } } },
+      });
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Plans: getPricesFromPlanSet')
+        .captureException(error);
+
+      // Alert the FE and prevent charges
+      throw error;
+    }
+  }
+
+  getItemPriceIdFromPlanSet(planSetPrice: PlanSetPriceWithPrice) {
+    return {
+      item_price_id: planSetPrice.price.price_id,
+      // If not the default price, specify a price override
+      ...(planSetPrice.price.is_default
+        ? {}
+        : {
+            quantity: 1,
+            unit_price: planSetPrice.price.price,
+          }),
+    };
+  }
+
   async createLateFeeCharge(customerId: string) {
+    const planSetPrice = await this.getPlanSetPrice(
+      customerId,
+      'Late-Cancellation-Fee-AUD',
+    );
+
     const result = await this.chargebee.invoice
       .create_for_charge_items_and_charges({
         customer_id: customerId,
-        item_prices: [
-          {
-            item_price_id: 'Late-Cancellation-Fee-AUD',
-          },
-        ],
+        item_prices: [this.getItemPriceIdFromPlanSet(planSetPrice)],
         auto_collection: 'on',
       })
       .request();
@@ -674,14 +775,15 @@ export class ChargebeeService {
   }
 
   async chargeForSingleClassPurchase(customerId: string) {
+    const planSetPrice = await this.getPlanSetPrice(
+      customerId,
+      'Single-Class-AUD',
+    );
+
     const result = await this.chargebee.invoice
       .create_for_charge_items_and_charges({
         customer_id: customerId,
-        item_prices: [
-          {
-            item_price_id: 'Single-Class-AUD',
-          },
-        ],
+        item_prices: [this.getItemPriceIdFromPlanSet(planSetPrice)],
         auto_collection: 'on',
       })
       .request();
@@ -693,14 +795,11 @@ export class ChargebeeService {
     customerId: string,
     priceId: string = 'Pronto-Grip-Socks-AUD',
   ) {
+    const planSetPrice = await this.getPlanSetPrice(customerId, priceId);
     const result = await this.chargebee.invoice
       .create_for_charge_items_and_charges({
         customer_id: customerId,
-        item_prices: [
-          {
-            item_price_id: priceId,
-          },
-        ],
+        item_prices: [this.getItemPriceIdFromPlanSet(planSetPrice)],
         auto_collection: 'on',
       })
       .request();
@@ -722,14 +821,15 @@ export class ChargebeeService {
   }
 
   async createNoShowCharge(customerId: string) {
+    const planSetPrice = await this.getPlanSetPrice(
+      customerId,
+      'No-Show-Fee-AUD',
+    );
+
     const result: Result = await this.chargebee.invoice
       .create_for_charge_items_and_charges({
         customer_id: customerId,
-        item_prices: [
-          {
-            item_price_id: 'No-Show-Fee-AUD',
-          },
-        ],
+        item_prices: [this.getItemPriceIdFromPlanSet(planSetPrice)],
         auto_collection: 'on',
       })
       .request();

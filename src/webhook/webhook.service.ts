@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { User } from '@prisma/client';
+import { PriceType, SubscriptionItem, User } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
@@ -85,6 +85,10 @@ export class WebhookService {
           {
             include: {
               scheduled_changes: true,
+              subscription_items: {
+                include: { price: { include: { chargebee: true } } },
+                where: { removed_at: null },
+              },
               studio: true,
               chargebee: true,
             },
@@ -110,6 +114,32 @@ export class WebhookService {
 
         if (planChange) {
           subscriptionItem = planChange.new_item;
+
+          // Remove old plan from subscription_items
+          const oldPlan = subscription.subscription_items.find(
+            (item: SubscriptionItem) => item.type === PriceType.PLAN,
+          );
+
+          // Older user who have not yet been migrated via script will not have this
+          if (oldPlan) {
+            await this.prismaService.subscriptionItem.update({
+              where: {
+                id: oldPlan?.id,
+              },
+              data: {
+                removed_at: new Date(),
+              },
+            });
+          }
+
+          // Create new plan in subscription_items
+          await this.prismaService.subscriptionItem.create({
+            data: {
+              subscription_id: subscription.id,
+              type: PriceType.PLAN,
+              price_id: planChange.new_price_id,
+            },
+          });
 
           await this.prismaService.scheduledSubscriptionChange.delete({
             where: { id: planChange.id },
@@ -202,6 +232,10 @@ export class WebhookService {
           studio: true,
           user: { include: { country: true } },
           chargebee: { include: { item_details: true } },
+          subscription_items: {
+            include: { price: { include: { chargebee: true } } },
+            where: { removed_at: null },
+          },
           scheduled_changes: {
             include: {
               chargebee_item: true,
@@ -222,6 +256,22 @@ export class WebhookService {
           await this.prismaService.scheduledSubscriptionChange.delete({
             where: { id: removeRoamingChange.id },
           });
+
+          const roamingItem = subscription.subscription_items.find(
+            (item) => item.type === PriceType.ADDON,
+          );
+
+          // Older user who have not yet been migrated via script will not have this
+          if (roamingItem) {
+            await this.prismaService.subscriptionItem.update({
+              where: {
+                id: roamingItem?.id,
+              },
+              data: {
+                removed_at: new Date(),
+              },
+            });
+          }
 
           try {
             await this.kisiService.updateRoles(subscription.user.kisi_id, {

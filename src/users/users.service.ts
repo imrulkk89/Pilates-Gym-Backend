@@ -75,9 +75,15 @@ export class UsersService {
       const customerId = customer.id;
 
       const priceIds = createUserDto.price_ids;
-      const subscriptionItems = priceIds.map((priceId) => ({
-        item_price_id: priceId,
-      }));
+      const prices = await this.chargebeeService.getPricesFromPlanSet(
+        studio.plan_set_id,
+        priceIds,
+      );
+
+      const subscriptionItems = prices.map((studioPrice) =>
+        this.chargebeeService.getItemPriceIdFromPlanSet(studioPrice),
+      );
+
       const couponIds =
         createUserDto.coupon.length > 0 ? [createUserDto.coupon] : [];
 
@@ -178,6 +184,12 @@ export class UsersService {
           creditEndDate,
           { ...createUserDto, id: user.id },
         );
+
+      // Create subscription items records
+      await this.subscriptionService.createSubscriptionItems(
+        newSubscription.id,
+        prices,
+      );
 
       if (newSubscription.billing_period === 'year') {
         let executeAt: Date = newSubscription.credit_end_date;
@@ -292,8 +304,11 @@ export class UsersService {
 
           const priceId = subscription.subscription_items.find(
             (item: any) => item.item_price_id !== 'Roaming',
-          )?.item_price_id;
-          const plan = await this.chargebeeService.findByPriceId(priceId);
+          );
+          const plan = await this.chargebeeService.findByPriceVersionId(
+            priceId?.item_price_id,
+            priceId?.unit_price,
+          );
 
           // Figure out roaming status
           const isRoaming =

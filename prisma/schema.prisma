@@ -30,6 +30,7 @@ model HomeStudio {
   city              String?
   address_1         String?
   address_2         String?
+  plan_set_id       String?
   seat              Int?
   occupied          Int?
   machine           Int?
@@ -45,11 +46,32 @@ model HomeStudio {
   capacity_settings CapacitySettings?
   country           Country?          @relation(fields: [country_id], references: [id])
   state             State?            @relation(fields: [state_id], references: [id])
+  plan_set          PlanSet?          @relation(fields: [plan_set_id], references: [id])
   opening_hours     OpeningHours?
   schedules         Schedule[]
   waitlist          StudioWaitlist[]
   subscriptions     Subscription[]
   bookings          Booking[]
+}
+
+model PlanSet {
+  id              String         @id @default(uuid())
+  name            String         @unique
+  created_at      DateTime       @default(now())
+  updated_at      DateTime       @updatedAt
+  archived_at     DateTime?
+  studio          HomeStudio[]
+  plan_set_prices PlanSetPrice[]
+}
+
+model PlanSetPrice {
+  id          String        @id @default(uuid())
+  plan_set_id String
+  price_id    String
+  created_at  DateTime      @default(now())
+  updated_at  DateTime      @updatedAt
+  plan_set    PlanSet       @relation(fields: [plan_set_id], references: [id])
+  price       ChargebeeItem @relation(fields: [price_id], references: [id])
 }
 
 model OpeningHours {
@@ -123,8 +145,10 @@ model ChargebeeInfo {
 model ChargebeeItem {
   id                          String                        @id @default(uuid())
   item                        String
-  price_id                    String                        @unique
+  price_id                    String
   price                       Int
+  price_version               Int?
+  is_default                  Boolean                       @default(false)
   pricing_model               String
   country_id                  String
   entitlements                String[]                      @default([])
@@ -141,6 +165,10 @@ model ChargebeeItem {
   state                       State?                        @relation(fields: [state_id], references: [id])
   town                        Town?                         @relation(fields: [town_id], references: [id])
   ScheduledSubscriptionChange ScheduledSubscriptionChange[]
+  subscription_items          SubscriptionItem[]
+  plan_set_prices             PlanSetPrice[]
+
+  @@unique([price_id, price], name: "price_version_id")
 }
 
 model User {
@@ -190,40 +218,58 @@ model User {
 }
 
 model Subscription {
-  id                String                        @id @default(uuid())
-  chargebee_id      String                        @unique
-  survey_id         String
-  studio_id         String
-  user_id           String                        @unique
-  item              String
-  switch_item       String?
-  switch_date       DateTime?
-  price_ids         String[]
-  all_access        String?
-  start_date        DateTime                      @default(now())
-  end_date          DateTime                      @default(now())
-  activated_date    DateTime?
-  pause_date        DateTime?
-  resume_date       DateTime?
-  next_billing_date DateTime?
-  credit_start_date DateTime?                     @default(now())
-  credit_end_date   DateTime?                     @default(now())
-  meta_data         Json?
-  status            String                        @default("active")
-  created_at        DateTime                      @default(now())
-  updated_at        DateTime                      @updatedAt
-  billing_period    String?
-  invoice           Invoice[]
-  chargebee         ChargebeeInfo                 @relation("ChargebeeSubscription", fields: [item], references: [item_id])
-  studio            HomeStudio                    @relation(fields: [studio_id], references: [id])
-  user              User                          @relation(fields: [user_id], references: [id])
-  scheduled_changes ScheduledSubscriptionChange[]
-  coupon            String?
-  coupon_applied_at DateTime?
-  coupon_expire_at  DateTime?                   
-  coupon_details    Coupon?                       @relation(fields: [coupon], references: [chargebee_id])
-  pause_type        PauseType?                    
-  pause_period      PausePeriod[]
+  id                 String                        @id @default(uuid())
+  chargebee_id       String                        @unique
+  survey_id          String
+  studio_id          String
+  user_id            String                        @unique
+  item               String
+  switch_item        String?
+  switch_date        DateTime?
+  price_ids          String[]
+  all_access         String?
+  start_date         DateTime                      @default(now())
+  end_date           DateTime                      @default(now())
+  activated_date     DateTime?
+  pause_date         DateTime?
+  resume_date        DateTime?
+  next_billing_date  DateTime?
+  credit_start_date  DateTime?                     @default(now())
+  credit_end_date    DateTime?                     @default(now())
+  meta_data          Json?
+  status             String                        @default("active")
+  created_at         DateTime                      @default(now())
+  updated_at         DateTime                      @updatedAt
+  billing_period     String?
+  invoice            Invoice[]
+  chargebee          ChargebeeInfo                 @relation("ChargebeeSubscription", fields: [item], references: [item_id])
+  studio             HomeStudio                    @relation(fields: [studio_id], references: [id])
+  user               User                          @relation(fields: [user_id], references: [id])
+  scheduled_changes  ScheduledSubscriptionChange[]
+  coupon             String?
+  coupon_applied_at  DateTime?
+  coupon_expire_at   DateTime?
+  coupon_details     Coupon?                       @relation(fields: [coupon], references: [chargebee_id])
+  pause_type         PauseType?
+  pause_period       PausePeriod[]
+  subscription_items SubscriptionItem[]
+}
+
+enum PriceType {
+  PLAN
+  ADDON
+}
+
+model SubscriptionItem {
+  id              String        @id @default(uuid())
+  price_id        String
+  subscription_id String
+  type            PriceType
+  created_at      DateTime      @default(now())
+  updated_at      DateTime      @updatedAt
+  removed_at      DateTime?
+  subscription    Subscription  @relation(fields: [subscription_id], references: [id])
+  price           ChargebeeItem @relation(fields: [price_id], references: [id])
 }
 
 model ScheduledSubscriptionChange {
@@ -236,7 +282,7 @@ model ScheduledSubscriptionChange {
   subscription_id String
   subscription    Subscription   @relation(fields: [subscription_id], references: [id])
   chargebee_item  ChargebeeInfo? @relation(fields: [new_item], references: [item_id])
-  chargebee_price ChargebeeItem? @relation(fields: [new_price_id], references: [price_id])
+  chargebee_price ChargebeeItem? @relation(fields: [new_price_id], references: [id])
 }
 
 model Country {
@@ -434,7 +480,7 @@ model ClassLevel {
   created_at  DateTime    @default(now())
   updated_at  DateTime    @updatedAt
   deleted_at  DateTime?
-  class_types ClassType[] 
+  class_types ClassType[]
 }
 
 model ClassTemplate {
@@ -568,19 +614,19 @@ model ScheduledJob {
 }
 
 enum PauseType {
-  INSTANT 
+  INSTANT
   SCHEDULED
 }
 
 model PausePeriod {
-  id              String        @id @default(uuid())
-  pause_type      PauseType     @default(INSTANT)
+  id              String       @id @default(uuid())
+  pause_type      PauseType    @default(INSTANT)
   subscription_id String
-  subscription    Subscription  @relation(fields: [subscription_id], references: [id])
-  start_date      DateTime      @default(now())
-  end_date        DateTime      @default(now())
-  created_at      DateTime      @default(now())
-  updated_at      DateTime      @updatedAt
+  subscription    Subscription @relation(fields: [subscription_id], references: [id])
+  start_date      DateTime     @default(now())
+  end_date        DateTime     @default(now())
+  created_at      DateTime     @default(now())
+  updated_at      DateTime     @updatedAt
 }
 
 model Notification {
