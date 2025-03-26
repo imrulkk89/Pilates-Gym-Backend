@@ -213,23 +213,27 @@ export class SubscriptionDTO {
   status: string;
 
   @IsNumber()
-  current_term_start: number;
-
-  @IsNumber()
-  current_term_end: number;
+  @IsOptional()
+  current_term_start?: number;
 
   @IsNumber()
   @IsOptional()
-  next_billing_at: number;
+  current_term_end?: number;
+
+  @IsNumber()
+  @IsOptional()
+  next_billing_at?: number;
 
   @IsNumber()
   created_at: number;
 
   @IsNumber()
-  started_at: number;
+  @IsOptional()
+  started_at?: number;
 
   @IsNumber()
-  activated_at: number;
+  @IsOptional()
+  activated_at?: number;
 
   @IsNumber()
   updated_at: number;
@@ -280,6 +284,66 @@ export class SubscriptionDTO {
   has_scheduled_advance_invoices: boolean;
 }
 
+class LinkedPaymentsDTO {
+  @IsString()
+  txn_id: string;
+
+  @IsOptional()
+  @IsString()
+  txn_status?: string;
+
+  @IsOptional()
+  @IsNumber()
+  txn_date?: number;
+
+  @IsOptional()
+  @IsNumber()
+  txn_amount?: number;
+
+  @IsOptional()
+  @IsNumber()
+  applied_amount?: number;
+
+  @IsOptional()
+  @IsNumber()
+  applied_at?: number;
+}
+
+export class InvoiceDTO {
+  @IsString()
+  id: string;
+
+  @IsString()
+  customer_id: string;
+
+  @IsString()
+  @IsOptional()
+  subscription_id?: string;
+
+  @IsString()
+  status: string;
+
+  @IsNumber()
+  date: number;
+
+  @IsNumber()
+  sub_total: number;
+
+  @IsNumber()
+  tax: number;
+
+  @IsString()
+  currency_code: string;
+
+  @IsNumber()
+  @IsOptional()
+  paid_date?: number;
+
+  @ValidateNested()
+  @Type(() => LinkedPaymentsDTO)
+  linked_payments: LinkedPaymentsDTO[];
+}
+
 class WebhookDTO {
   @IsString()
   id: string;
@@ -299,6 +363,11 @@ export class ContentDTO {
   @ValidateNested()
   @Type(() => CustomerDTO)
   customer: CustomerDTO;
+
+  @ValidateNested()
+  @Type(() => InvoiceDTO)
+  @IsOptional()
+  invoice?: InvoiceDTO;
 }
 
 export class ChargebeeWebhookDTO {

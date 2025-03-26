@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { UpdateSubscriptionDto } from '../dto/update-subscription.dto';
 
 export const SUBSCRIPTION_REPOSITORY_INTERFACE = Symbol(
   'SubscriptionRepositoryInterface',
@@ -17,9 +18,9 @@ export interface SubscriptionRepositoryInterface {
 
   getSubscriptionStatus(userId: string): Promise<string>;
 
-  updateSubscription(
-    userId: string,
-    data: any,
+  update(
+    id: string,
+    data: UpdateSubscriptionDto,
     params?: { include?: any },
   ): Promise<any>;
 }

@@ -14,6 +14,7 @@ import { HelperModule } from 'src/helpers/helper.module';
 import { SUBSCRIPTION_REPOSITORY_INTERFACE } from './repository/subscription.repository.interface';
 import { SubscriptionRepository } from './repository/subscription.repository';
 import { UpgradeModule } from './upgrade/upgrade.module';
+import { StudioModule } from 'src/studio/studio.module';
 
 @Module({
   providers: [
@@ -32,6 +33,7 @@ import { UpgradeModule } from './upgrade/upgrade.module';
     KisiModule,
     InvoiceModule,
     PauseModule,
+    StudioModule,
     JwtModule,
     HelperModule,
     UpgradeModule,

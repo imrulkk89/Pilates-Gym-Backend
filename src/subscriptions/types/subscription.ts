@@ -45,3 +45,10 @@ export type PlanSetPriceWithInfo = Prisma.PlanSetPriceGetPayload<{
     price: { include: { chargebee: true } };
   };
 }>;
+
+export type SubscriptionWithUserStudio = Prisma.SubscriptionGetPayload<{
+  include: {
+    studio: true;
+    user: true;
+  };
+}>;

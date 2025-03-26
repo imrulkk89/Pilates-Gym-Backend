@@ -25,6 +25,8 @@ import { UnpauseStatusGuard } from './pause/guards/unpause-status.guard';
 import { PlanCadenceType } from './types/subscription';
 import { CancelScheduledChangeDto } from './dto/cancel-scheduled-change.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
+import { FutureStatusGuard } from './guards/future-status.guard';
+import { StudioLaunchedGuard } from 'src/studio/guards/studio-launched.guard';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -58,7 +60,12 @@ export class SubscriptionsController {
     return await this.subscriptionsService.cancelSubscription(userId, body);
   }
 
-  @UseGuards(JwtOrTokenAuthGuard, PauseStatusGuard, PendingInvoiceGuard)
+  @UseGuards(
+    JwtOrTokenAuthGuard,
+    FutureStatusGuard,
+    PauseStatusGuard,
+    PendingInvoiceGuard,
+  )
   @Post('pause')
   async pauseSubscription(
     @Req() req: Request,
@@ -93,7 +100,20 @@ export class SubscriptionsController {
     );
   }
 
-  @UseGuards(AccessTokenGuard, PauseStatusGuard)
+  /* @UseGuards(JwtOrTokenAuthGuard)
+  @Post('reactivate-pause')
+  async reactivatePauseSubs(
+    @Req() req: Request,
+    @Body() body: ReactivateSubsDto,
+  ) {
+    const userId = req.user['sub'];
+    return await this.subscriptionsService.reactivatePausedSubs(
+      userId,
+      body.chargebee_id,
+    );
+  } */
+
+  @UseGuards(AccessTokenGuard, FutureStatusGuard, PauseStatusGuard)
   @Patch()
   async udpate(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
     const userId = req.user['sub'];
@@ -117,7 +137,7 @@ export class SubscriptionsController {
     return await this.subscriptionsService.removeRoaming(userId, body);
   }
 
-  @UseGuards(AccessTokenGuard)
+  @UseGuards(AccessTokenGuard, StudioLaunchedGuard)
   @Patch('activate-plan')
   async activatePlan(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
     const userId = req.user['sub'];

@@ -47,25 +47,24 @@ export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
     // keeping old price_ids for segment analytics
     context.subscriptionUpgradeInfo.price_ids = userSubscription.price_ids;
 
-    const updatedUserSubscription =
-      await this.subscriptionRepository.updateSubscription(
-        userSubscription.user_id,
-        {
-          price_ids: newPriceIds,
-          item: newPlanItem,
-          all_access: allAccessType,
-          credit_start_date: new Date(
-            chargebeeSubscription.current_term_start * 1000,
-          ),
-          credit_end_date: userSubscription.credit_end_date,
-          start_date: new Date(chargebeeSubscription.current_term_start * 1000),
-          end_date: new Date(chargebeeSubscription.current_term_end * 1000),
-          next_billing_date: new Date(
-            chargebeeSubscription.next_billing_at * 1000,
-          ),
-          billing_period: chargebeeSubscription.billing_period_unit,
-        },
-      );
+    const updatedUserSubscription = await this.subscriptionRepository.update(
+      userSubscription.user_id,
+      {
+        price_ids: newPriceIds,
+        item: newPlanItem,
+        all_access: allAccessType,
+        credit_start_date: new Date(
+          chargebeeSubscription.current_term_start * 1000,
+        ),
+        credit_end_date: userSubscription.credit_end_date,
+        start_date: new Date(chargebeeSubscription.current_term_start * 1000),
+        end_date: new Date(chargebeeSubscription.current_term_end * 1000),
+        next_billing_date: new Date(
+          chargebeeSubscription.next_billing_at * 1000,
+        ),
+        billing_period: chargebeeSubscription.billing_period_unit,
+      },
+    );
 
     // update credits
     await this.prismaService.user.update({
