@@ -1011,7 +1011,9 @@ export class SubscriptionsService {
 
       try {
         await this.analyticsService.track(
-          'DOWNGRADE_PLAN',
+          subscriptionData.is_admin_action
+            ? 'ADMIN_DOWNGRADE_PLAN'
+            : 'DOWNGRADE_PLAN',
           { userId },
           {
             old_plan: oldPriceId,

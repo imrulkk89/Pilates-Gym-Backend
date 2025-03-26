@@ -62,7 +62,9 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
   ): Promise<AnalyticsOptions> {
     const allAccess = !!userSubscription.all_access;
 
-    let eventName: string = 'PLAN_CHANGED';
+    let eventName: string = subscriptionUpgradeInfo.is_admin_action
+      ? 'ADMIN_PLAN_CHANGED'
+      : 'PLAN_CHANGED';
 
     this.subscriptionHelpers.planId = userSubscription.item;
 
@@ -90,7 +92,9 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
 
       this.subscriptionHelpers.planId = scheduledPlan.new_item;
 
-      eventName = 'PLAN_CHANGE_SCHEDULED';
+      eventName = subscriptionUpgradeInfo.is_admin_action
+        ? 'ADMIN_PLAN_CHANGE_SCHEDULED'
+        : 'PLAN_CHANGE_SCHEDULED';
 
       const oldPlanPeriod = userSubscription.billing_period;
       const newPlanPeriod = scheduledPlan.chargebee_price.period_unit;
