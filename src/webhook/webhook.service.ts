@@ -103,7 +103,7 @@ export class WebhookService {
             include: {
               scheduled_changes: true,
               subscription_items: {
-                include: { price: true },
+                include: { price: { include: { chargebee: true } } },
                 where: { removed_at: null },
               },
               studio: true,
@@ -132,20 +132,23 @@ export class WebhookService {
         if (planChange) {
           subscriptionItem = planChange.new_item;
 
-          // * New Structure for Subscription Items
           // Remove old plan from subscription_items
-          await this.prismaService.subscriptionItem.update({
-            where: {
-              id: subscription.subscription_items.find(
-                (item: SubscriptionItem) => item.type === PriceType.PLAN,
-              ).id,
-            },
-            data: {
-              removed_at: new Date(),
-            },
-          });
+          const oldPlan = subscription.subscription_items.find(
+            (item: SubscriptionItem) => item.type === PriceType.PLAN,
+          );
 
-          // * New Structure for Subscription Items
+          // Older user who have not yet been migrated via script will not have this
+          if (oldPlan) {
+            await this.prismaService.subscriptionItem.update({
+              where: {
+                id: oldPlan?.id,
+              },
+              data: {
+                removed_at: new Date(),
+              },
+            });
+          }
+
           // Create new plan in subscription_items
           await this.prismaService.subscriptionItem.create({
             data: {
@@ -247,7 +250,7 @@ export class WebhookService {
           user: { include: { country: true } },
           chargebee: { include: { item_details: true } },
           subscription_items: {
-            include: { price: true },
+            include: { price: { include: { chargebee: true } } },
             where: { removed_at: null },
           },
           scheduled_changes: {
@@ -271,19 +274,21 @@ export class WebhookService {
             where: { id: removeRoamingChange.id },
           });
 
-          // * New Structure for Subscription Items
           const roamingItem = subscription.subscription_items.find(
             (item) => item.type === PriceType.ADDON,
           );
 
-          await this.prismaService.subscriptionItem.update({
-            where: {
-              id: roamingItem.id,
-            },
-            data: {
-              removed_at: new Date(),
-            },
-          });
+          // Older user who have not yet been migrated via script will not have this
+          if (roamingItem) {
+            await this.prismaService.subscriptionItem.update({
+              where: {
+                id: roamingItem?.id,
+              },
+              data: {
+                removed_at: new Date(),
+              },
+            });
+          }
 
           try {
             await this.kisiService.updateRoles(subscription.user.kisi_id, {

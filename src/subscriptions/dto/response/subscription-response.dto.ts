@@ -50,6 +50,7 @@ class StudioDto {
   @Expose() long: string | null;
   @Expose() state_id: string;
   @Expose() country_id: string;
+  @Expose() plan_set_id: string;
   @Expose() postal_code: string | null;
   @Expose() timezone: string;
   @Expose() created_at: Date;
@@ -194,6 +195,10 @@ class ChargebeePriceDto {
   @Expose() period_unit: string;
   @Expose() created_at: Date;
   @Expose() updated_at: Date;
+
+  @Type(() => ChargebeeItemDto)
+  @Expose()
+  chargebee: ChargebeeItemDto;
 }
 
 export class ScheduleChangesDto {
@@ -241,6 +246,7 @@ export class BillDetailsDto {
   @Expose() nextBill: number;
   @Expose() downgradePlan?: ScheduleChangesDto;
   @Expose() downgradePlanBill?: number;
+  @Expose() downgradePlanPeriod?: string;
   @Expose() discountPrice?: string;
   @Expose() couponEndDate?: Date;
 }

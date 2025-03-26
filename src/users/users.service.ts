@@ -92,9 +92,15 @@ export class UsersService {
       const customerId = customer.id;
 
       const priceIds = createUserDto.price_ids;
-      const subscriptionItems = priceIds.map((priceId) => ({
-        item_price_id: priceId,
-      }));
+      const prices = await this.chargebeeService.getPricesFromPlanSet(
+        studio.plan_set_id,
+        priceIds,
+      );
+
+      const subscriptionItems = prices.map((studioPrice) =>
+        this.chargebeeService.getItemPriceIdFromPlanSet(studioPrice),
+      );
+
       const couponIds =
         createUserDto.coupon.length > 0 ? [createUserDto.coupon] : [];
 
@@ -118,7 +124,6 @@ export class UsersService {
           addDays(subStartDate, FREE_TRIAL_DAYS).getTime() / 1000;
       }
 
-      // TODO: Update to override price on chargebee if studio uses a different version
       const { subscription, invoice } =
         await this.chargebeeService.findOrCreateSubscription(
           customerId,
@@ -233,7 +238,7 @@ export class UsersService {
       // Create subscription items records
       await this.subscriptionService.createSubscriptionItems(
         newSubscription.id,
-        priceIds,
+        prices,
       );
 
       if (newSubscription.billing_period === 'year') {

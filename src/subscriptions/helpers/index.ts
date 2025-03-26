@@ -1,4 +1,4 @@
-import { Coupon } from '@prisma/client';
+import { Coupon, PriceType } from '@prisma/client';
 import {
   add,
   addMonths,
@@ -127,11 +127,14 @@ export const getNextBillingAmount = (
   const newPlan = getNewPlan(subscription);
   const newPlanRoaming = getNewPlanRoaming(subscription, newPlan);
 
-  const chargebeeItem = subscription?.chargebee.item_details.find(
-    (item) => item?.period_unit === subscription?.billing_period,
+  const chargebeeItem = subscription?.subscription_items.find(
+    (item) => item.type === PriceType.PLAN,
   );
 
-  const roamingPrice = subscription.billing_period === 'month' ? 10 : 100;
+  const roamingPrice =
+    (subscription?.subscription_items.find(
+      (item) => item.type === PriceType.ADDON,
+    )?.price.price ?? 0) / 100;
   const isRoaming = !!subscription?.all_access;
 
   // If downgradeRoaming exists, then roaming will be removed next period
@@ -144,7 +147,8 @@ export const getNextBillingAmount = (
     ? singleNewPlanBill + roamingPrice
     : singleNewPlanBill;
 
-  const singleBill = chargebeeItem?.price / 100 + chargebeeItem?.tax / 100;
+  const singleBill =
+    chargebeeItem?.price?.price / 100 + chargebeeItem?.price?.tax / 100;
   const nextBill =
     isNextRoaming && subscription.all_access === 'purchased'
       ? singleBill + roamingPrice
@@ -170,6 +174,7 @@ export const getNextBillingAmount = (
     isNextRoaming,
     roamingPrice: roamingPrice,
     nextBill: nextBill,
+    downgradePlanPeriod: newPlan?.chargebee_price.period_unit,
     downgradePlan: newPlan,
     downgradePlanBill: newPlanBill,
     discountPrice: discountPrice?.toString(), // converted to string, since 0 is a valid value
