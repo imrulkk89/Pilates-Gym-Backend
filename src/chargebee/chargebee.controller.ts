@@ -7,8 +7,8 @@ export class ChargebeeController {
   constructor(private readonly chargebeeService: ChargebeeService) {}
 
   @Get('sync')
-  async sync(): Promise<void> {
-    return await this.chargebeeService.sync();
+  async sync(): Promise<{ message: string }> {
+    return { message: 'This action is deprecated.' };
   }
 
   @Get('plan-list')

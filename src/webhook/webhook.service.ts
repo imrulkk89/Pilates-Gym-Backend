@@ -1053,9 +1053,8 @@ export class WebhookService {
       const startDate = new Date(subscriptionData.current_term_start * 1000);
       const endDate = new Date(subscriptionData.current_term_end * 1000);
 
-      const updatedSubscription = await this.subscriptionRepository.update(
-        subscription.id,
-        {
+      const updatedSubscription =
+        await this.subscriptionRepository.updateByUserId(subscription.user_id, {
           status: subscriptionData.status,
           next_billing_date: new Date(subscriptionData.next_billing_at * 1000),
           start_date: startDate,
@@ -1068,8 +1067,7 @@ export class WebhookService {
             startDate,
             subscription.studio.timezone,
           ),
-        },
-      );
+        });
 
       // Set annual cron, if needed
       if (subscription.billing_period === 'year') {

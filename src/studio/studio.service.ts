@@ -139,6 +139,7 @@ export class StudioService {
           ...studio,
           // Since Prisma has no concept of LEFT JOIN we need to handle for missing capacity_settings
           is_pre_launch: studio?.capacity_settings?.is_pre_launch ?? false,
+          launch_date: studio?.capacity_settings?.launch_date ?? null,
           peak_member_limit:
             studio?.capacity_settings?.peak_member_limit ?? null,
           off_peak_member_limit:
