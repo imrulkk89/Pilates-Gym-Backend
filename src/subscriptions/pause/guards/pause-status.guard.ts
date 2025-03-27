@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import {
-  SubscriptionRespositoryInterface,
+  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from 'src/subscriptions/repository/subscription.repository.interface';
 import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
@@ -19,7 +19,7 @@ export class PauseStatusGuard implements CanActivate {
 
   constructor(
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
-    readonly subscriptionRepository: SubscriptionRespositoryInterface,
+    readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -36,7 +36,13 @@ export class PauseStatusGuard implements CanActivate {
   }
 
   protected userIsNotAllowed(subscription: SubscriptionDetails): boolean {
-    if (subscription.status === SubscriptionStatus.ACTIVE) return this.ALLOWED;
+    if (
+      subscription.status === SubscriptionStatus.ACTIVE ||
+      subscription.status === SubscriptionStatus.FUTURE
+    ) {
+      return this.ALLOWED;
+    }
+
     return this.NOT_ALLOWED;
   }
 

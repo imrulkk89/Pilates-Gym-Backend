@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Param } from '@nestjs/common';
 import { ChargebeeService } from './chargebee.service';
 import { ChargebeeInfo } from '@prisma/client';
 
@@ -14,6 +14,13 @@ export class ChargebeeController {
   @Get('plan-list')
   async findAllPlans(): Promise<ChargebeeInfo[]> {
     return await this.chargebeeService.findAllPlans();
+  }
+
+  @Get('plan-list/:studioId')
+  async findAllStudioPlans(
+    @Param('studioId') studioId: string,
+  ): Promise<ChargebeeInfo[]> {
+    return await this.chargebeeService.findAllPlansByStudioId(studioId);
   }
 
   @Get('shop-list')
