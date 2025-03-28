@@ -20,6 +20,7 @@ import { ResetPasswordDto } from './dto/resetPassword.dto';
 import { resetPasswordEmail } from 'src/common/constants/email';
 import { getIdentifyMetrics } from 'src/segment/common/metrics';
 import { UserWithCountry } from 'src/users/types';
+import { EmailDto } from 'src/users/dto/email.dto';
 
 type Token = {
   accessToken: string;
@@ -141,6 +142,25 @@ export class AuthService {
         error?.error_msg ?? 'Error signing up',
         HttpStatus.BAD_REQUEST,
       );
+    }
+  }
+
+  async checkEmail(emailDto: EmailDto) {
+    try {
+      //check if user exists
+      const userExist: User = await this.usersService.findUserByEmail(
+        emailDto.email,
+      );
+
+      if (userExist) {
+        throw new BadRequestException(
+          'An account already exists with this email address.',
+        );
+      }
+
+      return { valid_email: true };
+    } catch (error) {
+      throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
     }
   }
 

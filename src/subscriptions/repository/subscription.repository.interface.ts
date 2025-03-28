@@ -17,5 +17,9 @@ export interface SubscriptionRepositoryInterface {
 
   getSubscriptionStatus(userId: string): Promise<string>;
 
-  update(id: string, data: any, params?: { include?: any }): Promise<any>;
+  updateByUserId(
+    user_id: string,
+    data: any,
+    params?: { include?: Prisma.SubscriptionInclude },
+  ): Promise<any>;
 }
