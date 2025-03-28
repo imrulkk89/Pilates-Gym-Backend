@@ -38,7 +38,7 @@ export class SubscriptionRepository implements SubscriptionRepositoryInterface {
     params?: { include?: Prisma.SubscriptionInclude },
   ): Promise<any> {
     return await this.prismaService.subscription.update({
-      where: { id: user_id },
+      where: { user_id },
       data,
       ...params,
     });
