@@ -210,8 +210,10 @@ export class UpgradeService {
       chargebeeSubscription,
     );
 
-    this.analyticsHandler.setNext(this.emailHandler);
-    await this.analyticsHandler.handle(context);
+    this.allAccessHandler
+      .setNext(this.analyticsHandler)
+      .setNext(this.emailHandler);
+    await this.allAccessHandler.handle(context);
   }
 
   @CatchWithSentry('Plan Upgrade Error: Cancel Scheduled Changes', {
