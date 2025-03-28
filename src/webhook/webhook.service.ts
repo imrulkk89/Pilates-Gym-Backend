@@ -125,8 +125,10 @@ export class WebhookService {
       // Check if subscription plan is changing
       let subscriptionItem = subscription.item;
 
+      let planChange: any;
+
       if (subscription.scheduled_changes.length) {
-        const planChange = subscription.scheduled_changes.find(
+        planChange = subscription.scheduled_changes.find(
           (change: any) => change.old_item !== 'Roaming',
         );
 
@@ -162,12 +164,6 @@ export class WebhookService {
           await this.prismaService.scheduledSubscriptionChange.delete({
             where: { id: planChange.id },
           });
-
-          // resolve webhook for subscription upgrade
-          await this.subscriptionUpgradeService.upgradeWebhookResolver(
-            subscription.user_id,
-            priceIds,
-          );
         }
       }
 
@@ -258,6 +254,14 @@ export class WebhookService {
           coupon_details: true,
         },
       });
+
+      if (planChange) {
+        // resolve webhook for subscription upgrade
+        await this.subscriptionUpgradeService.upgradeWebhookResolver(
+          subscription.user_id,
+          priceIds,
+        );
+      }
 
       // Update Kisi access groups on remove Roaming
       if (!isRoaming) {
