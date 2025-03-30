@@ -7,7 +7,7 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import { KisiService } from 'src/kisi/kisi.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
-import { addHours, addMonths, endOfDay, startOfDay, subDays } from 'date-fns';
+import { addMonths, endOfDay, startOfDay, subDays } from 'date-fns';
 import { SubscriptionStatus } from './types/subscriptionStatus';
 import { plainToInstance } from 'class-transformer';
 import { SubscriptionResponseDto } from './dto/response/subscription-response.dto';
@@ -1076,7 +1076,7 @@ export class SubscriptionsService {
 
     const currentDateStudioTimeZone = toZonedTime(new Date(), timezone);
     const subStartDate = fromZonedTime(
-      addHours(startOfDay(currentDateStudioTimeZone), 1),
+      startOfDay(currentDateStudioTimeZone),
       timezone,
     );
 
@@ -1142,6 +1142,22 @@ export class SubscriptionsService {
         timezone,
       );
 
+      let nextBillingDate = fromTimestampInSeconds(
+        subscription.next_billing_at,
+      );
+      let endDate = fromTimestampInSeconds(subscription.current_term_end);
+
+      const { next_billing_date, end_date } =
+        await this.chargebeeService.adjustNextBillingDate(
+          subscriptionData.chargebee_id,
+          nextBillingDate,
+          endDate,
+          timezone,
+        );
+
+      nextBillingDate = next_billing_date;
+      endDate = end_date;
+
       const creditStartDate = fromZonedTime(
         startOfDay(creditStartStudioTimezone),
         timezone,
@@ -1171,13 +1187,11 @@ export class SubscriptionsService {
           all_access: allAccessType,
           status: subscription.status,
           start_date: new Date(subscription.current_term_start * 1000),
-          end_date: fromTimestampInSeconds(subscription.current_term_end),
+          end_date: endDate,
           credit_start_date: creditStartDate,
           credit_end_date: creditEndDate,
           activated_date: new Date(subscription.activated_at * 1000),
-          next_billing_date: fromTimestampInSeconds(
-            subscription.next_billing_at,
-          ),
+          next_billing_date: nextBillingDate,
           subscription_items: {
             create: {
               price_id: newPlanPrice.price_id,
