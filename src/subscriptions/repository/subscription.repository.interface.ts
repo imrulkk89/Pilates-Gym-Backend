@@ -22,4 +22,6 @@ export interface SubscriptionRepositoryInterface {
     data: any,
     params?: { include?: Prisma.SubscriptionInclude },
   ): Promise<any>;
+
+  calculateCouponEndDate(coupon: string, startDate: Date): Promise<Date | null>;
 }

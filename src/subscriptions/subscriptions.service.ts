@@ -15,7 +15,6 @@ import { getNextBillingAmount } from './helpers';
 import { ChargebeePlanPrice } from 'src/chargebee/types';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import { getCouponEndDate } from 'src/subscriptions/helpers';
 import {
   SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
@@ -50,10 +49,11 @@ export class SubscriptionsService {
     userData: Partial<CreateUserDto>,
   ): Promise<Subscription> {
     try {
-      const couponEndDate: Date | null = await this.calculateCouponEndDate(
-        userData?.coupon,
-        startDate,
-      );
+      const couponEndDate: Date | null =
+        await this.subscriptionRepository.calculateCouponEndDate(
+          userData?.coupon,
+          startDate,
+        );
 
       const subscription = await this.prismaService.subscription.create({
         data: {
@@ -224,7 +224,7 @@ export class SubscriptionsService {
         );
       }
 
-      return await this.calculateCouponEndDate(
+      return await this.subscriptionRepository.calculateCouponEndDate(
         subscription.coupon,
         subscription.coupon_applied_at,
       );
@@ -1288,21 +1288,5 @@ export class SubscriptionsService {
 
       throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
     }
-  }
-
-  private async calculateCouponEndDate(
-    coupon: string,
-    startDate: Date,
-  ): Promise<Date | null> {
-    if (!coupon) return null;
-    const couponInfo = await this.prismaService.coupon.findUnique({
-      where: { chargebee_id: coupon },
-    });
-
-    const subscriptionInfo: Partial<SubscriptionResponseDto> = {
-      coupon_applied_at: startDate,
-    };
-
-    return getCouponEndDate(couponInfo, subscriptionInfo);
   }
 }

@@ -1053,6 +1053,12 @@ export class WebhookService {
       const startDate = new Date(subscriptionData.current_term_start * 1000);
       const endDate = new Date(subscriptionData.current_term_end * 1000);
 
+      const couponEndDate: Date | null =
+        await this.subscriptionRepository.calculateCouponEndDate(
+          subscription.coupon,
+          startDate,
+        );
+
       const updatedSubscription =
         await this.subscriptionRepository.updateByUserId(subscription.user_id, {
           status: subscriptionData.status,
@@ -1067,6 +1073,8 @@ export class WebhookService {
             startDate,
             subscription.studio.timezone,
           ),
+          coupon_applied_at: subscription.coupon ? startDate : null,
+          coupon_expire_at: couponEndDate,
         });
 
       // Set annual cron, if needed

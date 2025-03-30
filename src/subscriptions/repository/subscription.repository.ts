@@ -2,6 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, Subscription } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionRepositoryInterface } from './subscription.repository.interface';
+import { SubscriptionResponseDto } from '../dto/response/subscription-response.dto';
+import { getCouponEndDate } from '../helpers';
+
 @Injectable()
 export class SubscriptionRepository implements SubscriptionRepositoryInterface {
   constructor(private readonly prismaService: PrismaService) {}
@@ -42,5 +45,21 @@ export class SubscriptionRepository implements SubscriptionRepositoryInterface {
       data,
       ...params,
     });
+  }
+
+  async calculateCouponEndDate(
+    coupon: string,
+    startDate: Date,
+  ): Promise<Date | null> {
+    if (!coupon) return null;
+    const couponInfo = await this.prismaService.coupon.findUnique({
+      where: { chargebee_id: coupon },
+    });
+
+    const subscriptionInfo: Partial<SubscriptionResponseDto> = {
+      coupon_applied_at: startDate,
+    };
+
+    return getCouponEndDate(couponInfo, subscriptionInfo);
   }
 }
