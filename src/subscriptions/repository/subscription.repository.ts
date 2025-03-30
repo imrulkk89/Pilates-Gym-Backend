@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, Subscription } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionRepositoryInterface } from './subscription.repository.interface';
+import { SubscriptionItemWithPrice } from '../types/subscription';
 import { SubscriptionResponseDto } from '../dto/response/subscription-response.dto';
 import { getCouponEndDate } from '../helpers';
 
@@ -44,6 +45,19 @@ export class SubscriptionRepository implements SubscriptionRepositoryInterface {
       where: { user_id },
       data,
       ...params,
+    });
+  }
+
+  async getLastPlan(
+    subscriptionId: string,
+  ): Promise<SubscriptionItemWithPrice> {
+    return await this.prismaService.subscriptionItem.findFirst({
+      where: { subscription_id: subscriptionId, removed_at: { not: null } },
+      include: {
+        price: { include: { chargebee: true } },
+      },
+      take: 1,
+      orderBy: { removed_at: 'desc' },
     });
   }
 

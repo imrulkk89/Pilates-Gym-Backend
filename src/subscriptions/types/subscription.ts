@@ -52,3 +52,9 @@ export type SubscriptionWithUserStudio = Prisma.SubscriptionGetPayload<{
     user: true;
   };
 }>;
+
+export type SubscriptionItemWithPrice = Prisma.SubscriptionItemGetPayload<{
+  include: {
+    price: { include: { chargebee: true } };
+  };
+}>;

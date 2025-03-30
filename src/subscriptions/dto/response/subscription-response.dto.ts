@@ -256,6 +256,9 @@ export class SubscriptionItemDto {
   @Expose() price_id: string;
   @Expose() subscription_id: string;
   @Expose() type: string;
+  @Expose() created_at: Date;
+  @Expose() updated_at: Date;
+  @Expose() removed_at: Date;
   @Expose() price: ChargebeePriceDto;
 }
 
