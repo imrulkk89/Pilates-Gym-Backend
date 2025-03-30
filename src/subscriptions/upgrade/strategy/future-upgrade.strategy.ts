@@ -1,16 +1,19 @@
 import { UpgradeActionStrategy } from 'src/subscriptions/types/subscription';
 import { UpgradeContext } from '../handler/context/upgrade-context';
 import { SubscriptionResponseDto } from 'src/subscriptions/dto/response/subscription-response.dto';
-import { UpdateDatabaseHandler } from '../handler/update-database.handler';
 import { InstantUpgradeChargebeeHandler } from '../handler/instant-upgrade-chargebee.handler';
+import { FutureSubscriptionDatabaseUpdateHandler } from '../handler/future-subscription-database-update.handler';
 
 export class FutureUpgradeStrategy implements UpgradeActionStrategy {
   constructor(
     private readonly instantUpgradeChargebeeHandler: InstantUpgradeChargebeeHandler,
-    private readonly updateDatabaseHandler: UpdateDatabaseHandler,
+    private readonly futureSubscriptionDatabaseUpdateHandler: FutureSubscriptionDatabaseUpdateHandler,
   ) {}
+
   async upgrade(context: UpgradeContext): Promise<SubscriptionResponseDto> {
-    this.instantUpgradeChargebeeHandler.setNext(this.updateDatabaseHandler);
+    this.instantUpgradeChargebeeHandler.setNext(
+      this.futureSubscriptionDatabaseUpdateHandler,
+    );
 
     const finalContext =
       await this.instantUpgradeChargebeeHandler.handle(context);

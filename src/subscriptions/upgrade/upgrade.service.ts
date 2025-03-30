@@ -32,6 +32,7 @@ import { AllAccessHandler } from './handler/all-access.handler';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { FutureUpgradeStrategy } from './strategy/future-upgrade.strategy';
+import { FutureSubscriptionDatabaseUpdateHandler } from './handler/future-subscription-database-update.handler';
 
 @Injectable()
 export class UpgradeService {
@@ -63,6 +64,7 @@ export class UpgradeService {
     private readonly allAccessHandler: AllAccessHandler,
     private readonly analyticsService: AnalyticsService,
     private readonly subscriptionHelpers: SubscriptionHelper,
+    private readonly futureSubscriptionDatabaseUpdateHandler: FutureSubscriptionDatabaseUpdateHandler,
   ) {
     this.monthlyStrategies = {
       [PlanUpdateType.INSTANT]: new InstantMonthlySubscriptionUpgradeStrategy(
@@ -83,7 +85,7 @@ export class UpgradeService {
         ),
       [PlanUpdateType.FUTURE]: new FutureUpgradeStrategy(
         instantUpgradeChargebeeHandler,
-        updateDatabaseHandler,
+        futureSubscriptionDatabaseUpdateHandler,
       ),
     };
 
@@ -107,7 +109,7 @@ export class UpgradeService {
         ),
       [PlanUpdateType.FUTURE]: new FutureUpgradeStrategy(
         instantUpgradeChargebeeHandler,
-        updateDatabaseHandler,
+        futureSubscriptionDatabaseUpdateHandler,
       ),
     };
   }
