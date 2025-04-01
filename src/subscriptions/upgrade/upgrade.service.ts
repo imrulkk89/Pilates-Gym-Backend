@@ -31,6 +31,11 @@ import { AnalyticsHandler } from './handler/analytics.handler';
 import { AllAccessHandler } from './handler/all-access.handler';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
 import { AnalyticsService } from 'src/segment/analytics.service';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { cancelScheduledChangeEmail } from 'src/common/constants/email';
+import { format } from 'date-fns';
+import { SegmentEventNames } from 'src/segment/common/events';
+import { ScheduledSubscriptionChange } from '@prisma/client';
 
 @Injectable()
 export class UpgradeService {
@@ -62,6 +67,7 @@ export class UpgradeService {
     private readonly allAccessHandler: AllAccessHandler,
     private readonly analyticsService: AnalyticsService,
     private readonly subscriptionHelpers: SubscriptionHelper,
+    private readonly socketlabsService: SocketlabsService,
   ) {
     this.monthlyStrategies = {
       [PlanUpdateType.INSTANT]: new InstantMonthlySubscriptionUpgradeStrategy(
@@ -179,6 +185,7 @@ export class UpgradeService {
       }
     }
 
+    await this.scheduledCancelEmail(subscriptionWithChanges);
     await this.scheduledCancelAnalyticsTracker(subscriptionWithChanges);
 
     const updatedSubscriptionInfo =
@@ -205,7 +212,7 @@ export class UpgradeService {
     const oldPlanPeriod = userSubscription.billing_period;
     const newPlanPeriod = scheduledPlan.chargebee_price.period_unit;
 
-    const eventName = 'SCHEDULED_CHANGE_CANCELLED';
+    const eventName = SegmentEventNames.SCHEDULED_CHANGE_CANCELLED;
 
     const scheduledPlanPriceDetail = scheduledPlan?.chargebee_price;
 
@@ -229,5 +236,67 @@ export class UpgradeService {
     };
 
     await this.analyticsService.track(eventName, { userId }, properties);
+  }
+
+  private async scheduledCancelEmail(
+    userSubscription: SubscriptionResponseDto,
+  ): Promise<void> {
+    // Get string with list of scheduled changes
+    const cancelledChangesList =
+      userSubscription.scheduled_changes.reduce(
+        (acc, change: ScheduledSubscriptionChange) => {
+          return (
+            acc +
+            `<li>${this.getChangeDescription(userSubscription, change)}</li>`
+          );
+        },
+        '<ul>',
+      ) + '</ul>';
+
+    const options = {
+      ...cancelScheduledChangeEmail,
+      mergeData: {
+        member_first_name: userSubscription.user.first_name,
+        scheduled_changes: cancelledChangesList,
+      },
+    };
+
+    await this.socketlabsService.sendEmail(
+      userSubscription.user.email,
+      options,
+    );
+  }
+
+  private getChangeDescription(
+    subscription: SubscriptionResponseDto,
+    change: any,
+  ): string {
+    const {
+      old_item,
+      new_item,
+      chargebee_item,
+      chargebee_price,
+      effective_date,
+    } = change;
+    const { total_class } = subscription.chargebee;
+    const formattedDate = format(effective_date, 'do MMM yyyy');
+
+    if (old_item === 'Roaming' && !new_item) {
+      return `Removing All-Access Add-on on ${formattedDate}`;
+    }
+
+    if (!old_item && new_item === 'Roaming') {
+      return `Adding All-Access Add-on on ${formattedDate}`;
+    }
+
+    if (chargebee_item.total_class !== total_class) {
+      this.subscriptionHelpers.planId = new_item;
+
+      const planDetails = `${this.subscriptionHelpers.planLabel} ${this.subscriptionHelpers.getPlanCadence(chargebee_price.price_id)} (${chargebee_price.currency} ${(chargebee_price.price / 100).toFixed(2)})`;
+
+      return `Changing Plan to ${planDetails} on ${formattedDate}`;
+    }
+
+    return '';
   }
 }
