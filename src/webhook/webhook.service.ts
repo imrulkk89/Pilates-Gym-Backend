@@ -1051,7 +1051,20 @@ export class WebhookService {
 
       // Update subscription dates, status
       const startDate = new Date(subscriptionData.current_term_start * 1000);
-      const endDate = new Date(subscriptionData.current_term_end * 1000);
+      let nextBillingDate = new Date(subscriptionData.next_billing_at * 1000);
+      let endDate = new Date(subscriptionData.current_term_end * 1000);
+
+      // Update NBD to 1AM, if needed
+      const { next_billing_date, end_date } =
+        await this.chargebeeService.adjustNextBillingDate(
+          subscription.chargebee_id,
+          nextBillingDate,
+          endDate,
+          subscription.studio.timezone,
+        );
+
+      nextBillingDate = next_billing_date;
+      endDate = end_date;
 
       const couponEndDate: Date | null =
         await this.subscriptionRepository.calculateCouponEndDate(
@@ -1062,7 +1075,7 @@ export class WebhookService {
       const updatedSubscription =
         await this.subscriptionRepository.updateByUserId(subscription.user_id, {
           status: subscriptionData.status,
-          next_billing_date: new Date(subscriptionData.next_billing_at * 1000),
+          next_billing_date: nextBillingDate,
           start_date: startDate,
           end_date: endDate,
           credit_start_date: getCreditStartDate(

@@ -187,18 +187,21 @@ export class UsersService {
       }
 
       let nextBillingDate = new Date(subscription.next_billing_at * 1000);
-      let endDate = new Date(subscription.current_term_end * 1000);
+      let endDate = new Date(termEndDate * 1000);
 
-      const { next_billing_date, end_date } =
-        await this.chargebeeService.adjustNextBillingDate(
-          subscriptionId,
-          nextBillingDate,
-          endDate,
-          timezone,
-        );
+      // Chargebee does not allow changing NBD of future subs
+      if (subscription.status !== SubscriptionStatus.FUTURE) {
+        const { next_billing_date, end_date } =
+          await this.chargebeeService.adjustNextBillingDate(
+            subscriptionId,
+            nextBillingDate,
+            endDate,
+            timezone,
+          );
 
-      nextBillingDate = next_billing_date;
-      endDate = end_date;
+        nextBillingDate = next_billing_date;
+        endDate = end_date;
+      }
 
       // Credit dates are start and end of day
       const startDateStudioTimeZone = toZonedTime(startDate, timezone);
