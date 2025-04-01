@@ -327,7 +327,7 @@
     ) as HTMLElement;
 
     if (studio && !studio?.show_annual_plans) {
-      cadenceToggle.style.display = 'none';
+      Object.assign(cadenceToggle.style, { display: 'none' });
     }
 
     if (!showPeakPlans) {
