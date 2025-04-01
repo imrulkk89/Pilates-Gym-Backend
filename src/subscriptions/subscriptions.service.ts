@@ -302,6 +302,7 @@ export class SubscriptionsService {
               cancelSubscriptionDto.cancellation_sub_reason,
             cancellation_free_text:
               cancelSubscriptionDto.cancellation_free_text,
+            future_member: isFutureSub,
           },
         );
 
