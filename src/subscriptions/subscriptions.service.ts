@@ -401,9 +401,14 @@ export class SubscriptionsService {
       await this.subscriptionRepository.getSubscriptionByUserId(userId, {
         include: { studio: true },
       });
+
+    // Clone and remove is_admin_action field from DTO
+    const updateData = { ...subscriptionData };
+    delete updateData.is_admin_action;
+
     const updatedSubscription = await this.prismaService.subscription.update({
       where: { user_id: userId },
-      data: subscriptionData,
+      data: updateData,
       include: {
         studio: true,
         user: { include: { country: true } },
