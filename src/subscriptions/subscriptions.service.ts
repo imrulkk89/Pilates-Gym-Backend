@@ -257,7 +257,12 @@ export class SubscriptionsService {
 
       const updatedSubscription = await this.prismaService.subscription.update({
         where: { id: currentSubscription.id },
-        data: { status: updatedStatus },
+        data: {
+          status: updatedStatus,
+          scheduled_changes: {
+            deleteMany: {},
+          },
+        },
         include: {
           studio: {
             include: {
@@ -271,6 +276,7 @@ export class SubscriptionsService {
             include: { price: { include: { chargebee: true } } },
             where: { removed_at: null },
           },
+          scheduled_changes: true,
         },
       });
 
