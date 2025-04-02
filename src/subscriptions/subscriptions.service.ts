@@ -167,7 +167,7 @@ export class SubscriptionsService {
               capacity_settings: true,
             },
           },
-          user: true,
+          user: { include: { country: true } },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: {
@@ -1045,8 +1045,8 @@ export class SubscriptionsService {
       try {
         await this.analyticsService.track(
           subscriptionData.is_admin_action
-            ? 'ADMIN_DOWNGRADE_PLAN'
-            : 'DOWNGRADE_PLAN',
+            ? SegmentEventNames.ADMIN_PLAN_CHANGE_SCHEDULED
+            : SegmentEventNames.PLAN_CHANGE_SCHEDULED,
           { userId },
           {
             old_plan: oldPriceId,
@@ -1060,6 +1060,7 @@ export class SubscriptionsService {
             scheduled_downgrade_date: userSubscription.end_date,
             membership_start_date: userSubscription.start_date,
             country: userSubscription.user.country.name,
+            type: 'Downgrade',
           },
         );
       } catch (error) {
