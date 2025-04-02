@@ -47,6 +47,20 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
       analyticsData.properties,
     );
 
+    // Fire segment identify when plan changes
+    if (upgradeAction === PlanUpdateType.INSTANT) {
+      await this.analyticsService.identify(userId, {
+        plan: userSubscription.chargebee.name,
+        membership_status: userSubscription.status,
+        all_access: !!userSubscription.all_access,
+        home_studio: userSubscription.studio.name,
+        home_studio_timezone: userSubscription.studio?.timezone,
+        plan_cadence: userSubscription.billing_period,
+        renewal_date: userSubscription.next_billing_date,
+        renewal_amount: userSubscription.bill_details.nextBill,
+      });
+    }
+
     return context;
   }
 
