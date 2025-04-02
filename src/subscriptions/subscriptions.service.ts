@@ -1003,6 +1003,7 @@ export class SubscriptionsService {
           plan_set_id: userSubscription.studio.plan_set_id,
           price: { price_id: switchPlan.price_id },
         },
+        include: { price: true },
       });
 
       // If a downgrade on this plan already exists, update it
@@ -1047,6 +1048,7 @@ export class SubscriptionsService {
             studio_id: userSubscription.studio_id,
             studio: userSubscription.studio.name,
             plan: userSubscription.chargebee.name,
+            new_plan_price: newPrice?.price?.price ? newPrice?.price?.price : 0,
             plan_cadence: userSubscription.billing_period,
             all_access: !!userSubscription.all_access,
             scheduled_downgrade_date: userSubscription.end_date,

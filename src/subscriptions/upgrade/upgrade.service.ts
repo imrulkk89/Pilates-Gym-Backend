@@ -267,7 +267,7 @@ export class UpgradeService {
       old_plan: scheduledPlan?.old_price_id,
       plan: this.subscriptionHelpers.planLabel,
       new_plan_price: scheduledPlanPriceDetail?.price
-        ? scheduledPlanPriceDetail.price / 100
+        ? scheduledPlanPriceDetail.price
         : 0,
       currency: scheduledPlanPriceDetail?.currency ?? '',
       plan_cadence: scheduledPlanPriceDetail?.period_unit ?? '',

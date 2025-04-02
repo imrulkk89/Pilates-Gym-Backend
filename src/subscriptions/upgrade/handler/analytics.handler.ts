@@ -111,7 +111,7 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
         new_plan: scheduledPlanPriceDetail?.price_id,
         old_plan: oldPlanPrice?.price.price_id,
         new_plan_price: scheduledPlanPriceDetail?.price
-          ? scheduledPlanPriceDetail.price / 100
+          ? scheduledPlanPriceDetail.price
           : 0,
         currency: scheduledPlanPriceDetail?.currency ?? '',
         plan_cadence: scheduledPlanPriceDetail?.period_unit ?? '',
@@ -141,7 +141,7 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
         new_plan: newPlanPrice.price.price_id,
         old_plan: oldPlanPrice.price.price_id,
         new_plan_price: newPlanPrice?.price?.price
-          ? newPlanPrice?.price?.price / 100
+          ? newPlanPrice?.price?.price
           : 0,
         currency: newPlanPrice?.price?.currency ?? '',
         changed_cadence: oldPlanPeriod !== newPlanPeriod,
