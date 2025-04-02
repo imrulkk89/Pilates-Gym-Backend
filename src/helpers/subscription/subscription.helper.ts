@@ -1,4 +1,5 @@
 import { Inject, Injectable, Scope } from '@nestjs/common';
+import { ScheduledSubscriptionChange } from '@prisma/client';
 import { ChargebeePlanPrice } from 'src/chargebee/types';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
@@ -45,6 +46,14 @@ export class SubscriptionHelper {
     const priceIndex = priceIds.findIndex((price) => price.includes('Roaming'));
     if (priceIndex > -1) priceIds.splice(priceIndex, 1);
     return priceIds;
+  }
+
+  checkRoamingRemoveScheduled(
+    scheduledChanges: ScheduledSubscriptionChange[],
+  ): ScheduledSubscriptionChange | undefined {
+    return scheduledChanges.find(
+      (change) => change.old_item === 'Roaming' && change.new_item === null,
+    );
   }
 
   toChargebeeFormat(priceIds: string[]): ChargebeeSubscriptionPriceId[] {

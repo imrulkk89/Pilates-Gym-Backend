@@ -975,6 +975,10 @@ export class SubscriptionsService {
 
     const chargebeeInfo = await this.chargebeeService.findAll();
 
+    const scheduledRemoveRoaming = !!userSubscription.scheduled_changes.find(
+      (change) => change.old_item === 'Roaming' && change.new_item === null,
+    );
+
     const oldPrice = userSubscription.subscription_items.find(
       (item: SubscriptionItem) => item.type === PriceType.PLAN,
     );
@@ -988,9 +992,15 @@ export class SubscriptionsService {
       subscriptionData.price_ids,
     );
 
-    const subscriptionItems = prices.map((studioPrice) =>
+    let subscriptionItems = prices.map((studioPrice) =>
       this.chargebeeService.getItemPriceIdFromPlanSet(studioPrice),
     );
+
+    if (scheduledRemoveRoaming) {
+      subscriptionItems = subscriptionItems.filter(
+        (item) => !item.item_price_id.includes('Roaming'),
+      );
+    }
 
     const chargebeeResult = await this.chargebeeService.downgradeSubscription(
       subscriptionData.chargebee_id,

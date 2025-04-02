@@ -106,6 +106,17 @@ export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
       console.log(error);
     }
 
+    const scheduledRemoveRoaming =
+      this.subscriptionHelper.checkRoamingRemoveScheduled(
+        userSubscription.scheduled_changes,
+      );
+
+    if (scheduledRemoveRoaming) {
+      await this.prismaService.scheduledSubscriptionChange.delete({
+        where: { id: scheduledRemoveRoaming.id },
+      });
+    }
+
     // update credits
     await this.prismaService.user.update({
       where: { id: userSubscription.user_id },
