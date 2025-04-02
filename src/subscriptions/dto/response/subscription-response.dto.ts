@@ -69,6 +69,11 @@ class BillingAddressDto {
   @Expose() country: string;
 }
 
+class CountryDto {
+  @Expose() id: string;
+  @Expose() name: string;
+}
+
 class UserDto {
   @Expose() id: string;
   @Expose() first_name: string;
@@ -88,6 +93,7 @@ class UserDto {
   @Expose() town_suburb: string | null;
   @Expose() state: string | null;
   @Expose() postcode: string | null;
+  @Expose() country_id: string;
   @Expose() emergency_name: string | null;
   @Expose() emergency_phone: string | null;
   @Expose() marketing_email: boolean;
@@ -103,7 +109,10 @@ class UserDto {
   @Expose()
   billing_address: BillingAddressDto;
 
-  @Expose() country_id: string;
+  @Type(() => CountryDto)
+  @Expose()
+  country: CountryDto;
+
   @Expose() deleted_at: Date | null;
 }
 
