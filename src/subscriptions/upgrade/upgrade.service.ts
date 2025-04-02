@@ -200,7 +200,10 @@ export class UpgradeService {
 
     const subscriptionData: UpgradeSubscriptionDto = {
       price_ids: newPriceIds,
-      cadence_type: PlanCadenceType.ANY,
+      cadence_type:
+        userSubscription.billing_period === 'month'
+          ? PlanCadenceType.MONTHLY
+          : PlanCadenceType.ANNUAL,
       upgrade_type: PlanUpdateType.INSTANT, // Scheduled upgrade will turn into an instant upgrade type when the subscription_renewed webhook hits
     };
 
