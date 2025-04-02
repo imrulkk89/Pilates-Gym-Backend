@@ -293,10 +293,11 @@
     const allStudios = await fetch(`${baseUrl}/studio`).then((res) =>
       res.json(),
     );
-    console.log('Pathname: ', window.location.pathname);
     // Find Studio
-    const studio = allStudios.find((studio: any) =>
-      window.location.pathname.includes(studio.cms_page_slug),
+    const studio = allStudios.find(
+      (studio: any) =>
+        studio.cms_page_slug.length > 0 &&
+        window.location.pathname.includes(studio.cms_page_slug),
     );
 
     if (studio) {
@@ -330,9 +331,6 @@
     if (studio && !studio?.show_annual_plans) {
       Object.assign(cadenceToggle.style, { display: 'none' });
     }
-    console.log('Studio: ', studio);
-    console.log('Show annual: ', studio?.show_annual_plans);
-    console.log('Toggle Div: ', cadenceToggle);
 
     if (!showPeakPlans) {
       renderEmptyState(updatedMainContainer, showOffPeakPlans, studio);
