@@ -15,6 +15,17 @@ export class StudioService {
         state: true,
         booking_settings: true,
         capacity_settings: true,
+        plan_set: {
+          include: {
+            plan_set_prices: {
+              include: {
+                price: {
+                  include: { chargebee: true },
+                },
+              },
+            },
+          },
+        },
       },
     });
 

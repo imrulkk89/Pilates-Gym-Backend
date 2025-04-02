@@ -573,6 +573,21 @@ export class ChargebeeService {
     return result;
   }
 
+  @ChargebeeException()
+  async changeFutureSubscription(
+    chargebee_subscription_id: string,
+    subscriptionItems: any,
+  ): Promise<any> {
+    const result = await this.chargebee.subscription
+      .update_for_items(chargebee_subscription_id, {
+        subscription_items: subscriptionItems,
+        replace_items_list: true,
+      })
+      .request();
+
+    return result;
+  }
+
   async activateSubscription(
     subscriptionId: string,
     subscriptionItems: any,

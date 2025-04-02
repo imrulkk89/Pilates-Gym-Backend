@@ -2,6 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, Subscription } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionRepositoryInterface } from './subscription.repository.interface';
+import { SubscriptionItemWithPrice } from '../types/subscription';
+import { SubscriptionResponseDto } from '../dto/response/subscription-response.dto';
+import { getCouponEndDate } from '../helpers';
+
 @Injectable()
 export class SubscriptionRepository implements SubscriptionRepositoryInterface {
   constructor(private readonly prismaService: PrismaService) {}
@@ -38,9 +42,38 @@ export class SubscriptionRepository implements SubscriptionRepositoryInterface {
     params?: { include?: Prisma.SubscriptionInclude },
   ): Promise<any> {
     return await this.prismaService.subscription.update({
-      where: { id: user_id },
+      where: { user_id },
       data,
       ...params,
     });
+  }
+
+  async getLastPlan(
+    subscriptionId: string,
+  ): Promise<SubscriptionItemWithPrice> {
+    return await this.prismaService.subscriptionItem.findFirst({
+      where: { subscription_id: subscriptionId, removed_at: { not: null } },
+      include: {
+        price: { include: { chargebee: true } },
+      },
+      take: 1,
+      orderBy: { removed_at: 'desc' },
+    });
+  }
+
+  async calculateCouponEndDate(
+    coupon: string,
+    startDate: Date,
+  ): Promise<Date | null> {
+    if (!coupon) return null;
+    const couponInfo = await this.prismaService.coupon.findUnique({
+      where: { chargebee_id: coupon },
+    });
+
+    const subscriptionInfo: Partial<SubscriptionResponseDto> = {
+      coupon_applied_at: startDate,
+    };
+
+    return getCouponEndDate(couponInfo, subscriptionInfo);
   }
 }

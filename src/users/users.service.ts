@@ -22,7 +22,6 @@ import { KisiService } from 'src/kisi/kisi.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import {
-  addHours,
   addMinutes,
   addMonths,
   endOfDay,
@@ -108,7 +107,7 @@ export class UsersService {
         timezone,
       );
       const subStartDate = fromZonedTime(
-        addHours(startOfDay(currentDateStudioTimeZone), 1),
+        startOfDay(currentDateStudioTimeZone),
         timezone,
       );
 
@@ -187,8 +186,22 @@ export class UsersService {
           ).getTime() / 1000;
       }
 
-      const endDate = new Date(termEndDate * 1000);
-      const nextBillingDate = new Date(subscription.next_billing_at * 1000);
+      let nextBillingDate = new Date(subscription.next_billing_at * 1000);
+      let endDate = new Date(termEndDate * 1000);
+
+      // Chargebee does not allow changing NBD of future subs
+      if (subscription.status !== SubscriptionStatus.FUTURE) {
+        const { next_billing_date, end_date } =
+          await this.chargebeeService.adjustNextBillingDate(
+            subscriptionId,
+            nextBillingDate,
+            endDate,
+            timezone,
+          );
+
+        nextBillingDate = next_billing_date;
+        endDate = end_date;
+      }
 
       // Credit dates are start and end of day
       const startDateStudioTimeZone = toZonedTime(startDate, timezone);

@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { SubscriptionItemWithPrice } from '../types/subscription';
 
 export const SUBSCRIPTION_REPOSITORY_INTERFACE = Symbol(
   'SubscriptionRepositoryInterface',
@@ -22,4 +23,8 @@ export interface SubscriptionRepositoryInterface {
     data: any,
     params?: { include?: Prisma.SubscriptionInclude },
   ): Promise<any>;
+
+  getLastPlan(subscriptionId: string): Promise<SubscriptionItemWithPrice>;
+  
+  calculateCouponEndDate(coupon: string, startDate: Date): Promise<Date | null>;
 }

@@ -24,11 +24,13 @@ export type ChargebeeSubscriptionPriceId = {
 export enum PlanCadenceType {
   MONTHLY = 'MONTHLY',
   ANNUAL = 'ANNUAL',
+  ANY = 'ANY',
 }
 
 export enum PlanUpdateType {
   INSTANT = 'INSTANT',
   SCHEDULED = 'SCHEDULED',
+  FUTURE = 'FUTURE',
 }
 
 export interface UpgradeActionStrategy {
@@ -50,5 +52,11 @@ export type SubscriptionWithUserStudio = Prisma.SubscriptionGetPayload<{
   include: {
     studio: true;
     user: true;
+  };
+}>;
+
+export type SubscriptionItemWithPrice = Prisma.SubscriptionItemGetPayload<{
+  include: {
+    price: { include: { chargebee: true } };
   };
 }>;

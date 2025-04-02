@@ -100,85 +100,89 @@
       showOffPeakPlans,
     }: { showPeakPlans?: boolean; showOffPeakPlans?: boolean } = {},
   ) => {
-    const selectedPlan = categorizedPlans[period];
+    const selectedPlansByCadence = categorizedPlans[period];
 
     const priceElTemplate = document.querySelector('template');
 
-    selectedPlan.plans.map((plan) => {
-      if (!showOffPeakPlans && plan.price_id.includes('Off-Peak')) return;
-      if (!showPeakPlans && !plan.price_id.includes('Off-Peak')) return;
+    selectedPlansByCadence.plans
+      .sort((a, b) => a.order - b.order)
+      .map((plan) => {
+        if (!showOffPeakPlans && plan.price_id.includes('Off-Peak')) return;
+        if (!showPeakPlans && !plan.price_id.includes('Off-Peak')) return;
 
-      const roaming = selectedPlan.addons[0];
+        const roaming = selectedPlansByCadence.addons[0];
 
-      const planEl = priceElTemplate.content.cloneNode(true);
-      const planHTML = planEl as HTMLElement; // TypeScript requirement
+        const planEl = priceElTemplate.content.cloneNode(true);
+        const planHTML = planEl as HTMLElement; // TypeScript requirement
 
-      // Update Plan popular badge
-      if (plan.meta_data.popularity === 'most') {
-        const popularDiv = planHTML.querySelector('[id=price-popular]');
+        // Update Plan popular badge
+        if (plan.meta_data.popularity === 'most') {
+          const popularDiv = planHTML.querySelector('[id=price-popular]');
 
-        const popularText = document.createElement('div');
-        Object.assign(popularText.style, {
-          borderBottomRightRadius: '0.5rem',
-          borderBottomLeftRadius: '0.5rem',
-          backgroundColor: '#F04C23',
-          paddingRight: '1.5rem',
-          paddingLeft: '1.5rem',
-          fontSize: '0.875rem',
-          lineHeight: '1.25rem',
-          fontWeight: 700,
-          textTransform: 'uppercase',
-          fontStyle: 'italic',
-          color: 'white',
-        });
+          const popularText = document.createElement('div');
+          Object.assign(popularText.style, {
+            borderBottomRightRadius: '0.5rem',
+            borderBottomLeftRadius: '0.5rem',
+            backgroundColor: '#F04C23',
+            paddingRight: '1.5rem',
+            paddingLeft: '1.5rem',
+            fontSize: '0.875rem',
+            lineHeight: '1.25rem',
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            fontStyle: 'italic',
+            color: 'white',
+          });
 
-        popularText.textContent = 'most popular';
+          popularText.textContent = 'most popular';
 
-        popularDiv.appendChild(popularText);
-      }
+          popularDiv.appendChild(popularText);
+        }
 
-      if (period === 'annual') {
-        const lockInEl = planHTML.querySelector(
-          '[id=price-lock-in]',
-        ) as HTMLElement;
-        lockInEl.style.display = 'none';
-      }
+        if (period === 'annual') {
+          const lockInEl = planHTML.querySelector(
+            '[id=price-lock-in]',
+          ) as HTMLElement;
+          lockInEl.style.display = 'none';
+        }
 
-      // Update Plan name
-      planHTML.querySelector('[id=price-name]').textContent = plan.name;
+        // Update Plan name
+        planHTML.querySelector('[id=price-name]').textContent = plan.name;
 
-      // Update Plan description
-      planHTML.querySelector('[id=price-description]').textContent =
-        plan.meta_data.message;
+        // Update Plan description
+        planHTML.querySelector('[id=price-description]').textContent =
+          plan.meta_data.message;
 
-      // Update Plan price
-      planHTML.querySelector('[id=price-amount]').textContent =
-        `$${plan.price / 100}/${plan.period_unit === 'month' ? 'mo.' : 'yr.'}`;
+        // Update Plan price
+        planHTML.querySelector('[id=price-amount]').textContent =
+          `$${plan.price / 100}/${plan.period_unit === 'month' ? 'mo.' : 'yr.'}`;
 
-      // Update Plan class total
-      planHTML.querySelector('[id=price-total-class]').textContent =
-        `${plan.total_class} Class Credits`;
+        // Update Plan class total
+        planHTML.querySelector('[id=price-total-class]').textContent =
+          `${plan.total_class} Class Credits`;
 
-      // Update Plan class price
-      planHTML.querySelector('[id=price-per-class]').textContent =
-        `($${plan.class_price} Per Class)`;
+        // Update Plan class price
+        planHTML.querySelector('[id=price-per-class]').textContent =
+          `($${plan.class_price} Per Class)`;
 
-      // Update Plan roaming message
-      planHTML.querySelector('[id=price-roaming]').textContent = plan.meta_data
-        .roaming_included
-        ? 'All-Access Included'
-        : `Add All-Access for $${roaming.price / 100}/${roaming.period_unit === 'month' ? 'mo.' : 'yr.'}`;
+        // Update Plan roaming message
+        planHTML.querySelector('[id=price-roaming]').textContent = plan
+          .meta_data.roaming_included
+          ? 'All-Access Included'
+          : `Add All-Access for $${roaming.price / 100}/${roaming.period_unit === 'month' ? 'mo.' : 'yr.'}`;
 
-      // Update Plan class price in CTA Button
-      planHTML.querySelector('[id=price-per-class-cta]').textContent =
-        `($${plan.class_price} Per Class)`;
+        // Update Plan class price in CTA Button
+        planHTML.querySelector('[id=price-per-class-cta]').textContent =
+          `($${plan.class_price} Per Class)`;
 
-      // Change CTA URL
-      const cta = planHTML.querySelector('[id=price-cta]') as HTMLAnchorElement;
-      cta.href = createCtaHref(plan, studio);
+        // Change CTA URL
+        const cta = planHTML.querySelector(
+          '[id=price-cta]',
+        ) as HTMLAnchorElement;
+        cta.href = createCtaHref(plan, studio);
 
-      div.appendChild(planEl);
-    });
+        div.appendChild(planEl);
+      });
 
     const style = document.querySelector('style');
     style.sheet.insertRule(
@@ -282,22 +286,51 @@
 
   // Main function
   const run = async () => {
-    const allPlans = await fetch(`${baseUrl}/chargebee/plan-list`).then((res) =>
+    let allPlans = await fetch(`${baseUrl}/chargebee/plan-list`).then((res) =>
       res.json(),
     );
+
     const allStudios = await fetch(`${baseUrl}/studio`).then((res) =>
       res.json(),
     );
     // Find Studio
-    const studio = allStudios.find((studio: any) =>
-      window.location.pathname.includes(studio.cms_page_slug),
+    const studio = allStudios.find(
+      (studio: any) =>
+        studio?.cms_page_slug?.length > 0 &&
+        window.location.pathname.includes(studio.cms_page_slug),
     );
+
+    if (studio) {
+      allPlans = studio.plan_set.plan_set_prices
+        .map((planSetPrice) => {
+          if (
+            planSetPrice.price.chargebee.type !== 'plan' &&
+            planSetPrice.price.chargebee.type !== 'addon'
+          )
+            return null;
+
+          return {
+            ...planSetPrice.price,
+            ...planSetPrice.price.chargebee,
+          };
+        })
+        .filter((p) => !!p);
+    }
 
     const { showPeakPlans, showOffPeakPlans } = getPlansToShow(studio);
 
     const updatedMainContainer = document.getElementById(
       'pronto-pricing-widget-target',
     );
+
+    // Show/hide annual pricing based on studio
+    const cadenceToggle = updatedMainContainer.querySelector(
+      '[id=pronto-pricing-toggle]',
+    ) as HTMLElement;
+
+    if (studio && !studio?.show_annual_plans) {
+      Object.assign(cadenceToggle.style, { display: 'none' });
+    }
 
     if (!showPeakPlans) {
       renderEmptyState(updatedMainContainer, showOffPeakPlans, studio);
