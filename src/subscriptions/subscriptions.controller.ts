@@ -77,7 +77,7 @@ export class SubscriptionsController {
     return await this.pauseService.activatePause(userId, body);
   }
 
-  @UseGuards(JwtOrTokenAuthGuard, UnpauseStatusGuard, ScheduleChangeGuard)
+  @UseGuards(JwtOrTokenAuthGuard, UnpauseStatusGuard)
   @Post('unpause')
   async unpauseSubscription(@Req() req: Request, @Body() body: UnpauseDto) {
     const userId: string = req.user['sub'];
@@ -101,19 +101,6 @@ export class SubscriptionsController {
       body.chargebee_id,
     );
   }
-
-  /* @UseGuards(JwtOrTokenAuthGuard)
-  @Post('reactivate-pause')
-  async reactivatePauseSubs(
-    @Req() req: Request,
-    @Body() body: ReactivateSubsDto,
-  ) {
-    const userId = req.user['sub'];
-    return await this.subscriptionsService.reactivatePausedSubs(
-      userId,
-      body.chargebee_id,
-    );
-  } */
 
   @UseGuards(AccessTokenGuard, FutureStatusGuard, PauseStatusGuard)
   @Patch()
@@ -146,7 +133,7 @@ export class SubscriptionsController {
     return await this.subscriptionsService.activatePlan(userId, body);
   }
 
-  @UseGuards(JwtOrTokenAuthGuard, PauseStatusGuard, ScheduleChangeGuard)
+  @UseGuards(JwtOrTokenAuthGuard, PauseStatusGuard)
   @Patch('downgrade-plan')
   async downgradePlan(
     @Req() req: Request,
@@ -156,7 +143,7 @@ export class SubscriptionsController {
     return await this.subscriptionsService.downgradePlan(userId, body);
   }
 
-  @UseGuards(JwtOrTokenAuthGuard, PauseStatusGuard, ScheduleChangeGuard)
+  @UseGuards(JwtOrTokenAuthGuard, PauseStatusGuard)
   @Patch('upgrade-plan')
   async upgradePlan(@Req() req: Request, @Body() body: UpgradeSubscriptionDto) {
     const userId = req.user['sub'];
