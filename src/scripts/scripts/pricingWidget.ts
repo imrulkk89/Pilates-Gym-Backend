@@ -296,7 +296,7 @@
     // Find Studio
     const studio = allStudios.find(
       (studio: any) =>
-        studio.cms_page_slug.length > 0 &&
+        studio?.cms_page_slug?.length > 0 &&
         window.location.pathname.includes(studio.cms_page_slug),
     );
 
