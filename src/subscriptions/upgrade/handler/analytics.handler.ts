@@ -13,7 +13,7 @@ import { UpgradeSubscriptionDto } from 'src/subscriptions/dto/upgrade-subscripti
 import { SegmentEventNames } from 'src/segment/common/events';
 import { PriceType } from '@prisma/client';
 
-type AnalyticsOptions = {
+export type AnalyticsOptions = {
   eventName: string;
   properties: any;
 };

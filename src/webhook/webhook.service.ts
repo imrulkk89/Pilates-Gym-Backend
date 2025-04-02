@@ -54,6 +54,8 @@ import {
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { SubscriptionWithUserStudio } from 'src/subscriptions/types/subscription';
 import { HelperService } from 'src/helpers/helper.service';
+import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
+import { UpgradeService } from 'src/subscriptions/upgrade/upgrade.service';
 
 @Injectable()
 export class WebhookService {
@@ -76,6 +78,8 @@ export class WebhookService {
     private readonly pauseService: PauseService,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
+    private readonly subscriptionHelpers: SubscriptionHelper,
+    private readonly subscriptionUpgradeService: UpgradeService,
   ) {
     this.init();
   }
@@ -121,8 +125,10 @@ export class WebhookService {
       // Check if subscription plan is changing
       let subscriptionItem = subscription.item;
 
+      let planChange: any;
+
       if (subscription.scheduled_changes.length) {
-        const planChange = subscription.scheduled_changes.find(
+        planChange = subscription.scheduled_changes.find(
           (change: any) => change.old_item !== 'Roaming',
         );
 
@@ -161,14 +167,8 @@ export class WebhookService {
         }
       }
 
-      // check for roaming
-      const chargebeeInfo = await this.chargebeeService.findAll();
-
-      const selectedPlan = chargebeeInfo.find(
-        (item) =>
-          item.price_id ===
-          priceIds.find((price) => !price.includes('Roaming')),
-      );
+      const selectedPlan =
+        await this.subscriptionHelpers.getSelectedPlan(priceIds);
 
       if (selectedPlan.item_id !== subscriptionItem) {
         subscriptionItem = selectedPlan.item_id;
@@ -182,15 +182,10 @@ export class WebhookService {
         selectedPlan.entitlements.includes('roaming') ||
         priceIds.find((price) => price.includes('Roaming'));
 
-      let allAccessType = null;
-
-      if (isRoaming) {
-        if (selectedPlan.entitlements.includes('roaming')) {
-          allAccessType = 'included';
-        } else {
-          allAccessType = 'purchased';
-        }
-      }
+      const allAccessType = this.subscriptionHelpers.getAllAccessType(
+        selectedPlan,
+        priceIds,
+      );
 
       const timezone = subscription.studio.timezone;
 
@@ -260,6 +255,14 @@ export class WebhookService {
         },
       });
 
+      if (planChange) {
+        // resolve webhook for subscription upgrade
+        await this.subscriptionUpgradeService.upgradeWebhookResolver(
+          subscription.user_id,
+          priceIds,
+        );
+      }
+
       // Update Kisi access groups on remove Roaming
       if (!isRoaming) {
         const removeRoamingChange = subscription.scheduled_changes.find(
@@ -272,7 +275,7 @@ export class WebhookService {
           });
 
           const roamingItem = subscription.subscription_items.find(
-            (item) => item.type === PriceType.ADDON,
+            (item: SubscriptionItem) => item.type === PriceType.ADDON,
           );
 
           // Older user who have not yet been migrated via script will not have this
