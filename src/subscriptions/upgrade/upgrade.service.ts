@@ -31,6 +31,8 @@ import { AnalyticsHandler } from './handler/analytics.handler';
 import { AllAccessHandler } from './handler/all-access.handler';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
 import { AnalyticsService } from 'src/segment/analytics.service';
+import { FutureUpgradeStrategy } from './strategy/future-upgrade.strategy';
+import { FutureSubscriptionDatabaseUpdateHandler } from './handler/future-subscription-database-update.handler';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { cancelScheduledChangeEmail } from 'src/common/constants/email';
 import { format } from 'date-fns';
@@ -67,6 +69,7 @@ export class UpgradeService {
     private readonly allAccessHandler: AllAccessHandler,
     private readonly analyticsService: AnalyticsService,
     private readonly subscriptionHelpers: SubscriptionHelper,
+    private readonly futureSubscriptionDatabaseUpdateHandler: FutureSubscriptionDatabaseUpdateHandler,
     private readonly socketlabsService: SocketlabsService,
   ) {
     this.monthlyStrategies = {
@@ -86,6 +89,10 @@ export class UpgradeService {
           emailHandler,
           analyticsHandler,
         ),
+      [PlanUpdateType.FUTURE]: new FutureUpgradeStrategy(
+        instantUpgradeChargebeeHandler,
+        futureSubscriptionDatabaseUpdateHandler,
+      ),
     };
 
     this.annualStrategies = {
@@ -106,6 +113,10 @@ export class UpgradeService {
           emailHandler,
           analyticsHandler,
         ),
+      [PlanUpdateType.FUTURE]: new FutureUpgradeStrategy(
+        instantUpgradeChargebeeHandler,
+        futureSubscriptionDatabaseUpdateHandler,
+      ),
     };
   }
 

@@ -29,6 +29,7 @@ export enum PlanCadenceType {
 export enum PlanUpdateType {
   INSTANT = 'INSTANT',
   SCHEDULED = 'SCHEDULED',
+  FUTURE = 'FUTURE',
 }
 
 export interface UpgradeActionStrategy {

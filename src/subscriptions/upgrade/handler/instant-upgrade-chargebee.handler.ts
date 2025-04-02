@@ -27,6 +27,16 @@ export class InstantUpgradeChargebeeHandler extends BaseChainHandler<UpgradeCont
       this.chargebeeService.getItemPriceIdFromPlanSet(price),
     );
 
+    if (userSubscription.status === 'future') {
+      const { subscription } =
+        await this.chargebeeService.changeFutureSubscription(
+          subscriptionUpgradeInfo.chargebee_id,
+          chargebeeItems,
+        );
+      context.chargebeeSubscription = subscription;
+      return context;
+    }
+
     const { subscription, invoice } =
       await this.chargebeeService.updateSubscription(
         subscriptionUpgradeInfo.chargebee_id,
