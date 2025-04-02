@@ -288,10 +288,7 @@ export class UpgradeService {
     const cancelledChangesList =
       userSubscription.scheduled_changes.reduce(
         (acc, change: ScheduledSubscriptionChange) => {
-          return (
-            acc +
-            `<li>${this.getChangeDescription(userSubscription, change)}</li>`
-          );
+          return acc + `<li>${this.getChangeDescription(change)}</li>`;
         },
         '<ul>',
       ) + '</ul>';
@@ -310,18 +307,8 @@ export class UpgradeService {
     );
   }
 
-  private getChangeDescription(
-    subscription: SubscriptionResponseDto,
-    change: any,
-  ): string {
-    const {
-      old_item,
-      new_item,
-      chargebee_item,
-      chargebee_price,
-      effective_date,
-    } = change;
-    const { total_class } = subscription.chargebee;
+  private getChangeDescription(change: any): string {
+    const { old_item, new_item, chargebee_price, effective_date } = change;
     const formattedDate = format(effective_date, 'do MMM yyyy');
 
     if (old_item === 'Roaming' && !new_item) {
@@ -332,14 +319,10 @@ export class UpgradeService {
       return `Adding All-Access Add-on on ${formattedDate}`;
     }
 
-    if (chargebee_item.total_class !== total_class) {
-      this.subscriptionHelpers.planId = new_item;
+    this.subscriptionHelpers.planId = new_item;
 
-      const planDetails = `${this.subscriptionHelpers.planLabel} ${this.subscriptionHelpers.getPlanCadence(chargebee_price.price_id)} (${chargebee_price.currency} ${(chargebee_price.price / 100).toFixed(2)})`;
+    const planDetails = `${this.subscriptionHelpers.planLabel} ${this.subscriptionHelpers.getPlanCadence(chargebee_price.price_id)} (${chargebee_price.currency} ${(chargebee_price.price / 100).toFixed(2)})`;
 
-      return `Changing Plan to ${planDetails} on ${formattedDate}`;
-    }
-
-    return '';
+    return `Changing Plan to ${planDetails} on ${formattedDate}`;
   }
 }
