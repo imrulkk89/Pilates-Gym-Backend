@@ -1,31 +1,35 @@
 import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { PriceType, Subscription, SubscriptionItem } from '@prisma/client';
+import { ConfigService } from '@nestjs/config';
 import * as Sentry from '@sentry/nestjs';
+import { plainToInstance } from 'class-transformer';
+import { addMonths, endOfDay, format, startOfDay, subDays } from 'date-fns';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
+import { Subscription, SubscriptionItem, PriceType } from '@prisma/client';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { ChargebeePlanPrice } from 'src/chargebee/types';
+import { InvoiceService } from 'src/invoice/invoice.service';
+import { KisiService } from 'src/kisi/kisi.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
-import { KisiService } from 'src/kisi/kisi.service';
-import { InvoiceService } from 'src/invoice/invoice.service';
+import { SegmentEventNames } from 'src/segment/common/events';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
-import { addMonths, endOfDay, startOfDay, subDays } from 'date-fns';
-import { SubscriptionStatus } from './types/subscriptionStatus';
-import { plainToInstance } from 'class-transformer';
+import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
+import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import {
   SubscriptionItemDto,
   SubscriptionResponseDto,
 } from './dto/response/subscription-response.dto';
+import { SubscriptionStatus } from './types/subscriptionStatus';
+import { PlanSetPriceWithInfo } from './types/subscription';
 import { getNextBillingAmount } from './helpers';
-import { ChargebeePlanPrice } from 'src/chargebee/types';
-import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
-import { fromZonedTime, toZonedTime } from 'date-fns-tz';
+import { fromTimestampInSeconds } from 'src/helpers/date-converters';
+import { scheduledChangePlanEmail } from 'src/common/constants/email';
+import { planLabelMapper } from './constants';
 import {
   SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from './repository/subscription.repository.interface';
-import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
-import { fromTimestampInSeconds } from 'src/helpers/date-converters';
-import { PlanSetPriceWithInfo } from './types/subscription';
-import { SegmentEventNames } from 'src/segment/common/events';
 
 @Injectable()
 export class SubscriptionsService {
@@ -35,6 +39,8 @@ export class SubscriptionsService {
     private readonly analyticsService: AnalyticsService,
     private readonly kisiService: KisiService,
     private readonly invoiceService: InvoiceService,
+    private readonly configService: ConfigService,
+    private readonly socketLabsService: SocketlabsService,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {}
@@ -1053,6 +1059,35 @@ export class SubscriptionsService {
         );
       } catch (error) {
         Sentry.captureException(error);
+      }
+
+      // Send email about scheduled plan downgrade
+      try {
+        const renewalDate = userSubscription.next_billing_date;
+        const zonedPlanStartDate = toZonedTime(
+          renewalDate,
+          userSubscription.studio.timezone,
+        );
+
+        const switchPlanPeriod =
+          switchPlan.period_unit === 'month' ? 'Monthly' : 'Annual';
+
+        const options = {
+          ...scheduledChangePlanEmail,
+          mergeData: {
+            member_first_name: userSubscription.user.first_name,
+            new_plan_start_date: format(zonedPlanStartDate, 'dd LLL yyyy'),
+            new_plan: planLabelMapper[switchPlan.name],
+            plan_period: switchPlanPeriod,
+            cta_link: `${this.configService.get('CLIENT_URL')}/manage-membership`,
+          },
+        };
+
+        await this.socketLabsService.sendEmail(userSubscription.email, options);
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Scheduled plan change email - SocketLabs error')
+          .captureException(error);
       }
     } else {
       userSubscription = await this.findByUserId(userId);

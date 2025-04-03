@@ -15,25 +15,12 @@ import {
   SUBSCRIPTION_REPOSITORY_INTERFACE,
   SubscriptionRepositoryInterface,
 } from 'src/subscriptions/repository/subscription.repository.interface';
+import { planLabelMapper, planNameMapper } from 'src/subscriptions/constants';
 
 //A new instance of SubscriptionHelper will be created every time it is injected into another class.
 @Injectable({ scope: Scope.REQUEST })
 export class SubscriptionHelper {
   private _planId: string;
-
-  private planLabelMapper = {
-    'Casual-Plan': 'Casual Plan',
-    'Enthusiast-Plan': 'Enthusiast Plan',
-    'Lifestyle-Plan': 'Lifestyle Plan',
-    'Off-Peak-Plan': 'Off-Peak Plan',
-  };
-
-  private planNameMapper = {
-    'Casual-Plan': 'Casual',
-    'Enthusiast-Plan': 'Enthusiast',
-    'Lifestyle-Plan': 'Lifestyle',
-    'Off-Peak-Plan': 'Off-Peak',
-  };
 
   constructor(
     private readonly chargebeeService: ChargebeeService,
@@ -101,14 +88,14 @@ export class SubscriptionHelper {
 
   get planName(): string {
     if (this._planId) {
-      return this.planNameMapper[this._planId];
+      return planNameMapper[this._planId];
     }
     return '';
   }
 
   get planLabel(): string {
     if (this._planId) {
-      return this.planLabelMapper[this._planId];
+      return planLabelMapper[this._planId];
     }
     return '';
   }
