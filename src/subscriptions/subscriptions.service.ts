@@ -10,7 +10,10 @@ import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { addMonths, endOfDay, startOfDay, subDays } from 'date-fns';
 import { SubscriptionStatus } from './types/subscriptionStatus';
 import { plainToInstance } from 'class-transformer';
-import { SubscriptionResponseDto } from './dto/response/subscription-response.dto';
+import {
+  SubscriptionItemDto,
+  SubscriptionResponseDto,
+} from './dto/response/subscription-response.dto';
 import { getNextBillingAmount } from './helpers';
 import { ChargebeePlanPrice } from 'src/chargebee/types';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
@@ -486,7 +489,7 @@ export class SubscriptionsService {
       Sentry.captureException(error);
     }
 
-    return updatedSubscription;
+    return await this.findByUserId(userId);
   }
 
   async addRoaming(
@@ -538,7 +541,7 @@ export class SubscriptionsService {
         },
       });
 
-      userSubscription = await this.prismaService.subscription.update({
+      await this.prismaService.subscription.update({
         where: { user_id: userId },
         data: {
           price_ids: newPriceIds,
@@ -572,8 +575,7 @@ export class SubscriptionsService {
         },
       });
 
-      const billDetails = getNextBillingAmount(userSubscription);
-      userSubscription = { ...userSubscription, bill_details: billDetails };
+      userSubscription = this.findByUserId(userId);
 
       // Update Kisi access groups to all-access
       try {
@@ -612,15 +614,13 @@ export class SubscriptionsService {
           membership_status: userSubscription.status,
           plan_cadence: userSubscription.billing_period,
           renewal_date: userSubscription.next_billing_date,
-          renewal_amount: billDetails.nextBill,
+          renewal_amount: userSubscription.bill_details.nextBill,
         });
       } catch (error) {
         Sentry.captureException(error);
       }
 
-      return plainToInstance(SubscriptionResponseDto, userSubscription, {
-        excludeExtraneousValues: true,
-      });
+      return userSubscription;
     } catch (error) {
       console.log(error);
       Sentry.captureException(error);
@@ -633,25 +633,7 @@ export class SubscriptionsService {
     userId: string,
     subscriptionData: UpdateSubscriptionDto,
   ): Promise<SubscriptionResponseDto> {
-    let userSubscription: any =
-      await this.subscriptionRepository.getSubscriptionByUserId(userId, {
-        include: {
-          studio: true,
-          user: { include: { country: true } },
-          chargebee: { include: { item_details: true } },
-          subscription_items: {
-            include: { price: { include: { chargebee: true } } },
-            where: { removed_at: null },
-          },
-          scheduled_changes: {
-            include: {
-              chargebee_item: true,
-              chargebee_price: true,
-            },
-          },
-          coupon_details: true,
-        },
-      });
+    const userSubscription = await this.findByUserId(userId);
 
     // Throw if the user already removed roaming
     if (
@@ -685,7 +667,7 @@ export class SubscriptionsService {
     );
 
     const removedPrice = userSubscription.subscription_items.find(
-      (item: SubscriptionItem) => item.type === PriceType.ADDON,
+      (item: SubscriptionItemDto) => item.type === PriceType.ADDON,
     );
 
     try {
@@ -693,23 +675,43 @@ export class SubscriptionsService {
       await this.chargebeeService.updateSubscription(
         subscriptionData.chargebee_id,
         subscriptionItems,
-        { applyAtTermEnd: true },
+        {
+          applyAtTermEnd: userSubscription.status !== SubscriptionStatus.FUTURE,
+        },
       );
 
-      // Create scheduled subscription change record in DB
-      await this.prismaService.scheduledSubscriptionChange.create({
-        data: {
-          old_item: removedData.item_id,
-          old_price_id: removedPrice.id,
-          effective_date: userSubscription.next_billing_date,
-          subscription_id: userSubscription.id,
-        },
-      });
-    } catch (error) {
-      const newError: any = new Error('Failed to remove All-Access.');
-      newError.original = error;
+      // Create scheduled subscription change record in DB if not a future subscription
+      if (userSubscription.status !== SubscriptionStatus.FUTURE) {
+        await this.prismaService.scheduledSubscriptionChange.create({
+          data: {
+            old_item: removedData.item_id,
+            old_price_id: removedPrice.id,
+            effective_date: userSubscription.next_billing_date,
+            subscription_id: userSubscription.id,
+          },
+        });
+      }
 
-      throw newError;
+      // Remove roaming from subscription_items and priceIds if future subscription
+      if (userSubscription.status === SubscriptionStatus.FUTURE) {
+        if (removedPrice) {
+          await this.prismaService.subscriptionItem.update({
+            where: { id: removedPrice?.id },
+            data: { removed_at: new Date() },
+          });
+        }
+
+        const newPriceIds = userSubscription.price_ids.filter(
+          (priceId: string) => !priceId.includes('Roaming'),
+        );
+
+        await this.prismaService.subscription.update({
+          where: { id: userSubscription.id },
+          data: { price_ids: newPriceIds, all_access: null },
+        });
+      }
+    } catch (error) {
+      throw error;
     }
 
     // Track event
@@ -726,38 +728,14 @@ export class SubscriptionsService {
           renewal_date: userSubscription.next_billing_date,
           membership_start_date: userSubscription.start_date,
           country: userSubscription.user.country.name,
+          future_member: userSubscription.status === SubscriptionStatus.FUTURE,
         },
       );
     } catch (error) {
       Sentry.captureException(error);
     }
 
-    userSubscription =
-      await this.subscriptionRepository.getSubscriptionByUserId(userId, {
-        include: {
-          studio: true,
-          user: { include: { country: true } },
-          chargebee: { include: { item_details: true } },
-          subscription_items: {
-            include: { price: { include: { chargebee: true } } },
-            where: { removed_at: null },
-          },
-          scheduled_changes: {
-            include: {
-              chargebee_item: true,
-              chargebee_price: true,
-            },
-          },
-          coupon_details: true,
-        },
-      });
-
-    const billdetails = getNextBillingAmount(userSubscription);
-    userSubscription = { ...userSubscription, bill_details: billdetails };
-
-    return plainToInstance(SubscriptionResponseDto, userSubscription, {
-      excludeExtraneousValues: true,
-    });
+    return await this.findByUserId(userId);
   }
 
   async upgradePlan(
@@ -975,6 +953,10 @@ export class SubscriptionsService {
 
     const chargebeeInfo = await this.chargebeeService.findAll();
 
+    const scheduledRemoveRoaming = !!userSubscription.scheduled_changes.find(
+      (change) => change.old_item === 'Roaming',
+    );
+
     const oldPrice = userSubscription.subscription_items.find(
       (item: SubscriptionItem) => item.type === PriceType.PLAN,
     );
@@ -988,9 +970,15 @@ export class SubscriptionsService {
       subscriptionData.price_ids,
     );
 
-    const subscriptionItems = prices.map((studioPrice) =>
+    let subscriptionItems = prices.map((studioPrice) =>
       this.chargebeeService.getItemPriceIdFromPlanSet(studioPrice),
     );
+
+    if (scheduledRemoveRoaming) {
+      subscriptionItems = subscriptionItems.filter(
+        (item) => !item.item_price_id.includes('Roaming'),
+      );
+    }
 
     const chargebeeResult = await this.chargebeeService.downgradeSubscription(
       subscriptionData.chargebee_id,
