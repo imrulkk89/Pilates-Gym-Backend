@@ -27,6 +27,7 @@ import {
   SubscriptionRespositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from './repository/subscription.repository.interface';
+import { fromTimestampInSeconds } from 'src/helpers/date-converters';
 
 @Injectable()
 export class SubscriptionsService {
@@ -1178,6 +1179,22 @@ export class SubscriptionsService {
         timezone,
       );
 
+      let nextBillingDate = fromTimestampInSeconds(
+        subscription.next_billing_at,
+      );
+      let endDate = fromTimestampInSeconds(subscription.current_term_end);
+
+      const { next_billing_date, end_date } =
+        await this.chargebeeService.adjustNextBillingDate(
+          subscriptionData.chargebee_id,
+          nextBillingDate,
+          endDate,
+          timezone,
+        );
+
+      nextBillingDate = next_billing_date;
+      endDate = end_date;
+
       const creditStartDate = fromZonedTime(
         startOfDay(creditStartStudioTimezone),
         timezone,
@@ -1195,11 +1212,11 @@ export class SubscriptionsService {
           all_access: allAccessType,
           status: SubscriptionStatus.ACTIVE,
           start_date: new Date(subscription.current_term_start * 1000),
-          end_date: new Date(subscription.current_term_end * 1000),
+          end_date: endDate,
           credit_start_date: creditStartDate,
           credit_end_date: creditEndDate,
           activated_date: new Date(subscription.activated_at * 1000),
-          next_billing_date: new Date(subscription.next_billing_at * 1000),
+          next_billing_date: nextBillingDate,
         },
         include: {
           studio: true,
