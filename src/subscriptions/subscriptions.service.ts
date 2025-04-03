@@ -675,18 +675,41 @@ export class SubscriptionsService {
       await this.chargebeeService.updateSubscription(
         subscriptionData.chargebee_id,
         subscriptionItems,
-        { applyAtTermEnd: true },
+        {
+          applyAtTermEnd: userSubscription.status !== SubscriptionStatus.FUTURE,
+        },
       );
 
-      // Create scheduled subscription change record in DB
-      await this.prismaService.scheduledSubscriptionChange.create({
-        data: {
-          old_item: removedData.item_id,
-          old_price_id: removedPrice.id,
-          effective_date: userSubscription.next_billing_date,
-          subscription_id: userSubscription.id,
-        },
-      });
+      // Create scheduled subscription change record in DB if not a future subscription
+      if (userSubscription.status !== SubscriptionStatus.FUTURE) {
+        await this.prismaService.scheduledSubscriptionChange.create({
+          data: {
+            old_item: removedData.item_id,
+            old_price_id: removedPrice.id,
+            effective_date: userSubscription.next_billing_date,
+            subscription_id: userSubscription.id,
+          },
+        });
+      }
+
+      // Remove roaming from subscription_items and priceIds if future subscription
+      if (userSubscription.status === SubscriptionStatus.FUTURE) {
+        if (removedPrice) {
+          await this.prismaService.subscriptionItem.update({
+            where: { id: removedPrice?.id },
+            data: { removed_at: new Date() },
+          });
+        }
+
+        const newPriceIds = userSubscription.price_ids.filter(
+          (priceId: string) => !priceId.includes('Roaming'),
+        );
+
+        await this.prismaService.subscription.update({
+          where: { id: userSubscription.id },
+          data: { price_ids: newPriceIds, all_access: null },
+        });
+      }
     } catch (error) {
       throw error;
     }
@@ -705,6 +728,7 @@ export class SubscriptionsService {
           renewal_date: userSubscription.next_billing_date,
           membership_start_date: userSubscription.start_date,
           country: userSubscription.user.country.name,
+          future_member: userSubscription.status === SubscriptionStatus.FUTURE,
         },
       );
     } catch (error) {
