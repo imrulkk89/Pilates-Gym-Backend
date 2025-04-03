@@ -166,10 +166,10 @@
           `($${plan.class_price} Per Class)`;
 
         // Update Plan roaming message
-        planHTML.querySelector('[id=price-roaming]').textContent = plan
-          .meta_data.roaming_included
-          ? 'All-Access Included'
-          : `Add All-Access for $${roaming.price / 100}/${roaming.period_unit === 'month' ? 'mo.' : 'yr.'}`;
+        planHTML.querySelector('[id=price-roaming]').textContent =
+          plan.entitlements.includes('roaming')
+            ? 'All-Access Included'
+            : `Add All-Access for $${roaming.price / 100}/${roaming.period_unit === 'month' ? 'mo.' : 'yr.'}`;
 
         // Update Plan class price in CTA Button
         planHTML.querySelector('[id=price-per-class-cta]').textContent =
