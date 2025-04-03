@@ -954,7 +954,7 @@ export class SubscriptionsService {
     const chargebeeInfo = await this.chargebeeService.findAll();
 
     const scheduledRemoveRoaming = !!userSubscription.scheduled_changes.find(
-      (change) => change.old_item === 'Roaming' && change.new_item === null,
+      (change) => change.old_item === 'Roaming',
     );
 
     const oldPrice = userSubscription.subscription_items.find(

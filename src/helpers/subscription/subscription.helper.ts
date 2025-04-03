@@ -51,9 +51,7 @@ export class SubscriptionHelper {
   checkRoamingRemoveScheduled(
     scheduledChanges: ScheduledSubscriptionChange[],
   ): ScheduledSubscriptionChange | undefined {
-    return scheduledChanges.find(
-      (change) => change.old_item === 'Roaming' && change.new_item === null,
-    );
+    return scheduledChanges.find((change) => change.old_item === 'Roaming');
   }
 
   toChargebeeFormat(priceIds: string[]): ChargebeeSubscriptionPriceId[] {
@@ -138,9 +136,9 @@ export class SubscriptionHelper {
   }
 
   async getLastPlan(
-    susbcriptionId: string,
+    subscriptionId: string,
   ): Promise<SubscriptionItemWithPrice> {
     // Get most recently removed subscription_item
-    return await this.subscriptionRepository.getLastPlan(susbcriptionId);
+    return await this.subscriptionRepository.getLastPlan(subscriptionId);
   }
 }
