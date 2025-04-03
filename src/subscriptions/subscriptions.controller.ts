@@ -27,6 +27,7 @@ import { CancelScheduledChangeDto } from './dto/cancel-scheduled-change.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { FutureStatusGuard } from './guards/future-status.guard';
 import { StudioLaunchedGuard } from 'src/studio/guards/studio-launched.guard';
+import { ScheduleChangeGuard } from './guards/schedule-change.guard';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -65,6 +66,7 @@ export class SubscriptionsController {
     FutureStatusGuard,
     PauseStatusGuard,
     PendingInvoiceGuard,
+    ScheduleChangeGuard,
   )
   @Post('pause')
   async pauseSubscription(
@@ -99,19 +101,6 @@ export class SubscriptionsController {
       body.chargebee_id,
     );
   }
-
-  /* @UseGuards(JwtOrTokenAuthGuard)
-  @Post('reactivate-pause')
-  async reactivatePauseSubs(
-    @Req() req: Request,
-    @Body() body: ReactivateSubsDto,
-  ) {
-    const userId = req.user['sub'];
-    return await this.subscriptionsService.reactivatePausedSubs(
-      userId,
-      body.chargebee_id,
-    );
-  } */
 
   @UseGuards(AccessTokenGuard, FutureStatusGuard, PauseStatusGuard)
   @Patch()

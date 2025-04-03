@@ -15,12 +15,14 @@ import { SUBSCRIPTION_REPOSITORY_INTERFACE } from './repository/subscription.rep
 import { SubscriptionRepository } from './repository/subscription.repository';
 import { UpgradeModule } from './upgrade/upgrade.module';
 import { StudioModule } from 'src/studio/studio.module';
+import { ScheduleChangeGuard } from './guards/schedule-change.guard';
 
 @Module({
   providers: [
     SubscriptionsService,
     PauseStatusGuard,
     JwtOrTokenAuthGuard,
+    ScheduleChangeGuard,
     {
       provide: SUBSCRIPTION_REPOSITORY_INTERFACE,
       useClass: SubscriptionRepository,

@@ -249,6 +249,8 @@ export class UpgradeService {
       (change) => change.old_item !== 'Roaming',
     );
 
+    if (!scheduledPlan) return;
+
     const allAccess = !!userSubscription.all_access;
     this.subscriptionHelpers.planId = scheduledPlan.new_item;
 
