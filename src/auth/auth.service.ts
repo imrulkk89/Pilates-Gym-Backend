@@ -188,7 +188,7 @@ export class AuthService {
 
       return { valid_email: true };
     } catch (error) {
-      throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
+      throw new HttpException(error.message, HttpStatus.FOUND);
     }
   }
 
