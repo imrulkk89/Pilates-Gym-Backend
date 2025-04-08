@@ -80,6 +80,7 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
     subscriptionUpgradeInfo: UpgradeSubscriptionDto,
   ): Promise<AnalyticsOptions> {
     const allAccess = !!userSubscription.all_access;
+    let isUpgrade = true;
 
     let eventName: string = subscriptionUpgradeInfo.is_admin_action
       ? SegmentEventNames.ADMIN_PLAN_CHANGED
@@ -95,7 +96,6 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
       renewal_date: userSubscription.next_billing_date,
       studio: userSubscription.studio.name,
       studio_id: userSubscription.studio_id,
-      type: 'Upgrade',
     };
 
     let additionalProperties = {};
@@ -119,6 +119,8 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
       const newPlanPeriod = scheduledPlan.chargebee_price.period_unit;
 
       const scheduledPlanPriceDetail = scheduledPlan?.chargebee_price;
+
+      isUpgrade = oldPlanPrice.price.price < scheduledPlanPriceDetail?.price;
 
       additionalProperties = {
         plan: this.subscriptionHelpers.planLabel,
@@ -150,6 +152,8 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
         newPlanPrice.price.price_id,
       );
 
+      isUpgrade = oldPlanPrice.price.price < newPlanPrice?.price?.price;
+
       additionalProperties = {
         plan: this.subscriptionHelpers.planLabel,
         new_plan: newPlanPrice.price.price_id,
@@ -167,6 +171,7 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
       properties: {
         ...commonProperties,
         ...additionalProperties,
+        type: isUpgrade ? 'Upgrade' : 'Downgrade',
       },
     };
   }

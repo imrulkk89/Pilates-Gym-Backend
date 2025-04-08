@@ -41,7 +41,7 @@ import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { cancelScheduledChangeEmail } from 'src/common/constants/email';
 import { format } from 'date-fns';
 import { SegmentEventNames } from 'src/segment/common/events';
-import { ScheduledSubscriptionChange } from '@prisma/client';
+import { PriceType, ScheduledSubscriptionChange } from '@prisma/client';
 import { toZonedTime } from 'date-fns-tz';
 
 @Injectable()
@@ -262,6 +262,13 @@ export class UpgradeService {
 
     const scheduledPlanPriceDetail = scheduledPlan?.chargebee_price;
 
+    const oldPlanPriceDetail = userSubscription.subscription_items.find(
+      (item: any) => item.type === PriceType.PLAN,
+    );
+
+    const isUpgrade =
+      oldPlanPriceDetail.price.price < scheduledPlanPriceDetail?.price;
+
     const properties: any = {
       all_access: allAccess,
       country: 'Australia',
@@ -277,7 +284,7 @@ export class UpgradeService {
       renewal_date: userSubscription.next_billing_date,
       studio: userSubscription.studio.name,
       studio_id: userSubscription.studio_id,
-      type: 'Upgrade',
+      type: isUpgrade ? 'Upgrade' : 'Downgrade',
       changed_cadence: oldPlanPeriod !== newPlanPeriod,
     };
 
