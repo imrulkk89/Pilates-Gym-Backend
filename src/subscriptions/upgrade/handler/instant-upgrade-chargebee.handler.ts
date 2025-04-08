@@ -16,14 +16,17 @@ export class InstantUpgradeChargebeeHandler extends BaseChainHandler<UpgradeCont
   async execute(context: UpgradeContext): Promise<UpgradeContext> {
     const { subscriptionUpgradeInfo, userSubscription } = context;
     let priceIds = subscriptionUpgradeInfo.price_ids;
-    // const chargebeeFormattedPriceIds = this.formatPriceIds(priceIds);
 
     const scheduledRemoveRoaming =
       this.subscriptionHelper.checkRoamingRemoveScheduled(
         userSubscription.scheduled_changes,
       );
 
-    if (scheduledRemoveRoaming)
+    const isNewPlanOffPeak = priceIds.some((priceId) =>
+      priceId.includes('Off-Peak'),
+    );
+
+    if (scheduledRemoveRoaming || isNewPlanOffPeak)
       priceIds = this.subscriptionHelper.removeRoaming(priceIds);
 
     const prices = await this.chargebeeService.getPricesFromPlanSet(
@@ -57,7 +60,17 @@ export class InstantUpgradeChargebeeHandler extends BaseChainHandler<UpgradeCont
     return context;
   }
 
+  // This function is still used in annual plan handlers. Can remove after editing those handlers
   protected formatPriceIds(priceIds: string[]): ChargebeeSubscriptionPriceId[] {
-    return this.subscriptionHelper.toChargebeeFormat(priceIds);
+    let newPriceIds = [...priceIds];
+
+    const hasOffPeak = priceIds.some((priceId) => priceId.includes('OffPeak'));
+
+    // Off peak plans do not support all-access
+    if (hasOffPeak) {
+      newPriceIds = this.subscriptionHelper.removeRoaming(priceIds);
+    }
+
+    return this.subscriptionHelper.toChargebeeFormat(newPriceIds);
   }
 }

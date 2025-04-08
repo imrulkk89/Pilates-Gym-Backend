@@ -56,6 +56,44 @@ export class ScheduledUpgradeDatabaseHandler extends BaseChainHandler<UpgradeCon
       },
     });
 
+    // Handle roaming downgrades, such as when changing to off-peak plan
+    const hasPurchasedRoaming = userSubscription.all_access === 'purchased';
+    const newPlanIsOffPeak = newPlanIds.price_ids.some((priceId) =>
+      priceId.includes('Off-Peak'),
+    );
+
+    if (hasPurchasedRoaming && newPlanIsOffPeak) {
+      // Create or update scheduled change to remove roaming
+      const scheduledRemoveRoaming =
+        this.subscriptionHelper.checkRoamingRemoveScheduled(
+          userSubscription.scheduled_changes,
+        );
+
+      if (scheduledRemoveRoaming) {
+        await this.prismaService.scheduledSubscriptionChange.update({
+          where: {
+            id: scheduledRemoveRoaming.id,
+          },
+          data: {
+            effective_date: userSubscription.next_billing_date,
+          },
+        });
+      } else {
+        await this.prismaService.scheduledSubscriptionChange.create({
+          data: {
+            old_item: 'Roaming',
+            new_item: null,
+            old_price_id: userSubscription.subscription_items.find(
+              (item) => item.type === PriceType.ADDON,
+            )?.price_id,
+            new_price_id: null,
+            effective_date: userSubscription.next_billing_date,
+            subscription_id: userSubscription.id,
+          },
+        });
+      }
+    }
+
     context.userSubscription = await this.subscriptionService.findByUserId(
       userSubscription.user_id,
     );

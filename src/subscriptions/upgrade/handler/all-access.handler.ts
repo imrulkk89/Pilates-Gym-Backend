@@ -19,8 +19,25 @@ export class AllAccessHandler extends BaseChainHandler<UpgradeContext> {
 
     const memberKisiId: number = userSubscription.user.kisi_id;
 
-    if (this.isAllAccessAllowed(userSubscription, subscriptionUpgradeInfo)) {
-      await this.kisiService.assignRoles(memberKisiId, { allAccess: true });
+    const isAllAccessAllowed = this.isAllAccessAllowed(
+      userSubscription,
+      subscriptionUpgradeInfo,
+    );
+    const hasAccessChanged = this.hasAccessChanged(
+      subscriptionUpgradeInfo,
+      isAllAccessAllowed,
+    );
+
+    // Early return if no access change is needed
+    if (!hasAccessChanged) return context;
+
+    if (isAllAccessAllowed) {
+      await this.kisiService.updateRoles(memberKisiId, { allAccess: true });
+    } else {
+      await this.kisiService.updateRoles(memberKisiId, {
+        allAccess: false,
+        group_id: parseInt(userSubscription.studio.kisi_group_id),
+      });
     }
 
     return context;
@@ -37,6 +54,26 @@ export class AllAccessHandler extends BaseChainHandler<UpgradeContext> {
       return false;
     }
 
+    return true;
+  }
+
+  protected hasAccessChanged(
+    subscriptionUpgradeInfo: UpgradeSubscriptionDto,
+    isAllAccessAllowed: boolean,
+  ): boolean {
+    // If scheduled, then access has not changed yet
+    if (subscriptionUpgradeInfo.upgrade_type === PlanUpdateType.SCHEDULED) {
+      return false;
+    }
+
+    // If instant + all-access is allowed, then we must check if old state did not have all-access
+    if (isAllAccessAllowed) {
+      return !subscriptionUpgradeInfo.price_ids.some((priceId) =>
+        priceId.includes('Roaming'),
+      );
+    }
+
+    // In all other cases, assume access has changed
     return true;
   }
 }
