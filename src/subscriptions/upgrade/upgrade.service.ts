@@ -42,6 +42,7 @@ import { cancelScheduledChangeEmail } from 'src/common/constants/email';
 import { format } from 'date-fns';
 import { SegmentEventNames } from 'src/segment/common/events';
 import { ScheduledSubscriptionChange } from '@prisma/client';
+import { toZonedTime } from 'date-fns-tz';
 
 @Injectable()
 export class UpgradeService {
@@ -290,7 +291,10 @@ export class UpgradeService {
     const cancelledChangesList =
       userSubscription.scheduled_changes.reduce(
         (acc, change: ScheduledSubscriptionChange) => {
-          return acc + `<li>${this.getChangeDescription(change)}</li>`;
+          return (
+            acc +
+            `<li>${this.getChangeDescription(change, userSubscription.studio.timezone)}</li>`
+          );
         },
         '<ul>',
       ) + '</ul>';
@@ -309,9 +313,12 @@ export class UpgradeService {
     );
   }
 
-  private getChangeDescription(change: any): string {
+  private getChangeDescription(change: any, timezone: string): string {
     const { old_item, new_item, chargebee_price, effective_date } = change;
-    const formattedDate = format(effective_date, 'do MMM yyyy');
+    const formattedDate = format(
+      toZonedTime(effective_date, timezone),
+      'do MMM yyyy',
+    );
 
     if (old_item === 'Roaming' && !new_item) {
       return `Removing All-Access Add-on on ${formattedDate}`;
