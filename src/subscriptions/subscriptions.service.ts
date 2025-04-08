@@ -2,7 +2,14 @@ import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as Sentry from '@sentry/nestjs';
 import { plainToInstance } from 'class-transformer';
-import { addMonths, endOfDay, format, startOfDay, subDays } from 'date-fns';
+import {
+  addHours,
+  addMonths,
+  endOfDay,
+  format,
+  startOfDay,
+  subDays,
+} from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { Subscription, SubscriptionItem, PriceType } from '@prisma/client';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
@@ -82,7 +89,7 @@ export class SubscriptionsService {
           coupon:
             userData?.coupon && userData.coupon.length ? userData.coupon : null,
           coupon_applied_at: userData?.coupon ? startDate : null,
-          coupon_expire_at: couponEndDate,
+          coupon_expire_at: couponEndDate ? addHours(couponEndDate, 1) : null, // +1 hour to avoid timezone issues
           status: chargebeeSubscription.status ?? SubscriptionStatus.ACTIVE,
         },
         include: {
