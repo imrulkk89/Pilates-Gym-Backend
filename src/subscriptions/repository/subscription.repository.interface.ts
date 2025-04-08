@@ -25,6 +25,6 @@ export interface SubscriptionRepositoryInterface {
   ): Promise<any>;
 
   getLastPlan(subscriptionId: string): Promise<SubscriptionItemWithPrice>;
-  
+
   calculateCouponEndDate(coupon: string, startDate: Date): Promise<Date | null>;
 }

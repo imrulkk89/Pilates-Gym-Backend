@@ -5,6 +5,7 @@ import { SubscriptionRepositoryInterface } from './subscription.repository.inter
 import { SubscriptionItemWithPrice } from '../types/subscription';
 import { SubscriptionResponseDto } from '../dto/response/subscription-response.dto';
 import { getCouponEndDate } from '../helpers';
+import { addHours } from 'date-fns';
 
 @Injectable()
 export class SubscriptionRepository implements SubscriptionRepositoryInterface {
@@ -74,6 +75,8 @@ export class SubscriptionRepository implements SubscriptionRepositoryInterface {
       coupon_applied_at: startDate,
     };
 
-    return getCouponEndDate(couponInfo, subscriptionInfo);
+    const couponEndDate = getCouponEndDate(couponInfo, subscriptionInfo);
+
+    return couponEndDate ? addHours(couponEndDate, 1) : null;
   }
 }
