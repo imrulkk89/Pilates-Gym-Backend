@@ -30,6 +30,7 @@ import {
   SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from './repository/subscription.repository.interface';
+import { fromTimestampInSeconds } from 'src/helpers/date-converters';
 
 @Injectable()
 export class SubscriptionsService {
@@ -1202,7 +1203,7 @@ export class SubscriptionsService {
       );
 
       const creditEndDate = fromZonedTime(
-        addMonths(endOfDay(subDays(creditStartStudioTimezone, 1)), 1),
+        endOfDay(subDays(addMonths(creditStartStudioTimezone, 1), 1)),
         timezone,
       );
 
