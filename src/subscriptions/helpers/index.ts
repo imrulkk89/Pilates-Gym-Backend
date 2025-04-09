@@ -112,7 +112,8 @@ const getDiscountPrice = (
     // Check if next bill falls within coupon duration
     const couponEndDate = getCouponEndDate(coupon, subscription);
 
-    // Add 1 hour to handle DST fix with NBD at 1AM
+    // To get accurate differenceInMonths, we need to add 1 hour to couponEndDate
+    // to account for DST fix of NBD at 1AM
     if (
       differenceInMonths(
         addHours(couponEndDate, 1),
