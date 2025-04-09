@@ -21,7 +21,7 @@ console.log('Prisma started');
 
 async function main() {
   const studios = await prisma.homeStudio.findMany({
-    where: { name: { in: ['Rozelle', 'Neutral Bay'] } },
+    where: { name: { in: ['East Fremantle'] } },
   });
 
   const selectedStudioUsers = await prisma.user.findMany({
