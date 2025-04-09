@@ -30,7 +30,6 @@ import {
   SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from './repository/subscription.repository.interface';
-import { fromTimestampInSeconds } from 'src/helpers/date-converters';
 
 @Injectable()
 export class SubscriptionsService {
