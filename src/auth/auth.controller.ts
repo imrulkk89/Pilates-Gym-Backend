@@ -17,6 +17,7 @@ import { RefreshTokenGuard } from 'src/common/guard/refreshToken.guard';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { UserExistsGuard } from './guards/user-exists.guard';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
+import { EmailDto } from 'src/users/dto/email.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -26,6 +27,11 @@ export class AuthController {
   @Post('register')
   async register(@Body() createUserDto: CreateUserDto) {
     return this.authService.register(createUserDto);
+  }
+
+  @Post('check-email')
+  async checkEmail(@Body() emailDto: EmailDto) {
+    return this.authService.checkEmail(emailDto);
   }
 
   @Post('login')

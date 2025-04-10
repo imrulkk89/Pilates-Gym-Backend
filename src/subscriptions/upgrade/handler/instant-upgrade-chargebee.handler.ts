@@ -15,8 +15,19 @@ export class InstantUpgradeChargebeeHandler extends BaseChainHandler<UpgradeCont
   }
   async execute(context: UpgradeContext): Promise<UpgradeContext> {
     const { subscriptionUpgradeInfo, userSubscription } = context;
-    const priceIds = subscriptionUpgradeInfo.price_ids;
-    // const chargebeeFormattedPriceIds = this.formatPriceIds(priceIds);
+    let priceIds = subscriptionUpgradeInfo.price_ids;
+
+    const scheduledRemoveRoaming =
+      this.subscriptionHelper.checkRoamingRemoveScheduled(
+        userSubscription.scheduled_changes,
+      );
+
+    const isNewPlanOffPeak = priceIds.some((priceId) =>
+      priceId.includes('Off-Peak'),
+    );
+
+    if (scheduledRemoveRoaming || isNewPlanOffPeak)
+      priceIds = this.subscriptionHelper.removeRoaming(priceIds);
 
     const prices = await this.chargebeeService.getPricesFromPlanSet(
       userSubscription.studio.plan_set_id,
@@ -26,6 +37,16 @@ export class InstantUpgradeChargebeeHandler extends BaseChainHandler<UpgradeCont
     const chargebeeItems = prices.map((price) =>
       this.chargebeeService.getItemPriceIdFromPlanSet(price),
     );
+
+    if (userSubscription.status === 'future') {
+      const { subscription } =
+        await this.chargebeeService.changeFutureSubscription(
+          subscriptionUpgradeInfo.chargebee_id,
+          chargebeeItems,
+        );
+      context.chargebeeSubscription = subscription;
+      return context;
+    }
 
     const { subscription, invoice } =
       await this.chargebeeService.updateSubscription(
@@ -39,7 +60,17 @@ export class InstantUpgradeChargebeeHandler extends BaseChainHandler<UpgradeCont
     return context;
   }
 
+  // This function is still used in annual plan handlers. Can remove after editing those handlers
   protected formatPriceIds(priceIds: string[]): ChargebeeSubscriptionPriceId[] {
-    return this.subscriptionHelper.toChargebeeFormat(priceIds);
+    let newPriceIds = [...priceIds];
+
+    const hasOffPeak = priceIds.some((priceId) => priceId.includes('OffPeak'));
+
+    // Off peak plans do not support all-access
+    if (hasOffPeak) {
+      newPriceIds = this.subscriptionHelper.removeRoaming(priceIds);
+    }
+
+    return this.subscriptionHelper.toChargebeeFormat(newPriceIds);
   }
 }

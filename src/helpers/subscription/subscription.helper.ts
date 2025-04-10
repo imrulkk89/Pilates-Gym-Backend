@@ -1,39 +1,44 @@
-import { Injectable, Scope } from '@nestjs/common';
+import { Inject, Injectable, Scope } from '@nestjs/common';
+import { ScheduledSubscriptionChange } from '@prisma/client';
 import { ChargebeePlanPrice } from 'src/chargebee/types';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
-import { ChargebeeSubscriptionPriceId } from 'src/subscriptions/types/subscription';
+import {
+  ChargebeeSubscriptionPriceId,
+  SubscriptionItemWithPrice,
+} from 'src/subscriptions/types/subscription';
 import {
   scheduledChangePlanEmail,
   instantChangePlanEmail,
 } from 'src/common/constants/email';
+import {
+  SUBSCRIPTION_REPOSITORY_INTERFACE,
+  SubscriptionRepositoryInterface,
+} from 'src/subscriptions/repository/subscription.repository.interface';
+import { planLabelMapper, planNameMapper } from 'src/subscriptions/constants';
 
 //A new instance of SubscriptionHelper will be created every time it is injected into another class.
 @Injectable({ scope: Scope.REQUEST })
 export class SubscriptionHelper {
   private _planId: string;
 
-  private planLabelMapper = {
-    'Casual-Plan': 'Casual Plan',
-    'Enthusiast-Plan': 'Enthusiast Plan',
-    'Lifestyle-Plan': 'Lifestyle Plan',
-    'Off-Peak-Plan': 'Off-Peak Plan',
-  };
-
-  private planNameMapper = {
-    'Casual-Plan': 'Casual',
-    'Enthusiast-Plan': 'Enthusiast',
-    'Lifestyle-Plan': 'Lifestyle',
-    'Off-Peak-Plan': 'Off-Peak',
-  };
-
-  constructor(private readonly chargebeeService: ChargebeeService) {}
+  constructor(
+    private readonly chargebeeService: ChargebeeService,
+    @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
+    private readonly subscriptionRepository: SubscriptionRepositoryInterface,
+  ) {}
 
   removeRoaming(priceIds: string[]): string[] {
     // Remove roaming from priceIds to prevent unnecessary charges
     const priceIndex = priceIds.findIndex((price) => price.includes('Roaming'));
     if (priceIndex > -1) priceIds.splice(priceIndex, 1);
     return priceIds;
+  }
+
+  checkRoamingRemoveScheduled(
+    scheduledChanges: ScheduledSubscriptionChange[],
+  ): ScheduledSubscriptionChange | undefined {
+    return scheduledChanges.find((change) => change.old_item === 'Roaming');
   }
 
   toChargebeeFormat(priceIds: string[]): ChargebeeSubscriptionPriceId[] {
@@ -83,14 +88,14 @@ export class SubscriptionHelper {
 
   get planName(): string {
     if (this._planId) {
-      return this.planNameMapper[this._planId];
+      return planNameMapper[this._planId];
     }
     return '';
   }
 
   get planLabel(): string {
     if (this._planId) {
-      return this.planLabelMapper[this._planId];
+      return planLabelMapper[this._planId];
     }
     return '';
   }
@@ -115,5 +120,12 @@ export class SubscriptionHelper {
       await this.chargebeeService.findAll();
 
     return chargebeeInfo.find((item) => item.price_id === planPriceId);
+  }
+
+  async getLastPlan(
+    subscriptionId: string,
+  ): Promise<SubscriptionItemWithPrice> {
+    // Get most recently removed subscription_item
+    return await this.subscriptionRepository.getLastPlan(subscriptionId);
   }
 }

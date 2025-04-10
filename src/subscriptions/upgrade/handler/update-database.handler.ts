@@ -62,39 +62,60 @@ export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
     // keeping old price_ids for segment analytics
     context.subscriptionUpgradeInfo.price_ids = userSubscription.price_ids;
 
-    const updatedUserSubscription =
-      await this.subscriptionRepository.updateSubscriptionByUserId(
-        userSubscription.user_id,
-        {
-          price_ids: newPriceIds,
-          subscription_items: {
-            create: {
-              price_id: newPlanPrice.price_id,
-              type: PriceType.PLAN,
-            },
-            update: {
-              where: {
-                id: userSubscription.subscription_items.find(
-                  (item) => item.type === PriceType.PLAN,
-                )?.id,
+    let updatedUserSubscription: any;
+
+    try {
+      updatedUserSubscription =
+        await this.subscriptionRepository.updateByUserId(
+          userSubscription.user_id,
+          {
+            price_ids: newPriceIds,
+            subscription_items: {
+              create: {
+                price_id: newPlanPrice.price_id,
+                type: PriceType.PLAN,
               },
-              data: { removed_at: new Date() },
+              update: {
+                where: {
+                  id: userSubscription.subscription_items.find(
+                    (item) => item.type === PriceType.PLAN,
+                  )?.id,
+                },
+                data: { removed_at: new Date() },
+              },
             },
+            item: newPlanItem,
+            all_access: allAccessType,
+            credit_start_date: chargebeeSubscription?.current_term_start
+              ? new Date(chargebeeSubscription.current_term_start * 1000)
+              : null,
+            credit_end_date: userSubscription.credit_end_date,
+            start_date: chargebeeSubscription?.current_term_start
+              ? new Date(chargebeeSubscription.current_term_start * 1000)
+              : null,
+            end_date: chargebeeSubscription?.current_term_end
+              ? new Date(chargebeeSubscription.current_term_end * 1000)
+              : null,
+            next_billing_date: new Date(
+              chargebeeSubscription.next_billing_at * 1000,
+            ),
+            billing_period: chargebeeSubscription.billing_period_unit,
           },
-          item: newPlanItem,
-          all_access: allAccessType,
-          credit_start_date: new Date(
-            chargebeeSubscription.current_term_start * 1000,
-          ),
-          credit_end_date: userSubscription.credit_end_date,
-          start_date: new Date(chargebeeSubscription.current_term_start * 1000),
-          end_date: new Date(chargebeeSubscription.current_term_end * 1000),
-          next_billing_date: new Date(
-            chargebeeSubscription.next_billing_at * 1000,
-          ),
-          billing_period: chargebeeSubscription.billing_period_unit,
-        },
+        );
+    } catch (error) {
+      console.log(error);
+    }
+
+    const scheduledRemoveRoaming =
+      this.subscriptionHelper.checkRoamingRemoveScheduled(
+        userSubscription.scheduled_changes,
       );
+
+    if (scheduledRemoveRoaming) {
+      await this.prismaService.scheduledSubscriptionChange.delete({
+        where: { id: scheduledRemoveRoaming.id },
+      });
+    }
 
     // update credits
     await this.prismaService.user.update({

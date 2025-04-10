@@ -4,7 +4,11 @@ import {
   SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from '../repository/subscription.repository.interface';
-import { UpgradeActionStrategy, PlanUpdateType } from '../types/subscription';
+import {
+  UpgradeActionStrategy,
+  PlanUpdateType,
+  PlanCadenceType,
+} from '../types/subscription';
 import { UpgradeContext } from './handler/context/upgrade-context';
 import { InstantMonthlySubscriptionUpgradeStrategy } from './strategy/monthly/instant-monthly-upgrade.strategy';
 import { ScheduledMonthlySubscriptionUpgradeStrategy } from './strategy/monthly/scheduled-monthly-upgrade.strategy';
@@ -31,6 +35,14 @@ import { AnalyticsHandler } from './handler/analytics.handler';
 import { AllAccessHandler } from './handler/all-access.handler';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
 import { AnalyticsService } from 'src/segment/analytics.service';
+import { FutureUpgradeStrategy } from './strategy/future-upgrade.strategy';
+import { FutureSubscriptionDatabaseUpdateHandler } from './handler/future-subscription-database-update.handler';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { cancelScheduledChangeEmail } from 'src/common/constants/email';
+import { format } from 'date-fns';
+import { SegmentEventNames } from 'src/segment/common/events';
+import { PriceType, ScheduledSubscriptionChange } from '@prisma/client';
+import { toZonedTime } from 'date-fns-tz';
 
 @Injectable()
 export class UpgradeService {
@@ -62,6 +74,8 @@ export class UpgradeService {
     private readonly allAccessHandler: AllAccessHandler,
     private readonly analyticsService: AnalyticsService,
     private readonly subscriptionHelpers: SubscriptionHelper,
+    private readonly futureSubscriptionDatabaseUpdateHandler: FutureSubscriptionDatabaseUpdateHandler,
+    private readonly socketlabsService: SocketlabsService,
   ) {
     this.monthlyStrategies = {
       [PlanUpdateType.INSTANT]: new InstantMonthlySubscriptionUpgradeStrategy(
@@ -80,6 +94,10 @@ export class UpgradeService {
           emailHandler,
           analyticsHandler,
         ),
+      [PlanUpdateType.FUTURE]: new FutureUpgradeStrategy(
+        instantUpgradeChargebeeHandler,
+        futureSubscriptionDatabaseUpdateHandler,
+      ),
     };
 
     this.annualStrategies = {
@@ -100,6 +118,10 @@ export class UpgradeService {
           emailHandler,
           analyticsHandler,
         ),
+      [PlanUpdateType.FUTURE]: new FutureUpgradeStrategy(
+        instantUpgradeChargebeeHandler,
+        futureSubscriptionDatabaseUpdateHandler,
+      ),
     };
   }
 
@@ -179,12 +201,41 @@ export class UpgradeService {
       }
     }
 
+    await this.scheduledCancelEmail(subscriptionWithChanges);
     await this.scheduledCancelAnalyticsTracker(subscriptionWithChanges);
 
     const updatedSubscriptionInfo =
       await this.subscriptionsService.findByUserId(userId);
 
     return updatedSubscriptionInfo;
+  }
+
+  async upgradeWebhookResolver(
+    userId: string,
+    newPriceIds: string[],
+  ): Promise<void> {
+    const [userSubscription, chargebeeSubscription] =
+      await this.getSubscriptionInfoByUserId(userId);
+
+    const subscriptionData: UpgradeSubscriptionDto = {
+      price_ids: newPriceIds,
+      cadence_type:
+        userSubscription.billing_period === 'month'
+          ? PlanCadenceType.MONTHLY
+          : PlanCadenceType.ANNUAL,
+      upgrade_type: PlanUpdateType.INSTANT, // Scheduled upgrade will turn into an instant upgrade type when the subscription_renewed webhook hits
+    };
+
+    const context = new UpgradeContext(
+      subscriptionData,
+      userSubscription,
+      chargebeeSubscription,
+    );
+
+    this.allAccessHandler
+      .setNext(this.analyticsHandler)
+      .setNext(this.emailHandler);
+    await this.allAccessHandler.handle(context);
   }
 
   @CatchWithSentry('Plan Upgrade Error: Cancel Scheduled Changes', {
@@ -199,15 +250,24 @@ export class UpgradeService {
       (change) => change.old_item !== 'Roaming',
     );
 
+    if (!scheduledPlan) return;
+
     const allAccess = !!userSubscription.all_access;
     this.subscriptionHelpers.planId = scheduledPlan.new_item;
 
     const oldPlanPeriod = userSubscription.billing_period;
     const newPlanPeriod = scheduledPlan.chargebee_price.period_unit;
 
-    const eventName = 'SCHEDULED_CHANGE_CANCELLED';
+    const eventName = SegmentEventNames.SCHEDULED_CHANGE_CANCELLED;
 
     const scheduledPlanPriceDetail = scheduledPlan?.chargebee_price;
+
+    const oldPlanPriceDetail = userSubscription.subscription_items.find(
+      (item: any) => item.type === PriceType.PLAN,
+    );
+
+    const isUpgrade =
+      oldPlanPriceDetail.price.price < scheduledPlanPriceDetail?.price;
 
     const properties: any = {
       all_access: allAccess,
@@ -217,17 +277,68 @@ export class UpgradeService {
       old_plan: scheduledPlan?.old_price_id,
       plan: this.subscriptionHelpers.planLabel,
       new_plan_price: scheduledPlanPriceDetail?.price
-        ? scheduledPlanPriceDetail.price / 100
+        ? scheduledPlanPriceDetail.price
         : 0,
       currency: scheduledPlanPriceDetail?.currency ?? '',
       plan_cadence: scheduledPlanPriceDetail?.period_unit ?? '',
       renewal_date: userSubscription.next_billing_date,
       studio: userSubscription.studio.name,
       studio_id: userSubscription.studio_id,
-      type: 'Upgrade',
+      type: isUpgrade ? 'Upgrade' : 'Downgrade',
       changed_cadence: oldPlanPeriod !== newPlanPeriod,
     };
 
     await this.analyticsService.track(eventName, { userId }, properties);
+  }
+
+  private async scheduledCancelEmail(
+    userSubscription: SubscriptionResponseDto,
+  ): Promise<void> {
+    // Get string with list of scheduled changes
+    const cancelledChangesList =
+      userSubscription.scheduled_changes.reduce(
+        (acc, change: ScheduledSubscriptionChange) => {
+          return (
+            acc +
+            `<li>${this.getChangeDescription(change, userSubscription.studio.timezone)}</li>`
+          );
+        },
+        '<ul>',
+      ) + '</ul>';
+
+    const options = {
+      ...cancelScheduledChangeEmail,
+      mergeData: {
+        member_first_name: userSubscription.user.first_name,
+        scheduled_changes: cancelledChangesList,
+      },
+    };
+
+    await this.socketlabsService.sendEmail(
+      userSubscription.user.email,
+      options,
+    );
+  }
+
+  private getChangeDescription(change: any, timezone: string): string {
+    const { old_item, new_item, chargebee_price, effective_date } = change;
+    const formattedDate = format(
+      toZonedTime(effective_date, timezone),
+      'do MMM yyyy',
+    );
+
+    if (old_item === 'Roaming' && !new_item) {
+      return `Removing All-Access Add-on on ${formattedDate}`;
+    }
+
+    if (!old_item && new_item === 'Roaming') {
+      return `Adding All-Access Add-on on ${formattedDate}`;
+    }
+
+    this.subscriptionHelpers.planId = new_item;
+
+    const planDetails = `${this.subscriptionHelpers.planLabel} ${this.subscriptionHelpers.getPlanCadence(chargebee_price.price_id)} (${chargebee_price.currency} ${(chargebee_price.price / 100).toFixed(2)})`;
+
+    return `Changing Plan to ${planDetails} on ${formattedDate}`;
   }
 }

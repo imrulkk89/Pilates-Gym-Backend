@@ -13,6 +13,7 @@ import { Request } from 'express';
 import { BookingService } from './booking.service';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { BookGuard } from './guards/book.guard';
+import { PastClassGuard } from './guards/past-class.guard';
 import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { RemoveBulkBookingDto } from './dto/remove-bulk-booking.dto';
 
@@ -67,7 +68,7 @@ export class BookingController {
     );
   }
 
-  @UseGuards(AccessTokenGuard)
+  @UseGuards(AccessTokenGuard, PastClassGuard)
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.bookingService.removeSingleBooking(id);

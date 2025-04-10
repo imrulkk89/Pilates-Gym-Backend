@@ -40,6 +40,7 @@ model HomeStudio {
   country_id        String?
   postal_code       String?
   timezone          String?
+  show_annual_plans Boolean?          @default(true)
   created_at        DateTime          @default(now())
   updated_at        DateTime          @updatedAt
   booking_settings  BookingSettings?

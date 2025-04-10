@@ -1,5 +1,5 @@
 import { PartialType } from '@nestjs/mapped-types';
-import { IsDate, IsOptional, IsBoolean } from 'class-validator';
+import { IsBoolean, IsDate, IsOptional, IsString } from 'class-validator';
 import { CreateSubscriptionDto } from './create-subscription.dto';
 
 export class UpdateSubscriptionDto extends PartialType(CreateSubscriptionDto) {
@@ -14,4 +14,8 @@ export class UpdateSubscriptionDto extends PartialType(CreateSubscriptionDto) {
   @IsOptional()
   @IsBoolean()
   is_admin_action?: boolean = false;
+
+  @IsOptional()
+  @IsString()
+  all_access?: string;
 }

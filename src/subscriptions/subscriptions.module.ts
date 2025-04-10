@@ -15,12 +15,15 @@ import { SUBSCRIPTION_REPOSITORY_INTERFACE } from './repository/subscription.rep
 import { SubscriptionRepository } from './repository/subscription.repository';
 import { StudioModule } from 'src/studio/studio.module';
 import { UpgradeModule } from './upgrade/upgrade.module';
+import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
+import { ScheduleChangeGuard } from './guards/schedule-change.guard';
 
 @Module({
   providers: [
     SubscriptionsService,
     PauseStatusGuard,
     JwtOrTokenAuthGuard,
+    ScheduleChangeGuard,
     {
       provide: SUBSCRIPTION_REPOSITORY_INTERFACE,
       useClass: SubscriptionRepository,
@@ -37,6 +40,7 @@ import { UpgradeModule } from './upgrade/upgrade.module';
     JwtModule,
     HelperModule,
     UpgradeModule,
+    SocketlabsModule,
   ],
   exports: [SubscriptionsService],
   controllers: [SubscriptionsController],

@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { SubscriptionItemWithPrice } from '../types/subscription';
 import { UpdateSubscriptionDto } from '../dto/update-subscription.dto';
 
 export const SUBSCRIPTION_REPOSITORY_INTERFACE = Symbol(
@@ -18,15 +19,13 @@ export interface SubscriptionRepositoryInterface {
 
   getSubscriptionStatus(userId: string): Promise<string>;
 
-  update(
-    id: string,
-    data: UpdateSubscriptionDto,
-    params?: { include?: any },
+  updateByUserId(
+    user_id: string,
+    data: any,
+    params?: { include?: Prisma.SubscriptionInclude },
   ): Promise<any>;
 
-  updateSubscriptionByUserId(
-    userId: string,
-    data: any,
-    params?: { include?: any },
-  ): Promise<any>;
+  getLastPlan(subscriptionId: string): Promise<SubscriptionItemWithPrice>;
+
+  calculateCouponEndDate(coupon: string, startDate: Date): Promise<Date | null>;
 }

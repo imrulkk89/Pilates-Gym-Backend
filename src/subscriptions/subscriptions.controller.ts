@@ -27,6 +27,7 @@ import { UpgradeService } from './upgrade/upgrade.service';
 import { PlanCadenceType } from './types/subscription';
 import { CancelScheduledChangeDto } from './dto/cancel-scheduled-change.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
+import { ScheduleChangeGuard } from './guards/schedule-change.guard';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -65,6 +66,7 @@ export class SubscriptionsController {
     FutureStatusGuard,
     PauseStatusGuard,
     PendingInvoiceGuard,
+    ScheduleChangeGuard,
   )
   @Post('pause')
   async pauseSubscription(

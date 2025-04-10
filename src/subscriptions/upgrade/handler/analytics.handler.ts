@@ -2,13 +2,18 @@ import { Injectable } from '@nestjs/common';
 import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
 import { UpgradeContext } from './context/upgrade-context';
 import { AnalyticsService } from 'src/segment/analytics.service';
-import { SubscriptionResponseDto } from 'src/subscriptions/dto/response/subscription-response.dto';
+import {
+  SubscriptionItemDto,
+  SubscriptionResponseDto,
+} from 'src/subscriptions/dto/response/subscription-response.dto';
 import { PlanUpdateType } from 'src/subscriptions/types/subscription';
 import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
 import { UpgradeSubscriptionDto } from 'src/subscriptions/dto/upgrade-subscription.dto';
+import { SegmentEventNames } from 'src/segment/common/events';
+import { PriceType } from '@prisma/client';
 
-type AnalyticsOptions = {
+export type AnalyticsOptions = {
   eventName: string;
   properties: any;
 };
@@ -42,6 +47,20 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
       analyticsData.properties,
     );
 
+    // Fire segment identify when plan changes
+    if (upgradeAction === PlanUpdateType.INSTANT) {
+      await this.analyticsService.identify(userId, {
+        plan: userSubscription.chargebee.name,
+        membership_status: userSubscription.status,
+        all_access: !!userSubscription.all_access,
+        home_studio: userSubscription.studio.name,
+        home_studio_timezone: userSubscription.studio?.timezone,
+        plan_cadence: userSubscription.billing_period,
+        renewal_date: userSubscription.next_billing_date,
+        renewal_amount: userSubscription.bill_details.nextBill,
+      });
+    }
+
     return context;
   }
 
@@ -61,10 +80,11 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
     subscriptionUpgradeInfo: UpgradeSubscriptionDto,
   ): Promise<AnalyticsOptions> {
     const allAccess = !!userSubscription.all_access;
+    let isUpgrade = true;
 
     let eventName: string = subscriptionUpgradeInfo.is_admin_action
-      ? 'ADMIN_PLAN_CHANGED'
-      : 'PLAN_CHANGED';
+      ? SegmentEventNames.ADMIN_PLAN_CHANGED
+      : SegmentEventNames.PLAN_CHANGED;
 
     this.subscriptionHelpers.planId = userSubscription.item;
 
@@ -72,81 +92,86 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
       all_access: allAccess,
       country: 'Australia',
       membership_start_date: userSubscription.start_date,
-      new_plan: '',
-      old_plan: '',
-      plan: this.subscriptionHelpers.planLabel,
-      new_plan_price: 0,
-      currency: '',
       plan_cadence: userSubscription.billing_period,
       renewal_date: userSubscription.next_billing_date,
       studio: userSubscription.studio.name,
       studio_id: userSubscription.studio_id,
-      type: 'Upgrade',
-      changed_cadence: false,
     };
 
+    let additionalProperties = {};
+
+    // Scheduled plan data
     if (action === PlanUpdateType.SCHEDULED) {
+      eventName = subscriptionUpgradeInfo.is_admin_action
+        ? SegmentEventNames.ADMIN_PLAN_CHANGE_SCHEDULED
+        : SegmentEventNames.PLAN_CHANGE_SCHEDULED;
+
+      const oldPlanPrice = userSubscription.subscription_items.find(
+        (item: SubscriptionItemDto) => item.type === PriceType.PLAN,
+      );
       const scheduledPlan = userSubscription.scheduled_changes.find(
         (change) => change.old_item !== 'Roaming',
       );
 
       this.subscriptionHelpers.planId = scheduledPlan.new_item;
 
-      eventName = subscriptionUpgradeInfo.is_admin_action
-        ? 'ADMIN_PLAN_CHANGE_SCHEDULED'
-        : 'PLAN_CHANGE_SCHEDULED';
-
       const oldPlanPeriod = userSubscription.billing_period;
       const newPlanPeriod = scheduledPlan.chargebee_price.period_unit;
 
       const scheduledPlanPriceDetail = scheduledPlan?.chargebee_price;
 
-      return {
-        eventName,
-        properties: {
-          ...commonProperties,
-          new_plan: scheduledPlan?.new_price_id,
-          old_plan: scheduledPlan?.old_price_id,
-          plan: this.subscriptionHelpers.planLabel,
-          new_plan_price: scheduledPlanPriceDetail?.price
-            ? scheduledPlanPriceDetail.price / 100
-            : 0,
-          currency: scheduledPlanPriceDetail?.currency ?? '',
-          plan_cadence: scheduledPlanPriceDetail?.period_unit ?? '',
-          changed_cadence: oldPlanPeriod !== newPlanPeriod,
-        },
+      isUpgrade = oldPlanPrice.price.price < scheduledPlanPriceDetail?.price;
+
+      additionalProperties = {
+        plan: this.subscriptionHelpers.planLabel,
+        new_plan: scheduledPlanPriceDetail?.price_id,
+        old_plan: oldPlanPrice?.price.price_id,
+        new_plan_price: scheduledPlanPriceDetail?.price
+          ? scheduledPlanPriceDetail.price
+          : 0,
+        currency: scheduledPlanPriceDetail?.currency ?? '',
+        plan_cadence: scheduledPlanPriceDetail?.period_unit ?? '',
+        changed_cadence: oldPlanPeriod !== newPlanPeriod,
       };
     }
 
-    const oldPriceIds: string[] = subscriptionUpgradeInfo.price_ids;
+    //Instant plan data
+    if (action === PlanUpdateType.INSTANT) {
+      const oldPlanPrice = await this.subscriptionHelpers.getLastPlan(
+        userSubscription.id,
+      );
 
-    const oldPlanPriceId: string = oldPriceIds.find(
-      (priceId) => !priceId.includes('Roaming'),
-    );
+      const newPlanPrice = userSubscription.subscription_items.find(
+        (item: SubscriptionItemDto) => item.type === PriceType.PLAN,
+      );
 
-    const newPlanPriceId: string = userSubscription.price_ids.find(
-      (priceId) => !priceId.includes('Roaming'),
-    );
+      const oldPlanPeriod = this.subscriptionHelpers.getPlanCadence(
+        oldPlanPrice.price.price_id,
+      );
+      const newPlanPeriod = this.subscriptionHelpers.getPlanCadence(
+        newPlanPrice.price.price_id,
+      );
 
-    const oldPlanPeriod =
-      this.subscriptionHelpers.getPlanCadence(oldPlanPriceId);
-    const newPlanPeriod =
-      this.subscriptionHelpers.getPlanCadence(newPlanPriceId);
+      isUpgrade = oldPlanPrice.price.price < newPlanPrice?.price?.price;
 
-    const newPlanPriceDetail =
-      await this.subscriptionHelpers.getPlanPriceDetails(newPlanPriceId);
+      additionalProperties = {
+        plan: this.subscriptionHelpers.planLabel,
+        new_plan: newPlanPrice.price.price_id,
+        old_plan: oldPlanPrice.price.price_id,
+        new_plan_price: newPlanPrice?.price?.price
+          ? newPlanPrice?.price?.price
+          : 0,
+        currency: newPlanPrice?.price?.currency ?? '',
+        changed_cadence: oldPlanPeriod !== newPlanPeriod,
+      };
+    }
 
     return {
       eventName,
       properties: {
         ...commonProperties,
-        new_plan: newPlanPriceId,
-        old_plan: oldPlanPriceId,
-        new_plan_price: newPlanPriceDetail?.price
-          ? newPlanPriceDetail.price / 100
-          : 0,
-        currency: newPlanPriceDetail?.currency ?? '',
-        changed_cadence: oldPlanPeriod !== newPlanPeriod,
+        ...additionalProperties,
+        type: isUpgrade ? 'Upgrade' : 'Downgrade',
       },
     };
   }

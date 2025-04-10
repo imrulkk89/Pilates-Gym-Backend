@@ -1,6 +1,7 @@
 import { Coupon, PriceType } from '@prisma/client';
 import {
   add,
+  addHours,
   addMonths,
   differenceInMonths,
   endOfDay,
@@ -111,7 +112,14 @@ const getDiscountPrice = (
     // Check if next bill falls within coupon duration
     const couponEndDate = getCouponEndDate(coupon, subscription);
 
-    if (differenceInMonths(couponEndDate, subscription.next_billing_date) < 1) {
+    // To get accurate differenceInMonths, we need to add 1 hour to couponEndDate
+    // to account for DST fix of NBD at 1AM
+    if (
+      differenceInMonths(
+        addHours(couponEndDate, 1),
+        subscription.next_billing_date,
+      ) < 1
+    ) {
       return undefined;
     }
   }

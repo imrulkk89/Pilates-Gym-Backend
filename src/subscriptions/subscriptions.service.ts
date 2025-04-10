@@ -1,29 +1,35 @@
 import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { PriceType, Subscription, SubscriptionItem } from '@prisma/client';
+import { ConfigService } from '@nestjs/config';
 import * as Sentry from '@sentry/nestjs';
+import { plainToInstance } from 'class-transformer';
+import { addMonths, endOfDay, format, startOfDay, subDays } from 'date-fns';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
+import { Subscription, SubscriptionItem, PriceType } from '@prisma/client';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { ChargebeePlanPrice } from 'src/chargebee/types';
+import { InvoiceService } from 'src/invoice/invoice.service';
+import { KisiService } from 'src/kisi/kisi.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
-import { KisiService } from 'src/kisi/kisi.service';
-import { InvoiceService } from 'src/invoice/invoice.service';
+import { SegmentEventNames } from 'src/segment/common/events';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
-import { addHours, addMonths, endOfDay, startOfDay, subDays } from 'date-fns';
-import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
-import { SubscriptionStatus } from './types/subscriptionStatus';
-import { plainToInstance } from 'class-transformer';
-import { SubscriptionResponseDto } from './dto/response/subscription-response.dto';
-import { getNextBillingAmount } from './helpers';
-import { ChargebeePlanPrice } from 'src/chargebee/types';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
-import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import { getCouponEndDate } from 'src/subscriptions/helpers';
+import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
+import {
+  SubscriptionItemDto,
+  SubscriptionResponseDto,
+} from './dto/response/subscription-response.dto';
+import { SubscriptionStatus } from './types/subscriptionStatus';
+import { PlanSetPriceWithInfo } from './types/subscription';
+import { getNextBillingAmount } from './helpers';
+import { fromTimestampInSeconds } from 'src/helpers/date-converters';
+import { scheduledChangePlanEmail } from 'src/common/constants/email';
+import { planLabelMapper } from './constants';
 import {
   SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from './repository/subscription.repository.interface';
-import { PlanSetPriceWithInfo } from './types/subscription';
-import { SegmentEventNames } from 'src/segment/common/events';
-import { fromTimestampInSeconds } from 'src/helpers/date-converters';
 
 @Injectable()
 export class SubscriptionsService {
@@ -33,6 +39,8 @@ export class SubscriptionsService {
     private readonly analyticsService: AnalyticsService,
     private readonly kisiService: KisiService,
     private readonly invoiceService: InvoiceService,
+    private readonly configService: ConfigService,
+    private readonly socketLabsService: SocketlabsService,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {}
@@ -50,10 +58,11 @@ export class SubscriptionsService {
     userData: Partial<CreateUserDto>,
   ): Promise<Subscription> {
     try {
-      const couponEndDate: Date | null = await this.calculateCouponEndDate(
-        userData?.coupon,
-        startDate,
-      );
+      const couponEndDate: Date | null =
+        await this.subscriptionRepository.calculateCouponEndDate(
+          userData?.coupon,
+          startDate,
+        );
 
       const subscription = await this.prismaService.subscription.create({
         data: {
@@ -167,7 +176,7 @@ export class SubscriptionsService {
               capacity_settings: true,
             },
           },
-          user: true,
+          user: { include: { country: true } },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: {
@@ -224,7 +233,7 @@ export class SubscriptionsService {
         );
       }
 
-      return await this.calculateCouponEndDate(
+      return await this.subscriptionRepository.calculateCouponEndDate(
         subscription.coupon,
         subscription.coupon_applied_at,
       );
@@ -257,7 +266,12 @@ export class SubscriptionsService {
 
       const updatedSubscription = await this.prismaService.subscription.update({
         where: { id: currentSubscription.id },
-        data: { status: updatedStatus },
+        data: {
+          status: updatedStatus,
+          scheduled_changes: {
+            deleteMany: {},
+          },
+        },
         include: {
           studio: {
             include: {
@@ -271,6 +285,7 @@ export class SubscriptionsService {
             include: { price: { include: { chargebee: true } } },
             where: { removed_at: null },
           },
+          scheduled_changes: true,
         },
       });
 
@@ -302,6 +317,7 @@ export class SubscriptionsService {
               cancelSubscriptionDto.cancellation_sub_reason,
             cancellation_free_text:
               cancelSubscriptionDto.cancellation_free_text,
+            future_member: isFutureSub,
           },
         );
 
@@ -400,9 +416,14 @@ export class SubscriptionsService {
       await this.subscriptionRepository.getSubscriptionByUserId(userId, {
         include: { studio: true },
       });
+
+    // Clone and remove is_admin_action field from DTO
+    const updateData = { ...subscriptionData };
+    delete updateData.is_admin_action;
+
     const updatedSubscription = await this.prismaService.subscription.update({
       where: { user_id: userId },
-      data: subscriptionData,
+      data: updateData,
       include: {
         studio: true,
         user: { include: { country: true } },
@@ -474,7 +495,7 @@ export class SubscriptionsService {
       Sentry.captureException(error);
     }
 
-    return updatedSubscription;
+    return await this.findByUserId(userId);
   }
 
   async addRoaming(
@@ -526,7 +547,7 @@ export class SubscriptionsService {
         },
       });
 
-      userSubscription = await this.prismaService.subscription.update({
+      await this.prismaService.subscription.update({
         where: { user_id: userId },
         data: {
           price_ids: newPriceIds,
@@ -560,8 +581,7 @@ export class SubscriptionsService {
         },
       });
 
-      const billDetails = getNextBillingAmount(userSubscription);
-      userSubscription = { ...userSubscription, bill_details: billDetails };
+      userSubscription = this.findByUserId(userId);
 
       // Update Kisi access groups to all-access
       try {
@@ -600,15 +620,13 @@ export class SubscriptionsService {
           membership_status: userSubscription.status,
           plan_cadence: userSubscription.billing_period,
           renewal_date: userSubscription.next_billing_date,
-          renewal_amount: billDetails.nextBill,
+          renewal_amount: userSubscription.bill_details.nextBill,
         });
       } catch (error) {
         Sentry.captureException(error);
       }
 
-      return plainToInstance(SubscriptionResponseDto, userSubscription, {
-        excludeExtraneousValues: true,
-      });
+      return userSubscription;
     } catch (error) {
       console.log(error);
       Sentry.captureException(error);
@@ -621,25 +639,7 @@ export class SubscriptionsService {
     userId: string,
     subscriptionData: UpdateSubscriptionDto,
   ): Promise<SubscriptionResponseDto> {
-    let userSubscription: any =
-      await this.subscriptionRepository.getSubscriptionByUserId(userId, {
-        include: {
-          studio: true,
-          user: { include: { country: true } },
-          chargebee: { include: { item_details: true } },
-          subscription_items: {
-            include: { price: { include: { chargebee: true } } },
-            where: { removed_at: null },
-          },
-          scheduled_changes: {
-            include: {
-              chargebee_item: true,
-              chargebee_price: true,
-            },
-          },
-          coupon_details: true,
-        },
-      });
+    const userSubscription = await this.findByUserId(userId);
 
     // Throw if the user already removed roaming
     if (
@@ -673,7 +673,7 @@ export class SubscriptionsService {
     );
 
     const removedPrice = userSubscription.subscription_items.find(
-      (item: SubscriptionItem) => item.type === PriceType.ADDON,
+      (item: SubscriptionItemDto) => item.type === PriceType.ADDON,
     );
 
     try {
@@ -681,23 +681,43 @@ export class SubscriptionsService {
       await this.chargebeeService.updateSubscription(
         subscriptionData.chargebee_id,
         subscriptionItems,
-        { applyAtTermEnd: true },
+        {
+          applyAtTermEnd: userSubscription.status !== SubscriptionStatus.FUTURE,
+        },
       );
 
-      // Create scheduled subscription change record in DB
-      await this.prismaService.scheduledSubscriptionChange.create({
-        data: {
-          old_item: removedData.item_id,
-          old_price_id: removedPrice.id,
-          effective_date: userSubscription.next_billing_date,
-          subscription_id: userSubscription.id,
-        },
-      });
-    } catch (error) {
-      const newError: any = new Error('Failed to remove All-Access.');
-      newError.original = error;
+      // Create scheduled subscription change record in DB if not a future subscription
+      if (userSubscription.status !== SubscriptionStatus.FUTURE) {
+        await this.prismaService.scheduledSubscriptionChange.create({
+          data: {
+            old_item: removedData.item_id,
+            old_price_id: removedPrice.id,
+            effective_date: userSubscription.next_billing_date,
+            subscription_id: userSubscription.id,
+          },
+        });
+      }
 
-      throw newError;
+      // Remove roaming from subscription_items and priceIds if future subscription
+      if (userSubscription.status === SubscriptionStatus.FUTURE) {
+        if (removedPrice) {
+          await this.prismaService.subscriptionItem.update({
+            where: { id: removedPrice?.id },
+            data: { removed_at: new Date() },
+          });
+        }
+
+        const newPriceIds = userSubscription.price_ids.filter(
+          (priceId: string) => !priceId.includes('Roaming'),
+        );
+
+        await this.prismaService.subscription.update({
+          where: { id: userSubscription.id },
+          data: { price_ids: newPriceIds, all_access: null },
+        });
+      }
+    } catch (error) {
+      throw error;
     }
 
     // Track event
@@ -714,38 +734,14 @@ export class SubscriptionsService {
           renewal_date: userSubscription.next_billing_date,
           membership_start_date: userSubscription.start_date,
           country: userSubscription.user.country.name,
+          future_member: userSubscription.status === SubscriptionStatus.FUTURE,
         },
       );
     } catch (error) {
       Sentry.captureException(error);
     }
 
-    userSubscription =
-      await this.subscriptionRepository.getSubscriptionByUserId(userId, {
-        include: {
-          studio: true,
-          user: { include: { country: true } },
-          chargebee: { include: { item_details: true } },
-          subscription_items: {
-            include: { price: { include: { chargebee: true } } },
-            where: { removed_at: null },
-          },
-          scheduled_changes: {
-            include: {
-              chargebee_item: true,
-              chargebee_price: true,
-            },
-          },
-          coupon_details: true,
-        },
-      });
-
-    const billdetails = getNextBillingAmount(userSubscription);
-    userSubscription = { ...userSubscription, bill_details: billdetails };
-
-    return plainToInstance(SubscriptionResponseDto, userSubscription, {
-      excludeExtraneousValues: true,
-    });
+    return await this.findByUserId(userId);
   }
 
   async upgradePlan(
@@ -963,6 +959,10 @@ export class SubscriptionsService {
 
     const chargebeeInfo = await this.chargebeeService.findAll();
 
+    const scheduledRemoveRoaming = !!userSubscription.scheduled_changes.find(
+      (change) => change.old_item === 'Roaming',
+    );
+
     const oldPrice = userSubscription.subscription_items.find(
       (item: SubscriptionItem) => item.type === PriceType.PLAN,
     );
@@ -976,9 +976,15 @@ export class SubscriptionsService {
       subscriptionData.price_ids,
     );
 
-    const subscriptionItems = prices.map((studioPrice) =>
+    let subscriptionItems = prices.map((studioPrice) =>
       this.chargebeeService.getItemPriceIdFromPlanSet(studioPrice),
     );
+
+    if (scheduledRemoveRoaming) {
+      subscriptionItems = subscriptionItems.filter(
+        (item) => !item.item_price_id.includes('Roaming'),
+      );
+    }
 
     const chargebeeResult = await this.chargebeeService.downgradeSubscription(
       subscriptionData.chargebee_id,
@@ -997,6 +1003,7 @@ export class SubscriptionsService {
           plan_set_id: userSubscription.studio.plan_set_id,
           price: { price_id: switchPlan.price_id },
         },
+        include: { price: true },
       });
 
       // If a downgrade on this plan already exists, update it
@@ -1032,8 +1039,8 @@ export class SubscriptionsService {
       try {
         await this.analyticsService.track(
           subscriptionData.is_admin_action
-            ? 'ADMIN_DOWNGRADE_PLAN'
-            : 'DOWNGRADE_PLAN',
+            ? SegmentEventNames.ADMIN_PLAN_CHANGE_SCHEDULED
+            : SegmentEventNames.PLAN_CHANGE_SCHEDULED,
           { userId },
           {
             old_plan: oldPriceId,
@@ -1041,15 +1048,46 @@ export class SubscriptionsService {
             studio_id: userSubscription.studio_id,
             studio: userSubscription.studio.name,
             plan: userSubscription.chargebee.name,
+            new_plan_price: newPrice?.price?.price ? newPrice?.price?.price : 0,
             plan_cadence: userSubscription.billing_period,
             all_access: !!userSubscription.all_access,
             scheduled_downgrade_date: userSubscription.end_date,
             membership_start_date: userSubscription.start_date,
             country: userSubscription.user.country.name,
+            type: 'Downgrade',
           },
         );
       } catch (error) {
         Sentry.captureException(error);
+      }
+
+      // Send email about scheduled plan downgrade
+      try {
+        const renewalDate = userSubscription.next_billing_date;
+        const zonedPlanStartDate = toZonedTime(
+          renewalDate,
+          userSubscription.studio.timezone,
+        );
+
+        const switchPlanPeriod =
+          switchPlan.period_unit === 'month' ? 'Monthly' : 'Annual';
+
+        const options = {
+          ...scheduledChangePlanEmail,
+          mergeData: {
+            member_first_name: userSubscription.user.first_name,
+            new_plan_start_date: format(zonedPlanStartDate, 'dd LLL yyyy'),
+            new_plan: planLabelMapper[switchPlan.name],
+            plan_period: switchPlanPeriod,
+            cta_link: `${this.configService.get('CLIENT_URL')}/manage-membership`,
+          },
+        };
+
+        await this.socketLabsService.sendEmail(userSubscription.email, options);
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Scheduled plan change email - SocketLabs error')
+          .captureException(error);
       }
     } else {
       userSubscription = await this.findByUserId(userId);
@@ -1076,7 +1114,7 @@ export class SubscriptionsService {
 
     const currentDateStudioTimeZone = toZonedTime(new Date(), timezone);
     const subStartDate = fromZonedTime(
-      addHours(startOfDay(currentDateStudioTimeZone), 1),
+      startOfDay(currentDateStudioTimeZone),
       timezone,
     );
 
@@ -1142,13 +1180,29 @@ export class SubscriptionsService {
         timezone,
       );
 
+      let nextBillingDate = fromTimestampInSeconds(
+        subscription.next_billing_at,
+      );
+      let endDate = fromTimestampInSeconds(subscription.current_term_end);
+
+      const { next_billing_date, end_date } =
+        await this.chargebeeService.adjustNextBillingDate(
+          subscriptionData.chargebee_id,
+          nextBillingDate,
+          endDate,
+          timezone,
+        );
+
+      nextBillingDate = next_billing_date;
+      endDate = end_date;
+
       const creditStartDate = fromZonedTime(
         startOfDay(creditStartStudioTimezone),
         timezone,
       );
 
       const creditEndDate = fromZonedTime(
-        addMonths(endOfDay(subDays(creditStartStudioTimezone, 1)), 1),
+        endOfDay(subDays(addMonths(creditStartStudioTimezone, 1), 1)),
         timezone,
       );
 
@@ -1175,9 +1229,7 @@ export class SubscriptionsService {
           credit_start_date: creditStartDate,
           credit_end_date: creditEndDate,
           activated_date: new Date(subscription.activated_at * 1000),
-          next_billing_date: fromTimestampInSeconds(
-            subscription.next_billing_at,
-          ),
+          next_billing_date: nextBillingDate,
           subscription_items: {
             create: {
               price_id: newPlanPrice.price_id,
@@ -1288,21 +1340,5 @@ export class SubscriptionsService {
 
       throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
     }
-  }
-
-  private async calculateCouponEndDate(
-    coupon: string,
-    startDate: Date,
-  ): Promise<Date | null> {
-    if (!coupon) return null;
-    const couponInfo = await this.prismaService.coupon.findUnique({
-      where: { chargebee_id: coupon },
-    });
-
-    const subscriptionInfo: Partial<SubscriptionResponseDto> = {
-      coupon_applied_at: startDate,
-    };
-
-    return getCouponEndDate(couponInfo, subscriptionInfo);
   }
 }
