@@ -20,6 +20,8 @@ import {
   SubscriptionList,
 } from './types';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
+import { PlanSetPriceWithPrice } from 'src/subscriptions/types/subscription';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { ChargebeeException } from 'src/common/decorators/chargebee-exception.decorator';
 import { isSameSecond } from 'date-fns';
 import {
@@ -188,12 +190,14 @@ export class ChargebeeService {
     subscriptionItems: any,
     couponIds: string[],
     startDate: Date = new Date(),
+    trialEnd: number = 0,
     { homeStudio = null }: { homeStudio?: string } = {},
   ): Promise<any> {
     const result = await this.chargebee.subscription
       .create_with_items(chargebee_customer_id, {
         subscription_items: subscriptionItems,
         start_date: startDate.getTime() / 1000, // timestamp(UTC) in seconds
+        trial_end: trialEnd,
         coupon_ids: couponIds,
       })
       .param({
@@ -209,6 +213,7 @@ export class ChargebeeService {
     subscriptionItems: any,
     couponIds: string[],
     startDate: Date = new Date(),
+    trialEndDate: number = 0,
     { homeStudio = null }: { homeStudio?: string } = {},
   ): Promise<any> {
     // Search for subscription by customer ID
@@ -263,6 +268,7 @@ export class ChargebeeService {
       subscriptionItems,
       couponIds,
       startDate,
+      trialEndDate,
       { homeStudio },
     );
 
