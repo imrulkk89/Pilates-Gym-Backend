@@ -27,8 +27,6 @@ import { UpgradeService } from './upgrade/upgrade.service';
 import { PlanCadenceType } from './types/subscription';
 import { CancelScheduledChangeDto } from './dto/cancel-scheduled-change.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
-import { FutureStatusGuard } from './guards/future-status.guard';
-import { StudioLaunchedGuard } from 'src/studio/guards/studio-launched.guard';
 import { ScheduleChangeGuard } from './guards/schedule-change.guard';
 
 @Controller('subscriptions')

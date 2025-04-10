@@ -29,8 +29,6 @@ import {
   getAdjustedNbd,
   toTimestampInSeconds,
 } from 'src/helpers/date-converters';
-import { PlanSetPriceWithPrice } from 'src/subscriptions/types/subscription';
-import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 @Injectable()
 export class ChargebeeService {

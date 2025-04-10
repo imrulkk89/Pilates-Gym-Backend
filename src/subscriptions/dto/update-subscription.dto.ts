@@ -16,14 +16,6 @@ export class UpdateSubscriptionDto extends PartialType(CreateSubscriptionDto) {
   is_admin_action?: boolean = false;
 
   @IsOptional()
-  @IsDate()
-  credit_start_date?: Date;
-
-  @IsOptional()
-  @IsDate()
-  credit_end_date?: Date;
-
-  @IsOptional()
   @IsString()
   all_access?: string;
 }
