@@ -12,8 +12,11 @@ import { InvoiceModule } from 'src/invoice/invoice.module';
 import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 import { ChargebeeModule } from 'src/chargebee/chargebee.module';
 import { PauseModule } from 'src/subscriptions/pause/pause.module';
-import { SUBSCRIPTION_REPOSITORY_INTERFACE} from 'src/subscriptions/repository/subscription.repository.interface';
+import { SUBSCRIPTION_REPOSITORY_INTERFACE } from 'src/subscriptions/repository/subscription.repository.interface';
 import { SubscriptionRepository } from 'src/subscriptions/repository/subscription.repository';
+import { SchedulerModule } from 'src/scheduler/scheduler.module';
+import { HelperModule } from 'src/helpers/helper.module';
+import { UpgradeModule } from 'src/subscriptions/upgrade/upgrade.module';
 
 @Module({
   controllers: [WebhookController],
@@ -35,7 +38,10 @@ import { SubscriptionRepository } from 'src/subscriptions/repository/subscriptio
     InvoiceModule,
     SocketlabsModule,
     ChargebeeModule,
+    SchedulerModule,
+    HelperModule,
     PauseModule,
+    UpgradeModule,
   ],
 })
 export class WebhookModule {}

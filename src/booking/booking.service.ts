@@ -372,6 +372,22 @@ export class BookingService {
     return booking;
   }
 
+  async findById(id: string) {
+    try {
+      return await this.prismaService.booking.findUniqueOrThrow({
+        where: { id },
+      });
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Find booking error')
+        .captureException(error);
+
+      console.error('Find booking error: ', error);
+
+      throw error;
+    }
+  }
+
   async findAll(
     userId: string,
     options: {
@@ -468,15 +484,17 @@ export class BookingService {
     userId: string,
     startDate: Date,
     endDate?: Date,
-    timezone?: string,
+    {
+      timezone,
+      includeFullEndDay,
+    }: { timezone?: string; includeFullEndDay?: boolean } = {},
   ) {
     try {
       const { dayStart, dayEnd } =
-        this.bookingHelperService.getAdjustedDateRange(
-          startDate,
-          endDate,
+        this.bookingHelperService.getAdjustedDateRange(startDate, endDate, {
           timezone,
-        );
+          includeFullEndDay,
+        });
 
       const whereCondition: any = {
         user_id: userId,
@@ -542,6 +560,8 @@ export class BookingService {
         .captureException(error);
 
       console.log('Failed to remove booking: ', error);
+
+      throw new HttpException(error.message, HttpStatus.UNPROCESSABLE_ENTITY);
     }
   }
 
@@ -553,7 +573,11 @@ export class BookingService {
   ) {
     try {
       // Find all the bookings within given date range
-      const bookings = await this.findBookingsByDate(userId, startDate, endDate);
+      const bookings = await this.findBookingsByDate(
+        userId,
+        startDate,
+        endDate,
+      );
 
       // Check if bookings in the period are more than total classes allowed
       if (bookings.length > totalClasses) {
@@ -580,7 +604,7 @@ export class BookingService {
     }
   }
 
-  async removeBookingsAfterDate(userId: string, date) {
+  async removeBookingsAfterDate(userId: string, date: Date) {
     try {
       // Find all the bookings after given date
       const bookings = await this.findBookingsByDate(userId, date);
@@ -588,19 +612,56 @@ export class BookingService {
       if (bookings.length > 0) {
         const removedBookings = await this.removeBookings(bookings);
 
-        if (removedBookings.length > 0) {
-          await this.socketLabsService.sendBookingsCancelledEmail(
-            removedBookings,
-            bookingCancelDueToAccountDeletionEmail,
-          );
-        }
+        return removedBookings;
       }
+
+      return [];
     } catch (error) {
       Sentry.getCurrentScope()
         .setTransactionName('Failed to remove bookings after a date')
         .captureException(error);
 
       console.log('Failed to remove excess bookings after a date: ', error);
+    }
+  }
+
+  async removeBookingsBetweenDates(
+    userId: string,
+    startDate: Date,
+    endDate: Date,
+    timezone?: string,
+  ) {
+    try {
+      // Find all the bookings after given date
+      const bookings = await this.findBookingsByDate(
+        userId,
+        startDate,
+        endDate,
+        { timezone, includeFullEndDay: false },
+      );
+
+      if (bookings.length > 0) {
+        const removedBookings = await this.removeBookings(bookings);
+
+        return removedBookings;
+      }
+
+      return [];
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Failed to remove bookings between given dates')
+        .captureException(error);
+    }
+  }
+
+  async removeBookingsAfterAccountDeletion(userId: string, date: Date) {
+    const removedBookings = await this.removeBookingsAfterDate(userId, date);
+
+    if (removedBookings.length > 0) {
+      await this.socketLabsService.sendBookingsCancelledEmail(
+        removedBookings,
+        bookingCancelDueToAccountDeletionEmail,
+      );
     }
   }
 
@@ -967,10 +1028,7 @@ export class BookingService {
     } catch (error) {
       console.error(error);
       Sentry.captureException(error);
-      const newError: any = new Error('Failed to remove booking');
-      newError.original = error;
-
-      throw newError;
+      throw error;
     }
   }
 

@@ -21,7 +21,14 @@ import { InvoiceService } from 'src/invoice/invoice.service';
 import { KisiService } from 'src/kisi/kisi.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
-import { addMinutes, addMonths, endOfDay, startOfDay, subDays } from 'date-fns';
+import {
+  addMinutes,
+  addMonths,
+  endOfDay,
+  isBefore,
+  startOfDay,
+  subDays,
+} from 'date-fns';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import delay from 'src/helpers/delay';
 import { emailUpdateKisiEmail } from 'src/common/constants/email';
@@ -31,6 +38,8 @@ import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { HelperService } from 'src/helpers/helper.service';
 import { PauseService } from 'src/subscriptions/pause/pause.service';
 import { BookingService } from 'src/booking/booking.service';
+import { addPeriodToDate } from 'src/subscriptions/helpers';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 @Injectable()
 export class UsersService {
@@ -51,9 +60,19 @@ export class UsersService {
 
   async create(createUserDto: CreateUserDto): Promise<UserWithCountry> {
     try {
+      let subscriptionStartDate = await this.helperService.getCurrentDate();
+
       const studio = await this.prismaService.homeStudio.findUnique({
         where: { id: createUserDto.studio_id },
+        include: { capacity_settings: true },
       });
+
+      if (
+        studio.capacity_settings.is_pre_launch &&
+        isBefore(subscriptionStartDate, studio.capacity_settings.launch_date)
+      ) {
+        subscriptionStartDate = studio.capacity_settings.launch_date;
+      }
 
       const { customer, card: customerCard } =
         await this.chargebeeService.findOrCreateCustomer(createUserDto, {
@@ -68,18 +87,25 @@ export class UsersService {
       const customerId = customer.id;
 
       const priceIds = createUserDto.price_ids;
-      const subscriptionItems = priceIds.map((priceId) => ({
-        item_price_id: priceId,
-      }));
+      const prices = await this.chargebeeService.getPricesFromPlanSet(
+        studio.plan_set_id,
+        priceIds,
+      );
+
+      const subscriptionItems = prices.map((studioPrice) =>
+        this.chargebeeService.getItemPriceIdFromPlanSet(studioPrice),
+      );
+
       const couponIds =
         createUserDto.coupon.length > 0 ? [createUserDto.coupon] : [];
 
       // Set subscription start dates as start of signup date
       const timezone = studio.timezone;
 
-      const today = await this.helperService.getCurrentDate();
-
-      const currentDateStudioTimeZone = toZonedTime(today, timezone);
+      const currentDateStudioTimeZone = toZonedTime(
+        subscriptionStartDate,
+        timezone,
+      );
       const subStartDate = fromZonedTime(
         startOfDay(currentDateStudioTimeZone),
         timezone,
@@ -144,21 +170,38 @@ export class UsersService {
 
       const subscriptionId = subscription.id;
       const billingPeriod = createUserDto.billing_period;
-      const startDate = new Date(subscription.current_term_start * 1000);
+      const startDate = new Date(
+        (subscription.current_term_start ?? subscription.start_date) * 1000,
+      );
+
+      let termEndDate = subscription.current_term_end;
+
+      // if creating a future subscription, subscription.current_term_end is undefined
+      if (!termEndDate) {
+        termEndDate =
+          addPeriodToDate(
+            startDate,
+            subscription.billing_period,
+            subscription.billing_period_unit,
+          ).getTime() / 1000;
+      }
 
       let nextBillingDate = new Date(subscription.next_billing_at * 1000);
-      let endDate = new Date(subscription.current_term_end * 1000);
+      let endDate = new Date(termEndDate * 1000);
 
-      const { next_billing_date, end_date } =
-        await this.chargebeeService.adjustNextBillingDate(
-          subscriptionId,
-          nextBillingDate,
-          endDate,
-          timezone,
-        );
+      // Chargebee does not allow changing NBD of future subs
+      if (subscription.status !== SubscriptionStatus.FUTURE) {
+        const { next_billing_date, end_date } =
+          await this.chargebeeService.adjustNextBillingDate(
+            subscriptionId,
+            nextBillingDate,
+            endDate,
+            timezone,
+          );
 
-      nextBillingDate = next_billing_date;
-      endDate = end_date;
+        nextBillingDate = next_billing_date;
+        endDate = end_date;
+      }
 
       // Credit dates are start and end of day
       const startDateStudioTimeZone = toZonedTime(startDate, timezone);
@@ -174,6 +217,7 @@ export class UsersService {
       const newSubscription: Subscription =
         await this.subscriptionService.create(
           subscriptionId,
+          subscription,
           billingPeriod,
           startDate,
           endDate,
@@ -183,6 +227,12 @@ export class UsersService {
           creditEndDate,
           { ...createUserDto, id: user.id },
         );
+
+      // Create subscription items records
+      await this.subscriptionService.createSubscriptionItems(
+        newSubscription.id,
+        prices,
+      );
 
       if (newSubscription.billing_period === 'year') {
         let executeAt: Date = newSubscription.credit_end_date;
@@ -202,12 +252,15 @@ export class UsersService {
       }
 
       // Create invoice
-      await this.invoiceService.createOrUpdate(invoice);
-      for (const transaction of invoice.linked_payments) {
-        await this.invoiceService.createOrUpdateTransaction(
-          invoice,
-          transaction,
-        );
+      // Future subscription have no invoice, but Chargebee returns an empty object
+      if (invoice?.id) {
+        await this.invoiceService.createOrUpdate(invoice);
+        for (const transaction of invoice.linked_payments) {
+          await this.invoiceService.createOrUpdateTransaction(
+            invoice,
+            transaction,
+          );
+        }
       }
 
       // Create Kisi Member account after user + subscription are created
@@ -241,7 +294,11 @@ export class UsersService {
         }
 
         // Re-instate Kisi access, in case user is signing up again
-        await this.kisiService.updateUserAccess(kisiMember.id, true);
+        // Disable Kisi access if a future member (re-instated on membership start)
+        await this.kisiService.updateUserAccess(
+          kisiMember.id,
+          newSubscription.status !== SubscriptionStatus.FUTURE,
+        );
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Signup - Kisi error')
@@ -297,8 +354,11 @@ export class UsersService {
 
           const priceId = subscription.subscription_items.find(
             (item: any) => item.item_price_id !== 'Roaming',
-          )?.item_price_id;
-          const plan = await this.chargebeeService.findByPriceId(priceId);
+          );
+          const plan = await this.chargebeeService.findByPriceVersionId(
+            priceId?.item_price_id,
+            priceId?.unit_price,
+          );
 
           // Figure out roaming status
           const isRoaming =
@@ -757,7 +817,10 @@ export class UsersService {
     });
 
     // Remove bookings made after account has been deleted
-    this.bookingService.removeBookingsAfterDate(userId, deletedAt);
+    await this.bookingService.removeBookingsAfterAccountDeletion(
+      userId,
+      deletedAt,
+    );
 
     return updatedUser;
   }

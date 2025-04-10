@@ -18,3 +18,29 @@ export type SubscriptionList = {
 export type ChargebeeRequestOptions = {
   headers?: any;
 };
+
+export type ChargebeePlanPrice = {
+  name: string;
+  description: string | null;
+  family_id: string;
+  type: string;
+  total_class: number | null;
+  class_price: number | null;
+  item_id: string;
+  price_id: string;
+  price: number;
+  pricing_model: string;
+  country_id: string;
+  entitlements: string[];
+  country_name: string;
+  tax: number;
+  currency: string;
+  period: number;
+  period_unit: string;
+  status: string;
+};
+
+export type ChargebeeSubscriptionUpdateOptions = {
+  applyAtTermEnd?: boolean;
+  forceTermReset?: boolean;
+};

@@ -85,62 +85,25 @@ export class SocketlabsService {
     }
   }
 
-  async sendWelcomeEmail(
-    recipientEmail: string,
-    { subject = 'Welcome to Pronto Pilates!', mergeData = {} } = {},
-  ): Promise<any> {
-    try {
-      const globalMergeData = [];
-
-      Object.keys(mergeData).forEach((key) => {
-        globalMergeData.push(new MergeData(key, mergeData[key]));
-      });
-
-      // Override recipient during testing
-      let recipient = recipientEmail;
-      if (this.testRecipientEmail) {
-        recipient = this.testRecipientEmail;
-      }
-
-      const message = {
-        to: recipient,
-        from: {
-          emailAddress: 'support@notifications.prontopilates.com',
-          friendlyName: 'Pronto Pilates Support',
-        },
-        subject,
-        apiTemplate: 17, // Welcome email template on SocketLabs designer
-        messageType: 'bulk',
-        globalMergeData,
-      };
-
-      if (this.isEmailActivated) {
-        const res = await this.socketlabs.send(message);
-
-        return res.result;
-      } else {
-        console.log('Simulating Email: ', message);
-        return message;
-      }
-    } catch (error) {
-      Sentry.captureException(error);
-      console.log('ERROR:', error);
-    }
-  }
-
-  async sendBookingsCancelledEmail(removedBookings: BookingWithUserAndStudio[], emailTemplate) {
+  async sendBookingsCancelledEmail(
+    removedBookings: BookingWithUserAndStudio[],
+    emailTemplate,
+  ) {
     const cancelledClassesList =
-      removedBookings.reduce((acc: string, removedBooking: BookingWithUserAndStudio) => {
-        // Generate the zoned date for the cancelled class
-        const removedBookingZonedDate = toZonedTime(
-          removedBooking.date,
-          removedBooking.studio.timezone,
-        );
+      removedBookings.reduce(
+        (acc: string, removedBooking: BookingWithUserAndStudio) => {
+          // Generate the zoned date for the cancelled class
+          const removedBookingZonedDate = toZonedTime(
+            removedBooking.date,
+            removedBooking.studio.timezone,
+          );
 
-        // Append the formatted date to the cancelled classes list
-        const formattedDate = `${format(removedBookingZonedDate, 'iii. do MMM.')} at ${format(removedBookingZonedDate, 'p')} in ${removedBooking.studio.name}`;
-        return acc + `<li>${formattedDate}</li>`;
-      }, '<ul>') + '</ul>';
+          // Append the formatted date to the cancelled classes list
+          const formattedDate = `${format(removedBookingZonedDate, 'iii. do MMM.')} at ${format(removedBookingZonedDate, 'p')} in ${removedBooking.studio.name}`;
+          return acc + `<li>${formattedDate}</li>`;
+        },
+        '<ul>',
+      ) + '</ul>';
 
     const options = {
       ...emailTemplate,

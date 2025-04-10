@@ -4,7 +4,7 @@ import { UpdateCreditHistoryDto } from './dto/update-credit-history.dto';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { addMonths, addSeconds } from 'date-fns';
 import { CreditType } from '@prisma/client';
-import { CreditHistory } from './types';
+import { CreditHistory, CreditStatus } from './types';
 import { bookingReasonPoint } from 'src/helpers/index';
 import { CreditRepository } from './interfaces/credit-history.interface';
 import { CREDIT_HISTORY_REPOSITORY } from './constants';
@@ -175,5 +175,9 @@ export class CreditHistoryService {
       next_month: nextMonthCreditStatus,
       non_expire: nonExpiringCreditStatus,
     };
+  }
+
+  async getCurrentMonthCreditStatus(userId: string): Promise<CreditStatus> {
+    return await this.creditHistoryRepository.creditStatus(userId, 'current');
   }
 }

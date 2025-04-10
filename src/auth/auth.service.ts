@@ -17,9 +17,17 @@ import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
-import { resetPasswordEmail } from 'src/common/constants/email';
+import {
+  futureSignupEmail,
+  resetPasswordEmail,
+  welcomeEmail,
+} from 'src/common/constants/email';
 import { getIdentifyMetrics } from 'src/segment/common/metrics';
 import { UserWithCountry } from 'src/users/types';
+import { EmailDto } from 'src/users/dto/email.dto';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { format } from 'date-fns';
+import { toZonedTime } from 'date-fns-tz';
 
 type Token = {
   accessToken: string;
@@ -39,17 +47,6 @@ export class AuthService {
 
   async register(createUserDto: CreateUserDto) {
     try {
-      //check if user exists
-      const userExist: User = await this.usersService.findUserByEmail(
-        createUserDto.email,
-      );
-
-      if (userExist) {
-        throw new BadRequestException(
-          'An account already exists with this email address.',
-        );
-      }
-
       //Hash password
       const hashedPassword: string = await this.hashData(
         createUserDto.password,
@@ -114,6 +111,8 @@ export class AuthService {
           { userId: newUser.id },
           {
             sign_up_date: newUser.created_at,
+            studio_opening_date:
+              subscription.studio.capacity_settings.launch_date,
             studio_id: subscription.studio_id,
             studio: subscription.studio.name,
             plan: subscription.chargebee.name,
@@ -130,13 +129,34 @@ export class AuthService {
           .captureException(error);
       }
 
-      // Send welcome email
-      await this.socketlabsService.sendWelcomeEmail(newUser.email, {
+      let options: any = {
+        ...welcomeEmail,
         mergeData: {
           studio: subscription.studio.name,
           member_first_name: newUser.first_name,
         },
-      });
+      };
+
+      // Send future signup email if the subscription is future
+      if (subscription.status === SubscriptionStatus.FUTURE) {
+        options = {
+          ...futureSignupEmail,
+          mergeData: {
+            ...options.mergeData,
+            opening_date: format(
+              toZonedTime(
+                new Date(subscription.studio.capacity_settings.launch_date),
+                subscription.studio.timezone,
+              ),
+              'dd LLL, yyyy',
+            ),
+            booking_limit:
+              subscription.studio.booking_settings.time_table_weeks,
+          },
+        };
+      }
+
+      await this.socketlabsService.sendEmail(newUser.email, options);
 
       return {
         ...token,
@@ -150,6 +170,25 @@ export class AuthService {
         error?.error_msg ?? 'Error signing up',
         HttpStatus.BAD_REQUEST,
       );
+    }
+  }
+
+  async checkEmail(emailDto: EmailDto) {
+    try {
+      //check if user exists
+      const userExist: User = await this.usersService.findUserByEmail(
+        emailDto.email,
+      );
+
+      if (userExist) {
+        throw new BadRequestException(
+          'An account already exists with this email address.',
+        );
+      }
+
+      return { valid_email: true };
+    } catch (error) {
+      throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
     }
   }
 
