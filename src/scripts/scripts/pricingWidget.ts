@@ -330,7 +330,7 @@
       '[id=pronto-pricing-toggle]',
     ) as HTMLElement;
 
-    if (studio && !studio?.show_annual_plans) {
+    if (!studio || (studio && !studio?.show_annual_plans)) {
       Object.assign(cadenceToggle.style, { display: 'none' });
     }
 
