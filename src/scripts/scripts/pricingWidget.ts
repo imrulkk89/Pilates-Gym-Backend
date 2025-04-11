@@ -110,6 +110,8 @@
         if (!showOffPeakPlans && plan.price_id.includes('Off-Peak')) return;
         if (!showPeakPlans && !plan.price_id.includes('Off-Peak')) return;
 
+        const isEnthusiast = plan.price_id.includes('Enthusiast');
+
         const roaming = selectedPlansByCadence.addons[0];
 
         const planEl = priceElTemplate.content.cloneNode(true);
@@ -134,7 +136,7 @@
             color: 'white',
           });
 
-          popularText.textContent = 'most popular';
+          popularText.textContent = 'best results & value';
 
           popularDiv.appendChild(popularText);
         }
@@ -163,7 +165,7 @@
 
         // Update Plan class price
         planHTML.querySelector('[id=price-per-class]').textContent =
-          `($${plan.class_price} Per Class)`;
+          `${isEnthusiast ? 'Less than ' : ''}$${plan.class_price} Per Class`;
 
         // Update Plan roaming message
         planHTML.querySelector('[id=price-roaming]').textContent =
@@ -173,7 +175,7 @@
 
         // Update Plan class price in CTA Button
         planHTML.querySelector('[id=price-per-class-cta]').textContent =
-          `($${plan.class_price} Per Class)`;
+          `(${isEnthusiast ? 'Less than ' : ''}$${plan.class_price} Per Class)`;
 
         // Change CTA URL
         const cta = planHTML.querySelector(
@@ -328,7 +330,7 @@
       '[id=pronto-pricing-toggle]',
     ) as HTMLElement;
 
-    if (studio && !studio?.show_annual_plans) {
+    if (!studio || (studio && !studio?.show_annual_plans)) {
       Object.assign(cadenceToggle.style, { display: 'none' });
     }
 
