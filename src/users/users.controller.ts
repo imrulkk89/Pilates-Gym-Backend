@@ -31,8 +31,8 @@ export class UsersController {
     });
   }
 
-  @Get(':id')
-  findUserById(@Param('id') id: string) {
+  @Get(':id/user-info')
+  findUserInfoById(@Param('id') id: string) {
     return this.usersService.getUserInfoById(id);
   }
 

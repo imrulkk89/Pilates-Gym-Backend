@@ -206,7 +206,7 @@ export class UsersService {
       if (subscription.status === SubscriptionStatus.IN_TRIAL) {
         termEndDate = freeTrialEndDate;
       }
-      
+
       let nextBillingDate = new Date(subscription.next_billing_at * 1000);
       let endDate = new Date(termEndDate * 1000);
 
@@ -506,6 +506,13 @@ export class UsersService {
       where: {
         id: id,
         deleted_at: null,
+        subscription: {
+          status: {
+            not: {
+              in: [SubscriptionStatus.IN_TRIAL, SubscriptionStatus.CANCELED],
+            },
+          },
+        },
       },
       select: {
         email: true,
@@ -533,22 +540,6 @@ export class UsersService {
       },
       include: { subscription: true, inviter: true },
     });
-  }
-
-  async createInvite(inviterId: string, inviteeId: string): Promise<void> {
-    try {
-      this.prismaService.invite.create({
-        data: {
-          inviter_id: inviterId,
-          invitee_id: inviteeId,
-        },
-      });
-    } catch (error) {
-      Sentry.getCurrentScope()
-        .setTransactionName('Create invite error')
-        .captureException(error);
-      throw new HttpException(error, HttpStatus.NOT_ACCEPTABLE);
-    }
   }
 
   async findUserByResetToken(token: string): Promise<User | null> {
@@ -888,5 +879,24 @@ export class UsersService {
     );
 
     return updatedUser;
+  }
+
+  private async createInvite(
+    inviterId: string,
+    inviteeId: string,
+  ): Promise<void> {
+    try {
+      this.prismaService.invite.create({
+        data: {
+          inviter_id: inviterId,
+          invitee_id: inviteeId,
+        },
+      });
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Create invite error')
+        .captureException(error);
+      throw new HttpException(error, HttpStatus.NOT_ACCEPTABLE);
+    }
   }
 }
