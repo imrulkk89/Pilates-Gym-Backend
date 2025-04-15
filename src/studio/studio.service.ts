@@ -1,7 +1,6 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateWaitlistDto } from './dto/create-waitlist.dto';
-import { Prisma } from '@prisma/client';
 import { LogExecutionTime } from 'src/decorators/performance.decorator';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
@@ -16,26 +15,24 @@ export class StudioService {
         state: true,
         booking_settings: true,
         capacity_settings: true,
+        plan_set: {
+          include: {
+            plan_set_prices: {
+              include: {
+                price: {
+                  include: { chargebee: true },
+                },
+              },
+            },
+          },
+        },
       },
     });
 
     return await Promise.all(
       allStudios.map(async (studio) => {
-        const peakSubs = await this.prismaService.subscription.count({
-          where: {
-            studio_id: studio.id,
-            item: { not: { contains: 'Off-Peak' } },
-            status: { not: { equals: SubscriptionStatus.CANCELED } },
-          },
-        });
-
-        const offPeakSubs = await this.prismaService.subscription.count({
-          where: {
-            studio_id: studio.id,
-            item: { contains: 'Off-Peak' },
-            status: { not: { equals: SubscriptionStatus.CANCELED } },
-          },
-        });
+        const peakSubs = await this.getPeakSubsCount(studio.id);
+        const offPeakSubs = await this.getOffPeakSubsCount(studio.id);
 
         return {
           ...studio,
@@ -52,28 +49,48 @@ export class StudioService {
     });
   }
 
+  async getPeakSubsCount(studioId: string) {
+    return await this.prismaService.subscription.count({
+      where: {
+        studio_id: studioId,
+        item: { not: { contains: 'Off-Peak' } },
+        status: { not: { equals: SubscriptionStatus.CANCELED } },
+      },
+    });
+  }
+
+  async getOffPeakSubsCount(studioId: string) {
+    return await this.prismaService.subscription.count({
+      where: {
+        studio_id: studioId,
+        item: { contains: 'Off-Peak' },
+        status: { not: { equals: SubscriptionStatus.CANCELED } },
+      },
+    });
+  }
+
   async findOne(studioId: string) {
     const studio = await this.prismaService.homeStudio.findUnique({
       where: { id: studioId },
-      include: { capacity_settings: true },
+      include: {
+        capacity_settings: true,
+        plan_set: {
+          include: {
+            plan_set_prices: {
+              include: {
+                price: {
+                  include: { chargebee: true },
+                },
+              },
+            },
+          },
+        },
+      },
     });
 
     if (studio) {
-      const peakSubs = await this.prismaService.subscription.count({
-        where: {
-          studio_id: studio.id,
-          item: { not: { contains: 'Off-Peak' } },
-          status: { not: { equals: SubscriptionStatus.CANCELED } },
-        },
-      });
-
-      const offPeakSubs = await this.prismaService.subscription.count({
-        where: {
-          studio_id: studio.id,
-          item: { contains: 'Off-Peak' },
-          status: { not: { equals: SubscriptionStatus.CANCELED } },
-        },
-      });
+      const peakSubs = await this.getPeakSubsCount(studio.id);
+      const offPeakSubs = await this.getOffPeakSubsCount(studio.id);
 
       return {
         ...studio,
@@ -86,74 +103,73 @@ export class StudioService {
   }
 
   @LogExecutionTime()
-  async findAllByState(state_id: string) {
-    const countPeakPlanMembers = Prisma.sql`
-    CAST(
-			COALESCE(
-			  (SELECT 
-            COUNT(id) 
-			    FROM public."Subscription" 
-			    WHERE 
-			   		studio_id = HS.id 
-			   		AND item IN ('Casual-Plan', 'Lifestyle-Plan', 'Enthusiast-Plan') 
-			   		AND status != ${SubscriptionStatus.CANCELED}
-			  )
-			) AS INTEGER			
-    )`;
+  async findAllByState(stateId: string) {
+    const allStudiosInState = await this.prismaService.homeStudio.findMany({
+      where: {
+        state_id: stateId,
+        capacity_settings: {
+          OR: [
+            {
+              launch_date: { gte: new Date() },
+              is_peak_registration_enabled: true,
+              is_pre_launch: true,
+            },
+            {
+              OR: [{ launch_date: null }, { launch_date: { lt: new Date() } }],
+              is_peak_registration_enabled: true,
+            },
+            {
+              OR: [{ launch_date: null }, { launch_date: { lt: new Date() } }],
+              is_off_peak_registration_enabled: true,
+            },
+          ],
+        },
+      },
+      include: {
+        capacity_settings: true,
+        plan_set: {
+          include: {
+            plan_set_prices: {
+              include: {
+                price: {
+                  include: { chargebee: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
 
-    const countOffPeakPlanMembers = Prisma.sql`
-      CAST(
-        COALESCE(
-          (SELECT COUNT(id) FROM public."Subscription" WHERE studio_id = HS.id AND item = 'Off-Peak-Plan' AND status != ${SubscriptionStatus.CANCELED})
-        ) AS INTEGER			
-      )`;
+    return await Promise.all(
+      allStudiosInState.map(async (studio) => {
+        const peakSubs = await this.getPeakSubsCount(studio.id);
+        const offPeakSubs = await this.getOffPeakSubsCount(studio.id);
 
-    const mainQuery = Prisma.sql`
-      SELECT 
-        HS.id,
-        HS.name,
-        HS.country_id,
-        HS.state_id,
-        HS.city,
-        HS.address_1,
-        HS.address_2,
-        HS.timezone,
-        CS.is_pre_launch,
-        CS.launch_date,
-        CS.peak_member_limit,
-        CS.off_peak_member_limit,
-        ${countPeakPlanMembers} AS peak_plan_members,
-        ${countOffPeakPlanMembers} AS off_peak_plan_members,
-        (CASE
-          WHEN CS.is_peak_registration_enabled AND (CS.peak_member_limit IS NULL OR ${countPeakPlanMembers} < CS.peak_member_limit) THEN true
-            ELSE false
-        END) AS peak_registration_enabled,
-        (CASE
-            WHEN CS.is_off_peak_registration_enabled AND (CS.off_peak_member_limit IS NULL OR ${countOffPeakPlanMembers} < CS.off_peak_member_limit) THEN true
-            ELSE false
-        END) AS off_peak_registration_enabled
-      FROM 
-        public."HomeStudio" AS HS
-      LEFT JOIN 
-        public."CapacitySettings" AS CS ON HS.id = CS.studio_id
-      WHERE
-        HS.state_id = ${state_id}
-        AND (
-          (CS.launch_date >= NOW() AND CS.is_peak_registration_enabled AND CS.is_pre_launch)
-          OR
-          (
-            (CS.launch_date IS NULL OR CS.launch_date < NOW()) 
-            AND CS.is_peak_registration_enabled
-          ) 
-          OR
-          (
-            (CS.launch_date IS NULL OR CS.launch_date < NOW()) 
-            AND CS.is_off_peak_registration_enabled
-          )
-        );
-    `;
-
-    return await this.prismaService.$queryRaw(mainQuery);
+        return {
+          ...studio,
+          // Since Prisma has no concept of LEFT JOIN we need to handle for missing capacity_settings
+          is_pre_launch: studio?.capacity_settings?.is_pre_launch ?? false,
+          launch_date: studio?.capacity_settings?.launch_date ?? null,
+          peak_member_limit:
+            studio?.capacity_settings?.peak_member_limit ?? null,
+          off_peak_member_limit:
+            studio?.capacity_settings?.off_peak_member_limit ?? null,
+          peak_plan_members: peakSubs,
+          off_peak_plan_members: offPeakSubs,
+          peak_registration_enabled:
+            (studio?.capacity_settings?.is_peak_registration_enabled ??
+              false) &&
+            (studio?.capacity_settings?.peak_member_limit === null ||
+              peakSubs < studio?.capacity_settings?.peak_member_limit),
+          off_peak_registration_enabled:
+            (studio?.capacity_settings?.is_off_peak_registration_enabled ??
+              false) &&
+            (studio?.capacity_settings?.off_peak_member_limit === null ||
+              offPeakSubs < studio?.capacity_settings?.off_peak_member_limit),
+        };
+      }),
+    );
   }
 
   async createWaitlist(waitlistData: CreateWaitlistDto) {

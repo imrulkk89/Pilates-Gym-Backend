@@ -1,0 +1,36 @@
+import { HttpStatus } from '@nestjs/common';
+
+export function ChargebeeException() {
+  return function (
+    target: any,
+    propertyKey: string,
+    descriptor: PropertyDescriptor,
+  ) {
+    const originalMethod = descriptor.value;
+
+    descriptor.value = async function (...args: any[]) {
+      try {
+        return await originalMethod.apply(this, args);
+      } catch (exception) {
+        console.log(exception); // For internal debugging
+        //TODO: We need to create an array map to handle all the different Chargebee API error scenarios
+        let error = {
+          statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+          message: 'Internal server error',
+          error: 'Internal Server Error',
+        };
+
+        if (exception.api_error_code === 'payment_processing_failed') {
+          error = {
+            statusCode: HttpStatus.PAYMENT_REQUIRED,
+            message: 'Your card was declined and the payment was unsuccessful.',
+            error: 'Payment Failed!',
+          };
+        }
+        throw error;
+      }
+    };
+
+    return descriptor;
+  };
+}

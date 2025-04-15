@@ -53,6 +53,13 @@ export const emailUpdateKisiEmail = {
   fromName: 'Pronto Pilates Team',
 };
 
+export const welcomeEmail = {
+  subject: 'Welcome to Pronto Pilates!',
+  templateId: 17,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+};
+
 export const bookingCancelDueToDowngradeEmail = {
   subject: 'Your bookings have been cancelled due to plan downgrade',
   templateId: 18,
@@ -97,6 +104,34 @@ export const paymentOutstandingEmail = {
 export const bookingCancelDueToAccountDeletionEmail = {
   subject: 'Your bookings have been cancelled due to account deletion',
   templateId: 26,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+};
+
+export const scheduledChangePlanEmail = {
+  subject: 'Scheduled change confirmation',
+  templateId: 28,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+};
+
+export const instantChangePlanEmail = {
+  subject: 'Plan change confirmation',
+  templateId: 29,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+};
+
+export const futureSignupEmail = {
+  subject: 'Welcome to Pronto Pilates!',
+  templateId: 30,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+};
+
+export const cancelScheduledChangeEmail = {
+  subject: 'Scheduled Plan Change cancelled as requested',
+  templateId: 31,
   fromEmail: 'team@notifications.prontopilates.com',
   fromName: 'Pronto Pilates Team',
 };

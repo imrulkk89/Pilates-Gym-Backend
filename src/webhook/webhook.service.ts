@@ -1,6 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ScheduledJobType, User } from '@prisma/client';
+import {
+  PriceType,
+  ScheduledJobType,
+  SubscriptionItem,
+  User,
+} from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
@@ -23,31 +28,27 @@ import {
   addMonths,
   endOfDay,
   isBefore,
-  isSameSecond,
   isSameDay,
   startOfDay,
   subDays,
   subMinutes,
   isSameMinute,
 } from 'date-fns';
-import { renewalFailedEmail } from 'src/common/constants/email';
+import { renewalFailedEmail, welcomeEmail } from 'src/common/constants/email';
 import {
   getCreditEndDate,
   getCreditStartDate,
   getNextBillingAmount,
 } from 'src/subscriptions/helpers';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import {
-  fromTimestampInSeconds,
-  toTimestampInSeconds,
-} from 'src/helpers/date-converters';
+import { fromTimestampInSeconds } from 'src/helpers/date-converters';
 import { InvoiceType } from 'src/segment/types/invoiceType';
 import { ContentDTO } from './dto/chargebee-webhook.dto';
 import { PauseService } from 'src/subscriptions/pause/pause.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
 import delay from 'src/helpers/delay';
 import {
-  SubscriptionRespositoryInterface,
+  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from 'src/subscriptions/repository/subscription.repository.interface';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
@@ -55,6 +56,8 @@ import { SubscriptionWithUserStudio } from 'src/subscriptions/types/subscription
 import { HelperService } from 'src/helpers/helper.service';
 import { getFullName } from 'src/users/helpers';
 import { NotificationsService } from 'src/notifications/notifications.service';
+import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
+import { UpgradeService } from 'src/subscriptions/upgrade/upgrade.service';
 
 @Injectable()
 export class WebhookService {
@@ -76,7 +79,9 @@ export class WebhookService {
     private readonly helperService: HelperService,
     private readonly pauseService: PauseService,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
-    private readonly subscriptionRepository: SubscriptionRespositoryInterface,
+    private readonly subscriptionRepository: SubscriptionRepositoryInterface,
+    private readonly subscriptionHelpers: SubscriptionHelper,
+    private readonly subscriptionUpgradeService: UpgradeService,
     private readonly notificationService: NotificationsService,
   ) {
     this.init();
@@ -101,6 +106,10 @@ export class WebhookService {
           {
             include: {
               scheduled_changes: true,
+              subscription_items: {
+                include: { price: { include: { chargebee: true } } },
+                where: { removed_at: null },
+              },
               studio: true,
               chargebee: true,
             },
@@ -119,13 +128,41 @@ export class WebhookService {
       // Check if subscription plan is changing
       let subscriptionItem = subscription.item;
 
+      let planChange: any;
+
       if (subscription.scheduled_changes.length) {
-        const planChange = subscription.scheduled_changes.find(
+        planChange = subscription.scheduled_changes.find(
           (change: any) => change.old_item !== 'Roaming',
         );
 
         if (planChange) {
           subscriptionItem = planChange.new_item;
+
+          // Remove old plan from subscription_items
+          const oldPlan = subscription.subscription_items.find(
+            (item: SubscriptionItem) => item.type === PriceType.PLAN,
+          );
+
+          // Older user who have not yet been migrated via script will not have this
+          if (oldPlan) {
+            await this.prismaService.subscriptionItem.update({
+              where: {
+                id: oldPlan?.id,
+              },
+              data: {
+                removed_at: new Date(),
+              },
+            });
+          }
+
+          // Create new plan in subscription_items
+          await this.prismaService.subscriptionItem.create({
+            data: {
+              subscription_id: subscription.id,
+              type: PriceType.PLAN,
+              price_id: planChange.new_price_id,
+            },
+          });
 
           await this.prismaService.scheduledSubscriptionChange.delete({
             where: { id: planChange.id },
@@ -133,14 +170,8 @@ export class WebhookService {
         }
       }
 
-      // check for roaming
-      const chargebeeInfo = await this.chargebeeService.findAll();
-
-      const selectedPlan = chargebeeInfo.find(
-        (item) =>
-          item.price_id ===
-          priceIds.find((price) => !price.includes('Roaming')),
-      );
+      const selectedPlan =
+        await this.subscriptionHelpers.getSelectedPlan(priceIds);
 
       if (selectedPlan.item_id !== subscriptionItem) {
         subscriptionItem = selectedPlan.item_id;
@@ -154,41 +185,29 @@ export class WebhookService {
         selectedPlan.entitlements.includes('roaming') ||
         priceIds.find((price) => price.includes('Roaming'));
 
-      let allAccessType = null;
-
-      if (isRoaming) {
-        if (selectedPlan.entitlements.includes('roaming')) {
-          allAccessType = 'included';
-        } else {
-          allAccessType = 'purchased';
-        }
-      }
+      const allAccessType = this.subscriptionHelpers.getAllAccessType(
+        selectedPlan,
+        priceIds,
+      );
 
       const timezone = subscription.studio.timezone;
 
-      // Check NBD and update to start of day, if needed
-      let endDate = fromTimestampInSeconds(subscriptionData.current_term_end);
+      // Check NBD and update to 1:00 AM of day, if needed
       let nextBillingDate = fromTimestampInSeconds(
         subscriptionData.next_billing_at,
       );
-      const nbdStudioTimezone = toZonedTime(nextBillingDate, timezone);
-      const adjustedNbd = fromZonedTime(
-        startOfDay(nbdStudioTimezone),
-        timezone,
-      );
+      let endDate = fromTimestampInSeconds(subscriptionData.current_term_end);
 
-      if (!isSameSecond(nextBillingDate, adjustedNbd)) {
-        const { subscription: updatedChargebeeSub } =
-          await this.chargebeeService.updateNextBillingDate(
-            subscription.chargebee_id,
-            toTimestampInSeconds(adjustedNbd),
-          );
-
-        nextBillingDate = fromTimestampInSeconds(
-          updatedChargebeeSub.next_billing_at,
+      const { next_billing_date, end_date } =
+        await this.chargebeeService.adjustNextBillingDate(
+          subscription.chargebee_id,
+          nextBillingDate,
+          endDate,
+          timezone,
         );
-        endDate = fromTimestampInSeconds(updatedChargebeeSub.current_term_end);
-      }
+
+      nextBillingDate = next_billing_date;
+      endDate = end_date;
 
       // Calculate new Credit dates
       const startDateStudioTimeZone = toZonedTime(
@@ -200,7 +219,7 @@ export class WebhookService {
         timezone,
       );
       const creditEndDate = fromZonedTime(
-        addMonths(endOfDay(subDays(startDateStudioTimeZone, 1)), 1),
+        endOfDay(subDays(addMonths(startDateStudioTimeZone, 1), 1)),
         timezone,
       );
 
@@ -225,6 +244,10 @@ export class WebhookService {
           studio: true,
           user: { include: { country: true } },
           chargebee: { include: { item_details: true } },
+          subscription_items: {
+            include: { price: { include: { chargebee: true } } },
+            where: { removed_at: null },
+          },
           scheduled_changes: {
             include: {
               chargebee_item: true,
@@ -234,6 +257,14 @@ export class WebhookService {
           coupon_details: true,
         },
       });
+
+      if (planChange) {
+        // resolve webhook for subscription upgrade
+        await this.subscriptionUpgradeService.upgradeWebhookResolver(
+          subscription.user_id,
+          priceIds,
+        );
+      }
 
       // Update Kisi access groups on remove Roaming
       if (!isRoaming) {
@@ -245,6 +276,22 @@ export class WebhookService {
           await this.prismaService.scheduledSubscriptionChange.delete({
             where: { id: removeRoamingChange.id },
           });
+
+          const roamingItem = subscription.subscription_items.find(
+            (item: SubscriptionItem) => item.type === PriceType.ADDON,
+          );
+
+          // Older user who have not yet been migrated via script will not have this
+          if (roamingItem) {
+            await this.prismaService.subscriptionItem.update({
+              where: {
+                id: roamingItem?.id,
+              },
+              data: {
+                removed_at: new Date(),
+              },
+            });
+          }
 
           try {
             await this.kisiService.updateRoles(subscription.user.kisi_id, {
@@ -1021,13 +1068,31 @@ export class WebhookService {
 
       // Update subscription dates, status
       const startDate = new Date(subscriptionData.current_term_start * 1000);
-      const endDate = new Date(subscriptionData.current_term_end * 1000);
+      let nextBillingDate = new Date(subscriptionData.next_billing_at * 1000);
+      let endDate = new Date(subscriptionData.current_term_end * 1000);
 
-      const updatedSubscription = await this.subscriptionRepository.update(
-        subscription.id,
-        {
+      // Update NBD to 1AM, if needed
+      const { next_billing_date, end_date } =
+        await this.chargebeeService.adjustNextBillingDate(
+          subscription.chargebee_id,
+          nextBillingDate,
+          endDate,
+          subscription.studio.timezone,
+        );
+
+      nextBillingDate = next_billing_date;
+      endDate = end_date;
+
+      const couponEndDate: Date | null =
+        await this.subscriptionRepository.calculateCouponEndDate(
+          subscription.coupon,
+          startDate,
+        );
+
+      const updatedSubscription =
+        await this.subscriptionRepository.updateByUserId(subscription.user_id, {
           status: subscriptionData.status,
-          next_billing_date: new Date(subscriptionData.next_billing_at * 1000),
+          next_billing_date: nextBillingDate,
           start_date: startDate,
           end_date: endDate,
           credit_start_date: getCreditStartDate(
@@ -1038,8 +1103,9 @@ export class WebhookService {
             startDate,
             subscription.studio.timezone,
           ),
-        },
-      );
+          coupon_applied_at: subscription.coupon ? startDate : null,
+          coupon_expire_at: couponEndDate,
+        });
 
       // Set annual cron, if needed
       if (subscription.billing_period === 'year') {
@@ -1072,6 +1138,17 @@ export class WebhookService {
 
       // Grant Kisi access
       await this.kisiService.updateUserAccess(subscription.user.kisi_id, true);
+
+      // Send welcome email when the subscription starts
+      const options = {
+        ...welcomeEmail,
+        mergeData: {
+          studio: subscription.studio.name,
+          member_first_name: subscription.user.first_name,
+        },
+      };
+
+      await this.socketlabsService.sendEmail(subscription.user.email, options);
     } catch (error) {
       console.error(error);
       Sentry.getCurrentScope()

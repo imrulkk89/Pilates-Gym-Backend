@@ -372,6 +372,22 @@ export class BookingService {
     return booking;
   }
 
+  async findById(id: string) {
+    try {
+      return await this.prismaService.booking.findUniqueOrThrow({
+        where: { id },
+      });
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Find booking error')
+        .captureException(error);
+
+      console.error('Find booking error: ', error);
+
+      throw error;
+    }
+  }
+
   async findAll(
     userId: string,
     options: {
@@ -544,6 +560,8 @@ export class BookingService {
         .captureException(error);
 
       console.log('Failed to remove booking: ', error);
+
+      throw new HttpException(error.message, HttpStatus.UNPROCESSABLE_ENTITY);
     }
   }
 
@@ -1010,10 +1028,7 @@ export class BookingService {
     } catch (error) {
       console.error(error);
       Sentry.captureException(error);
-      const newError: any = new Error('Failed to remove booking');
-      newError.original = error;
-
-      throw newError;
+      throw error;
     }
   }
 

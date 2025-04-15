@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import {
-  SubscriptionRespositoryInterface,
+  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from 'src/subscriptions/repository/subscription.repository.interface';
 import { SubscriptionStatusGuard } from './subscription-status.guard';
@@ -11,7 +11,7 @@ import { SubscriptionDetails } from '../types/subscription';
 export class FutureStatusGuard extends SubscriptionStatusGuard {
   constructor(
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
-    readonly subscriptionRepository: SubscriptionRespositoryInterface,
+    readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {
     super(subscriptionRepository);
   }

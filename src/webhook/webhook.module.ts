@@ -18,6 +18,7 @@ import { SchedulerModule } from 'src/scheduler/scheduler.module';
 import { HelperModule } from 'src/helpers/helper.module';
 import { NotificationsModule } from 'src/notifications/notifications.module';
 import { PushModule } from 'src/push/push.module';
+import { UpgradeModule } from 'src/subscriptions/upgrade/upgrade.module';
 
 @Module({
   controllers: [WebhookController],
@@ -44,6 +45,7 @@ import { PushModule } from 'src/push/push.module';
     PauseModule,
     NotificationsModule,
     PushModule,
+    UpgradeModule,
   ],
 })
 export class WebhookModule {}

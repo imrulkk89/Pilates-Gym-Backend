@@ -74,7 +74,12 @@ export default async function chargebeeSync(
 
   for (const chargebeeItem of chargebeeItems) {
     await prisma.chargebeeItem.upsert({
-      where: { price_id: chargebeeItem.price_id },
+      where: {
+        price_version_id: {
+          price_id: chargebeeItem.price_id,
+          price: chargebeeItem.price,
+        },
+      },
       update: chargebeeItem,
       create: chargebeeItem,
     });
