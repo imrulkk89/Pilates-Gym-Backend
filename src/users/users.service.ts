@@ -505,6 +505,13 @@ export class UsersService {
       where: {
         id: id,
         deleted_at: null,
+        subscription: {
+          status: {
+            not: {
+              in: [SubscriptionStatus.IN_TRIAL, SubscriptionStatus.CANCELED],
+            },
+          },
+        },
       },
       select: {
         email: true,
@@ -532,22 +539,6 @@ export class UsersService {
       },
       include: { subscription: true, inviter: true },
     });
-  }
-
-  async createInvite(inviterId: string, inviteeId: string): Promise<void> {
-    try {
-      this.prismaService.invite.create({
-        data: {
-          inviter_id: inviterId,
-          invitee_id: inviteeId,
-        },
-      });
-    } catch (error) {
-      Sentry.getCurrentScope()
-        .setTransactionName('Create invite error')
-        .captureException(error);
-      throw new HttpException(error, HttpStatus.NOT_ACCEPTABLE);
-    }
   }
 
   async findUserByResetToken(token: string): Promise<User | null> {
@@ -887,5 +878,24 @@ export class UsersService {
     );
 
     return updatedUser;
+  }
+
+  private async createInvite(
+    inviterId: string,
+    inviteeId: string,
+  ): Promise<void> {
+    try {
+      this.prismaService.invite.create({
+        data: {
+          inviter_id: inviterId,
+          invitee_id: inviteeId,
+        },
+      });
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Create invite error')
+        .captureException(error);
+      throw new HttpException(error, HttpStatus.NOT_ACCEPTABLE);
+    }
   }
 }

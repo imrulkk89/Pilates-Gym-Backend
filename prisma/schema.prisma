@@ -223,11 +223,11 @@ model User {
 
 model Invite {
   id         String   @id @default(uuid())
-  inviter_id String   @unique
+  inviter_id String   
   invitee_id String   @unique
   created_at DateTime @default(now())
-  inviter    User     @relation("Inviter", fields: [inviter_id], references: [id])
-  invitee    User     @relation("Invitee", fields: [invitee_id], references: [id])
+  inviter    User     @relation("Invitee", fields: [inviter_id], references: [id])
+  invitee    User     @relation("Inviter", fields: [invitee_id], references: [id])
 }
 
 model Subscription {
