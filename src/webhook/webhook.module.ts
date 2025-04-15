@@ -46,6 +46,7 @@ import { PushModule } from 'src/push/push.module';
     UpgradeModule,
     NotificationsModule,
     PushModule,
+    PushModule,
   ],
 })
 export class WebhookModule {}

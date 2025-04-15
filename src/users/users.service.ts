@@ -206,7 +206,7 @@ export class UsersService {
       if (subscription.status === SubscriptionStatus.IN_TRIAL) {
         termEndDate = freeTrialEndDate;
       }
-      
+
       let nextBillingDate = new Date(subscription.next_billing_at * 1000);
       let endDate = new Date(termEndDate * 1000);
 
