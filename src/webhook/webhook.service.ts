@@ -54,10 +54,10 @@ import {
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { SubscriptionWithUserStudio } from 'src/subscriptions/types/subscription';
 import { HelperService } from 'src/helpers/helper.service';
-import { getFullName } from 'src/users/helpers';
-import { NotificationsService } from 'src/notifications/notifications.service';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
 import { UpgradeService } from 'src/subscriptions/upgrade/upgrade.service';
+import { getFullName } from 'src/users/helpers';
+import { NotificationsService } from 'src/notifications/notifications.service';
 
 @Injectable()
 export class WebhookService {

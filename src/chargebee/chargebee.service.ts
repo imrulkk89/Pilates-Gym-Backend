@@ -20,6 +20,8 @@ import {
   SubscriptionList,
 } from './types';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
+import { PlanSetPriceWithPrice } from 'src/subscriptions/types/subscription';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { ChargebeeException } from 'src/common/decorators/chargebee-exception.decorator';
 import { isSameSecond } from 'date-fns';
 import {
@@ -27,8 +29,6 @@ import {
   getAdjustedNbd,
   toTimestampInSeconds,
 } from 'src/helpers/date-converters';
-import { PlanSetPriceWithPrice } from 'src/subscriptions/types/subscription';
-import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 @Injectable()
 export class ChargebeeService {

@@ -20,13 +20,13 @@ import { PauseStatusGuard } from './pause/guards/pause-status.guard';
 import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { UnpauseDto } from './dto/unpause.dto';
 import { PendingInvoiceGuard } from 'src/invoice/guards/pending-invoice.guard';
-import { UpgradeService } from './upgrade/upgrade.service';
 import { UnpauseStatusGuard } from './pause/guards/unpause-status.guard';
+import { FutureStatusGuard } from './guards/future-status.guard';
+import { StudioLaunchedGuard } from 'src/studio/guards/studio-launched.guard';
+import { UpgradeService } from './upgrade/upgrade.service';
 import { PlanCadenceType } from './types/subscription';
 import { CancelScheduledChangeDto } from './dto/cancel-scheduled-change.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
-import { FutureStatusGuard } from './guards/future-status.guard';
-import { StudioLaunchedGuard } from 'src/studio/guards/studio-launched.guard';
 import { ScheduleChangeGuard } from './guards/schedule-change.guard';
 
 @Controller('subscriptions')
