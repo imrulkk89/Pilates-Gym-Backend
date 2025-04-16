@@ -220,7 +220,11 @@ export class UsersService {
           );
 
         nextBillingDate = next_billing_date;
-        endDate = end_date;
+
+        // Adjust end date only if the subscription is not trial
+        if (subscription.status !== SubscriptionStatus.IN_TRIAL) {
+          endDate = end_date;
+        }
       }
 
       // Credit dates are start and end of day
