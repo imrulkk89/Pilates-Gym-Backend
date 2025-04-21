@@ -53,6 +53,14 @@ jobs:
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -H $TARGET_HOST >> ~/.ssh/known_hosts
 
+      - name: Print SSH key fingerprint (TEMP)
+        run: |
+          ssh-keygen -lf ~/.ssh/id_rsa
+
+      - name: Test SSH connection
+        run: |
+          ssh -i ~/.ssh/id_rsa -p $TARGET_PORT -o StrictHostKeyChecking=no $TARGET_USER@$TARGET_HOST "echo SSH connection successful"
+
       - name: Deploy files
         run: |
           rsync -arvz -e "ssh -i ~/.ssh/id_rsa -p $TARGET_PORT -o StrictHostKeyChecking=no" --progress --delete \
