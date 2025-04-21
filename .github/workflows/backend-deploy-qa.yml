@@ -51,7 +51,7 @@ jobs:
           mkdir -p ~/.ssh
           echo "${{secrets.SSH_KEY}}" > ~/.ssh/pronto-qa.pem
           chmod 600 ~/.ssh/pronto-qa.pem
-          ssh-keyscan -p "$TARGET_PORT" -H "$TARGET_HOST" >> ~/.ssh/known_hosts
+          ssh-keyscan -H "$TARGET_HOST" >> ~/.ssh/known_hosts
 
       - name: Print SSH key fingerprint (TEMP)
         run: |
@@ -59,12 +59,12 @@ jobs:
 
       - name: Test SSH connection
         run: |
-          ssh -i ~/.ssh/pronto-qa.pem -p "$TARGET_PORT" -o StrictHostKeyChecking=no "$TARGET_USER@$TARGET_HOST" "echo SSH connection successful"
+          ssh -i ~/.ssh/pronto-qa.pem -o StrictHostKeyChecking=no "$TARGET_USER@$TARGET_HOST" "echo SSH connection successful"
 
       - name: Deploy files
         run: |
-          rsync -arvz --progress --delete -e "ssh -i ~/.ssh/pronto-qa.pem -p $TARGET_PORT -o StrictHostKeyChecking=no" \
-          ./pronto-backend/pronto-backend/Pronto-Backend/Pronto-Backend/ \
+          rsync -arvz --progress --delete -e "ssh -i ~/.ssh/pronto-qa.pem -o StrictHostKeyChecking=no" \
+          ~/pronto-backend/pronto-backend/Pronto-Backend/Pronto-Backend/ \
           "$TARGET_USER@$TARGET_HOST:~/httpdocs/Pronto-Backend/"
 
       - name: Show directory contents
