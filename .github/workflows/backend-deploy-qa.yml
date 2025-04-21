@@ -46,12 +46,17 @@ jobs:
           touch .env
           echo "${{secrets.QA_ENV_FILE}}" > .env
 
-      - name: Set up SSH key
+      - name: Decode SSH key
+        run: |
+          echo "$ENCODED_SSH_KEY" | base64 -d > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+        env:
+          ENCODED_SSH_KEY: ${{ secrets.ENCODED_SSH_KEY }}
+
+      - name: Add SSH host to known_hosts (optional but recommended)
         run: |
           mkdir -p ~/.ssh
-          echo "${{secrets.SSH_KEY}}" > ~/.ssh/id_rsa
-          chmod 600 ~/.ssh/id_rsa
-          ssh-keyscan -H $TARGET_HOST >> ~/.ssh/known_hosts
+          ssh-keyscan -p ${{ env.TARGET_PORT }} ${{ env.TARGET_HOST }} >> ~/.ssh/known_hosts
 
       - name: Confirm SSH key is correct
         run: |
