@@ -49,9 +49,13 @@ jobs:
       - name: Set up SSH key
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.SSH_KEY }}" > ~/.ssh/id_rsa
+          echo "${{secrets.SSH_KEY}}" > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -H $TARGET_HOST >> ~/.ssh/known_hosts
+
+      - name: Confirm SSH key is correct
+        run: |
+          ssh-keygen -lf ~/.ssh/id_rsa
 
       - name: Print SSH key fingerprint (TEMP)
         run: |
