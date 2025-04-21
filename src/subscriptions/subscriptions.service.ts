@@ -346,18 +346,20 @@ export class SubscriptionsService {
     userId: string,
     chargebeeId: string,
   ): Promise<Subscription> {
-    let userSubscription;
+    try {
+      let userSubscription;
 
-    const chargebeeResult =
-      await this.chargebeeService.reactivateCanceledSubs(chargebeeId);
+      const chargebeeResult =
+        await this.chargebeeService.reactivateCanceledSubs(chargebeeId);
 
-    if (chargebeeResult && chargebeeResult.status === 'active') {
       userSubscription = await this.prismaService.subscription.update({
         where: { user_id: userId },
         data: {
-          activated_date: new Date(chargebeeResult.activated_at * 1000),
+          activated_date: chargebeeResult.activated_at
+            ? new Date(chargebeeResult.activated_at * 1000)
+            : null,
           next_billing_date: new Date(chargebeeResult.next_billing_at * 1000),
-          status: SubscriptionStatus.ACTIVE,
+          status: chargebeeResult.status,
         },
         include: {
           studio: true,
@@ -396,14 +398,20 @@ export class SubscriptionsService {
           membership_status: SubscriptionStatus.ACTIVE,
         });
       } catch (error) {
-        Sentry.captureException(error);
+        Sentry.getCurrentScope()
+          .setTransactionName('Segment Error')
+          .captureException(error);
       }
-    } else {
-      userSubscription =
-        await this.subscriptionRepository.getSubscriptionByUserId(userId);
-    }
 
-    return userSubscription;
+      return userSubscription;
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Reactivate Cancelled Subscription')
+        .captureException(error);
+
+      // Re-throw error to alert the FE
+      throw error;
+    }
   }
 
   // Only used for changing studio - perhaps a better name is needed

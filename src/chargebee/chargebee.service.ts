@@ -530,6 +530,7 @@ export class ChargebeeService {
     return result.subscription;
   }
 
+  @ChargebeeException()
   async reactivateCanceledSubs(
     chargebee_subscription_id: string,
   ): Promise<any> {
