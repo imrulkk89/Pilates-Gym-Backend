@@ -46,6 +46,13 @@ jobs:
           touch .env
           echo "${{secrets.QA_ENV_FILE}}" > .env
 
+      - name: Set up SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H $TARGET_HOST >> ~/.ssh/known_hosts
+
       - name: Deploy files
         run: |
           rsync -arvz -e "ssh -p $TARGET_PORT -o StrictHostKeyChecking=no" --progress --delete \
