@@ -55,8 +55,14 @@ jobs:
 
       - name: Deploy files
         run: |
-          rsync -arvz -e "ssh -p $TARGET_PORT -o StrictHostKeyChecking=no" --progress --delete \
-              . $TARGET_USER@$TARGET_HOST:~/httpdocs/Pronto-Backend/
+          rsync -arvz -e "ssh -i ~/.ssh/id_rsa -p $TARGET_PORT -o StrictHostKeyChecking=no" --progress --delete \
+          ./pronto-backend/pronto-backend/Pronto-Backend/Pronto-Backend/ \
+          $TARGET_USER@$TARGET_HOST:~/httpdocs/Pronto-Backend/
+
+      - name: Show directory contents
+        run: |
+          pwd
+          ls -R
 
       # - name: Apply all pending migration to the database
       #  run: npx prisma migrate deploy
