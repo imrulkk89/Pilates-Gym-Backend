@@ -7,7 +7,7 @@ import { KisiModule } from 'src/kisi/kisi.module';
 import { InvoiceModule } from 'src/invoice/invoice.module';
 import { SubscriptionsController } from './subscriptions.controller';
 import { PauseModule } from './pause/pause.module';
-import { PauseStatusGuard } from './pause/guards/pause-status.guard';
+import { PauseAllowedGuard } from './pause/guards/pause-allowed.guard';
 import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { JwtModule } from '@nestjs/jwt';
 import { HelperModule } from 'src/helpers/helper.module';
@@ -21,7 +21,7 @@ import { ScheduleChangeGuard } from './guards/schedule-change.guard';
 @Module({
   providers: [
     SubscriptionsService,
-    PauseStatusGuard,
+    PauseAllowedGuard,
     JwtOrTokenAuthGuard,
     ScheduleChangeGuard,
     {

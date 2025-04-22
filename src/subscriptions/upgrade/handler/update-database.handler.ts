@@ -86,6 +86,7 @@ export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
             },
             item: newPlanItem,
             all_access: allAccessType,
+            status: chargebeeSubscription.status,
             credit_start_date: chargebeeSubscription?.current_term_start
               ? new Date(chargebeeSubscription.current_term_start * 1000)
               : null,

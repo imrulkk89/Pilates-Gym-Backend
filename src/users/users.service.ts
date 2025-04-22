@@ -234,8 +234,12 @@ export class UsersService {
         startOfDay(startDateStudioTimeZone),
         timezone,
       );
+      const baseEndDate =
+        subscription.status === SubscriptionStatus.IN_TRIAL
+          ? addDays(startDateStudioTimeZone, FREE_TRIAL_DAYS)
+          : addMonths(startDateStudioTimeZone, 1);
       const creditEndDate = fromZonedTime(
-        addMonths(endOfDay(subDays(startDateStudioTimeZone, 1)), 1),
+        endOfDay(subDays(baseEndDate, 1)),
         timezone,
       );
 
@@ -890,7 +894,7 @@ export class UsersService {
     inviteeId: string,
   ): Promise<void> {
     try {
-      this.prismaService.invite.create({
+      await this.prismaService.invite.create({
         data: {
           inviter_id: inviterId,
           invitee_id: inviteeId,
