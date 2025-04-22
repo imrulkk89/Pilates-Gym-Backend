@@ -57,7 +57,7 @@ jobs:
         run: |
           rsync -arvz --progress --delete -e "ssh -i ~/.ssh/pronto-qa.pem -o StrictHostKeyChecking=no" \
           ~/pronto-backend/pronto-backend/Pronto-Backend/Pronto-Backend/ \
-          "$TARGET_USER@$TARGET_HOST:~/httpdocs/Pronto-Backend/"
+          "$TARGET_USER@$TARGET_HOST:~/httpdocs/Pronto-Backend/" > /dev/null
 
       - name: Running post_deploy.sh script
         run: |
