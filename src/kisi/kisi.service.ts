@@ -100,7 +100,7 @@ export class KisiService {
 
       // Add logging of the result to be captured in any Sentry errors
       // in cases where result is undefined
-      if (!result?.data && result.status !== 204) {
+      if (!result?.data && result?.status !== 204) {
         console.log('Kisi result object: ', result);
       }
 
