@@ -188,14 +188,14 @@ export class ChargebeeService {
     subscriptionItems: any,
     couponIds: string[],
     startDate: Date = new Date(),
-    trialEnd: number = 0,
+    trialEndDate: number = 0,
     { homeStudio = null }: { homeStudio?: string } = {},
   ): Promise<any> {
     const result = await this.chargebee.subscription
       .create_with_items(chargebee_customer_id, {
         subscription_items: subscriptionItems,
         start_date: startDate.getTime() / 1000, // timestamp(UTC) in seconds
-        trial_end: trialEnd,
+        trial_end: trialEndDate,
         coupon_ids: couponIds,
       })
       .param({
@@ -562,6 +562,7 @@ export class ChargebeeService {
     {
       applyAtTermEnd = false,
       forceTermReset = false,
+      endTrial = false,
     }: ChargebeeSubscriptionUpdateOptions = {},
   ): Promise<any> {
     const result = await this.chargebee.subscription
@@ -572,6 +573,7 @@ export class ChargebeeService {
         end_of_term: applyAtTermEnd,
         subscription_items: subscriptionItems,
         force_term_reset: forceTermReset,
+        trial_end: endTrial ? 0 : null,
       })
       .request();
 
