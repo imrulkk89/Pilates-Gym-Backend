@@ -893,7 +893,7 @@ export class UsersService {
     inviteeId: string,
   ): Promise<void> {
     try {
-      this.prismaService.invite.create({
+      await this.prismaService.invite.create({
         data: {
           inviter_id: inviterId,
           invitee_id: inviteeId,
