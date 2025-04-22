@@ -1,12 +1,13 @@
 import { Controller, Get } from '@nestjs/common';
 import { AppService } from './app.service';
+import { AppVersionResponse } from './common/types';
 
 @Controller()
 export class AppController {
   constructor(private readonly appService: AppService) {}
 
-  @Get()
-  getHello(): string {
-    return this.appService.getHello();
+  @Get('app-versions')
+  getAppVersions(): AppVersionResponse {
+    return this.appService.getAppVersions();
   }
 }
