@@ -53,26 +53,12 @@ jobs:
           chmod 600 ~/.ssh/pronto-qa.pem
           ssh-keyscan -H "$TARGET_HOST" >> ~/.ssh/known_hosts
 
-      - name: Print SSH key fingerprint (TEMP)
-        run: |
-          ssh-keygen -lf ~/.ssh/pronto-qa.pem
-
-      - name: Test SSH connection
-        run: |
-          ssh -i ~/.ssh/pronto-qa.pem -o StrictHostKeyChecking=no "$TARGET_USER@$TARGET_HOST" "echo SSH connection successful"
-
       - name: Deploy files
         run: |
           rsync -arvz --progress --delete -e "ssh -i ~/.ssh/pronto-qa.pem -o StrictHostKeyChecking=no" \
           ~/pronto-backend/pronto-backend/Pronto-Backend/Pronto-Backend/ \
           "$TARGET_USER@$TARGET_HOST:~/httpdocs/Pronto-Backend/"
 
-      - name: Show directory contents
+      - name: Running post_deploy.sh script
         run: |
-          pwd
-          ls -R
-
-      # - name: Apply all pending migration to the database
-      #  run: npx prisma migrate deploy
-      # - name: Restarting the application
-      #  run: pm2 restart backend
+          ssh -i ~/.ssh/pronto-qa.pem -o StrictHostKeyChecking=no "$TARGET_USER@$TARGET_HOST" '~/scripts/post_deploy.sh'
