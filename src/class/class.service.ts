@@ -63,6 +63,8 @@ export class ClassService {
     // endDate === end of selected day converted to UTC
     const endDate = fromZonedTime(endOfDay(selected_date), studio.timezone);
 
+    console.log('LIST: ', classTemplateList);
+
     const result = await Promise.all(
       classTemplateList.map(async (classTemplate) => {
         const classInstances: any[] = await this.getClassInstances(
@@ -107,6 +109,8 @@ export class ClassService {
         };
       }),
     );
+
+    console.log('RESULT: ', result);
 
     return result.filter((item) => !!item);
   }

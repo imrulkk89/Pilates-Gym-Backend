@@ -22,6 +22,7 @@ import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 @Module({
   imports: [
     PrismaModule,
+    JwtModule,
     CreditHistoryModule,
     ChargebeeModule,
     SocketlabsModule,

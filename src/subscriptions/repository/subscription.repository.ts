@@ -5,6 +5,7 @@ import { SubscriptionRepositoryInterface } from './subscription.repository.inter
 import { SubscriptionItemWithPrice } from '../types/subscription';
 import { SubscriptionResponseDto } from '../dto/response/subscription-response.dto';
 import { getCouponEndDate } from '../helpers';
+import { UpdateSubscriptionDto } from '../dto/update-subscription.dto';
 
 @Injectable()
 export class SubscriptionRepository implements SubscriptionRepositoryInterface {
