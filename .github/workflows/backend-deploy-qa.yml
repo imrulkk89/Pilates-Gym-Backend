@@ -61,4 +61,4 @@ jobs:
 
       - name: Running post_deploy.sh script
         run: |
-          ssh -i ~/.ssh/pronto-qa.pem -o StrictHostKeyChecking=no "$TARGET_USER@$TARGET_HOST" '~/scripts/post_deploy.sh'
+          ssh -i ~/.ssh/pronto-qa.pem -o StrictHostKeyChecking=no "$TARGET_USER@$TARGET_HOST" '~/scripts/backend_post_deploy.sh'
