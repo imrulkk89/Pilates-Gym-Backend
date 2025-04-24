@@ -53,12 +53,6 @@ jobs:
           chmod 600 ~/.ssh/pronto-staging.pem
           ssh-keyscan -H "$TARGET_HOST" >> ~/.ssh/known_hosts
 
-      - name: Check SSH key
-        run: ssh-keygen -lf ~/.ssh/pronto-staging.pem
-
-      - name: Check SSH connection
-        run: ssh -i ~/.ssh/pronto-staging.pem -o StrictHostKeyChecking=no "$TARGET_USER@$TARGET_HOST" 'echo "SSH connection established"'
-
       - name: Deploy files
         run: |
           rsync -arvz --progress --delete -e "ssh -i ~/.ssh/pronto-staging.pem -o StrictHostKeyChecking=no" \
@@ -68,8 +62,3 @@ jobs:
       - name: Running post deploy script
         run: |
           ssh -i ~/.ssh/pronto-staging.pem -o StrictHostKeyChecking=no "$TARGET_USER@$TARGET_HOST" '~/scripts/backend_post_deploy.sh'
-
-      #- name: Apply all pending migration to the database
-      #  run: npx prisma migrate deploy
-      #- name: Restarting the application
-      #  run: pm2 restart backend

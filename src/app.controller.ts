@@ -1,6 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { AppService } from './app.service';
-import { AppVersionResponse } from './common/types';
+import { AppVersionResponse, ApplicationHealthResponse } from './common/types';
 
 @Controller()
 export class AppController {
@@ -9,5 +9,10 @@ export class AppController {
   @Get('app-versions')
   getAppVersions(): AppVersionResponse {
     return this.appService.getAppVersions();
+  }
+
+  @Get()
+  getHealthCheck(): ApplicationHealthResponse {
+    return this.appService.getApplicationHealth();
   }
 }
