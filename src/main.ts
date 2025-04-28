@@ -11,7 +11,7 @@ import { useContainer } from 'class-validator';
 
 Sentry.init({
   dsn: process.env.SENTRY_DSN,
-  environment: process.env.CURRENT_ENV,
+  environment: process.env.SENTRY_ENV,
   maxValueLength: 10000,
 
   // Performance Monitoring
@@ -31,6 +31,7 @@ async function bootstrap() {
   app.enableCors({
     origin: true,
   });
+
   app.useGlobalPipes(new ValidationPipe({ transform: true }));
   useContainer(app.select(AppModule), { fallbackOnErrors: true });
 
@@ -48,4 +49,5 @@ async function bootstrap() {
     process.exit(0);
   });
 }
+
 bootstrap();
