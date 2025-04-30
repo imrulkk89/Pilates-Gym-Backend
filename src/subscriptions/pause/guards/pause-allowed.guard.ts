@@ -25,8 +25,7 @@ export class PauseAllowedGuard extends SubscriptionStatusGuard {
   protected userIsNotAllowed(subscription: SubscriptionDetails): boolean {
     if (
       subscription.status === SubscriptionStatus.ACTIVE ||
-      subscription.status === SubscriptionStatus.FUTURE ||
-      subscription.status === SubscriptionStatus.IN_TRIAL
+      subscription.status === SubscriptionStatus.FUTURE
     ) {
       return this.ALLOWED;
     }

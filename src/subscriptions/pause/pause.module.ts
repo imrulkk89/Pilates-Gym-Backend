@@ -28,7 +28,7 @@ import { InvoiceModule } from 'src/invoice/invoice.module';
 import { PaymentOutstandingEmailHandler } from './handler/payment-outstanding-email.handler';
 import { SUBSCRIPTION_REPOSITORY_INTERFACE } from '../repository/subscription.repository.interface';
 import { SubscriptionRepository } from '../repository/subscription.repository';
-import { UnPauseAllowedGuard } from './guards/unpause-status.guard';
+import { UnPauseAllowedGuard } from './guards/unpause-allowed.guard';
 import { ScheduledPauseAdjustDateHandler } from './handler/schedule-pause-adjust-date.handler';
 import { WebhookPauseAdjustDateHandler } from './handler/webhook-pause-adjust-date.handler';
 
