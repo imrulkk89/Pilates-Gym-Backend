@@ -36,5 +36,16 @@ async function bootstrap() {
 
   const port = configService.get('PORT');
   await app.listen(port);
+
+  //To handle shutdown signal properly and close the app gracefully
+  process.on('SIGINT', async () => {
+    await app.close();
+    process.exit(0);
+  });
+
+  process.on('SIGTERM', async () => {
+    await app.close();
+    process.exit(0);
+  });
 }
 bootstrap();
