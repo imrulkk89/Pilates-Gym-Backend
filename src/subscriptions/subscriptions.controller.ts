@@ -21,7 +21,7 @@ import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { UnpauseDto } from './dto/unpause.dto';
 import { PendingInvoiceGuard } from 'src/invoice/guards/pending-invoice.guard';
 import { UpgradeService } from './upgrade/upgrade.service';
-import { UnPauseAllowedGuard } from './pause/guards/unpause-status.guard';
+import { UnPauseAllowedGuard } from './pause/guards/unpause-allowed.guard';
 import { PlanCadenceType } from './types/subscription';
 import { CancelScheduledChangeDto } from './dto/cancel-scheduled-change.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
