@@ -17,8 +17,7 @@ export class WebhookController {
 
   private async init(): Promise<void> {
     WebhookController.isProd =
-      (await this.configService.get('CURRENT_ENV', 'production')) ===
-      'production';
+      (await this.configService.get('NODE_ENV', 'production')) === 'production';
   }
 
   @Post('/chargebee')
