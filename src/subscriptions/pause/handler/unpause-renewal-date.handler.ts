@@ -3,7 +3,7 @@ import { Subscription } from 'chargebee-typescript/lib/resources';
 import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
 import { RenewalDateHandler } from './renewal-date.handler';
 import {
-  addMinutes,
+  addDays,
   differenceInDays,
   getUnixTime,
   startOfDay,
@@ -28,12 +28,12 @@ export class UnpauseRenewalDateHandler extends RenewalDateHandler {
   ): Promise<number> {
     const today = await this.helperService.getCurrentDate();
 
-    const totalPauseDays: number = differenceInDays(
+    const remainingPauseDays: number = differenceInDays(
       startOfDay(toZonedTime(pauseInfo.resume_date, studioTimezone)),
       startOfDay(toZonedTime(today, studioTimezone)),
     );
 
-    const prevTotalPauseDays: number = differenceInDays(
+    const originalTotalPauseDays: number = differenceInDays(
       startOfDay(toZonedTime(pauseInfo.resume_date, studioTimezone)),
       startOfDay(toZonedTime(pauseInfo.pause_date, studioTimezone)),
     );
@@ -42,11 +42,18 @@ export class UnpauseRenewalDateHandler extends RenewalDateHandler {
       cbSubscription.next_billing_at * 1000,
     );
 
-    let updatedRenewalDate: Date = subDays(currentRenewalDate, totalPauseDays);
+    let updatedRenewalDate: Date = subDays(
+      currentRenewalDate,
+      remainingPauseDays,
+    );
 
-    if (totalPauseDays === prevTotalPauseDays) {
-      const zonedToday = toZonedTime(today, studioTimezone);
-      updatedRenewalDate = addMinutes(zonedToday, 10);
+    // According to our previous logic, we put the renewal date at the midnight.
+    // If the remaining pause days are equal to the original total pause days,
+    // then the setting the renewal date became prior that day which is not supported by the Chargebee API.
+    // So we make the renewal date time at midnight 1 day after the current date.
+    if (remainingPauseDays === originalTotalPauseDays) {
+      const tomorrow = addDays(today, 1);
+      updatedRenewalDate = startOfDay(toZonedTime(tomorrow, studioTimezone));
     }
 
     return getUnixTime(updatedRenewalDate);
