@@ -4,6 +4,7 @@ import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.d
 import { RenewalDateHandler } from './renewal-date.handler';
 import {
   addDays,
+  addHours,
   differenceInDays,
   getUnixTime,
   startOfDay,
@@ -27,15 +28,11 @@ export class UnpauseRenewalDateHandler extends RenewalDateHandler {
     studioTimezone?: string,
   ): Promise<number> {
     const today = await this.helperService.getCurrentDate();
+    const zonedToday = toZonedTime(today, studioTimezone);
 
     const remainingPauseDays: number = differenceInDays(
       startOfDay(toZonedTime(pauseInfo.resume_date, studioTimezone)),
-      startOfDay(toZonedTime(today, studioTimezone)),
-    );
-
-    const originalTotalPauseDays: number = differenceInDays(
-      startOfDay(toZonedTime(pauseInfo.resume_date, studioTimezone)),
-      startOfDay(toZonedTime(pauseInfo.pause_date, studioTimezone)),
+      startOfDay(zonedToday),
     );
 
     const currentRenewalDate: Date = new Date(
@@ -47,13 +44,10 @@ export class UnpauseRenewalDateHandler extends RenewalDateHandler {
       remainingPauseDays,
     );
 
-    // According to our previous logic, we put the renewal date at the midnight.
-    // If the remaining pause days are equal to the original total pause days,
-    // then the setting the renewal date became prior that day which is not supported by the Chargebee API.
-    // So we make the renewal date time at midnight 1 day after the current date.
-    if (remainingPauseDays === originalTotalPauseDays) {
-      const tomorrow = addDays(today, 1);
-      updatedRenewalDate = startOfDay(toZonedTime(tomorrow, studioTimezone));
+    // If the updated renewal date is before today, set it to tomorrow at 1 AM
+    if (updatedRenewalDate < zonedToday) {
+      const tomorrow = addDays(zonedToday, 1);
+      updatedRenewalDate = addHours(startOfDay(tomorrow), 1); // Set to 1 AM
     }
 
     return getUnixTime(updatedRenewalDate);
