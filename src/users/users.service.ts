@@ -539,6 +539,15 @@ export class UsersService {
     });
   }
 
+  async findUserByInviteCode(inviteCode: string): Promise<User | null> {
+    return this.prismaService.user.findUnique({
+      where: {
+        invite_code: inviteCode,
+        deleted_at: null,
+      },
+    });
+  }
+
   async findUserWithInviter(email: string): Promise<any> {
     return this.prismaService.user.findUnique({
       where: {

@@ -34,6 +34,11 @@ export class AuthController {
     return this.authService.checkEmail(emailDto);
   }
 
+  @Post('check-invite')
+  async checkInviteCode(@Body() data: { inviteCode: string }) {
+    return this.authService.checkInviteCode(data.inviteCode);
+  }
+
   @Post('login')
   async login(@Body() data: AuthDto) {
     return this.authService.login(data);

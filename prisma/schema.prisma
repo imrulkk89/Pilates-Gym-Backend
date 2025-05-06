@@ -203,6 +203,7 @@ model User {
   non_expiring_credits  Int             @default(0)
   has_late_cancellation Boolean         @default(false)
   tokens                Json?
+  invite_code           String          @unique @default(dbgenerated("gen_random_uuid()"))
   created_at            DateTime        @default(now())
   updated_at            DateTime        @updatedAt
   deleted_at            DateTime?

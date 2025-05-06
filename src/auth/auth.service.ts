@@ -192,6 +192,24 @@ export class AuthService {
     }
   }
 
+  async checkInviteCode(inviteCode: string) {
+    try {
+      //check if user exists
+      const userExist: User =
+        await this.usersService.findUserByInviteCode(inviteCode);
+
+      if (!userExist) {
+        throw new BadRequestException(
+          'Invalid invite link: The inviter is not a valid user',
+        );
+      }
+
+      return { inviter_id: userExist.id };
+    } catch (error) {
+      throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
+    }
+  }
+
   async login(data: AuthDto) {
     //check if user exist or not
     const user: User = await this.usersService.findUserByEmail(data.email);
