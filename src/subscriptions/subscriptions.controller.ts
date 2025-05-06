@@ -16,18 +16,19 @@ import { UpgradeSubscriptionDto } from './dto/upgrade-subscription.dto';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { PauseService } from './pause/pause.service';
 import { DateValidationPipe } from './pause/pipe/date-validation.pipe';
-import { PauseStatusGuard } from './pause/guards/pause-status.guard';
+import { PauseAllowedGuard } from './pause/guards/pause-allowed.guard';
 import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { UnpauseDto } from './dto/unpause.dto';
 import { PendingInvoiceGuard } from 'src/invoice/guards/pending-invoice.guard';
 import { UpgradeService } from './upgrade/upgrade.service';
-import { UnpauseStatusGuard } from './pause/guards/unpause-status.guard';
+import { UnPauseAllowedGuard } from './pause/guards/unpause-allowed.guard';
 import { PlanCadenceType } from './types/subscription';
 import { CancelScheduledChangeDto } from './dto/cancel-scheduled-change.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { FutureStatusGuard } from './guards/future-status.guard';
 import { StudioLaunchedGuard } from 'src/studio/guards/studio-launched.guard';
 import { ScheduleChangeGuard } from './guards/schedule-change.guard';
+import { PauseStatusGuard } from './guards/pause-status.guard';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -64,7 +65,7 @@ export class SubscriptionsController {
   @UseGuards(
     JwtOrTokenAuthGuard,
     FutureStatusGuard,
-    PauseStatusGuard,
+    PauseAllowedGuard,
     PendingInvoiceGuard,
     ScheduleChangeGuard,
   )
@@ -77,7 +78,7 @@ export class SubscriptionsController {
     return await this.pauseService.activatePause(userId, body);
   }
 
-  @UseGuards(JwtOrTokenAuthGuard, UnpauseStatusGuard)
+  @UseGuards(JwtOrTokenAuthGuard, UnPauseAllowedGuard)
   @Post('unpause')
   async unpauseSubscription(@Req() req: Request, @Body() body: UnpauseDto) {
     const userId: string = req.user['sub'];

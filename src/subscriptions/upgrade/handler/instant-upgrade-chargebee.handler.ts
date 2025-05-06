@@ -4,6 +4,7 @@ import { UpgradeContext } from './context/upgrade-context';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
 import { ChargebeeSubscriptionPriceId } from 'src/subscriptions/types/subscription';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 @Injectable()
 export class InstantUpgradeChargebeeHandler extends BaseChainHandler<UpgradeContext> {
@@ -52,7 +53,11 @@ export class InstantUpgradeChargebeeHandler extends BaseChainHandler<UpgradeCont
       await this.chargebeeService.updateSubscription(
         subscriptionUpgradeInfo.chargebee_id,
         chargebeeItems,
-        { applyAtTermEnd: false, forceTermReset: true },
+        {
+          applyAtTermEnd: false,
+          forceTermReset: true,
+          endTrial: userSubscription.status === SubscriptionStatus.IN_TRIAL,
+        },
       );
 
     context.chargebeeSubscription = subscription;

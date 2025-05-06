@@ -54,6 +54,8 @@ import {
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { SubscriptionWithUserStudio } from 'src/subscriptions/types/subscription';
 import { HelperService } from 'src/helpers/helper.service';
+import { getFullName } from 'src/users/helpers';
+import { NotificationsService } from 'src/notifications/notifications.service';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
 import { UpgradeService } from 'src/subscriptions/upgrade/upgrade.service';
 
@@ -80,6 +82,7 @@ export class WebhookService {
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
     private readonly subscriptionHelpers: SubscriptionHelper,
     private readonly subscriptionUpgradeService: UpgradeService,
+    private readonly notificationService: NotificationsService,
   ) {
     this.init();
   }
@@ -833,7 +836,7 @@ export class WebhookService {
         throw new Error('No email on kisi webhook data.');
       }
 
-      const user = (await this.userService.findUserByEmail(
+      const user = (await this.userService.findUserWithInviter(
         data.actor_email,
       )) as any;
       if (!user) throw new Error('No user found');
@@ -918,6 +921,10 @@ export class WebhookService {
       // Check-in user for all matching classes
       // Consecutive bookings will both be checked-in at once
       if (filteredBookings.length) {
+        let classAttended = false;
+        const classAttendedBefore =
+          await this.activityService.hasUserAttendedAnyClass(user.id);
+
         await Promise.all(
           filteredBookings.map(async (booking) => {
             // Only update successful unlock events
@@ -938,6 +945,8 @@ export class WebhookService {
                   event_name: ActivityTypes[ActivityType.BOOKING_ATTENDED],
                   type: ActivityType.BOOKING_ATTENDED,
                 });
+
+                classAttended = true;
               }
             } else {
               // Create new activity with unlock failed event
@@ -946,6 +955,11 @@ export class WebhookService {
             }
           }),
         );
+
+        // Provide non expiry credits to the referrer if invited user attended class for the first time
+        if (user.inviter && classAttended && !classAttendedBefore) {
+          await this.giveCreditsToReferrer(user);
+        }
       } else {
         // Create new activity, without booking
         await this.activityService.create(activity);
@@ -1141,5 +1155,26 @@ export class WebhookService {
         .setTransactionName('Chargebee Webhook - Start Subscription')
         .captureException(error);
     }
+  }
+
+  private async giveCreditsToReferrer(user: any) {
+    await this.prismaService.user.update({
+      where: { id: user.inviter.inviter_id },
+      data: {
+        non_expiring_credits: { increment: 3 },
+      },
+    });
+
+    const referrer = await this.userService.findUserById(
+      user.inviter.inviter_id,
+    );
+
+    await this.notificationService.create({
+      user_id: referrer.id,
+      title: `You've earned 3 credits for inviting ${getFullName(user)}!`,
+      description: `${getFullName(user)} has just finished their first class at a Pronto Pilates Studio! 
+        We have credited your account with 3 non-expiry class credits.
+      `,
+    });
   }
 }

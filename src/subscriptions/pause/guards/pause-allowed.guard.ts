@@ -11,28 +11,15 @@ import {
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from 'src/subscriptions/repository/subscription.repository.interface';
 import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
+import { SubscriptionStatusGuard } from 'src/subscriptions/guards/subscription-status.guard';
 
 @Injectable()
-export class PauseStatusGuard implements CanActivate {
-  protected ALLOWED: boolean = false;
-  protected NOT_ALLOWED: boolean = true;
-
+export class PauseAllowedGuard extends SubscriptionStatusGuard {
   constructor(
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     readonly subscriptionRepository: SubscriptionRepositoryInterface,
-  ) {}
-
-  async canActivate(context: ExecutionContext): Promise<boolean> {
-    const request = context.switchToHttp().getRequest();
-    const userId: string = request.user['sub'];
-
-    const subscription: SubscriptionDetails =
-      await this.subscriptionRepository.getSubscriptionByUserId(userId);
-
-    if (this.userIsNotAllowed(subscription)) {
-      throw new ForbiddenException(this.getErrorMessage(subscription.status));
-    }
-    return true;
+  ) {
+    super(subscriptionRepository);
   }
 
   protected userIsNotAllowed(subscription: SubscriptionDetails): boolean {
