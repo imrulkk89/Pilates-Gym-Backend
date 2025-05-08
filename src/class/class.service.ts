@@ -65,96 +65,112 @@ export class ClassService {
     // endDate === end of selected day converted to UTC
     const endDate = fromZonedTime(endOfDay(selected_date), studio.timezone);
 
-    console.log('LIST: ', classTemplateList);
-
-    const result = await Promise.all(
-      classTemplateList.map(async (classTemplate) => {
-        const classInstances: any[] = await this.getClassInstances(
-          classTemplate,
-          startDate,
-          endDate,
-        );
-
-        if (classInstances.length === 0) {
-          return {
-            ...classTemplate,
-            is_class_full:
-              classTemplate.booked_slots >= classTemplate.class_size,
-            is_waitlist_full:
-              classTemplate.booked_slots >=
-              classTemplate.class_size + classTemplate.waitlist_seats,
-            instance: false,
-          };
-        }
-
-        const classInstance = classInstances.find(
-          (classInstance) => !classInstance.is_deleted,
-        );
-
-        if (!classInstance) {
-          return null;
-        }
-
-        const capacityOptions = {
-          is_class_full: classInstance.booked_slots >= classInstance.class_size,
-          is_waitlist_full:
-            classInstance.booked_slots >=
-            classInstance.class_size + classTemplate.waitlist_seats,
-        };
-
-        return {
-          ...classTemplate,
-          ...classInstance,
-          ...capacityOptions,
-          class_template_id: classTemplate.class_id,
-          instance: true,
-        };
-      }),
+    // Fetch all class instances
+    const classTemplateIds = classTemplateList.map(
+      (template) => template.class_id,
+    );
+    const classInstances = await this.getClassInstances(
+      classTemplateIds,
+      startDate,
+      endDate,
     );
 
-    console.log('RESULT: ', result);
+    // Group class instances by class_template_id
+    const classInstancesMap = new Map<string, any[]>();
+    classInstances.forEach((instance) => {
+      if (!classInstancesMap.has(instance.class_template_id)) {
+        classInstancesMap.set(instance.class_template_id, []);
+      }
+      classInstancesMap.get(instance.class_template_id).push(instance);
+    });
+
+    // Process class templates and associate with class instances
+    const result = classTemplateList.map((classTemplate) => {
+      const instances = classInstancesMap.get(classTemplate.class_id) || [];
+
+      if (instances.length === 0) {
+        return {
+          ...classTemplate,
+          is_class_full: classTemplate.booked_slots >= classTemplate.class_size,
+          is_waitlist_full:
+            classTemplate.booked_slots >=
+            classTemplate.class_size + classTemplate.waitlist_seats,
+          instance: false,
+        };
+      }
+
+      const classInstance = instances.find((instance) => !instance.is_deleted);
+
+      if (!classInstance) {
+        return null;
+      }
+
+      const capacityOptions = {
+        is_class_full: classInstance.booked_slots >= classInstance.class_size,
+        is_waitlist_full:
+          classInstance.booked_slots >=
+          classInstance.class_size + classTemplate.waitlist_seats,
+      };
+
+      return {
+        ...classTemplate,
+        ...classInstance,
+        ...capacityOptions,
+        class_template_id: classTemplate.class_id,
+        instance: true,
+      };
+    });
 
     return result.filter((item) => !!item);
   }
 
   @LogExecutionTime()
-  async getClassInstances(classTemplate: any, startDate: Date, endDate: Date) {
-    const queryString: Prisma.Sql = Prisma.sql`
-              SELECT
-                CI.id AS class_id,
-                CI.start_time AS start_time,
-                CI.end_time AS end_time,
-                CI.end_date AS end_date,
-                CI.start_date AS start_date,
-                CI.class_size AS class_size,
-                CI.is_deleted AS is_deleted,
-                CT.id AS class_type_id,
-                CT.name AS name,
-                CT.description AS description,
-                CT.image_url AS image_url,
-                CAST (
-                  COALESCE(
-                    (
-                      SELECT COUNT(*)
-                      FROM public."Booking" AS BK
-                      WHERE BK.class_id = CI.id AND BK.deleted_at IS NULL
-                    ),
-                    0
-                  ) AS INTEGER
-                ) AS booked_slots
-              FROM
-                public."ClassInstance" AS CI
-              JOIN
-                public."ClassType" AS CT ON CI.class_type_id = CT.id
-              WHERE
-                CI.class_template_id = ${classTemplate.class_id}
-                AND CI.start_date::DATE >= ${Prisma.sql`${startDate}::DATE`}
-                AND CI.end_date::DATE <= ${Prisma.sql`${endDate}::DATE`}
-            `;
+  async getClassInstances(
+    classTemplateIds: string[],
+    startDate: Date,
+    endDate: Date,
+  ) {
+    const classInstances = await this.prismaService.classInstance.findMany({
+      where: {
+        class_template_id: { in: classTemplateIds },
+        start_date: { gte: startDate },
+        end_date: { lte: endDate },
+        is_deleted: false,
+      },
+      include: {
+        class_type: {
+          select: {
+            id: true,
+            name: true,
+            description: true,
+            image_url: true,
+          },
+        },
+        bookings: {
+          where: { deleted_at: null },
+          select: { id: true },
+        },
+      },
+      orderBy: {
+        start_date: 'asc',
+      },
+    });
 
-    const result: any[] = await this.prismaService.$queryRaw(queryString);
-
-    return result;
+    return classInstances.map((ci) => ({
+      class_id: ci.id,
+      start_time: ci.start_time,
+      end_time: ci.end_time,
+      end_date: ci.end_date,
+      start_date: ci.start_date,
+      class_size: ci.class_size,
+      is_deleted: ci.is_deleted,
+      class_template_id: ci.class_template_id,
+      class_type_id: ci.class_type.id,
+      name: ci.class_type.name,
+      description: ci.class_type.description,
+      image_url: ci.class_type.image_url,
+      booked_slots: ci.bookings.length,
+    }));
   }
 
   async getVisibleClassTypes() {
