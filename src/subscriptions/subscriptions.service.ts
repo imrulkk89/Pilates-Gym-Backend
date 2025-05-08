@@ -113,7 +113,7 @@ export class SubscriptionsService {
         };
 
         await this.analyticsService.track(
-          'CREATE_SUB',
+          SegmentEventNames.CREATE_SUB,
           { userId: userData.id },
           properties,
         );
@@ -147,7 +147,7 @@ export class SubscriptionsService {
           }
 
           await this.analyticsService.track(
-            'COUPON_APPLIED_ON_SIGNUP',
+            SegmentEventNames.COUPON_APPLIED_ON_SIGNUP,
             { userId: userData.id },
             {
               ...properties,
@@ -385,12 +385,10 @@ export class SubscriptionsService {
     chargebeeId: string,
   ): Promise<Subscription> {
     try {
-      let userSubscription;
-
       const chargebeeResult =
         await this.chargebeeService.reactivateCanceledSubs(chargebeeId);
 
-      userSubscription = await this.prismaService.subscription.update({
+      const userSubscription = await this.prismaService.subscription.update({
         where: { user_id: userId },
         data: {
           activated_date: chargebeeResult.activated_at
