@@ -43,6 +43,7 @@ import { format } from 'date-fns';
 import { SegmentEventNames } from 'src/segment/common/events';
 import { PriceType, ScheduledSubscriptionChange } from '@prisma/client';
 import { toZonedTime } from 'date-fns-tz';
+import { FutureSubscriptionCreditUpgradeHandler } from './handler/future-subscription-credit-upgrade.handler';
 
 @Injectable()
 export class UpgradeService {
@@ -76,6 +77,7 @@ export class UpgradeService {
     private readonly subscriptionHelpers: SubscriptionHelper,
     private readonly futureSubscriptionDatabaseUpdateHandler: FutureSubscriptionDatabaseUpdateHandler,
     private readonly socketlabsService: SocketlabsService,
+    private readonly futureSubscriptionCreditUpgradeHandler: FutureSubscriptionCreditUpgradeHandler,
   ) {
     this.monthlyStrategies = {
       [PlanUpdateType.INSTANT]: new InstantMonthlySubscriptionUpgradeStrategy(
@@ -97,6 +99,9 @@ export class UpgradeService {
       [PlanUpdateType.FUTURE]: new FutureUpgradeStrategy(
         instantUpgradeChargebeeHandler,
         futureSubscriptionDatabaseUpdateHandler,
+        futureSubscriptionCreditUpgradeHandler,
+        analyticsHandler,
+        emailHandler,
       ),
     };
 
@@ -121,6 +126,9 @@ export class UpgradeService {
       [PlanUpdateType.FUTURE]: new FutureUpgradeStrategy(
         instantUpgradeChargebeeHandler,
         futureSubscriptionDatabaseUpdateHandler,
+        futureSubscriptionCreditUpgradeHandler,
+        analyticsHandler,
+        emailHandler,
       ),
     };
   }

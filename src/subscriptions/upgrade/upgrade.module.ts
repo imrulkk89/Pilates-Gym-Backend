@@ -25,6 +25,7 @@ import { AnalyticsModule } from 'src/segment/analytics.module';
 import { AllAccessHandler } from './handler/all-access.handler';
 import { KisiModule } from 'src/kisi/kisi.module';
 import { FutureSubscriptionDatabaseUpdateHandler } from './handler/future-subscription-database-update.handler';
+import { FutureSubscriptionCreditUpgradeHandler } from './handler/future-subscription-credit-upgrade.handler';
 
 @Module({
   providers: [
@@ -42,6 +43,7 @@ import { FutureSubscriptionDatabaseUpdateHandler } from './handler/future-subscr
     AnalyticsHandler,
     AllAccessHandler,
     FutureSubscriptionDatabaseUpdateHandler,
+    FutureSubscriptionCreditUpgradeHandler,
     {
       provide: SUBSCRIPTION_REPOSITORY_INTERFACE,
       useClass: SubscriptionRepository,
