@@ -34,7 +34,7 @@ import {
   subMinutes,
   isSameMinute,
 } from 'date-fns';
-import { renewalFailedEmail, welcomeEmail } from 'src/common/constants/email';
+import { renewalFailedEmail } from 'src/common/constants/email';
 import {
   getCreditEndDate,
   getCreditStartDate,
@@ -1283,17 +1283,6 @@ export class WebhookService {
 
       // Grant Kisi access
       await this.kisiService.updateUserAccess(subscription.user.kisi_id, true);
-
-      // Send welcome email when the subscription starts
-      const options = {
-        ...welcomeEmail,
-        mergeData: {
-          studio: subscription.studio.name,
-          member_first_name: subscription.user.first_name,
-        },
-      };
-
-      await this.socketlabsService.sendEmail(subscription.user.email, options);
     } catch (error) {
       console.error(error);
       Sentry.getCurrentScope()

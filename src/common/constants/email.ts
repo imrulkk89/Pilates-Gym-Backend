@@ -122,13 +122,6 @@ export const instantChangePlanEmail = {
   fromName: 'Pronto Pilates Team',
 };
 
-export const futureSignupEmail = {
-  subject: 'Welcome to Pronto Pilates!',
-  templateId: 30,
-  fromEmail: 'team@notifications.prontopilates.com',
-  fromName: 'Pronto Pilates Team',
-};
-
 export const cancelScheduledChangeEmail = {
   subject: 'Scheduled Plan Change cancelled as requested',
   templateId: 31,
