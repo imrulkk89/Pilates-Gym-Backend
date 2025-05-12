@@ -23,25 +23,23 @@ export function isEmailDomainValid(validationOptions?: ValidationOptions) {
 @ValidatorConstraint({ name: 'email', async: true })
 @Injectable()
 export class EmailDomainValidator implements ValidatorConstraintInterface {
-  constructor(private readonly dns: DnsService) {}
+  constructor(private readonly dnsService: DnsService) {}
 
   async validate(value: string): Promise<boolean> {
     const [, domain] = value.split('@');
 
     try {
-      const mxRecords = await this.dns.checkMx(domain);
+      const mxRecords = await this.dnsService.checkMx(domain);
       if (mxRecords) return true;
 
-      const txtRecords = await this.dns.checkTXT(domain);
-      if (txtRecords) return true;
-
-      const hostname = await this.dns.checkHostname(domain);
+      const hostname = await this.dnsService.checkHostname(domain);
       if (hostname) return true;
 
+      const txtRecords = await this.dnsService.checkTXT(domain);
+      if (txtRecords) return true;
+
       // If all checks fail, return false
-      throw new UnprocessableEntityException(
-        'Email domain provided is invalid.',
-      );
+      throw new Error('Email domain is invalid');
     } catch (error) {
       throw new UnprocessableEntityException(
         'Email domain provided is invalid.',
