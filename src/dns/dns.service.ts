@@ -4,29 +4,28 @@ import * as dns from 'dns';
 @Injectable()
 export class DnsService {
   checkHostname(domain: string): Promise<boolean> {
-    return new Promise((resolve) => {
-      dns.resolve4(domain, (err: NodeJS.ErrnoException | null) => {
-        if (err) return resolve(false);
-        return resolve(true);
-      });
-    });
+    return new Promise((resolve) =>
+      dns.resolve4(domain, this.handleDnsError.bind(this, resolve)),
+    );
   }
 
   checkMx(domain: string): Promise<boolean> {
-    return new Promise((resolve) => {
-      dns.resolveMx(domain, (err: NodeJS.ErrnoException | null) => {
-        if (err) return resolve(false);
-        return resolve(true);
-      });
-    });
+    return new Promise((resolve) =>
+      dns.resolveMx(domain, this.handleDnsError.bind(this, resolve)),
+    );
   }
 
   checkTXT(domain: string): Promise<boolean> {
-    return new Promise((resolve) => {
-      dns.resolveTxt(domain, (err: NodeJS.ErrnoException | null) => {
-        if (err) return resolve(false);
-        return resolve(true);
-      });
-    });
+    return new Promise((resolve) =>
+      dns.resolveTxt(domain, this.handleDnsError.bind(this, resolve)),
+    );
+  }
+
+  private handleDnsError(
+    promiseResolve: any,
+    err: NodeJS.ErrnoException | null,
+  ) {
+    if (err) return promiseResolve(false);
+    return promiseResolve(true);
   }
 }
