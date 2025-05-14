@@ -109,6 +109,7 @@ export class SubscriptionsService {
           renewal_date: subscription.next_billing_date,
           membership_start_date: subscription.start_date,
           country: subscription.user.country.name,
+          is_free_trial: subscription.status === SubscriptionStatus.IN_TRIAL,
         };
 
         await this.analyticsService.track(
@@ -116,6 +117,24 @@ export class SubscriptionsService {
           { userId: userData.id },
           properties,
         );
+
+        // Track free trial start event
+        if (subscription.status === SubscriptionStatus.IN_TRIAL) {
+          const freeTrialEventProperties: any = {
+            studio_id: userData.studio_id,
+            studio: subscription.studio.name,
+            all_access: isRoaming,
+            create_date: subscription.created_at,
+            membership_start_date: subscription.start_date,
+            country: subscription.user.country.name,
+          };
+
+          await this.analyticsService.track(
+            SegmentEventNames.START_FREE_TRIAL,
+            { userId: userData.id },
+            freeTrialEventProperties,
+          );
+        }
 
         if (userData?.coupon?.length) {
           // Add coupon event properties
@@ -321,9 +340,28 @@ export class SubscriptionsService {
           },
         );
 
+        if (currentSubscription.status === SubscriptionStatus.IN_TRIAL) {
+          await this.analyticsService.track(
+            SegmentEventNames.FREE_TRIAL_CANCEL,
+            { userId },
+            {
+              studio_id: updatedSubscription.studio_id,
+              studio: updatedSubscription.studio.name,
+              all_access: !!updatedSubscription?.all_access,
+              scheduled_cancel_date: updatedSubscription.end_date,
+              membership_cancel_date: updatedSubscription.end_date,
+              membership_end_date: updatedSubscription.end_date,
+              membership_start_date: updatedSubscription.start_date,
+              country: updatedSubscription.user.country?.name,
+              is_free_trial: true,
+            },
+          );
+        }
+
         // Update user-level membership status in Segment identify
         await this.analyticsService.identify(userId, {
           membership_status: updatedStatus,
+          currently_free_trial: false,
         });
       } catch (error) {
         Sentry.getCurrentScope()
@@ -347,12 +385,10 @@ export class SubscriptionsService {
     chargebeeId: string,
   ): Promise<Subscription> {
     try {
-      let userSubscription;
-
       const chargebeeResult =
         await this.chargebeeService.reactivateCanceledSubs(chargebeeId);
 
-      userSubscription = await this.prismaService.subscription.update({
+      const userSubscription = await this.prismaService.subscription.update({
         where: { user_id: userId },
         data: {
           activated_date: chargebeeResult.activated_at

@@ -22,7 +22,6 @@ import { KisiService } from 'src/kisi/kisi.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import {
-  addHours,
   addDays,
   addMinutes,
   addMonths,
@@ -537,6 +536,15 @@ export class UsersService {
         deleted_at: null,
       },
       include: { subscription: true },
+    });
+  }
+
+  async findUserByInviteCode(inviteCode: string): Promise<User | null> {
+    return this.prismaService.user.findUnique({
+      where: {
+        invite_code: inviteCode,
+        deleted_at: null,
+      },
     });
   }
 

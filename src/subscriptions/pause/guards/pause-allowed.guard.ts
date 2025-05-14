@@ -1,10 +1,4 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  ForbiddenException,
-  Inject,
-  Injectable,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import {
   SubscriptionRepositoryInterface,
