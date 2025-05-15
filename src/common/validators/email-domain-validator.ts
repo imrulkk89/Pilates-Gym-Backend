@@ -1,4 +1,5 @@
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
+
 import {
   registerDecorator,
   ValidationOptions,
@@ -22,19 +23,27 @@ export function isEmailDomainValid(validationOptions?: ValidationOptions) {
 @ValidatorConstraint({ name: 'email', async: true })
 @Injectable()
 export class EmailDomainValidator implements ValidatorConstraintInterface {
-  constructor(private readonly dns: DnsService) {}
+  constructor(private readonly dnsService: DnsService) {}
 
   async validate(value: string): Promise<boolean> {
     const [, domain] = value.split('@');
 
-    return this.dns
-      .checkDnsRecord(domain)
-      .then((dnsResolved) => {
-        if (!dnsResolved) {
-          throw new UnprocessableEntityException('Email domain provided is invalid.');
-        } else {
-          return true;
-        }      
-      });
+    try {
+      const mxRecords = await this.dnsService.checkMx(domain);
+      if (mxRecords) return true;
+
+      const hostname = await this.dnsService.checkHostname(domain);
+      if (hostname) return true;
+
+      const txtRecords = await this.dnsService.checkTXT(domain);
+      if (txtRecords) return true;
+
+      // If all checks fail, return false
+      throw new Error('Email domain is invalid');
+    } catch (error) {
+      throw new UnprocessableEntityException(
+        'Email domain provided is invalid.',
+      );
+    }
   }
 }
