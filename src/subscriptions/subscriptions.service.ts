@@ -110,10 +110,11 @@ export class SubscriptionsService {
           membership_start_date: subscription.start_date,
           country: subscription.user.country.name,
           is_free_trial: subscription.status === SubscriptionStatus.IN_TRIAL,
+          membership_status: subscription.status,
         };
 
         await this.analyticsService.track(
-          'CREATE_SUB',
+          SegmentEventNames.CREATE_SUB,
           { userId: userData.id },
           properties,
         );
@@ -147,7 +148,7 @@ export class SubscriptionsService {
           }
 
           await this.analyticsService.track(
-            'COUPON_APPLIED_ON_SIGNUP',
+            SegmentEventNames.COUPON_APPLIED_ON_SIGNUP,
             { userId: userData.id },
             {
               ...properties,
@@ -385,12 +386,10 @@ export class SubscriptionsService {
     chargebeeId: string,
   ): Promise<Subscription> {
     try {
-      let userSubscription;
-
       const chargebeeResult =
         await this.chargebeeService.reactivateCanceledSubs(chargebeeId);
 
-      userSubscription = await this.prismaService.subscription.update({
+      const userSubscription = await this.prismaService.subscription.update({
         where: { user_id: userId },
         data: {
           activated_date: chargebeeResult.activated_at
