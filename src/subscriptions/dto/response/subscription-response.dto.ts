@@ -99,6 +99,7 @@ class UserDto {
   @Expose() marketing_email: boolean;
   @Expose() marketing_sms: boolean;
   @Expose() status: string;
+  @Expose() invite_code: string;
   @Expose() regular_credits: number;
   @Expose() non_expiring_credits: number;
   @Expose() has_late_cancellation: boolean;

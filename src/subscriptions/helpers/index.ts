@@ -3,8 +3,8 @@ import {
   add,
   addHours,
   addMonths,
-  differenceInMonths,
   endOfDay,
+  isBefore,
   startOfDay,
   subDays,
 } from 'date-fns';
@@ -114,12 +114,7 @@ const getDiscountPrice = (
 
     // To get accurate differenceInMonths, we need to add 1 hour to couponEndDate
     // to account for DST fix of NBD at 1AM
-    if (
-      differenceInMonths(
-        addHours(couponEndDate, 1),
-        subscription.next_billing_date,
-      ) < 1
-    ) {
+    if (isBefore(addHours(couponEndDate, 1), subscription.next_billing_date)) {
       return undefined;
     }
   }
