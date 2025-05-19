@@ -58,8 +58,11 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
     }
 
     // Fire segment identify when plan changes
-    if (upgradeAction === PlanUpdateType.INSTANT) {
-      let userData: any = {
+    if (
+      upgradeAction === PlanUpdateType.INSTANT ||
+      upgradeAction === PlanUpdateType.FUTURE
+    ) {
+      const userData: any = {
         plan: userSubscription.chargebee.name,
         membership_status: userSubscription.status,
         all_access: !!userSubscription.all_access,
@@ -85,6 +88,10 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
   ): string {
     if (subscriptionUpgradeInfo.upgrade_type === PlanUpdateType.SCHEDULED) {
       return PlanUpdateType.SCHEDULED;
+    }
+
+    if (subscriptionUpgradeInfo.upgrade_type === PlanUpdateType.FUTURE) {
+      return PlanUpdateType.FUTURE;
     }
 
     return PlanUpdateType.INSTANT;
@@ -152,7 +159,7 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
     }
 
     //Instant plan data
-    if (action === PlanUpdateType.INSTANT) {
+    if (action === PlanUpdateType.INSTANT || action === PlanUpdateType.FUTURE) {
       const oldPlanPrice = await this.subscriptionHelpers.getLastPlan(
         userSubscription.id,
       );
