@@ -90,6 +90,14 @@ export class FutureSubscriptionDatabaseUpdateHandler extends BaseChainHandler<Up
         },
       );
 
+    // update credits
+    await this.prismaService.user.update({
+      where: { id: userSubscription.user_id },
+      data: {
+        regular_credits: newPlan.total_class,
+      },
+    });
+
     context.userSubscription = await this.subscriptionsService.findByUserId(
       updatedUserSubscription.user_id,
     );
