@@ -104,6 +104,7 @@ export class SubscriptionHelper {
     const mapper = {
       SCHEDULED: scheduledChangePlanEmail,
       INSTANT: instantChangePlanEmail,
+      FUTURE: instantChangePlanEmail,
     };
 
     return mapper[UpgradeEmailType];
