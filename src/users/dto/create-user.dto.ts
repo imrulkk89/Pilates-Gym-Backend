@@ -13,17 +13,17 @@ import {
   MinLength,
 } from 'class-validator';
 import { isEmailDomainValid } from 'src/common/validators/email-domain-validator';
-import { Transform } from 'class-transformer';
+import { Trim } from 'src/common/transformers';
 
 export class BillingAddressDto {
   @IsOptional()
   @IsString()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Trim()
   first_name?: string;
 
   @IsOptional()
   @IsString()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Trim()
   last_name?: string;
 
   @IsOptional()
@@ -58,28 +58,27 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
 
   @IsNotEmpty()
   @IsString()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Trim()
   first_name: string;
 
   @IsOptional()
   @IsString()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Trim()
   last_name?: string;
 
   @IsNotEmpty()
   @IsString()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Trim()
   @isEmailDomainValid()
   email: string;
 
   @IsOptional()
   @IsString()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Trim()
   phone?: string;
 
   @IsNotEmpty()
   @IsString()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @MinLength(8)
   @MaxLength(32)
   @Matches(/((?=.*\d)|(?=.*\W+))(?![.\n])(?=.*[A-Z])(?=.*[a-z]).*$/, {
@@ -161,7 +160,7 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
 
   @IsOptional()
   @IsString()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Trim()
   emergency_phone?: string;
 
   @IsOptional()
@@ -190,7 +189,7 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
 
   @IsOptional()
   @IsString()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Trim()
   coupon?: string;
 
   @IsOptional()
