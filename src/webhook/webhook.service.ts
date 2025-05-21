@@ -34,7 +34,10 @@ import {
   subMinutes,
   isSameMinute,
 } from 'date-fns';
-import { renewalFailedEmail } from 'src/common/constants/email';
+import {
+  referralCreditsGivenEmail,
+  renewalFailedEmail,
+} from 'src/common/constants/email';
 import {
   getCreditEndDate,
   getCreditStartDate,
@@ -1355,5 +1358,21 @@ export class WebhookService {
         We have credited your account with 3 non-expiry class credits.
       `,
     });
+
+    try {
+      await this.socketlabsService.sendEmail(referrer.email, {
+        ...referralCreditsGivenEmail,
+        mergeData: {
+          member_first_name: referrer.first_name,
+          invitee_full_name: `${user.first_name} ${user.last_name}`,
+          invitee_first_name: user.first_name,
+          cta_link: `${this.configService.get('CLIENT_URL')}/credits`,
+        },
+      });
+    } catch (emailError) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Referral Credits - Email error')
+        .captureException(emailError);
+    }
   }
 }

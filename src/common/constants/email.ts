@@ -128,3 +128,10 @@ export const cancelScheduledChangeEmail = {
   fromEmail: 'team@notifications.prontopilates.com',
   fromName: 'Pronto Pilates Team',
 };
+
+export const referralCreditsGivenEmail = {
+  subject: 'Class credits added to your account!',
+  templateId: 32,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+};
