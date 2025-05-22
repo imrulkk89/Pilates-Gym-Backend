@@ -1353,7 +1353,7 @@ export class WebhookService {
 
     await this.notificationService.create({
       user_id: referrer.id,
-      title: `You've earned 3 credits for inviting ${getFullName(user)}!`,
+      title: 'You have earned 3 class credits',
       description: `${getFullName(user)} has just finished their first class at a Pronto Pilates Studio! 
         We have credited your account with 3 non-expiry class credits.
       `,
