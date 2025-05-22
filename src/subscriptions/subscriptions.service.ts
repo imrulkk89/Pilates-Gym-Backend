@@ -309,6 +309,11 @@ export class SubscriptionsService {
         },
       });
 
+      // Remove any scheduled changes - handles member initiated cancellations
+      await this.prismaService.scheduledSubscriptionChange.deleteMany({
+        where: { subscription_id: updatedSubscription.id },
+      });
+
       try {
         const eventName = isFutureSub
           ? SegmentEventNames.MEMBER_CANCELLED

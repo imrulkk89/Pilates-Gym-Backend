@@ -565,6 +565,11 @@ export class WebhookService {
         await this.helperService.getCurrentDate(),
       );
 
+      // Remove any scheduled changes - handles instant cancellations via AD
+      await this.prismaService.scheduledSubscriptionChange.deleteMany({
+        where: { subscription_id: subscription.id },
+      });
+
       const isRoaming = !!subscription?.all_access;
 
       // Remove Kisi access
