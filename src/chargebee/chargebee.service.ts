@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
 import { ChargeBee } from 'chargebee-typescript';
@@ -926,5 +926,26 @@ export class ChargebeeService {
     return await this.chargebee.subscription
       .remove_scheduled_changes(subscriptionId)
       .request();
+  }
+
+  async reactivateWithSubscription(
+    subscriptionId: string,
+    coupon: string,
+    priceId: string,
+  ): Promise<any> {
+    const { subscription }: Result = await this.chargebee.subscription
+      .update_for_items(subscriptionId, {
+        coupon_ids: [coupon],
+        subscription_items: [{ item_price_id: priceId }],
+        replace_items_list: true,
+        replace_coupon_list: true,
+      })
+      .request()
+      .catch((error) => {
+        Sentry.captureException(error);
+        throw new HttpException(error, HttpStatus.UNPROCESSABLE_ENTITY);
+      });
+
+    return subscription;
   }
 }

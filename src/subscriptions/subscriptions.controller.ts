@@ -14,6 +14,7 @@ import { PauseSubscriptionDto } from './dto/pause-subscription.dto';
 import { ReactivateSubsDto } from './dto/reactivate-cancel-subs.dto';
 import { UpgradeSubscriptionDto } from './dto/upgrade-subscription.dto';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
+import { ReactivateWithCouponDto } from './dto/reactivate-with-coupon.dto';
 import { PauseService } from './pause/pause.service';
 import { DateValidationPipe } from './pause/pipe/date-validation.pipe';
 import { PauseAllowedGuard } from './pause/guards/pause-allowed.guard';
@@ -163,5 +164,15 @@ export class SubscriptionsController {
   ) {
     const userId = req.user['sub'];
     return await this.upgradeService.cancelScheduledChanges(userId, body);
+  }
+
+  @UseGuards(JwtOrTokenAuthGuard)
+  @Post('reactivate-with-coupon')
+  async reactivateWithCoupon(
+    @Req() req: Request,
+    @Body() body: ReactivateWithCouponDto,
+  ) {
+    const userId = req.user['sub'];
+    return await this.subscriptionsService.reactivateWithCoupon(userId, body);
   }
 }
