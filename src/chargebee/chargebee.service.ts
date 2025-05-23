@@ -928,16 +928,10 @@ export class ChargebeeService {
       .request();
   }
 
-  async reactivateWithSubscription(
-    subscriptionId: string,
-    coupon: string,
-    priceId: string,
-  ): Promise<any> {
+  async addCoupon(subscriptionId: string, coupon: string): Promise<any> {
     const { subscription }: Result = await this.chargebee.subscription
       .update_for_items(subscriptionId, {
         coupon_ids: [coupon],
-        subscription_items: [{ item_price_id: priceId }],
-        replace_items_list: true,
         replace_coupon_list: true,
       })
       .request()

@@ -1392,65 +1392,57 @@ export class SubscriptionsService {
   @CatchWithSentry('Coupon Error - can not reactivate with coupon')
   async reactivateWithCoupon(
     userId: string,
-    addCouponDto: ReactivateWithCouponDto,
+    reactivateWithCouponDto: ReactivateWithCouponDto,
   ) {
-    const { chargebee_id, coupon, item_id, price_id, studio_id } = addCouponDto;
+    const { chargebee_id, coupon, item_id, price_id } = reactivateWithCouponDto;
 
-    const cbSubscription =
-      await this.chargebeeService.reactivateWithSubscription(
-        chargebee_id,
-        coupon,
-        price_id,
+    const updateSubscription: UpdateSubscriptionDto = {
+      chargebee_id: chargebee_id,
+      item: item_id,
+      price_ids: [price_id],
+    };
+
+    try {
+      const userSubscription = await this.activatePlan(
+        userId,
+        updateSubscription,
       );
 
-    const studio = await this.prismaService.homeStudio.findFirst({
-      where: { id: studio_id },
-    });
-
-    const timezone = studio.timezone;
-
-    //update coupon in subscription
-    if (cbSubscription) {
-      const startDate = new Date(
-        (cbSubscription.current_term_start ?? cbSubscription.start_date) * 1000,
-      );
-
-      const startDateStudioTimeZone = toZonedTime(startDate, timezone);
-      const creditStartDate = fromZonedTime(
-        startOfDay(startDateStudioTimeZone),
-        timezone,
-      );
-      const baseEndDate = addMonths(startDateStudioTimeZone, 1);
-      const creditEndDate = fromZonedTime(
-        endOfDay(subDays(baseEndDate, 1)),
-        timezone,
-      );
-
-      const couponEndDate =
-        await this.subscriptionRepository.calculateCouponEndDate(
+      // Check if the user has an active subscription and a coupon
+      if (userSubscription && userSubscription.status === 'active' && coupon) {
+        const cbSubscription = await this.chargebeeService.addCoupon(
+          chargebee_id,
           coupon,
-          startDate,
         );
 
-      await this.subscriptionRepository.updateByUserId(userId, {
-        item: item_id,
-        price_ids: [price_id],
-        startDate: startDate,
-        endDate: new Date(cbSubscription.current_term_end * 1000),
-        credit_start_date: creditStartDate,
-        credit_end_date: creditEndDate,
-        next_billing_date: new Date(
-          (cbSubscription.next_billing_at ?? cbSubscription.current_term_end) *
-            1000,
-        ),
-        billing_period: cbSubscription.billing_period,
-        coupon: coupon,
-        coupon_applied_at: startDate,
-        coupon_expire_at: couponEndDate,
-        status: SubscriptionStatus.ACTIVE,
-      });
+        if (cbSubscription && cbSubscription.coupon === coupon) {
+          const startDate = new Date(
+            (cbSubscription.current_term_start ?? cbSubscription.start_date) *
+              1000,
+          );
 
-      return await this.findByUserId(userId);
+          const couponEndDate =
+            await this.subscriptionRepository.calculateCouponEndDate(
+              coupon,
+              startDate,
+            );
+
+          await this.subscriptionRepository.updateByUserId(userId, {
+            coupon: coupon,
+            coupon_applied_at: startDate,
+            coupon_expire_at: couponEndDate,
+          });
+
+          return await this.findByUserId(userId);
+        }
+      }
+
+      return userSubscription;
+    } catch (error) {
+      throw new HttpException(
+        'Unable to reactivate subscription with coupon',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
     }
   }
 }

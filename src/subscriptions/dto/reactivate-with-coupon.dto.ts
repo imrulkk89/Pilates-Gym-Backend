@@ -1,8 +1,11 @@
-import { IsNotEmpty } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { ReactivateSubsDto } from './reactivate-cancel-subs.dto';
+import { Trim } from 'src/common/transformers';
 
 export class ReactivateWithCouponDto extends ReactivateSubsDto {
-  @IsNotEmpty()
+  @IsOptional()
+  @IsString()
+  @Trim()
   coupon: string;
 
   @IsNotEmpty()
