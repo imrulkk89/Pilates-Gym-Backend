@@ -777,13 +777,8 @@ export class ChargebeeService {
   getItemPriceIdFromPlanSet(planSetPrice: PlanSetPriceWithPrice) {
     return {
       item_price_id: planSetPrice.price.price_id,
-      // If not the default price, specify a price override
-      ...(planSetPrice.price.is_default
-        ? {}
-        : {
-            quantity: 1,
-            unit_price: planSetPrice.price.price,
-          }),
+      quantity: 1,
+      unit_price: planSetPrice.price.price,
     };
   }
 
