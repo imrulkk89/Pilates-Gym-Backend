@@ -130,7 +130,10 @@ export class SubscriptionsController {
 
   @UseGuards(AccessTokenGuard, StudioLaunchedGuard)
   @Patch('activate-plan')
-  async activatePlan(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
+  async activatePlan(
+    @Req() req: Request,
+    @Body() body: ReactivateWithCouponDto,
+  ) {
     const userId = req.user['sub'];
     return await this.subscriptionsService.activatePlan(userId, body);
   }
@@ -166,7 +169,7 @@ export class SubscriptionsController {
     return await this.upgradeService.cancelScheduledChanges(userId, body);
   }
 
-  @UseGuards(JwtOrTokenAuthGuard)
+  /* @UseGuards(JwtOrTokenAuthGuard)
   @Post('reactivate-with-coupon')
   async reactivateWithCoupon(
     @Req() req: Request,
@@ -174,5 +177,5 @@ export class SubscriptionsController {
   ) {
     const userId = req.user['sub'];
     return await this.subscriptionsService.reactivateWithCoupon(userId, body);
-  }
+  } */
 }

@@ -31,7 +31,6 @@ import {
   SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from './repository/subscription.repository.interface';
-import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 
 @Injectable()
 export class SubscriptionsService {
@@ -1144,7 +1143,10 @@ export class SubscriptionsService {
   }
 
   // Activate new plan when subscription is cancelled
-  async activatePlan(userId: string, subscriptionData: UpdateSubscriptionDto) {
+  async activatePlan(
+    userId: string,
+    subscriptionData: ReactivateWithCouponDto,
+  ): Promise<Subscription> {
     let userSubscription: any =
       await this.subscriptionRepository.getSubscriptionByUserId(userId, {
         include: {
@@ -1207,11 +1209,15 @@ export class SubscriptionsService {
         this.chargebeeService.getItemPriceIdFromPlanSet(studioPrice),
       );
 
+      const coupon = subscriptionData.coupon;
+      const couponIds: string[] = coupon ? [coupon] : [];
+
       const { subscription, invoice } =
         await this.chargebeeService.activateSubscription(
           subscriptionData.chargebee_id,
           newChargebeePriceIds,
           subStartDate,
+          couponIds,
         );
 
       const newPriceIds = [];
@@ -1264,6 +1270,24 @@ export class SubscriptionsService {
         },
       });
 
+      const subscriptionStartDate = new Date(
+        subscription.current_term_start * 1000,
+      );
+
+      if (subscription.coupon) {
+        const couponEndDate =
+          await this.subscriptionRepository.calculateCouponEndDate(
+            coupon,
+            subscriptionStartDate,
+          );
+
+        await this.subscriptionRepository.updateByUserId(userId, {
+          coupon: coupon,
+          coupon_applied_at: subscriptionStartDate,
+          coupon_expire_at: couponEndDate,
+        });
+      }
+
       userSubscription = await this.prismaService.subscription.update({
         where: { user_id: userId },
         data: {
@@ -1271,7 +1295,7 @@ export class SubscriptionsService {
           item: subscriptionData.item,
           all_access: allAccessType,
           status: subscription.status,
-          start_date: new Date(subscription.current_term_start * 1000),
+          start_date: subscriptionStartDate,
           end_date: endDate,
           credit_start_date: creditStartDate,
           credit_end_date: creditEndDate,
@@ -1386,63 +1410,6 @@ export class SubscriptionsService {
         .captureException(error);
 
       throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
-    }
-  }
-
-  @CatchWithSentry('Coupon Error - can not reactivate with coupon')
-  async reactivateWithCoupon(
-    userId: string,
-    reactivateWithCouponDto: ReactivateWithCouponDto,
-  ) {
-    const { chargebee_id, coupon, item_id, price_id } = reactivateWithCouponDto;
-
-    const updateSubscription: UpdateSubscriptionDto = {
-      chargebee_id: chargebee_id,
-      item: item_id,
-      price_ids: [price_id],
-    };
-
-    try {
-      const userSubscription = await this.activatePlan(
-        userId,
-        updateSubscription,
-      );
-
-      // Check if the user has an active subscription and a coupon
-      if (userSubscription && userSubscription.status === 'active' && coupon) {
-        const cbSubscription = await this.chargebeeService.addCoupon(
-          chargebee_id,
-          coupon,
-        );
-
-        if (cbSubscription && cbSubscription.coupon === coupon) {
-          const startDate = new Date(
-            (cbSubscription.current_term_start ?? cbSubscription.start_date) *
-              1000,
-          );
-
-          const couponEndDate =
-            await this.subscriptionRepository.calculateCouponEndDate(
-              coupon,
-              startDate,
-            );
-
-          await this.subscriptionRepository.updateByUserId(userId, {
-            coupon: coupon,
-            coupon_applied_at: startDate,
-            coupon_expire_at: couponEndDate,
-          });
-
-          return await this.findByUserId(userId);
-        }
-      }
-
-      return userSubscription;
-    } catch (error) {
-      throw new HttpException(
-        'Unable to reactivate subscription with coupon',
-        HttpStatus.UNPROCESSABLE_ENTITY,
-      );
     }
   }
 }

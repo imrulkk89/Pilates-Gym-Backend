@@ -1,19 +1,10 @@
-import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
-import { ReactivateSubsDto } from './reactivate-cancel-subs.dto';
+import { IsOptional, IsString } from 'class-validator';
+import { UpdateSubscriptionDto } from './update-subscription.dto';
 import { Trim } from 'src/common/transformers';
 
-export class ReactivateWithCouponDto extends ReactivateSubsDto {
+export class ReactivateWithCouponDto extends UpdateSubscriptionDto {
   @IsOptional()
   @IsString()
   @Trim()
   coupon: string;
-
-  @IsNotEmpty()
-  item_id: string;
-
-  @IsNotEmpty()
-  price_id: string;
-
-  @IsNotEmpty()
-  studio_id: string;
 }
