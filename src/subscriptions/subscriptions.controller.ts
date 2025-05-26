@@ -168,14 +168,4 @@ export class SubscriptionsController {
     const userId = req.user['sub'];
     return await this.upgradeService.cancelScheduledChanges(userId, body);
   }
-
-  /* @UseGuards(JwtOrTokenAuthGuard)
-  @Post('reactivate-with-coupon')
-  async reactivateWithCoupon(
-    @Req() req: Request,
-    @Body() body: ReactivateWithCouponDto,
-  ) {
-    const userId = req.user['sub'];
-    return await this.subscriptionsService.reactivateWithCoupon(userId, body);
-  } */
 }
