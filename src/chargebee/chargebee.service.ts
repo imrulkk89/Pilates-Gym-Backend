@@ -930,19 +930,4 @@ export class ChargebeeService {
       .remove_scheduled_changes(subscriptionId)
       .request();
   }
-
-  async addCoupon(subscriptionId: string, coupon: string): Promise<any> {
-    const { subscription }: Result = await this.chargebee.subscription
-      .update_for_items(subscriptionId, {
-        coupon_ids: [coupon],
-        replace_coupon_list: true,
-      })
-      .request()
-      .catch((error) => {
-        Sentry.captureException(error);
-        throw new HttpException(error, HttpStatus.UNPROCESSABLE_ENTITY);
-      });
-
-    return subscription;
-  }
 }

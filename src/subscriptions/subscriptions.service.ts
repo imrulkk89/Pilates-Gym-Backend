@@ -1274,19 +1274,16 @@ export class SubscriptionsService {
         subscription.current_term_start * 1000,
       );
 
-      if (subscription.coupon) {
-        const couponEndDate =
-          await this.subscriptionRepository.calculateCouponEndDate(
+      const couponStartDate = subscription.coupon
+        ? subscriptionStartDate
+        : null;
+
+      const couponEndDate = subscription.coupon
+        ? await this.subscriptionRepository.calculateCouponEndDate(
             coupon,
             subscriptionStartDate,
-          );
-
-        await this.subscriptionRepository.updateByUserId(userId, {
-          coupon: coupon,
-          coupon_applied_at: subscriptionStartDate,
-          coupon_expire_at: couponEndDate,
-        });
-      }
+          )
+        : null;
 
       userSubscription = await this.prismaService.subscription.update({
         where: { user_id: userId },
@@ -1301,6 +1298,9 @@ export class SubscriptionsService {
           credit_end_date: creditEndDate,
           activated_date: new Date(subscription.activated_at * 1000),
           next_billing_date: nextBillingDate,
+          coupon: subscription.coupon ?? null,
+          coupon_applied_at: couponStartDate,
+          coupon_expire_at: couponEndDate,
           subscription_items: {
             create: {
               price_id: newPlanPrice.price_id,
