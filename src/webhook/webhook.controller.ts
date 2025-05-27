@@ -30,6 +30,7 @@ export class WebhookController {
       const eventMethodMap: Record<string, string> = {
         subscription_renewed: 'subscriptionRenewal',
         subscription_cancelled: 'subscriptionCancelled',
+        subscription_activated: 'subscriptionActivated',
         payment_failed: 'paymentFailed',
         payment_succeeded: 'paymentSucceeded',
         payment_refunded: 'paymentRefunded',
