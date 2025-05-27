@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
 import { ChargeBee } from 'chargebee-typescript';
@@ -599,13 +599,16 @@ export class ChargebeeService {
     subscriptionId: string,
     subscriptionItems: any,
     startDate: Date = new Date(),
+    couponIds: string[] = [],
   ): Promise<any> {
     const result = await this.chargebee.subscription
       .update_for_items(subscriptionId, {
         invoice_immediately: true,
-        replace_items_list: true,
         force_term_reset: true,
         subscription_items: subscriptionItems,
+        coupon_ids: couponIds,
+        replace_items_list: true,
+        replace_coupon_list: true,
         reactivate: true,
         reactivate_from: startDate.getTime() / 1000, // timestamp(UTC) in seconds
       })

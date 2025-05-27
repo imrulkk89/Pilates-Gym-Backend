@@ -20,6 +20,7 @@ import {
   SubscriptionItemDto,
   SubscriptionResponseDto,
 } from './dto/response/subscription-response.dto';
+import { ReactivateWithCouponDto } from './dto/reactivate-with-coupon.dto';
 import { SubscriptionStatus } from './types/subscriptionStatus';
 import { PlanSetPriceWithInfo } from './types/subscription';
 import { getNextBillingAmount } from './helpers';
@@ -1147,7 +1148,10 @@ export class SubscriptionsService {
   }
 
   // Activate new plan when subscription is cancelled
-  async activatePlan(userId: string, subscriptionData: UpdateSubscriptionDto) {
+  async activatePlan(
+    userId: string,
+    subscriptionData: ReactivateWithCouponDto,
+  ): Promise<Subscription> {
     let userSubscription: any =
       await this.subscriptionRepository.getSubscriptionByUserId(userId, {
         include: {
@@ -1210,11 +1214,15 @@ export class SubscriptionsService {
         this.chargebeeService.getItemPriceIdFromPlanSet(studioPrice),
       );
 
+      const coupon = subscriptionData.coupon;
+      const couponIds: string[] = coupon ? [coupon] : [];
+
       const { subscription, invoice } =
         await this.chargebeeService.activateSubscription(
           subscriptionData.chargebee_id,
           newChargebeePriceIds,
           subStartDate,
+          couponIds,
         );
 
       const newPriceIds = [];
@@ -1267,6 +1275,21 @@ export class SubscriptionsService {
         },
       });
 
+      const subscriptionStartDate = new Date(
+        subscription.current_term_start * 1000,
+      );
+
+      const couponStartDate = subscription.coupon
+        ? subscriptionStartDate
+        : null;
+
+      const couponEndDate = subscription.coupon
+        ? await this.subscriptionRepository.calculateCouponEndDate(
+            coupon,
+            subscriptionStartDate,
+          )
+        : null;
+
       userSubscription = await this.prismaService.subscription.update({
         where: { user_id: userId },
         data: {
@@ -1274,12 +1297,15 @@ export class SubscriptionsService {
           item: subscriptionData.item,
           all_access: allAccessType,
           status: subscription.status,
-          start_date: new Date(subscription.current_term_start * 1000),
+          start_date: subscriptionStartDate,
           end_date: endDate,
           credit_start_date: creditStartDate,
           credit_end_date: creditEndDate,
           activated_date: new Date(subscription.activated_at * 1000),
           next_billing_date: nextBillingDate,
+          coupon: subscription.coupon ?? null,
+          coupon_applied_at: couponStartDate,
+          coupon_expire_at: couponEndDate,
           subscription_items: {
             create: {
               price_id: newPlanPrice.price_id,
