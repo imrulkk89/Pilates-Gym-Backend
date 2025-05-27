@@ -7,7 +7,7 @@ export class AppController {
   constructor(private readonly appService: AppService) {}
 
   @Get('app-versions')
-  getAppVersions(): AppVersionResponse {
+  async getAppVersions(): Promise<AppVersionResponse> {
     return this.appService.getAppVersions();
   }
 
