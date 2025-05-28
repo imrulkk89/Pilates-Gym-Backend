@@ -1301,6 +1301,7 @@ export class SubscriptionsService {
           end_date: endDate,
           credit_start_date: creditStartDate,
           credit_end_date: creditEndDate,
+          billing_period: subscription.billing_period_unit,
           activated_date: new Date(subscription.activated_at * 1000),
           next_billing_date: nextBillingDate,
           coupon: subscription.coupon ?? null,
