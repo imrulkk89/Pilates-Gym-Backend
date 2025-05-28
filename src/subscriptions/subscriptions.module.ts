@@ -7,20 +7,23 @@ import { KisiModule } from 'src/kisi/kisi.module';
 import { InvoiceModule } from 'src/invoice/invoice.module';
 import { SubscriptionsController } from './subscriptions.controller';
 import { PauseModule } from './pause/pause.module';
-import { PauseStatusGuard } from './pause/guards/pause-status.guard';
+import { PauseAllowedGuard } from './pause/guards/pause-allowed.guard';
 import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { JwtModule } from '@nestjs/jwt';
 import { HelperModule } from 'src/helpers/helper.module';
-import {
-  SUBSCRIPTION_REPOSITORY_INTERFACE,
-} from './repository/subscription.repository.interface';
+import { SUBSCRIPTION_REPOSITORY_INTERFACE } from './repository/subscription.repository.interface';
 import { SubscriptionRepository } from './repository/subscription.repository';
+import { UpgradeModule } from './upgrade/upgrade.module';
+import { StudioModule } from 'src/studio/studio.module';
+import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
+import { ScheduleChangeGuard } from './guards/schedule-change.guard';
 
 @Module({
   providers: [
     SubscriptionsService,
-    PauseStatusGuard,
+    PauseAllowedGuard,
     JwtOrTokenAuthGuard,
+    ScheduleChangeGuard,
     {
       provide: SUBSCRIPTION_REPOSITORY_INTERFACE,
       useClass: SubscriptionRepository,
@@ -33,8 +36,11 @@ import { SubscriptionRepository } from './repository/subscription.repository';
     KisiModule,
     InvoiceModule,
     PauseModule,
+    StudioModule,
     JwtModule,
     HelperModule,
+    UpgradeModule,
+    SocketlabsModule,
   ],
   exports: [SubscriptionsService],
   controllers: [SubscriptionsController],

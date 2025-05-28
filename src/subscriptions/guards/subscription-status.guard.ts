@@ -5,21 +5,22 @@ import {
   Inject,
   Injectable,
 } from '@nestjs/common';
-import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import {
-  SubscriptionRespositoryInterface,
+  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from 'src/subscriptions/repository/subscription.repository.interface';
-import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
+import { SubscriptionDetails } from '../types/subscription';
 
 @Injectable()
-export class PauseStatusGuard implements CanActivate {
+export abstract class SubscriptionStatusGuard implements CanActivate {
+  // Note: These are reversed, since the `userIsNotAllowed` function is a negative
+  // i.e. it must return `true` when the user is NOT allowed
   protected ALLOWED: boolean = false;
   protected NOT_ALLOWED: boolean = true;
 
   constructor(
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
-    readonly subscriptionRepository: SubscriptionRespositoryInterface,
+    readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -35,12 +36,11 @@ export class PauseStatusGuard implements CanActivate {
     return true;
   }
 
-  protected userIsNotAllowed(subscription: SubscriptionDetails): boolean {
-    if (subscription.status === SubscriptionStatus.ACTIVE) return this.ALLOWED;
-    return this.NOT_ALLOWED;
-  }
+  protected abstract userIsNotAllowed(
+    subscription: SubscriptionDetails,
+  ): boolean;
 
   protected getErrorMessage(status: string): string {
-    return `Subscription in ${status} status cannot be paused.`;
+    return `Subscription in ${status} status cannot perform this action.`;
   }
 }

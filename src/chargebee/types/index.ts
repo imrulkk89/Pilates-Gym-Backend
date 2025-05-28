@@ -35,7 +35,13 @@ export type ChargebeePlanPrice = {
   country_name: string;
   tax: number;
   currency: string;
-  period: number | null;
-  period_unit: string | null;
+  period: number;
+  period_unit: string;
   status: string;
+};
+
+export type ChargebeeSubscriptionUpdateOptions = {
+  applyAtTermEnd?: boolean;
+  forceTermReset?: boolean;
+  endTrial?: boolean;
 };

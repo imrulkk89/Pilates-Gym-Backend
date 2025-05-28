@@ -24,38 +24,38 @@ export class WebhookController {
   @Post('/chargebee')
   @HttpCode(HttpStatus.ACCEPTED)
   async chargebeeWebhook(@Body() body: ChargebeeWebhookDTO): Promise<any> {
-    const eventType: string = body.event_type;
+    try {
+      const eventType: string = body.event_type;
 
-    if (!WebhookController.isProd) {
-      console.log(
-        `WebhookController::ChargebeeWebhook - event=> ${eventType} `,
-      );
-    }
+      const eventMethodMap: Record<string, string> = {
+        subscription_renewed: 'subscriptionRenewal',
+        subscription_cancelled: 'subscriptionCancelled',
+        subscription_activated: 'subscriptionActivated',
+        payment_failed: 'paymentFailed',
+        payment_succeeded: 'paymentSucceeded',
+        payment_refunded: 'paymentRefunded',
+        subscription_paused: 'subscriptionPaused',
+        subscription_resumed: 'subscriptionResumed',
+        subscription_started: 'futureSubscriptionStarted',
+      };
 
-    switch (eventType) {
-      case 'subscription_renewed':
-        this.webhookService.subscriptionRenewal(body.content);
+      const method = eventMethodMap[eventType];
+
+      if (!WebhookController.isProd) {
+        console.log(
+          `WebhookController::ChargebeeWebhook - event=> ${eventType} `,
+        );
+      }
+
+      if (method && typeof this.webhookService[method] === 'function') {
+        this.webhookService[method](body.content);
         return { message: 'accepted' };
-      case 'subscription_cancelled':
-        this.webhookService.subscriptionCancelled(body.content);
-        return { message: 'accepted' };
-      case 'payment_failed':
-        this.webhookService.paymentFailed(body.content);
-        return { message: 'accepted' };
-      case 'payment_succeeded':
-        this.webhookService.paymentSucceeded(body.content);
-        return { message: 'accepted' };
-      case 'payment_refunded':
-        this.webhookService.paymentRefunded(body.content);
-        return { message: 'accepted' };
-      case 'subscription_paused':
-        this.webhookService.subscriptionPaused(body.content);
-        return { message: 'accepted' };
-      case 'subscription_resumed':
-        this.webhookService.subscriptionResumed(body.content);
-        return { message: 'accepted' };
+      }
+
+      return;
+    } catch (error) {
+      console.log(error);
     }
-    return;
   }
 
   @Post('/kisi')
