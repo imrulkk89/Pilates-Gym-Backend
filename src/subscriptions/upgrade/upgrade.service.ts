@@ -97,6 +97,8 @@ export class UpgradeService {
       [PlanUpdateType.FUTURE]: new FutureUpgradeStrategy(
         instantUpgradeChargebeeHandler,
         futureSubscriptionDatabaseUpdateHandler,
+        analyticsHandler,
+        emailHandler,
       ),
     };
 
@@ -121,6 +123,8 @@ export class UpgradeService {
       [PlanUpdateType.FUTURE]: new FutureUpgradeStrategy(
         instantUpgradeChargebeeHandler,
         futureSubscriptionDatabaseUpdateHandler,
+        analyticsHandler,
+        emailHandler,
       ),
     };
   }

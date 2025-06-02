@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Param,
   Patch,
   Post,
   Req,
@@ -28,6 +29,11 @@ export class UsersController {
     return plainToInstance(UserResponseDto, result, {
       excludeExtraneousValues: true,
     });
+  }
+
+  @Get(':id/user-info')
+  findUserInfoById(@Param('id') id: string) {
+    return this.usersService.getUserInfoById(id);
   }
 
   @Get('sync/chargebee')

@@ -43,4 +43,5 @@ export type ChargebeePlanPrice = {
 export type ChargebeeSubscriptionUpdateOptions = {
   applyAtTermEnd?: boolean;
   forceTermReset?: boolean;
+  endTrial?: boolean;
 };

@@ -12,6 +12,7 @@ import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper
 import { UpgradeSubscriptionDto } from 'src/subscriptions/dto/upgrade-subscription.dto';
 import { SegmentEventNames } from 'src/segment/common/events';
 import { PriceType } from '@prisma/client';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 export type AnalyticsOptions = {
   eventName: string;
@@ -47,9 +48,21 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
       analyticsData.properties,
     );
 
+    // Track free trial conversion event
+    if (userSubscription.status === SubscriptionStatus.IN_TRIAL) {
+      await this.analyticsService.track(
+        SegmentEventNames.FREE_TRIAL_CONVERSION,
+        { userId },
+        analyticsData.properties,
+      );
+    }
+
     // Fire segment identify when plan changes
-    if (upgradeAction === PlanUpdateType.INSTANT) {
-      await this.analyticsService.identify(userId, {
+    if (
+      upgradeAction === PlanUpdateType.INSTANT ||
+      upgradeAction === PlanUpdateType.FUTURE
+    ) {
+      const userData: any = {
         plan: userSubscription.chargebee.name,
         membership_status: userSubscription.status,
         all_access: !!userSubscription.all_access,
@@ -58,7 +71,13 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
         plan_cadence: userSubscription.billing_period,
         renewal_date: userSubscription.next_billing_date,
         renewal_amount: userSubscription.bill_details.nextBill,
-      });
+      };
+
+      if (userSubscription.status === SubscriptionStatus.IN_TRIAL) {
+        userData.currently_free_trial = false;
+      }
+
+      await this.analyticsService.identify(userId, userData);
     }
 
     return context;
@@ -69,6 +88,10 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
   ): string {
     if (subscriptionUpgradeInfo.upgrade_type === PlanUpdateType.SCHEDULED) {
       return PlanUpdateType.SCHEDULED;
+    }
+
+    if (subscriptionUpgradeInfo.upgrade_type === PlanUpdateType.FUTURE) {
+      return PlanUpdateType.FUTURE;
     }
 
     return PlanUpdateType.INSTANT;
@@ -136,7 +159,7 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
     }
 
     //Instant plan data
-    if (action === PlanUpdateType.INSTANT) {
+    if (action === PlanUpdateType.INSTANT || action === PlanUpdateType.FUTURE) {
       const oldPlanPrice = await this.subscriptionHelpers.getLastPlan(
         userSubscription.id,
       );

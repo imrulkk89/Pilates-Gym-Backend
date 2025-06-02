@@ -13,7 +13,7 @@ import { UpdateSubscriptionHandler } from './handler/update-subscription.handler
 import { RevokeDoorAccessHandler } from './handler/revoke-door-access.handler';
 import { CancelScheduledClassHandler } from './handler/cancel-scheduled-class.handler';
 import { BookingModule } from 'src/booking/booking.module';
-import { PauseStatusGuard } from './guards/pause-status.guard';
+import { PauseAllowedGuard } from './guards/pause-allowed.guard';
 import { UnpauseSubscriptionHandler } from './handler/unpause-subscription.handler';
 import { UnpauseRenewalDateHandler } from './handler/unpause-renewal-date.handler';
 import { AllowDoorAccessHandler } from './handler/allow-door-access.handler';
@@ -28,9 +28,10 @@ import { InvoiceModule } from 'src/invoice/invoice.module';
 import { PaymentOutstandingEmailHandler } from './handler/payment-outstanding-email.handler';
 import { SUBSCRIPTION_REPOSITORY_INTERFACE } from '../repository/subscription.repository.interface';
 import { SubscriptionRepository } from '../repository/subscription.repository';
-import { UnpauseStatusGuard } from './guards/unpause-status.guard';
+import { UnPauseAllowedGuard } from './guards/unpause-allowed.guard';
 import { ScheduledPauseAdjustDateHandler } from './handler/schedule-pause-adjust-date.handler';
 import { WebhookPauseAdjustDateHandler } from './handler/webhook-pause-adjust-date.handler';
+import { SchedulerModule } from 'src/scheduler/scheduler.module';
 
 @Module({
   providers: [
@@ -42,7 +43,7 @@ import { WebhookPauseAdjustDateHandler } from './handler/webhook-pause-adjust-da
     UpdateSubscriptionHandler,
     CancelScheduledClassHandler,
     AnalyticsHandler,
-    PauseStatusGuard,
+    PauseAllowedGuard,
     UnpauseSubscriptionHandler,
     UnpauseRenewalDateHandler,
     AllowDoorAccessHandler,
@@ -58,7 +59,7 @@ import { WebhookPauseAdjustDateHandler } from './handler/webhook-pause-adjust-da
       provide: SUBSCRIPTION_REPOSITORY_INTERFACE,
       useClass: SubscriptionRepository,
     },
-    UnpauseStatusGuard,
+    UnPauseAllowedGuard,
   ],
   imports: [
     PrismaModule,
@@ -70,7 +71,8 @@ import { WebhookPauseAdjustDateHandler } from './handler/webhook-pause-adjust-da
     SocketlabsModule,
     HelperModule,
     InvoiceModule,
+    SchedulerModule,
   ],
-  exports: [PauseService, PauseStatusGuard, PauseRepository],
+  exports: [PauseService, PauseAllowedGuard, PauseRepository],
 })
 export class PauseModule {}
