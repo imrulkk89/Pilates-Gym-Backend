@@ -114,6 +114,7 @@ export class AuthService {
             subscription_create_date: subscription.created_at,
             membership_start_date: subscription.start_date,
             country: newUser.country.name,
+            membership_status: subscription.status,
           },
         );
       } catch (error) {

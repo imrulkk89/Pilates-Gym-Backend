@@ -13,14 +13,17 @@ import {
   MinLength,
 } from 'class-validator';
 import { isEmailDomainValid } from 'src/common/validators/email-domain-validator';
+import { Trim } from 'src/common/transformers';
 
 export class BillingAddressDto {
   @IsOptional()
   @IsString()
+  @Trim()
   first_name?: string;
 
   @IsOptional()
   @IsString()
+  @Trim()
   last_name?: string;
 
   @IsOptional()
@@ -55,19 +58,23 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
 
   @IsNotEmpty()
   @IsString()
+  @Trim()
   first_name: string;
 
   @IsOptional()
   @IsString()
+  @Trim()
   last_name?: string;
 
   @IsNotEmpty()
   @IsString()
+  @Trim()
   @isEmailDomainValid()
   email: string;
 
   @IsOptional()
   @IsString()
+  @Trim()
   phone?: string;
 
   @IsNotEmpty()
@@ -153,6 +160,7 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
 
   @IsOptional()
   @IsString()
+  @Trim()
   emergency_phone?: string;
 
   @IsOptional()
@@ -181,6 +189,7 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
 
   @IsOptional()
   @IsString()
+  @Trim()
   coupon?: string;
 
   @IsOptional()

@@ -544,6 +544,13 @@ export class UsersService {
       where: {
         invite_code: inviteCode,
         deleted_at: null,
+        subscription: {
+          status: {
+            not: {
+              in: [SubscriptionStatus.IN_TRIAL, SubscriptionStatus.CANCELED],
+            },
+          },
+        },
       },
     });
   }

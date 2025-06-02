@@ -47,8 +47,8 @@ export class TaskService extends WorkerHost {
       const nextRenewStartDate: Date = subscription.credit_end_date;
       const nextRenewEndDate: Date = addMonths(nextRenewStartDate, 1);
 
-      /* Chargebee hook will renew the subscription
-            so we need to set scheduler after a month of subscription renewal date */
+      /* On renewal, our webhook function will update credit_end_date
+        so we need to set scheduler after a month of subscription renewal date */
       if (isSameDay(nextRenewEndDate, subscription.next_billing_date)) {
         nextScheduleDate = addMonths(subscription.next_billing_date, 1);
       } else {

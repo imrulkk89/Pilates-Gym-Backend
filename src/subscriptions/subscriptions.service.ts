@@ -20,6 +20,7 @@ import {
   SubscriptionItemDto,
   SubscriptionResponseDto,
 } from './dto/response/subscription-response.dto';
+import { ReactivateWithCouponDto } from './dto/reactivate-with-coupon.dto';
 import { SubscriptionStatus } from './types/subscriptionStatus';
 import { PlanSetPriceWithInfo } from './types/subscription';
 import { getNextBillingAmount } from './helpers';
@@ -110,10 +111,11 @@ export class SubscriptionsService {
           membership_start_date: subscription.start_date,
           country: subscription.user.country.name,
           is_free_trial: subscription.status === SubscriptionStatus.IN_TRIAL,
+          membership_status: subscription.status,
         };
 
         await this.analyticsService.track(
-          'CREATE_SUB',
+          SegmentEventNames.CREATE_SUB,
           { userId: userData.id },
           properties,
         );
@@ -147,7 +149,7 @@ export class SubscriptionsService {
           }
 
           await this.analyticsService.track(
-            'COUPON_APPLIED_ON_SIGNUP',
+            SegmentEventNames.COUPON_APPLIED_ON_SIGNUP,
             { userId: userData.id },
             {
               ...properties,
@@ -306,6 +308,11 @@ export class SubscriptionsService {
           },
           scheduled_changes: true,
         },
+      });
+
+      // Remove any scheduled changes - handles member initiated cancellations
+      await this.prismaService.scheduledSubscriptionChange.deleteMany({
+        where: { subscription_id: updatedSubscription.id },
       });
 
       try {
@@ -1141,7 +1148,10 @@ export class SubscriptionsService {
   }
 
   // Activate new plan when subscription is cancelled
-  async activatePlan(userId: string, subscriptionData: UpdateSubscriptionDto) {
+  async activatePlan(
+    userId: string,
+    subscriptionData: ReactivateWithCouponDto,
+  ): Promise<Subscription> {
     let userSubscription: any =
       await this.subscriptionRepository.getSubscriptionByUserId(userId, {
         include: {
@@ -1204,11 +1214,15 @@ export class SubscriptionsService {
         this.chargebeeService.getItemPriceIdFromPlanSet(studioPrice),
       );
 
+      const coupon = subscriptionData.coupon;
+      const couponIds: string[] = coupon ? [coupon] : [];
+
       const { subscription, invoice } =
         await this.chargebeeService.activateSubscription(
           subscriptionData.chargebee_id,
           newChargebeePriceIds,
           subStartDate,
+          couponIds,
         );
 
       const newPriceIds = [];
@@ -1261,6 +1275,21 @@ export class SubscriptionsService {
         },
       });
 
+      const subscriptionStartDate = new Date(
+        subscription.current_term_start * 1000,
+      );
+
+      const couponStartDate = subscription.coupon
+        ? subscriptionStartDate
+        : null;
+
+      const couponEndDate = subscription.coupon
+        ? await this.subscriptionRepository.calculateCouponEndDate(
+            coupon,
+            subscriptionStartDate,
+          )
+        : null;
+
       userSubscription = await this.prismaService.subscription.update({
         where: { user_id: userId },
         data: {
@@ -1268,12 +1297,16 @@ export class SubscriptionsService {
           item: subscriptionData.item,
           all_access: allAccessType,
           status: subscription.status,
-          start_date: new Date(subscription.current_term_start * 1000),
-          end_date: fromTimestampInSeconds(subscription.current_term_end),
+          start_date: subscriptionStartDate,
+          end_date: endDate,
           credit_start_date: creditStartDate,
           credit_end_date: creditEndDate,
+          billing_period: subscription.billing_period_unit,
           activated_date: new Date(subscription.activated_at * 1000),
           next_billing_date: nextBillingDate,
+          coupon: subscription.coupon ?? null,
+          coupon_applied_at: couponStartDate,
+          coupon_expire_at: couponEndDate,
           subscription_items: {
             create: {
               price_id: newPlanPrice.price_id,

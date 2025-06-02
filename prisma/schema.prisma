@@ -7,6 +7,13 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model AppConfig {
+  id          String   @id @default(uuid())
+  minVersions Json?
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+}
+
 model Survey {
   id          String   @id @default(uuid())
   option      String
@@ -210,12 +217,12 @@ model User {
   billing_address       Json?
   country_id            String?
   invoice               Invoice[]
-  waitlist              StudioWaitlist? 
+  waitlist              StudioWaitlist?
   subscription          Subscription?
   country               Country?        @relation(fields: [country_id], references: [id])
   Booking               Booking[]
   interactions          Interaction[]
-  credit_history        CreditHistory[] 
+  credit_history        CreditHistory[]
   activity              Activity[]
   notifications         Notification[]
   inviter               Invite?         @relation("Inviter")
@@ -224,7 +231,7 @@ model User {
 
 model Invite {
   id         String   @id @default(uuid())
-  inviter_id String   
+  inviter_id String
   invitee_id String   @unique
   created_at DateTime @default(now())
   inviter    User     @relation("Invitee", fields: [inviter_id], references: [id])
