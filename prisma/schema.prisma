@@ -259,6 +259,7 @@ model Subscription {
   credit_end_date    DateTime?                     @default(now())
   meta_data          Json?
   status             String                        @default("active")
+  initial_status     String?                       @default("active")
   created_at         DateTime                      @default(now())
   updated_at         DateTime                      @updatedAt
   billing_period     String?

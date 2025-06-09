@@ -85,6 +85,8 @@ export class SubscriptionsService {
           coupon_applied_at: userData?.coupon ? startDate : null,
           coupon_expire_at: couponEndDate,
           status: chargebeeSubscription.status ?? SubscriptionStatus.ACTIVE,
+          initial_status:
+            chargebeeSubscription.status ?? SubscriptionStatus.ACTIVE,
         },
         include: {
           studio: { include: { capacity_settings: true } },
@@ -1297,6 +1299,7 @@ export class SubscriptionsService {
           item: subscriptionData.item,
           all_access: allAccessType,
           status: subscription.status,
+          initial_status: subscription.status,
           start_date: subscriptionStartDate,
           end_date: endDate,
           credit_start_date: creditStartDate,
@@ -1387,6 +1390,7 @@ export class SubscriptionsService {
             all_access: !!userSubscription.all_access,
             renewal_date: userSubscription.next_billing_date,
             membership_start_date: userSubscription.start_date,
+            membership_status: userSubscription.status,
             country: userSubscription.user.country.name,
           },
         );
@@ -1395,9 +1399,14 @@ export class SubscriptionsService {
         await this.analyticsService.identify(userId, {
           plan: userSubscription.chargebee.name,
           membership_status: userSubscription.status,
+          future_member_at_signup:
+            userSubscription.status === SubscriptionStatus.FUTURE,
+          trial_member_at_signup:
+            userSubscription.status === SubscriptionStatus.IN_TRIAL,
           // Handle all-access downgrade
           all_access: !!userSubscription.all_access,
           home_studio: userSubscription.studio.name,
+          original_studio: userSubscription.studio.name,
           home_studio_timezone: userSubscription.studio?.timezone,
           plan_cadence: userSubscription.billing_period,
           renewal_date: userSubscription.next_billing_date,

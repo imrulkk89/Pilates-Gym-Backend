@@ -19,8 +19,9 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
 import { resetPasswordEmail, welcomeEmail } from 'src/common/constants/email';
 import { getIdentifyMetrics } from 'src/segment/common/metrics';
-import { UserWithCountry } from 'src/users/types';
+import { UserWithSubscriptionCountry } from 'src/users/types';
 import { EmailDto } from 'src/users/dto/email.dto';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 type Token = {
   accessToken: string;
@@ -44,10 +45,11 @@ export class AuthService {
       const hashedPassword: string = await this.hashData(
         createUserDto.password,
       );
-      const newUser: UserWithCountry = await this.usersService.create({
-        ...createUserDto,
-        password: hashedPassword,
-      });
+      const newUser: UserWithSubscriptionCountry =
+        await this.usersService.create({
+          ...createUserDto,
+          password: hashedPassword,
+        });
 
       // Alias (i.e. merge) Segment IDs from CMS site
       // Alias MUST be called before Identify
@@ -82,6 +84,15 @@ export class AuthService {
             ...createUserDto.utm_params,
           };
         }
+
+        // Set original studio, for tracking signup studio vs. changes
+        userDetails.original_studio = newUser.subscription?.studio?.name;
+
+        // Set booleans for future and trial members
+        userDetails.future_member_at_signup =
+          newUser.subscription?.initial_status === SubscriptionStatus.FUTURE;
+        userDetails.trial_member_at_signup =
+          newUser.subscription?.initial_status === SubscriptionStatus.IN_TRIAL;
 
         await this.analyticsService.identify(newUser.id, userDetails);
       } catch (error) {

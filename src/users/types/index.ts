@@ -11,3 +11,10 @@ export type UserWithCountry = Prisma.UserGetPayload<{
     country: true;
   };
 }>;
+
+export type UserWithSubscriptionCountry = Prisma.UserGetPayload<{
+  include: {
+    country: true;
+    subscription: { include: { chargebee: true; studio: true } };
+  };
+}>;
