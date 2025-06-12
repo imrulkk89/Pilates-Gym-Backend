@@ -89,8 +89,8 @@ export class BookingHelperService {
   }
 
   getAdjustedDateRange(
-    startDate: Date,
-    endDate?: Date,
+    startDate: Date | string,
+    endDate?: Date | string,
     {
       timezone,
       includeFullEndDay = true,

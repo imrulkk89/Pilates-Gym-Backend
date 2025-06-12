@@ -483,8 +483,8 @@ export class BookingService {
 
   async findBookingsByDate(
     userId: string,
-    startDate: Date,
-    endDate?: Date,
+    startDate: Date | string,
+    endDate?: Date | string,
     {
       timezone,
       includeFullEndDay,

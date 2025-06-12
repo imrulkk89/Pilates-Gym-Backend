@@ -65,6 +65,7 @@ import { NotificationsService } from 'src/notifications/notifications.service';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
 import { UpgradeService } from 'src/subscriptions/upgrade/upgrade.service';
 import { SegmentEventNames } from 'src/segment/common/events';
+import { KisiWebhookEvent } from './types/kisi';
 
 @Injectable()
 export class WebhookService {
@@ -963,30 +964,7 @@ export class WebhookService {
     }
   }
 
-  async recordKisiActivity(data: any) {
-    // SAMPLE WEBHOOK EVENT:
-    // {
-    //   uuid: '2eb2f53f-9e05-41a5-850b-3e0e9c5ec922',
-    //   id: 1878071577,
-    //   type: 'lock.unlock',
-    //   actor_type: 'User',
-    //   actor_id: 72684162,
-    //   actor_name: 'patrick.omalley@prontopilates.com',
-    //   actor_email: 'patrick.omalley@prontopilates.com',
-    //   action: 'unlocked',
-    //   object_type: 'Lock',
-    //   object_id: 40331,
-    //   object_name: 'Front Door Sandbox',
-    //   organization_id: 7873,
-    //   place_id: 19760,
-    //   success: false,
-    //   error_code: 'fac003',
-    //   error_message: 'patrick.omalley@prontopilates.com (patrick.omalley@prontopilates.com) failed to unlock lock Front Door Sandbox because the Kisi controller was unavailable.',
-    //   code: 'fac003',
-    //   message: 'patrick.omalley@prontopilates.com (patrick.omalley@prontopilates.com) failed to unlock lock Front Door Sandbox because the Kisi controller was unavailable.',
-    //   created_at: '2024-05-29T04:53:25Z',
-    //   references: []
-    // }
+  async recordKisiActivity(data: KisiWebhookEvent) {
     try {
       if (!data?.actor_email) {
         throw new Error('No email on kisi webhook data.');
@@ -1000,16 +978,24 @@ export class WebhookService {
       const existingEvent = await this.activityService.findByEventId(data.uuid);
       if (existingEvent) throw new Error('Event already exists');
 
-      let kisiGroup = await this.kisiService.getPlaceGroup(data.place_id);
-
-      // Fallback to using door ID to get group
-      if (!kisiGroup) {
-        kisiGroup = await this.kisiService.getDoorGroup(data.object_id);
-      }
-
-      const studio = await this.studioService.findByKisiGroupId(
-        String(kisiGroup?.id),
+      let studio = await this.studioService.findByKisiPlaceId(
+        String(data?.place_id),
       );
+
+      // Only if the studio cannot be found by place_id,
+      // try to find it by group / door ID
+      if (!studio) {
+        let kisiGroup = await this.kisiService.getPlaceGroup(data.place_id);
+
+        // Fallback to using door ID to get group
+        if (!kisiGroup) {
+          kisiGroup = await this.kisiService.getDoorGroup(data.object_id);
+        }
+
+        studio = await this.studioService.findByKisiGroupId(
+          String(kisiGroup?.id),
+        );
+      }
 
       const status = data.success ? 'success' : 'failed';
 
