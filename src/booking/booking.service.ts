@@ -13,6 +13,7 @@ import {
   endOfDay,
   differenceInDays,
   addMinutes,
+  addDays,
 } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import * as Sentry from '@sentry/nestjs';
@@ -303,7 +304,7 @@ export class BookingService {
       booking.studio.booking_settings.is_no_show_charged
     ) {
       this.schedulerService.createOrUpdateSchedule(
-        booking.class.end_date,
+        addDays(booking.class.end_date, 1), // No show fee is charged 24 hours after class ends
         ScheduledJobType.BOOKING_NO_SHOW,
         true, // if not becomes is_active: false and does not restart on server restart
         {
@@ -898,7 +899,7 @@ export class BookingService {
             // Set No show cron for promoted booking if studio charges this fee
             if (promotedBooking.studio.booking_settings.is_no_show_charged) {
               this.schedulerService.createOrUpdateSchedule(
-                promotedBooking.class.end_date,
+                addDays(promotedBooking.class.end_date, 1), // No show fee is charged 24 hours after class ends
                 ScheduledJobType.BOOKING_NO_SHOW,
                 true, // if not becomes is_active: false and does not restart on server restart
                 {
