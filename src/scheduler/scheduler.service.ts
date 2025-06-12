@@ -97,11 +97,6 @@ export class SchedulerService implements OnModuleInit {
           break;
       }
 
-      // In order to persist the cron and start it again, delete it if it does exist
-      if (this.schedulerRegistry.doesExist('cron', jobName)) {
-        this.schedulerRegistry.deleteCronJob(jobName);
-      }
-
       if (persist) {
         console.log('Setting new Cron');
         await this.createOrUpdateSchedule(
@@ -118,6 +113,12 @@ export class SchedulerService implements OnModuleInit {
       }
     });
 
+    // We keep this code outside the job itself, to ensure jobs are always deleted before they are added again.
+    // In order to persist the cron and start it again, delete it if it does exist
+    if (this.schedulerRegistry.doesExist('cron', jobName)) {
+      this.schedulerRegistry.deleteCronJob(jobName);
+    }
+
     this.schedulerRegistry.addCronJob(jobName, job);
     job.start();
 
@@ -127,7 +128,7 @@ export class SchedulerService implements OnModuleInit {
   }
 
   async createOrUpdateSchedule(
-    executeAt: Date,
+    executeAt: string | Date,
     jobType: ScheduledJobType,
     persist: boolean,
     data?: any,
