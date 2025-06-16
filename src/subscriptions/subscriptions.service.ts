@@ -2,9 +2,21 @@ import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as Sentry from '@sentry/nestjs';
 import { plainToInstance } from 'class-transformer';
-import { addMonths, endOfDay, format, startOfDay, subDays } from 'date-fns';
+import {
+  addMinutes,
+  addMonths,
+  endOfDay,
+  format,
+  startOfDay,
+  subDays,
+} from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import { Subscription, SubscriptionItem, PriceType } from '@prisma/client';
+import {
+  Subscription,
+  SubscriptionItem,
+  PriceType,
+  ScheduledJobType,
+} from '@prisma/client';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { ChargebeePlanPrice } from 'src/chargebee/types';
 import { InvoiceService } from 'src/invoice/invoice.service';
@@ -31,6 +43,7 @@ import {
   SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from './repository/subscription.repository.interface';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
 
 @Injectable()
 export class SubscriptionsService {
@@ -42,6 +55,7 @@ export class SubscriptionsService {
     private readonly invoiceService: InvoiceService,
     private readonly configService: ConfigService,
     private readonly socketLabsService: SocketlabsService,
+    private readonly schedulerService: SchedulerService,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {}
@@ -1351,6 +1365,24 @@ export class SubscriptionsService {
           regular_credits: selectedPlan.total_class,
         },
       });
+
+      // Add annual plan cron handling if needed
+      if (userSubscription.billing_period === 'year') {
+        let executeAt: Date = userSubscription.credit_end_date;
+
+        if (userSubscription.user.email.toLowerCase().includes('prontotest.com')) {
+          executeAt = addMinutes(new Date(), 10);
+        }
+
+        await this.schedulerService.createOrUpdateSchedule(
+          executeAt,
+          ScheduledJobType.ANNUAL_SUBS_CREDIT_RENEW,
+          true,
+          {
+            subscription_id: userSubscription.id,
+          },
+        );
+      }
 
       const billDetails = getNextBillingAmount(userSubscription);
       userSubscription = { ...userSubscription, bill_details: billDetails };
