@@ -99,6 +99,7 @@ class UserDto {
   @Expose() marketing_email: boolean;
   @Expose() marketing_sms: boolean;
   @Expose() status: string;
+  @Expose() invite_code: string;
   @Expose() regular_credits: number;
   @Expose() non_expiring_credits: number;
   @Expose() has_late_cancellation: boolean;
@@ -292,6 +293,7 @@ export class SubscriptionResponseDto {
   @Expose() credit_end_date: Date | null;
   @Expose() meta_data: string | null;
   @Expose() status: string;
+  @Expose() initial_status: string | null;
   @Expose() created_at: Date;
   @Expose() updated_at: Date;
   @Expose() billing_period: string;

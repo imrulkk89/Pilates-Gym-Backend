@@ -2,9 +2,21 @@ import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as Sentry from '@sentry/nestjs';
 import { plainToInstance } from 'class-transformer';
-import { addMonths, endOfDay, format, startOfDay, subDays } from 'date-fns';
+import {
+  addMinutes,
+  addMonths,
+  endOfDay,
+  format,
+  startOfDay,
+  subDays,
+} from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import { Subscription, SubscriptionItem, PriceType } from '@prisma/client';
+import {
+  Subscription,
+  SubscriptionItem,
+  PriceType,
+  ScheduledJobType,
+} from '@prisma/client';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { ChargebeePlanPrice } from 'src/chargebee/types';
 import { InvoiceService } from 'src/invoice/invoice.service';
@@ -20,6 +32,7 @@ import {
   SubscriptionItemDto,
   SubscriptionResponseDto,
 } from './dto/response/subscription-response.dto';
+import { ReactivateWithCouponDto } from './dto/reactivate-with-coupon.dto';
 import { SubscriptionStatus } from './types/subscriptionStatus';
 import { PlanSetPriceWithInfo } from './types/subscription';
 import { getNextBillingAmount } from './helpers';
@@ -30,6 +43,7 @@ import {
   SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from './repository/subscription.repository.interface';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
 
 @Injectable()
 export class SubscriptionsService {
@@ -41,6 +55,7 @@ export class SubscriptionsService {
     private readonly invoiceService: InvoiceService,
     private readonly configService: ConfigService,
     private readonly socketLabsService: SocketlabsService,
+    private readonly schedulerService: SchedulerService,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {}
@@ -84,6 +99,8 @@ export class SubscriptionsService {
           coupon_applied_at: userData?.coupon ? startDate : null,
           coupon_expire_at: couponEndDate,
           status: chargebeeSubscription.status ?? SubscriptionStatus.ACTIVE,
+          initial_status:
+            chargebeeSubscription.status ?? SubscriptionStatus.ACTIVE,
         },
         include: {
           studio: { include: { capacity_settings: true } },
@@ -109,13 +126,33 @@ export class SubscriptionsService {
           renewal_date: subscription.next_billing_date,
           membership_start_date: subscription.start_date,
           country: subscription.user.country.name,
+          is_free_trial: subscription.status === SubscriptionStatus.IN_TRIAL,
+          membership_status: subscription.status,
         };
 
         await this.analyticsService.track(
-          'CREATE_SUB',
+          SegmentEventNames.CREATE_SUB,
           { userId: userData.id },
           properties,
         );
+
+        // Track free trial start event
+        if (subscription.status === SubscriptionStatus.IN_TRIAL) {
+          const freeTrialEventProperties: any = {
+            studio_id: userData.studio_id,
+            studio: subscription.studio.name,
+            all_access: isRoaming,
+            create_date: subscription.created_at,
+            membership_start_date: subscription.start_date,
+            country: subscription.user.country.name,
+          };
+
+          await this.analyticsService.track(
+            SegmentEventNames.START_FREE_TRIAL,
+            { userId: userData.id },
+            freeTrialEventProperties,
+          );
+        }
 
         if (userData?.coupon?.length) {
           // Add coupon event properties
@@ -128,7 +165,7 @@ export class SubscriptionsService {
           }
 
           await this.analyticsService.track(
-            'COUPON_APPLIED_ON_SIGNUP',
+            SegmentEventNames.COUPON_APPLIED_ON_SIGNUP,
             { userId: userData.id },
             {
               ...properties,
@@ -289,6 +326,11 @@ export class SubscriptionsService {
         },
       });
 
+      // Remove any scheduled changes - handles member initiated cancellations
+      await this.prismaService.scheduledSubscriptionChange.deleteMany({
+        where: { subscription_id: updatedSubscription.id },
+      });
+
       try {
         const eventName = isFutureSub
           ? SegmentEventNames.MEMBER_CANCELLED
@@ -321,9 +363,28 @@ export class SubscriptionsService {
           },
         );
 
+        if (currentSubscription.status === SubscriptionStatus.IN_TRIAL) {
+          await this.analyticsService.track(
+            SegmentEventNames.FREE_TRIAL_CANCEL,
+            { userId },
+            {
+              studio_id: updatedSubscription.studio_id,
+              studio: updatedSubscription.studio.name,
+              all_access: !!updatedSubscription?.all_access,
+              scheduled_cancel_date: updatedSubscription.end_date,
+              membership_cancel_date: updatedSubscription.end_date,
+              membership_end_date: updatedSubscription.end_date,
+              membership_start_date: updatedSubscription.start_date,
+              country: updatedSubscription.user.country?.name,
+              is_free_trial: true,
+            },
+          );
+        }
+
         // Update user-level membership status in Segment identify
         await this.analyticsService.identify(userId, {
           membership_status: updatedStatus,
+          currently_free_trial: false,
         });
       } catch (error) {
         Sentry.getCurrentScope()
@@ -347,12 +408,10 @@ export class SubscriptionsService {
     chargebeeId: string,
   ): Promise<Subscription> {
     try {
-      let userSubscription;
-
       const chargebeeResult =
         await this.chargebeeService.reactivateCanceledSubs(chargebeeId);
 
-      userSubscription = await this.prismaService.subscription.update({
+      const userSubscription = await this.prismaService.subscription.update({
         where: { user_id: userId },
         data: {
           activated_date: chargebeeResult.activated_at
@@ -1105,7 +1164,10 @@ export class SubscriptionsService {
   }
 
   // Activate new plan when subscription is cancelled
-  async activatePlan(userId: string, subscriptionData: UpdateSubscriptionDto) {
+  async activatePlan(
+    userId: string,
+    subscriptionData: ReactivateWithCouponDto,
+  ): Promise<Subscription> {
     let userSubscription: any =
       await this.subscriptionRepository.getSubscriptionByUserId(userId, {
         include: {
@@ -1168,11 +1230,15 @@ export class SubscriptionsService {
         this.chargebeeService.getItemPriceIdFromPlanSet(studioPrice),
       );
 
+      const coupon = subscriptionData.coupon;
+      const couponIds: string[] = coupon ? [coupon] : [];
+
       const { subscription, invoice } =
         await this.chargebeeService.activateSubscription(
           subscriptionData.chargebee_id,
           newChargebeePriceIds,
           subStartDate,
+          couponIds,
         );
 
       const newPriceIds = [];
@@ -1225,6 +1291,21 @@ export class SubscriptionsService {
         },
       });
 
+      const subscriptionStartDate = new Date(
+        subscription.current_term_start * 1000,
+      );
+
+      const couponStartDate = subscription.coupon
+        ? subscriptionStartDate
+        : null;
+
+      const couponEndDate = subscription.coupon
+        ? await this.subscriptionRepository.calculateCouponEndDate(
+            coupon,
+            subscriptionStartDate,
+          )
+        : null;
+
       userSubscription = await this.prismaService.subscription.update({
         where: { user_id: userId },
         data: {
@@ -1232,12 +1313,17 @@ export class SubscriptionsService {
           item: subscriptionData.item,
           all_access: allAccessType,
           status: subscription.status,
-          start_date: new Date(subscription.current_term_start * 1000),
-          end_date: fromTimestampInSeconds(subscription.current_term_end),
+          initial_status: subscription.status,
+          start_date: subscriptionStartDate,
+          end_date: endDate,
           credit_start_date: creditStartDate,
           credit_end_date: creditEndDate,
+          billing_period: subscription.billing_period_unit,
           activated_date: new Date(subscription.activated_at * 1000),
           next_billing_date: nextBillingDate,
+          coupon: subscription.coupon ?? null,
+          coupon_applied_at: couponStartDate,
+          coupon_expire_at: couponEndDate,
           subscription_items: {
             create: {
               price_id: newPlanPrice.price_id,
@@ -1280,6 +1366,26 @@ export class SubscriptionsService {
         },
       });
 
+      // Add annual plan cron handling if needed
+      if (userSubscription.billing_period === 'year') {
+        let executeAt: Date = userSubscription.credit_end_date;
+
+        if (
+          userSubscription.user.email.toLowerCase().includes('prontotest.com')
+        ) {
+          executeAt = addMinutes(new Date(), 10);
+        }
+
+        await this.schedulerService.createOrUpdateSchedule(
+          executeAt,
+          ScheduledJobType.ANNUAL_SUBS_CREDIT_RENEW,
+          true,
+          {
+            subscription_id: userSubscription.id,
+          },
+        );
+      }
+
       const billDetails = getNextBillingAmount(userSubscription);
       userSubscription = { ...userSubscription, bill_details: billDetails };
 
@@ -1318,6 +1424,7 @@ export class SubscriptionsService {
             all_access: !!userSubscription.all_access,
             renewal_date: userSubscription.next_billing_date,
             membership_start_date: userSubscription.start_date,
+            membership_status: userSubscription.status,
             country: userSubscription.user.country.name,
           },
         );
@@ -1326,9 +1433,14 @@ export class SubscriptionsService {
         await this.analyticsService.identify(userId, {
           plan: userSubscription.chargebee.name,
           membership_status: userSubscription.status,
+          future_member_at_signup:
+            userSubscription.status === SubscriptionStatus.FUTURE,
+          trial_member_at_signup:
+            userSubscription.status === SubscriptionStatus.IN_TRIAL,
           // Handle all-access downgrade
           all_access: !!userSubscription.all_access,
           home_studio: userSubscription.studio.name,
+          original_studio: userSubscription.studio.name,
           home_studio_timezone: userSubscription.studio?.timezone,
           plan_cadence: userSubscription.billing_period,
           renewal_date: userSubscription.next_billing_date,

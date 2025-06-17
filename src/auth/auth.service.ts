@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { Subscription, User } from '@prisma/client';
+import { PriceType, Subscription, User } from '@prisma/client';
 import * as argon2 from 'argon2';
 import * as Sentry from '@sentry/nestjs';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
@@ -17,17 +17,13 @@ import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
-import {
-  futureSignupEmail,
-  resetPasswordEmail,
-  welcomeEmail,
-} from 'src/common/constants/email';
+import { resetPasswordEmail, welcomeEmail } from 'src/common/constants/email';
 import { getIdentifyMetrics } from 'src/segment/common/metrics';
-import { UserWithCountry } from 'src/users/types';
+import { UserWithSubscriptionCountry } from 'src/users/types';
 import { EmailDto } from 'src/users/dto/email.dto';
+import { SegmentEventNames } from 'src/segment/common/events';
+import { SubscriptionItemDto } from 'src/subscriptions/dto/response/subscription-response.dto';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
-import { format } from 'date-fns';
-import { toZonedTime } from 'date-fns-tz';
 
 type Token = {
   accessToken: string;
@@ -51,10 +47,11 @@ export class AuthService {
       const hashedPassword: string = await this.hashData(
         createUserDto.password,
       );
-      const newUser: UserWithCountry = await this.usersService.create({
-        ...createUserDto,
-        password: hashedPassword,
-      });
+      const newUser: UserWithSubscriptionCountry =
+        await this.usersService.create({
+          ...createUserDto,
+          password: hashedPassword,
+        });
 
       // Alias (i.e. merge) Segment IDs from CMS site
       // Alias MUST be called before Identify
@@ -90,6 +87,15 @@ export class AuthService {
           };
         }
 
+        // Set original studio, for tracking signup studio vs. changes
+        userDetails.original_studio = newUser.subscription?.studio?.name;
+
+        // Set booleans for future and trial members
+        userDetails.future_member_at_signup =
+          newUser.subscription?.initial_status === SubscriptionStatus.FUTURE;
+        userDetails.trial_member_at_signup =
+          newUser.subscription?.initial_status === SubscriptionStatus.IN_TRIAL;
+
         await this.analyticsService.identify(newUser.id, userDetails);
       } catch (error) {
         Sentry.getCurrentScope()
@@ -121,40 +127,42 @@ export class AuthService {
             subscription_create_date: subscription.created_at,
             membership_start_date: subscription.start_date,
             country: newUser.country.name,
+            membership_status: subscription.status,
           },
         );
+
+        if (subscription.status === 'active') {
+          await this.analyticsService.track(
+            SegmentEventNames.SUB_ACTIVATED,
+            { userId: subscription.user.id },
+            {
+              studio_id: subscription.studio_id,
+              studio: subscription.studio.name,
+              plan: subscription.subscription_items.find(
+                (i: SubscriptionItemDto) => i.type === PriceType.PLAN,
+              ).price.chargebee.name,
+              plan_cadence: subscription.billing_period,
+              all_access: !!subscription.all_access,
+              membership_end_date: subscription.end_date,
+              membership_start_date: subscription.start_date,
+              membership_status: subscription.status,
+              country: subscription.user.country.name,
+            },
+          );
+        }
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Segment')
           .captureException(error);
       }
 
-      let options: any = {
+      const options: any = {
         ...welcomeEmail,
         mergeData: {
           studio: subscription.studio.name,
           member_first_name: newUser.first_name,
         },
       };
-
-      // Send future signup email if the subscription is future
-      if (subscription.status === SubscriptionStatus.FUTURE) {
-        options = {
-          ...futureSignupEmail,
-          mergeData: {
-            ...options.mergeData,
-            opening_date: format(
-              toZonedTime(
-                new Date(subscription.studio.capacity_settings.launch_date),
-                subscription.studio.timezone,
-              ),
-              'dd LLL, yyyy',
-            ),
-            booking_limit:
-              subscription.studio.booking_settings.time_table_weeks,
-          },
-        };
-      }
 
       await this.socketlabsService.sendEmail(newUser.email, options);
 
@@ -187,6 +195,24 @@ export class AuthService {
       }
 
       return { valid_email: true };
+    } catch (error) {
+      throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
+    }
+  }
+
+  async checkInviteCode(inviteCode: string) {
+    try {
+      //check if user exists
+      const userExist: User =
+        await this.usersService.findUserByInviteCode(inviteCode);
+
+      if (!userExist) {
+        throw new BadRequestException(
+          'Invalid invite link: The inviter is not a valid user',
+        );
+      }
+
+      return { inviter_id: userExist.id };
     } catch (error) {
       throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
     }

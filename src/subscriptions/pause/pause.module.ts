@@ -31,6 +31,7 @@ import { SubscriptionRepository } from '../repository/subscription.repository';
 import { UnPauseAllowedGuard } from './guards/unpause-allowed.guard';
 import { ScheduledPauseAdjustDateHandler } from './handler/schedule-pause-adjust-date.handler';
 import { WebhookPauseAdjustDateHandler } from './handler/webhook-pause-adjust-date.handler';
+import { SchedulerModule } from 'src/scheduler/scheduler.module';
 
 @Module({
   providers: [
@@ -70,6 +71,7 @@ import { WebhookPauseAdjustDateHandler } from './handler/webhook-pause-adjust-da
     SocketlabsModule,
     HelperModule,
     InvoiceModule,
+    SchedulerModule,
   ],
   exports: [PauseService, PauseAllowedGuard, PauseRepository],
 })

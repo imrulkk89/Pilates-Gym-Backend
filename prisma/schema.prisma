@@ -7,6 +7,13 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model AppConfig {
+  id          String   @id @default(uuid())
+  minVersions Json?
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+}
+
 model Survey {
   id          String   @id @default(uuid())
   option      String
@@ -22,6 +29,7 @@ model HomeStudio {
   email             String
   phone_number      String
   kisi_group_id     String?
+  kisi_place_id     String?
   cms_page_slug     String?
   cms_waitlist_url  String?
   facebook          String?
@@ -203,18 +211,19 @@ model User {
   non_expiring_credits  Int             @default(0)
   has_late_cancellation Boolean         @default(false)
   tokens                Json?
+  invite_code           String          @unique @default(dbgenerated("gen_random_uuid()"))
   created_at            DateTime        @default(now())
   updated_at            DateTime        @updatedAt
   deleted_at            DateTime?
   billing_address       Json?
   country_id            String?
   invoice               Invoice[]
-  waitlist              StudioWaitlist? 
+  waitlist              StudioWaitlist?
   subscription          Subscription?
   country               Country?        @relation(fields: [country_id], references: [id])
   Booking               Booking[]
   interactions          Interaction[]
-  credit_history        CreditHistory[] 
+  credit_history        CreditHistory[]
   activity              Activity[]
   notifications         Notification[]
   inviter               Invite?         @relation("Inviter")
@@ -223,7 +232,7 @@ model User {
 
 model Invite {
   id         String   @id @default(uuid())
-  inviter_id String   
+  inviter_id String
   invitee_id String   @unique
   created_at DateTime @default(now())
   inviter    User     @relation("Invitee", fields: [inviter_id], references: [id])
@@ -251,6 +260,7 @@ model Subscription {
   credit_end_date    DateTime?                     @default(now())
   meta_data          Json?
   status             String                        @default("active")
+  initial_status     String?                       @default("active")
   created_at         DateTime                      @default(now())
   updated_at         DateTime                      @updatedAt
   billing_period     String?
@@ -598,17 +608,18 @@ model Transaction {
 }
 
 model Activity {
-  id         String   @id @default(uuid())
+  id         String    @id @default(uuid())
   user_id    String
   booking_id String?
-  booking    Booking? @relation(fields: [booking_id], references: [id])
+  booking    Booking?  @relation(fields: [booking_id], references: [id])
   type       String
   event_name String
-  created_at DateTime @default(now())
+  created_at DateTime  @default(now())
+  updated_at DateTime? @updatedAt
   event_data Json?
   event_id   String?
   status     String?
-  user       User     @relation(fields: [user_id], references: [id])
+  user       User      @relation(fields: [user_id], references: [id])
 }
 
 enum ScheduledJobType {

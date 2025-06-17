@@ -3,8 +3,8 @@ import {
   add,
   addHours,
   addMonths,
-  differenceInMonths,
   endOfDay,
+  isAfter,
   startOfDay,
   subDays,
 } from 'date-fns';
@@ -21,6 +21,7 @@ import {
   paymentOutstandingEmail,
 } from 'src/common/constants/email';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
+import { SubscriptionStatus } from '../types/subscriptionStatus';
 
 export const addPeriodToDate = (
   date: Date,
@@ -106,7 +107,12 @@ const getDiscountPrice = (
   // We only calculate discounts for percentage costs
   if (coupon?.discount_type !== 'percentage') return undefined;
 
-  if (coupon.duration_type === 'one_time') return undefined;
+  if (
+    coupon.duration_type === 'one_time' &&
+    subscription.status !== SubscriptionStatus.IN_TRIAL
+  ) {
+    return undefined;
+  }
 
   if (coupon.duration_type === 'limited_period') {
     // Check if next bill falls within coupon duration
@@ -114,12 +120,7 @@ const getDiscountPrice = (
 
     // To get accurate differenceInMonths, we need to add 1 hour to couponEndDate
     // to account for DST fix of NBD at 1AM
-    if (
-      differenceInMonths(
-        addHours(couponEndDate, 1),
-        subscription.next_billing_date,
-      ) < 1
-    ) {
+    if (!isAfter(addHours(couponEndDate, 1), subscription.next_billing_date)) {
       return undefined;
     }
   }

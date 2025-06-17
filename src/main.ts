@@ -1,9 +1,5 @@
 import * as Sentry from '@sentry/nestjs';
-import {
-  NestFactory,
-  BaseExceptionFilter,
-  HttpAdapterHost,
-} from '@nestjs/core';
+import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ConfigService } from '@nestjs/config';
 import { ValidationPipe } from '@nestjs/common';
@@ -16,14 +12,17 @@ Sentry.init({
 
   // Performance Monitoring
   tracesSampleRate: 1.0, //  Capture 100% of the transactions
+
+  // Beta feature - logs
+  _experiments: { enableLogs: true },
+  integrations: [
+    // send console.log, console.error, and console.warn calls as logs to Sentry
+    Sentry.consoleLoggingIntegration({ levels: ['log', 'error', 'warn'] }),
+  ],
 });
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-
-  // Sentry setup
-  const { httpAdapter } = app.get(HttpAdapterHost);
-  Sentry.setupNestErrorHandler(app, new BaseExceptionFilter(httpAdapter));
 
   // Config setup
   const configService = app.get(ConfigService);

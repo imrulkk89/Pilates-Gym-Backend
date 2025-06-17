@@ -1,0 +1,21 @@
+export type KisiWebhookEvent = {
+  uuid: string;
+  id: number;
+  type: string;
+  actor_type: string;
+  actor_id: number;
+  actor_name: string;
+  actor_email: string;
+  action: string;
+  object_type: string;
+  object_id: number;
+  object_name: string;
+  organization_id: number;
+  place_id: number;
+  success: boolean;
+  error_code: string;
+  error_message: string;
+  code: string;
+  message: string;
+  created_at: string;
+};

@@ -3,6 +3,7 @@ import { BookingWithClassAndStudio } from 'src/booking/types';
 import { UserWithSubscription } from 'src/users/types';
 import { InvoiceWithUserSubscription } from 'src/invoice/types';
 import { addYears, getYear, isBefore, setYear } from 'date-fns';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 export const getIdentifyMetrics = async (
   userId: string,
@@ -82,6 +83,11 @@ export const getIdentifyMetrics = async (
     traits.join_date = new Date();
 
     traits.sign_up_coupon = user.subscription?.coupon ?? null;
+
+    if (user.subscription?.status === SubscriptionStatus.IN_TRIAL) {
+      traits.currently_free_trial = true;
+      traits.originally_free_trial = true;
+    }
 
     // Get survey data
     const survey = await prismaService.survey.findUnique({

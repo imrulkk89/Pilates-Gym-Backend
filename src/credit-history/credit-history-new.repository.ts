@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreditHistory, CreditStatus, NonExpiryCreditStatus } from './types';
-import { format } from 'date-fns';
 import * as Sentry from '@sentry/nestjs';
 import { CreditRepository } from './interfaces/credit-history.interface';
 
@@ -181,14 +180,14 @@ export class NewCreditHistoryRepository implements CreditRepository {
         }
         dateCondition = Prisma.sql`
                     AND CH.credit_type = 'REGULAR'
-                    AND BK.date >= ${Prisma.sql`${format(startDate, 'yyyy-MM-dd')}`}::DATE
-                    AND BK.date <= ${Prisma.sql`${format(endDate, 'yyyy-MM-dd')}`}::DATE
+                    AND BK.date >= ${startDate}::TIMESTAMP
+                    AND BK.date <= ${endDate}::TIMESTAMP
                 `;
         queryParams.push(startDate);
       } else if (period === 'next') {
         dateCondition = Prisma.sql`
                     AND CH.credit_type = 'REGULAR'
-                    AND BK.date > ${Prisma.sql`${format(endDate, 'yyyy-MM-dd')}`}::DATE
+                    AND BK.date > ${endDate}::TIMESTAMP
                 `;
       }
 

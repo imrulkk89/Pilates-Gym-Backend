@@ -49,6 +49,12 @@ export class StudioService {
     });
   }
 
+  findByKisiPlaceId(kisiPlaceId: string) {
+    return this.prismaService.homeStudio.findFirst({
+      where: { kisi_place_id: kisiPlaceId },
+    });
+  }
+
   async getPeakSubsCount(studioId: string) {
     return await this.prismaService.subscription.count({
       where: {
