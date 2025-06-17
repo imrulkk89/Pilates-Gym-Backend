@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { Subscription, User } from '@prisma/client';
+import { PriceType, Subscription, User } from '@prisma/client';
 import * as argon2 from 'argon2';
 import * as Sentry from '@sentry/nestjs';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
@@ -21,6 +21,8 @@ import { resetPasswordEmail, welcomeEmail } from 'src/common/constants/email';
 import { getIdentifyMetrics } from 'src/segment/common/metrics';
 import { UserWithSubscriptionCountry } from 'src/users/types';
 import { EmailDto } from 'src/users/dto/email.dto';
+import { SegmentEventNames } from 'src/segment/common/events';
+import { SubscriptionItemDto } from 'src/subscriptions/dto/response/subscription-response.dto';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 type Token = {
@@ -128,6 +130,26 @@ export class AuthService {
             membership_status: subscription.status,
           },
         );
+
+        if (subscription.status === 'active') {
+          await this.analyticsService.track(
+            SegmentEventNames.SUB_ACTIVATED,
+            { userId: subscription.user.id },
+            {
+              studio_id: subscription.studio_id,
+              studio: subscription.studio.name,
+              plan: subscription.subscription_items.find(
+                (i: SubscriptionItemDto) => i.type === PriceType.PLAN,
+              ).price.chargebee.name,
+              plan_cadence: subscription.billing_period,
+              all_access: !!subscription.all_access,
+              membership_end_date: subscription.end_date,
+              membership_start_date: subscription.start_date,
+              membership_status: subscription.status,
+              country: subscription.user.country.name,
+            },
+          );
+        }
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Segment')

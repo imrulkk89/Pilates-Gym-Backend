@@ -512,6 +512,25 @@ export class WebhookService {
           },
         );
 
+        await this.analyticsService.track(
+          SegmentEventNames.SUB_ACTIVATED,
+          { userId: subscription.user.id },
+          {
+            studio_id: subscription.studio_id,
+            studio: subscription.studio.name,
+            plan: subscription.subscription_items.find(
+              (i: SubscriptionItem) => i.type === PriceType.PLAN,
+            ).price.chargebee.name,
+            plan_cadence: subscription.billing_period,
+            all_access: !!subscription.all_access,
+            membership_end_date: subscription.end_date,
+            membership_start_date: subscription.start_date,
+            membership_status: subscription.status,
+            from_trial_subscription: true,
+            country: subscription.user.country.name,
+          },
+        );
+
         // Update user-level membership status in Segment identify
         await this.analyticsService.identify(user.id, {
           membership_status: subscriptionData.status,
@@ -1309,6 +1328,7 @@ export class WebhookService {
             membership_end_date: updatedSubscription.end_date,
             membership_start_date: updatedSubscription.start_date,
             membership_status: updatedSubscription.status,
+            from_future_subscription: true,
             country: updatedSubscription.user.country.name,
           },
         );
