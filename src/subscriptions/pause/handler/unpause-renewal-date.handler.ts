@@ -7,6 +7,7 @@ import {
   addHours,
   differenceInDays,
   getUnixTime,
+  isBefore,
   startOfDay,
   subDays,
 } from 'date-fns';
@@ -25,7 +26,7 @@ export class UnpauseRenewalDateHandler extends RenewalDateHandler {
   protected async calculateNextBillingDate(
     pauseInfo: PauseSubscriptionDto,
     cbSubscription: Subscription,
-    studioTimezone?: string,
+    studioTimezone: string,
   ): Promise<number> {
     const today = await this.helperService.getCurrentDate();
     const zonedToday = toZonedTime(today, studioTimezone);
@@ -45,7 +46,7 @@ export class UnpauseRenewalDateHandler extends RenewalDateHandler {
     );
 
     // If the updated renewal date is before today, set it to tomorrow at 1 AM
-    if (updatedRenewalDate < zonedToday) {
+    if (isBefore(updatedRenewalDate, zonedToday)) {
       const tomorrow = addDays(zonedToday, 1);
       updatedRenewalDate = addHours(startOfDay(tomorrow), 1); // Set to 1 AM
     }
