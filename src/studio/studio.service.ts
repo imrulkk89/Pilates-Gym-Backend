@@ -27,6 +27,9 @@ export class StudioService {
           },
         },
       },
+      orderBy: {
+        name: 'asc',
+      },
     });
 
     return await Promise.all(
@@ -144,6 +147,9 @@ export class StudioService {
             },
           },
         },
+      },
+      orderBy: {
+        name: 'asc',
       },
     });
 
