@@ -360,6 +360,8 @@ export class SubscriptionsService {
             cancellation_free_text:
               cancelSubscriptionDto.cancellation_free_text,
             future_member: isFutureSub,
+            is_free_trial:
+              currentSubscription.status === SubscriptionStatus.IN_TRIAL,
           },
         );
 
@@ -384,7 +386,6 @@ export class SubscriptionsService {
         // Update user-level membership status in Segment identify
         await this.analyticsService.identify(userId, {
           membership_status: updatedStatus,
-          currently_free_trial: false,
         });
       } catch (error) {
         Sentry.getCurrentScope()
@@ -449,6 +450,8 @@ export class SubscriptionsService {
             membership_end_date: userSubscription.end_date,
             membership_start_date: userSubscription.start_date,
             country: userSubscription.user.country.name,
+            is_free_trial:
+              userSubscription.status === SubscriptionStatus.IN_TRIAL,
           },
         );
 
@@ -1370,7 +1373,9 @@ export class SubscriptionsService {
       if (userSubscription.billing_period === 'year') {
         let executeAt: Date = userSubscription.credit_end_date;
 
-        if (userSubscription.user.email.toLowerCase().includes('prontotest.com')) {
+        if (
+          userSubscription.user.email.toLowerCase().includes('prontotest.com')
+        ) {
           executeAt = addMinutes(new Date(), 10);
         }
 

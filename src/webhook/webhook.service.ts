@@ -410,6 +410,7 @@ export class WebhookService {
     }
   }
 
+  // This webhook only triggers for free trial conversions
   async subscriptionActivated(data: any) {
     try {
       const subscriptionData = data.subscription;
@@ -452,22 +453,23 @@ export class WebhookService {
           startDate,
         );
 
-      await this.subscriptionRepository.updateByUserId(subscription.user_id, {
-        status: subscriptionData.status,
-        next_billing_date: nextBillingDate,
-        start_date: startDate,
-        end_date: endDate,
-        credit_start_date: getCreditStartDate(
-          startDate,
-          subscription.studio.timezone,
-        ),
-        credit_end_date: getCreditEndDate(
-          startDate,
-          subscription.studio.timezone,
-        ),
-        coupon_applied_at: subscription.coupon ? startDate : null,
-        coupon_expire_at: couponEndDate,
-      });
+      const updatedSubscription =
+        await this.subscriptionRepository.updateByUserId(subscription.user_id, {
+          status: subscriptionData.status,
+          next_billing_date: nextBillingDate,
+          start_date: startDate,
+          end_date: endDate,
+          credit_start_date: getCreditStartDate(
+            startDate,
+            subscription.studio.timezone,
+          ),
+          credit_end_date: getCreditEndDate(
+            startDate,
+            subscription.studio.timezone,
+          ),
+          coupon_applied_at: subscription.coupon ? startDate : null,
+          coupon_expire_at: couponEndDate,
+        });
 
       const priceIds = subscriptionData.subscription_items.map(
         (item: any) => item.item_price_id,
@@ -503,12 +505,21 @@ export class WebhookService {
             studio_id: subscription.studio_id,
             studio: subscription.studio.name,
             plan: selectedPlan.name,
-            plan_cadence: subscription.billing_period,
-            all_access: !!subscription.all_access,
-            activated_date: subscription.activated_date,
+            plan_cadence: updatedSubscription.billing_period,
+            all_access: !!updatedSubscription.all_access,
+            activated_date: updatedSubscription.activated_date,
             membership_end_date: subscription.end_date,
             membership_start_date: subscription.start_date,
+            renewal_date: subscription.next_billing_date,
             country: subscription.user.country.name,
+            // subscription.next_billing_date will either be next month (if instant upgrade)
+            // or it will be the old next_billing_date, which corresponds to the free trial end date
+            conversion_type: isBefore(
+              new Date(),
+              subscription.next_billing_date,
+            )
+              ? 'early'
+              : 'organic',
           },
         );
 
@@ -619,6 +630,8 @@ export class WebhookService {
             membership_end_date: subscription.end_date,
             membership_start_date: subscription.start_date,
             country: subscription.user.country.name,
+            is_free_trial:
+              initialSubscription.status === SubscriptionStatus.IN_TRIAL,
           },
         );
 

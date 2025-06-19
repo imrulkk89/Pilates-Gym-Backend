@@ -48,15 +48,6 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
       analyticsData.properties,
     );
 
-    // Track free trial conversion event
-    if (userSubscription.status === SubscriptionStatus.IN_TRIAL) {
-      await this.analyticsService.track(
-        SegmentEventNames.FREE_TRIAL_CONVERSION,
-        { userId },
-        analyticsData.properties,
-      );
-    }
-
     // Fire segment identify when plan changes
     if (
       upgradeAction === PlanUpdateType.INSTANT ||
