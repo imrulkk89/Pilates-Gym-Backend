@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import { randomUUID } from 'crypto';
 import { PriceType, Subscription, User } from '@prisma/client';
 import * as argon2 from 'argon2';
 import * as Sentry from '@sentry/nestjs';
@@ -395,9 +396,13 @@ export class AuthService {
         );
 
       try {
+        // No userId here as this is a deleted user for GDPR reasons
+        // But Segment requires at least an anonymousId
+        const anonymousId = randomUUID();
+
         await this.analyticsService.track(
           'DELETE_ACCOUNT',
-          {}, // No userId here as this is a deleted user for GDPR reasons
+          { anonymousId },
           {
             studio_id: removedUser.subscription.studio_id,
             studio: removedUser.subscription.studio.name,
