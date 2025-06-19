@@ -378,17 +378,59 @@ export class AuthService {
   }
 
   async removeUser(userId: string) {
-    // Set deleted_at flag on user + cancel chargebee sub
-    const removedUser = await this.usersService.removeUser(userId);
+    const user = await this.usersService.findUserById(userId);
 
-    if (!removedUser.deleted_at)
+    if (!user) {
+      throw new BadRequestException('User does not exist!');
+    }
+
+    try {
+      // Set deleted_at flag on user + cancel chargebee sub
+      const removedUser = await this.usersService.removeUser(userId);
+
+      if (!removedUser.deleted_at)
+        throw new HttpException(
+          'Could not delete the user',
+          HttpStatus.NOT_MODIFIED,
+        );
+
+      try {
+        await this.analyticsService.track(
+          'DELETE_ACCOUNT',
+          {}, // No userId here as this is a deleted user for GDPR reasons
+          {
+            studio_id: removedUser.subscription.studio_id,
+            studio: removedUser.subscription.studio.name,
+            plan: removedUser.subscription.chargebee.name,
+            plan_cadence: removedUser.subscription.billing_period,
+            all_access: removedUser.subscription.all_access,
+            subscription_create_date: removedUser.subscription.created_at,
+            membership_start_date: removedUser.subscription.start_date,
+            country: removedUser.country.name,
+            membership_status_at_time_of_deletion: user.subscription.status,
+            currently_free_trial:
+              user.subscription.status === SubscriptionStatus.IN_TRIAL,
+            is_future_membership:
+              user.subscription.status === SubscriptionStatus.FUTURE,
+          },
+        );
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Segment')
+          .captureException(error);
+      }
+
+      return {
+        message: 'User account deleted successfully!',
+      };
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Delete user')
+        .captureException(error);
       throw new HttpException(
-        'Could not delete the user',
-        HttpStatus.NOT_MODIFIED,
+        error?.error_msg ?? 'Error deleting user',
+        HttpStatus.BAD_REQUEST,
       );
-
-    return {
-      message: 'User account deleted successfully!',
-    };
+    }
   }
 }

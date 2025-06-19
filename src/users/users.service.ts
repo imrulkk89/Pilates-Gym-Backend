@@ -819,7 +819,7 @@ export class UsersService {
     }
   }
 
-  async removeUser(userId: string): Promise<User> {
+  async removeUser(userId: string): Promise<UserWithSubscriptionCountry> {
     const user = await this.prismaService.user.findUnique({
       where: { id: userId },
       include: { subscription: true },
@@ -836,15 +836,18 @@ export class UsersService {
     const newUserEmail = `DELETED_${deleteCount}_${user.email}`;
     let newKisiId = null;
 
-    // End pause if applicable
-    if (user.subscription.pause_type) {
-      await this.pauseService.endPauseForDeleteOrCancel(user.id);
-    }
+    if (user.subscription?.status !== SubscriptionStatus.CANCELED) {
+      // Cancel subscription if not already canceled
+      // End pause if applicable
+      if (user.subscription.pause_type) {
+        await this.pauseService.endPauseForDeleteOrCancel(user.id);
+      }
 
-    // Cancel chargebee sub
-    await this.chargebeeService.instantCancelSubscription(
-      user.subscription.chargebee_id,
-    );
+      // Cancel chargebee sub
+      await this.chargebeeService.instantCancelSubscription(
+        user.subscription.chargebee_id,
+      );
+    }
 
     // Change chargebee email
     await this.chargebeeService.updateCustomer(user.chargebee_id, {
@@ -899,6 +902,12 @@ export class UsersService {
         email: newUserEmail,
         kisi_id: newKisiId,
         deleted_at: deletedAt,
+      },
+      include: {
+        subscription: {
+          include: { chargebee: true, studio: true },
+        },
+        country: true,
       },
     });
 
