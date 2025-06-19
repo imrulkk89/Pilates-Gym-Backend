@@ -266,14 +266,6 @@ export class WebhookService {
         },
       });
 
-      if (planChange) {
-        // resolve webhook for subscription upgrade
-        await this.subscriptionUpgradeService.upgradeWebhookResolver(
-          subscription.user_id,
-          priceIds,
-        );
-      }
-
       // Update Kisi access groups on remove Roaming
       if (!isRoaming) {
         const removeRoamingChange = subscription.scheduled_changes.find(
@@ -348,6 +340,15 @@ export class WebhookService {
 
           console.log('Error while removing excess bookings: ', error);
         }
+      }
+
+      // Resolve Kisi access + send plan change email, analytics after all other renewal ops are done
+      if (planChange) {
+        // resolve webhook for subscription upgrade
+        await this.subscriptionUpgradeService.upgradeWebhookResolver(
+          subscription.user_id,
+          priceIds,
+        );
       }
 
       try {
