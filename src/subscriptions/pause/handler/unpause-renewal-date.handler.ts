@@ -11,7 +11,7 @@ import {
   startOfDay,
   subDays,
 } from 'date-fns';
-import { toZonedTime } from 'date-fns-tz';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { HelperService } from 'src/helpers/helper.service';
 
@@ -48,7 +48,8 @@ export class UnpauseRenewalDateHandler extends RenewalDateHandler {
     // If the updated renewal date is before today, set it to tomorrow at 1 AM
     if (isBefore(updatedRenewalDate, zonedToday)) {
       const tomorrow = addDays(zonedToday, 1);
-      updatedRenewalDate = addHours(startOfDay(tomorrow), 1); // Set to 1 AM
+      const newNbd = addHours(startOfDay(tomorrow), 1); // Set to 1 AM
+      updatedRenewalDate = fromZonedTime(newNbd, studioTimezone); // Zone to UTC before saving to DB
     }
 
     return getUnixTime(updatedRenewalDate);
