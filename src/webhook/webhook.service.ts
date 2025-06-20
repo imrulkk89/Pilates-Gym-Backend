@@ -637,7 +637,13 @@ export class WebhookService {
         );
 
         // Track free trial cancellation event
-        if (initialSubscription.status === SubscriptionStatus.IN_TRIAL) {
+        // We use initial_status as a fallback since if the user "Scheduled" a cancellation, then
+        // the `status` itself will be `non_renewing`
+        // Instant cancellations by admin will still have `status` as 'in_trial'
+        if (
+          initialSubscription.status === SubscriptionStatus.IN_TRIAL ||
+          initialSubscription.initial_status === SubscriptionStatus.IN_TRIAL
+        ) {
           await this.analyticsService.track(
             SegmentEventNames.FREE_TRIAL_CANCELLED,
             { userId: user.id },
