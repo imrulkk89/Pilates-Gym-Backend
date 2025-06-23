@@ -65,6 +65,7 @@ import { NotificationsService } from 'src/notifications/notifications.service';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
 import { UpgradeService } from 'src/subscriptions/upgrade/upgrade.service';
 import { SegmentEventNames } from 'src/segment/common/events';
+import { KisiWebhookEvent } from './types/kisi';
 
 @Injectable()
 export class WebhookService {
@@ -265,14 +266,6 @@ export class WebhookService {
         },
       });
 
-      if (planChange) {
-        // resolve webhook for subscription upgrade
-        await this.subscriptionUpgradeService.upgradeWebhookResolver(
-          subscription.user_id,
-          priceIds,
-        );
-      }
-
       // Update Kisi access groups on remove Roaming
       if (!isRoaming) {
         const removeRoamingChange = subscription.scheduled_changes.find(
@@ -349,6 +342,15 @@ export class WebhookService {
         }
       }
 
+      // Resolve Kisi access + send plan change email, analytics after all other renewal ops are done
+      if (planChange) {
+        // resolve webhook for subscription upgrade
+        await this.subscriptionUpgradeService.upgradeWebhookResolver(
+          subscription.user_id,
+          priceIds,
+        );
+      }
+
       try {
         const billDetails = getNextBillingAmount(subscription);
 
@@ -409,6 +411,7 @@ export class WebhookService {
     }
   }
 
+  // This webhook only triggers for free trial conversions
   async subscriptionActivated(data: any) {
     try {
       const subscriptionData = data.subscription;
@@ -451,22 +454,23 @@ export class WebhookService {
           startDate,
         );
 
-      await this.subscriptionRepository.updateByUserId(subscription.user_id, {
-        status: subscriptionData.status,
-        next_billing_date: nextBillingDate,
-        start_date: startDate,
-        end_date: endDate,
-        credit_start_date: getCreditStartDate(
-          startDate,
-          subscription.studio.timezone,
-        ),
-        credit_end_date: getCreditEndDate(
-          startDate,
-          subscription.studio.timezone,
-        ),
-        coupon_applied_at: subscription.coupon ? startDate : null,
-        coupon_expire_at: couponEndDate,
-      });
+      const updatedSubscription =
+        await this.subscriptionRepository.updateByUserId(subscription.user_id, {
+          status: subscriptionData.status,
+          next_billing_date: nextBillingDate,
+          start_date: startDate,
+          end_date: endDate,
+          credit_start_date: getCreditStartDate(
+            startDate,
+            subscription.studio.timezone,
+          ),
+          credit_end_date: getCreditEndDate(
+            startDate,
+            subscription.studio.timezone,
+          ),
+          coupon_applied_at: subscription.coupon ? startDate : null,
+          coupon_expire_at: couponEndDate,
+        });
 
       const priceIds = subscriptionData.subscription_items.map(
         (item: any) => item.item_price_id,
@@ -502,11 +506,39 @@ export class WebhookService {
             studio_id: subscription.studio_id,
             studio: subscription.studio.name,
             plan: selectedPlan.name,
-            plan_cadence: subscription.billing_period,
-            all_access: !!subscription.all_access,
-            activated_date: subscription.activated_date,
+            plan_cadence: updatedSubscription.billing_period,
+            all_access: !!updatedSubscription.all_access,
+            activated_date: updatedSubscription.activated_date,
             membership_end_date: subscription.end_date,
             membership_start_date: subscription.start_date,
+            renewal_date: subscription.next_billing_date,
+            country: subscription.user.country.name,
+            // subscription.next_billing_date will either be next month (if instant upgrade)
+            // or it will be the old next_billing_date, which corresponds to the free trial end date
+            conversion_type: isBefore(
+              new Date(),
+              subscription.next_billing_date,
+            )
+              ? 'early'
+              : 'organic',
+          },
+        );
+
+        await this.analyticsService.track(
+          SegmentEventNames.SUB_ACTIVATED,
+          { userId: subscription.user.id },
+          {
+            studio_id: subscription.studio_id,
+            studio: subscription.studio.name,
+            plan: subscription.subscription_items.find(
+              (i: SubscriptionItem) => i.type === PriceType.PLAN,
+            ).price.chargebee.name,
+            plan_cadence: subscription.billing_period,
+            all_access: !!subscription.all_access,
+            membership_end_date: subscription.end_date,
+            membership_start_date: subscription.start_date,
+            membership_status: subscription.status,
+            from_trial_subscription: true,
             country: subscription.user.country.name,
           },
         );
@@ -599,11 +631,19 @@ export class WebhookService {
             membership_end_date: subscription.end_date,
             membership_start_date: subscription.start_date,
             country: subscription.user.country.name,
+            is_free_trial:
+              initialSubscription.status === SubscriptionStatus.IN_TRIAL,
           },
         );
 
         // Track free trial cancellation event
-        if (initialSubscription.status === SubscriptionStatus.IN_TRIAL) {
+        // We use initial_status as a fallback since if the user "Scheduled" a cancellation, then
+        // the `status` itself will be `non_renewing`
+        // Instant cancellations by admin will still have `status` as 'in_trial'
+        if (
+          initialSubscription.status === SubscriptionStatus.IN_TRIAL ||
+          initialSubscription.initial_status === SubscriptionStatus.IN_TRIAL
+        ) {
           await this.analyticsService.track(
             SegmentEventNames.FREE_TRIAL_CANCELLED,
             { userId: user.id },
@@ -963,30 +1003,7 @@ export class WebhookService {
     }
   }
 
-  async recordKisiActivity(data: any) {
-    // SAMPLE WEBHOOK EVENT:
-    // {
-    //   uuid: '2eb2f53f-9e05-41a5-850b-3e0e9c5ec922',
-    //   id: 1878071577,
-    //   type: 'lock.unlock',
-    //   actor_type: 'User',
-    //   actor_id: 72684162,
-    //   actor_name: 'patrick.omalley@prontopilates.com',
-    //   actor_email: 'patrick.omalley@prontopilates.com',
-    //   action: 'unlocked',
-    //   object_type: 'Lock',
-    //   object_id: 40331,
-    //   object_name: 'Front Door Sandbox',
-    //   organization_id: 7873,
-    //   place_id: 19760,
-    //   success: false,
-    //   error_code: 'fac003',
-    //   error_message: 'patrick.omalley@prontopilates.com (patrick.omalley@prontopilates.com) failed to unlock lock Front Door Sandbox because the Kisi controller was unavailable.',
-    //   code: 'fac003',
-    //   message: 'patrick.omalley@prontopilates.com (patrick.omalley@prontopilates.com) failed to unlock lock Front Door Sandbox because the Kisi controller was unavailable.',
-    //   created_at: '2024-05-29T04:53:25Z',
-    //   references: []
-    // }
+  async recordKisiActivity(data: KisiWebhookEvent) {
     try {
       if (!data?.actor_email) {
         throw new Error('No email on kisi webhook data.');
@@ -1000,16 +1017,24 @@ export class WebhookService {
       const existingEvent = await this.activityService.findByEventId(data.uuid);
       if (existingEvent) throw new Error('Event already exists');
 
-      let kisiGroup = await this.kisiService.getPlaceGroup(data.place_id);
-
-      // Fallback to using door ID to get group
-      if (!kisiGroup) {
-        kisiGroup = await this.kisiService.getDoorGroup(data.object_id);
-      }
-
-      const studio = await this.studioService.findByKisiGroupId(
-        String(kisiGroup?.id),
+      let studio = await this.studioService.findByKisiPlaceId(
+        String(data?.place_id),
       );
+
+      // Only if the studio cannot be found by place_id,
+      // try to find it by group / door ID
+      if (!studio) {
+        let kisiGroup = await this.kisiService.getPlaceGroup(data.place_id);
+
+        // Fallback to using door ID to get group
+        if (!kisiGroup) {
+          kisiGroup = await this.kisiService.getDoorGroup(data.object_id);
+        }
+
+        studio = await this.studioService.findByKisiGroupId(
+          String(kisiGroup?.id),
+        );
+      }
 
       const status = data.success ? 'success' : 'failed';
 
@@ -1323,6 +1348,7 @@ export class WebhookService {
             membership_end_date: updatedSubscription.end_date,
             membership_start_date: updatedSubscription.start_date,
             membership_status: updatedSubscription.status,
+            from_future_subscription: true,
             country: updatedSubscription.user.country.name,
           },
         );

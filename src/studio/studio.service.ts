@@ -27,6 +27,9 @@ export class StudioService {
           },
         },
       },
+      orderBy: {
+        name: 'asc',
+      },
     });
 
     return await Promise.all(
@@ -46,6 +49,12 @@ export class StudioService {
   findByKisiGroupId(kisiGroupId: string) {
     return this.prismaService.homeStudio.findFirst({
       where: { kisi_group_id: kisiGroupId },
+    });
+  }
+
+  findByKisiPlaceId(kisiPlaceId: string) {
+    return this.prismaService.homeStudio.findFirst({
+      where: { kisi_place_id: kisiPlaceId },
     });
   }
 
@@ -138,6 +147,9 @@ export class StudioService {
             },
           },
         },
+      },
+      orderBy: {
+        name: 'asc',
       },
     });
 

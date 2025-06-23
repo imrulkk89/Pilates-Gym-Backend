@@ -1,15 +1,16 @@
-import { Prisma, CreditType } from '@prisma/client';
+import { CreditType } from '@prisma/client';
+import { Type } from 'class-transformer';
 import {
   IsBoolean,
-  IsDate,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   IsEnum,
+  IsDate,
 } from 'class-validator';
 
-export class CreateBookingDto implements Prisma.BookingUncheckedCreateInput {
+export class CreateBookingDto {
   @IsNotEmpty()
   @IsString()
   class_id: string;
@@ -19,16 +20,17 @@ export class CreateBookingDto implements Prisma.BookingUncheckedCreateInput {
   studio_id: string;
 
   @IsNotEmpty()
-  @IsString()
-  user_id: string;
-
-  @IsNotEmpty()
-  @IsString()
-  credit_history_id: string;
-
-  @IsNotEmpty()
+  @Type(() => Date)
   @IsDate()
   date: Date;
+
+  @IsOptional()
+  @IsString()
+  date_string?: string;
+
+  @IsOptional()
+  @IsString()
+  studio_timezone?: string;
 
   @IsOptional()
   @IsBoolean()

@@ -17,6 +17,7 @@ import { UpgradeModule } from './upgrade/upgrade.module';
 import { StudioModule } from 'src/studio/studio.module';
 import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 import { ScheduleChangeGuard } from './guards/schedule-change.guard';
+import { SchedulerModule } from 'src/scheduler/scheduler.module';
 
 @Module({
   providers: [
@@ -41,6 +42,7 @@ import { ScheduleChangeGuard } from './guards/schedule-change.guard';
     HelperModule,
     UpgradeModule,
     SocketlabsModule,
+    SchedulerModule,
   ],
   exports: [SubscriptionsService],
   controllers: [SubscriptionsController],

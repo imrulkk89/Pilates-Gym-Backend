@@ -2,8 +2,16 @@ import { Injectable } from '@nestjs/common';
 import { Subscription } from 'chargebee-typescript/lib/resources';
 import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
 import { RenewalDateHandler } from './renewal-date.handler';
-import { differenceInDays, getUnixTime, startOfDay, subDays } from 'date-fns';
-import { toZonedTime } from 'date-fns-tz';
+import {
+  addDays,
+  addHours,
+  differenceInDays,
+  getUnixTime,
+  isBefore,
+  startOfDay,
+  subDays,
+} from 'date-fns';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { HelperService } from 'src/helpers/helper.service';
 
@@ -18,22 +26,31 @@ export class UnpauseRenewalDateHandler extends RenewalDateHandler {
   protected async calculateNextBillingDate(
     pauseInfo: PauseSubscriptionDto,
     cbSubscription: Subscription,
-    studioTimezone?: string,
+    studioTimezone: string,
   ): Promise<number> {
-    const totalPauseDays: number = differenceInDays(
+    const today = await this.helperService.getCurrentDate();
+    const zonedToday = toZonedTime(today, studioTimezone);
+
+    const remainingPauseDays: number = differenceInDays(
       startOfDay(toZonedTime(pauseInfo.resume_date, studioTimezone)),
-      startOfDay(
-        toZonedTime(await this.helperService.getCurrentDate(), studioTimezone),
-      ),
+      startOfDay(zonedToday),
     );
 
     const currentRenewalDate: Date = new Date(
       cbSubscription.next_billing_at * 1000,
     );
-    const updatedRenewalDate: Date = subDays(
+
+    let updatedRenewalDate: Date = subDays(
       currentRenewalDate,
-      totalPauseDays,
+      remainingPauseDays,
     );
+
+    // If the updated renewal date is before today, set it to tomorrow at 1 AM
+    if (isBefore(updatedRenewalDate, zonedToday)) {
+      const tomorrow = addDays(zonedToday, 1);
+      const newNbd = addHours(startOfDay(tomorrow), 1); // Set to 1 AM
+      updatedRenewalDate = fromZonedTime(newNbd, studioTimezone); // Zone to UTC before saving to DB
+    }
 
     return getUnixTime(updatedRenewalDate);
   }

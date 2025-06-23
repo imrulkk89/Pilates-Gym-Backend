@@ -7,7 +7,8 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { Subscription, User } from '@prisma/client';
+import { randomUUID } from 'crypto';
+import { PriceType, Subscription, User } from '@prisma/client';
 import * as argon2 from 'argon2';
 import * as Sentry from '@sentry/nestjs';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
@@ -19,8 +20,11 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
 import { resetPasswordEmail, welcomeEmail } from 'src/common/constants/email';
 import { getIdentifyMetrics } from 'src/segment/common/metrics';
-import { UserWithCountry } from 'src/users/types';
+import { UserWithSubscriptionCountry } from 'src/users/types';
 import { EmailDto } from 'src/users/dto/email.dto';
+import { SegmentEventNames } from 'src/segment/common/events';
+import { SubscriptionItemDto } from 'src/subscriptions/dto/response/subscription-response.dto';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 type Token = {
   accessToken: string;
@@ -44,10 +48,11 @@ export class AuthService {
       const hashedPassword: string = await this.hashData(
         createUserDto.password,
       );
-      const newUser: UserWithCountry = await this.usersService.create({
-        ...createUserDto,
-        password: hashedPassword,
-      });
+      const newUser: UserWithSubscriptionCountry =
+        await this.usersService.create({
+          ...createUserDto,
+          password: hashedPassword,
+        });
 
       // Alias (i.e. merge) Segment IDs from CMS site
       // Alias MUST be called before Identify
@@ -83,6 +88,15 @@ export class AuthService {
           };
         }
 
+        // Set original studio, for tracking signup studio vs. changes
+        userDetails.original_studio = newUser.subscription?.studio?.name;
+
+        // Set booleans for future and trial members
+        userDetails.future_member_at_signup =
+          newUser.subscription?.initial_status === SubscriptionStatus.FUTURE;
+        userDetails.trial_member_at_signup =
+          newUser.subscription?.initial_status === SubscriptionStatus.IN_TRIAL;
+
         await this.analyticsService.identify(newUser.id, userDetails);
       } catch (error) {
         Sentry.getCurrentScope()
@@ -117,6 +131,26 @@ export class AuthService {
             membership_status: subscription.status,
           },
         );
+
+        if (subscription.status === 'active') {
+          await this.analyticsService.track(
+            SegmentEventNames.SUB_ACTIVATED,
+            { userId: subscription.user.id },
+            {
+              studio_id: subscription.studio_id,
+              studio: subscription.studio.name,
+              plan: subscription.subscription_items.find(
+                (i: SubscriptionItemDto) => i.type === PriceType.PLAN,
+              ).price.chargebee.name,
+              plan_cadence: subscription.billing_period,
+              all_access: !!subscription.all_access,
+              membership_end_date: subscription.end_date,
+              membership_start_date: subscription.start_date,
+              membership_status: subscription.status,
+              country: subscription.user.country.name,
+            },
+          );
+        }
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Segment')
@@ -345,17 +379,63 @@ export class AuthService {
   }
 
   async removeUser(userId: string) {
-    // Set deleted_at flag on user + cancel chargebee sub
-    const removedUser = await this.usersService.removeUser(userId);
+    const user = await this.usersService.findUserById(userId);
 
-    if (!removedUser.deleted_at)
+    if (!user) {
+      throw new BadRequestException('User does not exist!');
+    }
+
+    try {
+      // Set deleted_at flag on user + cancel chargebee sub
+      const removedUser = await this.usersService.removeUser(userId);
+
+      if (!removedUser.deleted_at)
+        throw new HttpException(
+          'Could not delete the user',
+          HttpStatus.NOT_MODIFIED,
+        );
+
+      try {
+        // No userId here as this is a deleted user for GDPR reasons
+        // But Segment requires at least an anonymousId
+        const anonymousId = randomUUID();
+
+        await this.analyticsService.track(
+          'DELETE_ACCOUNT',
+          { anonymousId },
+          {
+            studio_id: removedUser.subscription.studio_id,
+            studio: removedUser.subscription.studio.name,
+            plan: removedUser.subscription.chargebee.name,
+            plan_cadence: removedUser.subscription.billing_period,
+            all_access: removedUser.subscription.all_access,
+            subscription_create_date: removedUser.subscription.created_at,
+            membership_start_date: removedUser.subscription.start_date,
+            country: removedUser.country.name,
+            membership_status_at_time_of_deletion: user.subscription.status,
+            currently_free_trial:
+              user.subscription.status === SubscriptionStatus.IN_TRIAL,
+            is_future_membership:
+              user.subscription.status === SubscriptionStatus.FUTURE,
+          },
+        );
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Segment')
+          .captureException(error);
+      }
+
+      return {
+        message: 'User account deleted successfully!',
+      };
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Delete user')
+        .captureException(error);
       throw new HttpException(
-        'Could not delete the user',
-        HttpStatus.NOT_MODIFIED,
+        error?.error_msg ?? 'Error deleting user',
+        HttpStatus.BAD_REQUEST,
       );
-
-    return {
-      message: 'User account deleted successfully!',
-    };
+    }
   }
 }
