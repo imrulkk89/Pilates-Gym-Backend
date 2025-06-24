@@ -293,6 +293,7 @@ export class SubscriptionResponseDto {
   @Expose() credit_end_date: Date | null;
   @Expose() meta_data: string | null;
   @Expose() status: string;
+  @Expose() initial_status: string | null;
   @Expose() created_at: Date;
   @Expose() updated_at: Date;
   @Expose() billing_period: string;

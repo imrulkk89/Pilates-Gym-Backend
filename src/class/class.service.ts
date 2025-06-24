@@ -135,7 +135,6 @@ export class ClassService {
         class_template_id: { in: classTemplateIds },
         start_date: { gte: startDate },
         end_date: { lte: endDate },
-        is_deleted: false,
       },
       include: {
         class_type: {

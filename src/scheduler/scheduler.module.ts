@@ -8,14 +8,18 @@ import { BullModule } from '@nestjs/bullmq';
 import { BullBoardModule } from '@bull-board/nestjs';
 import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
 import { ConfigModule } from '@nestjs/config';
+import { SchedulerController } from './scheduler.controller';
+import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
+import { JwtModule } from '@nestjs/jwt';
 
 @Module({
-  providers: [SchedulerService, TaskService],
+  providers: [SchedulerService, TaskService, JwtOrTokenAuthGuard],
   imports: [
     ConfigModule,
     PrismaModule,
     ChargebeeModule,
     InvoiceModule,
+    JwtModule,
     BullModule.registerQueue({
       name: 'crons',
     }),
@@ -25,5 +29,6 @@ import { ConfigModule } from '@nestjs/config';
     }),
   ],
   exports: [SchedulerService, TaskService],
+  controllers: [SchedulerController],
 })
 export class SchedulerModule {}

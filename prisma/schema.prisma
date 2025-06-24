@@ -29,6 +29,7 @@ model HomeStudio {
   email             String
   phone_number      String
   kisi_group_id     String?
+  kisi_place_id     String?
   cms_page_slug     String?
   cms_waitlist_url  String?
   facebook          String?
@@ -259,6 +260,7 @@ model Subscription {
   credit_end_date    DateTime?                     @default(now())
   meta_data          Json?
   status             String                        @default("active")
+  initial_status     String?                       @default("active")
   created_at         DateTime                      @default(now())
   updated_at         DateTime                      @updatedAt
   billing_period     String?

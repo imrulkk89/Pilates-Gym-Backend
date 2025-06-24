@@ -40,7 +40,7 @@ import { PauseService } from 'src/subscriptions/pause/pause.service';
 import { BookingService } from 'src/booking/booking.service';
 import { addPeriodToDate } from 'src/subscriptions/helpers';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
-import { UserWithCountry } from './types';
+import { UserWithSubscriptionCountry } from './types';
 import { PushToken } from 'src/push/types/push-token';
 
 const FREE_TRIAL_DAYS = 5;
@@ -62,7 +62,9 @@ export class UsersService {
     private readonly helperService: HelperService,
   ) {}
 
-  async create(createUserDto: CreateUserDto): Promise<UserWithCountry> {
+  async create(
+    createUserDto: CreateUserDto,
+  ): Promise<UserWithSubscriptionCountry> {
     try {
       let subscriptionStartDate = await this.helperService.getCurrentDate();
 
@@ -337,7 +339,7 @@ export class UsersService {
           .captureException(error);
       }
 
-      return user;
+      return await this.findUserById(user.id);
     } catch (error) {
       console.log(error);
       Sentry.captureException(error);
@@ -498,13 +500,18 @@ export class UsersService {
     }
   }
 
-  async findUserById(id: string): Promise<any> {
+  async findUserById(id: string): Promise<UserWithSubscriptionCountry> {
     return this.prismaService.user.findUnique({
       where: {
         id: id,
         deleted_at: null,
       },
-      include: { subscription: true },
+      include: {
+        subscription: {
+          include: { chargebee: true, studio: true },
+        },
+        country: true,
+      },
     });
   }
 
@@ -812,7 +819,7 @@ export class UsersService {
     }
   }
 
-  async removeUser(userId: string): Promise<User> {
+  async removeUser(userId: string): Promise<UserWithSubscriptionCountry> {
     const user = await this.prismaService.user.findUnique({
       where: { id: userId },
       include: { subscription: true },
@@ -829,15 +836,18 @@ export class UsersService {
     const newUserEmail = `DELETED_${deleteCount}_${user.email}`;
     let newKisiId = null;
 
-    // End pause if applicable
-    if (user.subscription.pause_type) {
-      await this.pauseService.endPauseForDeleteOrCancel(user.id);
-    }
+    if (user.subscription?.status !== SubscriptionStatus.CANCELED) {
+      // Cancel subscription if not already canceled
+      // End pause if applicable
+      if (user.subscription.pause_type) {
+        await this.pauseService.endPauseForDeleteOrCancel(user.id);
+      }
 
-    // Cancel chargebee sub
-    await this.chargebeeService.instantCancelSubscription(
-      user.subscription.chargebee_id,
-    );
+      // Cancel chargebee sub
+      await this.chargebeeService.instantCancelSubscription(
+        user.subscription.chargebee_id,
+      );
+    }
 
     // Change chargebee email
     await this.chargebeeService.updateCustomer(user.chargebee_id, {
@@ -892,6 +902,12 @@ export class UsersService {
         email: newUserEmail,
         kisi_id: newKisiId,
         deleted_at: deletedAt,
+      },
+      include: {
+        subscription: {
+          include: { chargebee: true, studio: true },
+        },
+        country: true,
       },
     });
 
