@@ -9,7 +9,7 @@ on:
   
 jobs:
   build:
-    runs-on: [self-hosted, prod, backend]
+    runs-on: [self-hosted, stage, backend]
     defaults:
       run:
         shell: bash -leo pipefail {0}
