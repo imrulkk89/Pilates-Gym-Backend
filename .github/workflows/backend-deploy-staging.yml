@@ -44,7 +44,7 @@ jobs:
       - name: Copying env file
         run: |
           touch .env
-          echo "${{secrets.STAGE_ENV_FILE}}" > .env
+          echo "${{secrets.STAGING_ENV_FILE}}" > .env
 
       - name: Set up SSH key
         run: |
