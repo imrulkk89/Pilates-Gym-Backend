@@ -13,7 +13,7 @@ jobs:
     defaults:
       run:
         shell: bash -leo pipefail {0}
-    environment: pronto-backend-stage
+    environment: pronto-backend-staging
     env:
       TARGET_HOST: ${{ vars.SSH_HOST }}
       TARGET_PORT: ${{ vars.SSH_PORT }}
