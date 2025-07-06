@@ -6,6 +6,7 @@ name: Backend Deploy - Stage
 on:
   push:
     branches: ['staging']
+  workflow_dispatch:    
   
 jobs:
   build:
@@ -24,7 +25,8 @@ jobs:
         # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
     steps:
     - uses: actions/checkout@v3
-
+      with:
+        ref: 'staging'
     - name: Use Node.js ${{ matrix.node-version }}
       uses: actions/setup-node@v3
       with:
@@ -35,7 +37,7 @@ jobs:
     - name: Creating env file
       run: |
         touch .env
-        echo "${{ secrets.STAGE_ENV_FILE }}" > .env
+        echo "${{ secrets.ENV_FILE }}" > .env
         echo "DATABASE_URL=${{ secrets.DATABASE_URL }}" >> .env
         echo "PORT=${{ vars.PORT }}" >> .env
         echo "CURRENT_ENV=${{ vars.CURRENT_ENV }}" >> .env
