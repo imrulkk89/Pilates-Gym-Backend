@@ -13,7 +13,7 @@ jobs:
     defaults:
       run:
         shell: bash -leo pipefail {0}
-    environment: pronto-backend-stage
+    environment: pronto-backend-staging
     env:
       TARGET_HOST: ${{ vars.SSH_HOST }}
       TARGET_PORT: ${{ vars.SSH_PORT }}
@@ -44,7 +44,7 @@ jobs:
       - name: Copying env file
         run: |
           touch .env
-          echo "${{secrets.STAGE_ENV_FILE}}" > .env
+          echo "${{secrets.STAGING_ENV_FILE}}" > .env
 
       - name: Set up SSH key
         run: |
