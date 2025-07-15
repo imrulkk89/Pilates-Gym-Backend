@@ -74,6 +74,8 @@ async function main() {
         next_billing_date: {
           gte: new Date(),
         },
+        // All annual plans on prod have broken scheduled changes with effective dates in the past
+        billing_period: 'month',
       },
       include: {
         scheduled_changes: {
@@ -118,8 +120,9 @@ async function main() {
               // search for item in scheduled_changes using the old price ID
               const scheduledChange = subscription.scheduled_changes.find(
                 (change) =>
-                  // Plan changes use the susbcription items price_id
-                  change.old_price_id === item.price_id ||
+                  // Previous Price rise script would have removed the old price,
+                  // so we need to check the old item type instead
+                  change.old_item === item.price.item ||
                   // Price Rise script created new subscription items, so ID no longer matches with
                   // the old price ID. So we need to check the old item type instead
                   (change.old_item === 'Roaming' && item.type === 'ADDON'),
