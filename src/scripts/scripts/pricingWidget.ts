@@ -13,7 +13,7 @@
     waitlistText: {
       offPeak:
         "If you would prefer to be able to attend during peak times (i.e. before 9.30am), you can join a waiting list for peak membership and we'll notify you when a spot becomes available",
-      none: "You can join a waiting list and we'll notify you when a spot becomes available.",
+      none: '',
     },
   };
 
