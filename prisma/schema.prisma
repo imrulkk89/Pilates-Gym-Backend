@@ -309,15 +309,21 @@ model ScheduledSubscriptionChange {
 }
 
 model Country {
-  id             String          @id @default(uuid())
-  name           String          @unique
-  created_at     DateTime        @default(now())
-  updated_at     DateTime        @updatedAt
-  chargebee_item ChargebeeItem[]
-  studio         HomeStudio[]
-  state          State[]
-  town           Town[]
-  user           User[]
+  id                      String          @id @default(uuid())
+  name                    String          @unique
+  currency                String
+  require_billing_address Boolean         @default(false)
+  language                String?
+  date_format             String?
+  time_format             String?
+  regional_urls           Json?
+  created_at              DateTime        @default(now())
+  updated_at              DateTime        @updatedAt
+  chargebee_item          ChargebeeItem[]
+  studio                  HomeStudio[]
+  state                   State[]
+  town                    Town[]
+  user                    User[]
 }
 
 model State {
