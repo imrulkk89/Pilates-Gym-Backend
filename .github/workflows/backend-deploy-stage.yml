@@ -45,6 +45,8 @@ jobs:
         echo "USER_CSV_URL=${{ vars.USER_CSV_URL }}" >> .env
         echo "SUBSCRIPTION_CSV_URL=${{ vars.SUBSCRIPTION_CSV_URL }}" >> .env
         echo "TEMP_PASSWORD=${{ secrets.TEMP_PASSWORD }}" >> .env
+        echo "REDIS_PORT=${{ vars.REDIS_PORT }}" >> .env
+        echo "REDIS_HOST=${{ vars.REDIS_HOST }}" >> .env
         
     - name: Building backend
       run: npm run build --if-present
