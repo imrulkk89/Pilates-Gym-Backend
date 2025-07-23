@@ -1,4 +1,4 @@
-import { Coupon, PriceType } from '@prisma/client';
+import { Coupon, PriceType } from '@pronto-pilates/pronto-database';
 import {
   add,
   addHours,
@@ -8,19 +8,19 @@ import {
   startOfDay,
   subDays,
 } from 'date-fns';
-import {
-  ScheduleChangesDto,
-  SubscriptionResponseDto,
-  BillDetailsDto,
-} from '../dto/response/subscription-response.dto';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import {
   pauseEndedEmail,
   pauseScheduledEmail,
   pauseStartEmail,
-  scheduledPauseEndedEmail,
   paymentOutstandingEmail,
+  scheduledPauseEndedEmail,
 } from 'src/common/constants/email';
-import { fromZonedTime, toZonedTime } from 'date-fns-tz';
+import {
+  BillDetailsDto,
+  ScheduleChangesDto,
+  SubscriptionResponseDto,
+} from '../dto/response/subscription-response.dto';
 import { SubscriptionStatus } from '../types/subscriptionStatus';
 
 export const addPeriodToDate = (

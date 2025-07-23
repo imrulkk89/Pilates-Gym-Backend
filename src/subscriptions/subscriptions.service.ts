@@ -1,5 +1,11 @@
 import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import {
+  PriceType,
+  ScheduledJobType,
+  Subscription,
+  SubscriptionItem,
+} from '@pronto-pilates/pronto-database';
 import * as Sentry from '@sentry/nestjs';
 import { plainToInstance } from 'class-transformer';
 import {
@@ -11,39 +17,33 @@ import {
   subDays,
 } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import {
-  Subscription,
-  SubscriptionItem,
-  PriceType,
-  ScheduledJobType,
-} from '@prisma/client';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { ChargebeePlanPrice } from 'src/chargebee/types';
+import { scheduledChangePlanEmail } from 'src/common/constants/email';
+import { fromTimestampInSeconds } from 'src/helpers/date-converters';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { KisiService } from 'src/kisi/kisi.service';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { SegmentEventNames } from 'src/segment/common/events';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
+import { planLabelMapper } from './constants';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
-import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
+import { ReactivateWithCouponDto } from './dto/reactivate-with-coupon.dto';
 import {
   SubscriptionItemDto,
   SubscriptionResponseDto,
 } from './dto/response/subscription-response.dto';
-import { ReactivateWithCouponDto } from './dto/reactivate-with-coupon.dto';
-import { SubscriptionStatus } from './types/subscriptionStatus';
-import { PlanSetPriceWithInfo } from './types/subscription';
+import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { getNextBillingAmount } from './helpers';
-import { fromTimestampInSeconds } from 'src/helpers/date-converters';
-import { scheduledChangePlanEmail } from 'src/common/constants/email';
-import { planLabelMapper } from './constants';
 import {
-  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
+  SubscriptionRepositoryInterface,
 } from './repository/subscription.repository.interface';
-import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { PlanSetPriceWithInfo } from './types/subscription';
+import { SubscriptionStatus } from './types/subscriptionStatus';
 
 @Injectable()
 export class SubscriptionsService {

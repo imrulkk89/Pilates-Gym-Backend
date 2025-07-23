@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@pronto-pilates/pronto-database';
 import { IsNotEmpty, IsString } from 'class-validator';
 import { Trim } from 'src/common/transformers';
 

@@ -1,4 +1,4 @@
-import { PrismaClient, Country } from '@prisma/client';
+import { Country, PrismaClient } from '@pronto-pilates/pronto-database';
 import { ChargeBee } from 'chargebee-typescript';
 import delay from '../src/helpers/delay';
 

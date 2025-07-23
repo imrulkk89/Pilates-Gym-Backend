@@ -26,7 +26,7 @@
     "migrate:reset:dev": "npx prisma migrate reset --skip-seed --force",
     "migrate:dev": "npx prisma migrate dev",
     "migrate:deploy": "npx prisma migrate deploy",
-    "script:custom": "node dist/scripts/set-scheduled-changes-chargebee.js",
+    "script:custom": "node dist/scripts/remove-cancelled-scheduled-changes.js",
     "script:undo": "echo \"No undo script\"  && exit 1"
   },
   "dependencies": {
@@ -46,7 +46,7 @@
     "@nestjs/passport": "^10.0.3",
     "@nestjs/platform-express": "^10.0.0",
     "@nestjs/schedule": "^4.0.2",
-    "@prisma/client": "^5.8.1",
+    "@pronto-pilates/pronto-database": "^1.0.0",
     "@segment/analytics-node": "^2.1.0",
     "@sentry/nestjs": "^9.22.0",
     "@socketlabs/email": "^1.4.4",
@@ -55,7 +55,6 @@
     "axios": "^1.7.2",
     "batch-promises": "^0.0.3",
     "bcryptjs": "^2.4.3",
-    "bottleneck": "^2.19.5",
     "bullmq": "^5.26.2",
     "chargebee": "^2.47.0",
     "chargebee-typescript": "^2.45.0",
@@ -70,7 +69,6 @@
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "passport-local": "^1.0.0",
-    "prisma": "^5.8.1",
     "reflect-metadata": "^0.1.13",
     "rxjs": "^7.8.1"
   },

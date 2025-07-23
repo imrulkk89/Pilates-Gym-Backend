@@ -1,4 +1,4 @@
-import { CreditHistory, CreditType } from '@prisma/client';
+import { CreditHistory, CreditType } from '@pronto-pilates/pronto-database';
 import { addDays, subDays } from 'date-fns';
 import { CreditStatus } from 'src/credit-history/types';
 

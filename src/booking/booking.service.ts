@@ -5,19 +5,21 @@ import {
   ClassInstance,
   CreditType,
   ScheduledJobType,
-} from '@prisma/client';
+} from '@pronto-pilates/pronto-database';
+import * as Sentry from '@sentry/nestjs';
 import {
-  format,
-  differenceInMinutes,
-  startOfDay,
-  endOfDay,
-  differenceInDays,
-  addMinutes,
   addDays,
+  addMinutes,
+  differenceInDays,
+  differenceInMinutes,
+  endOfDay,
+  format,
+  startOfDay,
 } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import * as Sentry from '@sentry/nestjs';
-import { PrismaService } from 'src/prisma/prisma.service';
+import { ActivityService } from 'src/activity/activity.service';
+import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
+import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import {
   bookingCancelDueToAccountDeletionEmail,
   bookingCancelDueToDowngradeEmail,
@@ -28,19 +30,21 @@ import {
   watilistSuccessEmail,
 } from 'src/common/constants/email';
 import { CreditHistoryService } from 'src/credit-history/credit-history.service';
-import { ChargebeeService } from 'src/chargebee/chargebee.service';
-import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
-import { AnalyticsService } from 'src/segment/analytics.service';
-import { ActivityService } from 'src/activity/activity.service';
-import { InvoiceService } from 'src/invoice/invoice.service';
-import { SchedulerService } from 'src/scheduler/scheduler.service';
-import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
-import { CreateBookingDto } from './dto/create-booking.dto';
-import { WaitlistService } from './waitlist.service';
-import { BookingDetails, WaitlistInfo } from './types';
-import { bookingCommonMetrics } from 'src/segment/common/metrics';
-import { BookingHelperService } from './booking-helper.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
+import { InvoiceService } from 'src/invoice/invoice.service';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { AnalyticsService } from 'src/segment/analytics.service';
+import { bookingCommonMetrics } from 'src/segment/common/metrics';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { BookingHelperService } from './booking-helper.service';
+import { CreateBookingDto } from './dto/create-booking.dto';
+import {
+  BookingDetails,
+  BookingWithClassAndActivity,
+  WaitlistInfo,
+} from './types';
+import { WaitlistService } from './waitlist.service';
 
 @Injectable()
 export class BookingService {
@@ -489,7 +493,7 @@ export class BookingService {
       timezone,
       includeFullEndDay,
     }: { timezone?: string; includeFullEndDay?: boolean } = {},
-  ) {
+  ): Promise<BookingWithClassAndActivity[]> {
     try {
       const { dayStart, dayEnd } =
         this.bookingHelperService.getAdjustedDateRange(startDate, endDate, {

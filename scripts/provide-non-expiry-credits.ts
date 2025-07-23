@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '@pronto-pilates/pronto-database';
 import * as Sentry from '@sentry/nestjs';
 import * as batchPromises from 'batch-promises';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';

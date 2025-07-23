@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@pronto-pilates/pronto-database';
 
 export type WaitlistInfo = {
   booking_id: string;
@@ -42,5 +42,12 @@ export type BookingWithUserAndStudio = Prisma.BookingGetPayload<{
       };
     };
     studio: { include: { booking_settings: true } };
+  };
+}>;
+
+export type BookingWithClassAndActivity = Prisma.BookingGetPayload<{
+  include: {
+    class: true;
+    activity: true;
   };
 }>;

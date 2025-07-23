@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@pronto-pilates/pronto-database';
 import { Type } from 'class-transformer';
 import {
   IsArray,
@@ -12,8 +12,8 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { isEmailDomainValid } from 'src/common/validators/email-domain-validator';
 import { Trim } from 'src/common/transformers';
+import { isEmailDomainValid } from 'src/common/validators/email-domain-validator';
 
 export class BillingAddressDto {
   @IsOptional()

@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { UpdateSubscriptionHandler } from './update-subscription.handler';
-import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
+import { PauseType } from '@pronto-pilates/pronto-database';
 import {
   differenceInDays,
   endOfDay,
@@ -8,10 +7,11 @@ import {
   startOfDay,
   subDays,
 } from 'date-fns';
-import { PauseType } from '@prisma/client';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import { PauseRepository } from '../repository/pause.repository';
 import { HelperService } from 'src/helpers/helper.service';
+import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
+import { PauseRepository } from '../repository/pause.repository';
+import { UpdateSubscriptionHandler } from './update-subscription.handler';
 
 @Injectable()
 export class UnpauseUpdateSubscriptionHandler extends UpdateSubscriptionHandler {

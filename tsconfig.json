@@ -16,7 +16,13 @@
     "noImplicitAny": false,
     "strictBindCallApply": false,
     "forceConsistentCasingInFileNames": false,
-    "noFallthroughCasesInSwitch": false
+    "noFallthroughCasesInSwitch": false,
+    "paths": {
+      "@pronto-pilates/pronto-database": [
+        "../pronto-database/dist",
+        "../pronto-database/src"
+      ]
+    }
   },
   "include": ["src/**/*", "prisma/**/*", "scripts/**/*", "helpers/**/*"],
   "exclude": ["node_modules", "dist"]

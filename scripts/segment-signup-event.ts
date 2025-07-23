@@ -1,6 +1,6 @@
-import { Prisma, PrismaClient } from '@prisma/client';
-import * as Sentry from '@sentry/nestjs';
+import { Prisma, PrismaClient } from '@pronto-pilates/pronto-database';
 import { Analytics } from '@segment/analytics-node';
+import * as Sentry from '@sentry/nestjs';
 import * as batchPromises from 'batch-promises';
 
 console.log('Script started');

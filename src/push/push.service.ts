@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { Expo, ExpoPushMessage } from 'expo-server-sdk';
+import { Notification } from '@pronto-pilates/pronto-database';
 import * as Sentry from '@sentry/nestjs';
-import { PushToken, Recipient } from './types/push-token';
+import { Expo, ExpoPushMessage } from 'expo-server-sdk';
 import { UsersService } from 'src/users/users.service';
-import { Notification } from '@prisma/client';
+import { PushToken, Recipient } from './types/push-token';
 
 @Injectable()
 export class PushService {

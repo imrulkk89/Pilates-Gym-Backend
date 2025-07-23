@@ -1,5 +1,5 @@
-import { Prisma } from '@prisma/client';
-import { IsNotEmpty, IsString, IsNumber, IsOptional } from 'class-validator';
+import { Prisma } from '@pronto-pilates/pronto-database';
+import { IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
 
 export class CreateChargebeeInfoDto
   implements Prisma.ChargebeeInfoUncheckedCreateInput

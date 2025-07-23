@@ -1,6 +1,6 @@
-import { Prisma } from '@prisma/client';
-import { UpgradeContext } from '../upgrade/handler/context/upgrade-context';
+import { Prisma } from '@pronto-pilates/pronto-database';
 import { SubscriptionResponseDto } from '../dto/response/subscription-response.dto';
+import { UpgradeContext } from '../upgrade/handler/context/upgrade-context';
 
 export type SubscriptionDetails = Prisma.SubscriptionGetPayload<{
   include: {

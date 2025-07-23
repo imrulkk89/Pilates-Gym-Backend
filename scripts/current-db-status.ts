@@ -1,7 +1,7 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '@pronto-pilates/pronto-database';
 import * as Sentry from '@sentry/nestjs';
-import * as Papa from 'papaparse';
 import { promises as fs } from 'fs';
+import * as Papa from 'papaparse';
 
 console.log('Script started');
 

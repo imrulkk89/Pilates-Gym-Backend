@@ -1,6 +1,6 @@
 import { Controller, Get, Param } from '@nestjs/common';
+import { ChargebeeInfo } from '@pronto-pilates/pronto-database';
 import { ChargebeeService } from './chargebee.service';
-import { ChargebeeInfo } from '@prisma/client';
 
 @Controller('chargebee')
 export class ChargebeeController {

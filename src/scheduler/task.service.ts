@@ -1,13 +1,13 @@
+import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
-import { addMonths, subMinutes, isSameDay } from 'date-fns';
+import { ScheduledJobType } from '@pronto-pilates/pronto-database';
 import * as Sentry from '@sentry/nestjs';
-import { PrismaService } from 'src/prisma/prisma.service';
+import { Job } from 'bullmq';
+import { addMonths, isSameDay, subMinutes } from 'date-fns';
+import { ActivityType } from 'src/activity/types/activityTypes';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
-import { ActivityType } from 'src/activity/types/activityTypes';
-import { Processor, WorkerHost } from '@nestjs/bullmq';
-import { Job } from 'bullmq';
-import { ScheduledJobType } from '@prisma/client';
+import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
 @Processor('crons')

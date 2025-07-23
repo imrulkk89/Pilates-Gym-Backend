@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import { PauseType } from '@pronto-pilates/pronto-database';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
-import { PauseContext } from './context/pause-context';
-import { PauseRepository } from '../repository/pause.repository';
-import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
-import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
 import { addDays, differenceInDays, getUnixTime, startOfDay } from 'date-fns';
-import { PauseType } from '@prisma/client';
-import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
 import { toZonedTime } from 'date-fns-tz';
+import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
+import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { PauseRepository } from '../repository/pause.repository';
+import { PauseContext } from './context/pause-context';
 
 type PrevContext = {
   chargebee_id: string;

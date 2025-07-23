@@ -1,3 +1,0 @@
--- AlterTable
-ALTER TABLE "Subscription" ADD COLUMN     "credit_end_date" TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP,
-ADD COLUMN     "credit_start_date" TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP;
