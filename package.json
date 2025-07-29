@@ -21,7 +21,7 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "seed": "echo \"No DB seeding on prod\"  && exit 1",
-    "seed:dev": "ts-node prisma/seed.ts",
+    "seed:dev": "ts-node seeds/index.ts",
     "migrate:reset": "echo \"No DB resets on prod\"  && exit 1",
     "migrate:reset:dev": "npx prisma migrate reset --skip-seed --force",
     "migrate:dev": "npx prisma migrate dev",

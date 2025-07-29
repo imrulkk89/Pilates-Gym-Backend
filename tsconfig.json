@@ -24,6 +24,6 @@
       ]
     }
   },
-  "include": ["src/**/*", "prisma/**/*", "scripts/**/*", "helpers/**/*"],
+  "include": ["src/**/*", "seeds/**/*", "scripts/**/*", "helpers/**/*"],
   "exclude": ["node_modules", "dist"]
 }
