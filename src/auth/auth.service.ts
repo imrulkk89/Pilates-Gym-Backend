@@ -11,6 +11,7 @@ import { randomUUID } from 'crypto';
 import { PriceType, Subscription, User } from '@prisma/client';
 import * as argon2 from 'argon2';
 import * as Sentry from '@sentry/nestjs';
+import { format } from 'date-fns';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { UsersService } from 'src/users/users.service';
 import { AuthDto } from './dto/auth.dto';
@@ -113,6 +114,10 @@ export class AuthService {
 
       // Send Signup event on Segment
       try {
+        const plan = subscription.subscription_items.find(
+          (i: SubscriptionItemDto) => i.type === PriceType.PLAN,
+        );
+
         await this.analyticsService.track(
           'SIGNUP',
           { userId: newUser.id },
@@ -122,7 +127,7 @@ export class AuthService {
               subscription.studio.capacity_settings.launch_date,
             studio_id: subscription.studio_id,
             studio: subscription.studio.name,
-            plan: subscription.chargebee.name,
+            plan: plan.price.chargebee.name,
             plan_cadence: subscription.billing_period,
             all_access: subscription.all_access,
             subscription_create_date: subscription.created_at,
@@ -139,9 +144,7 @@ export class AuthService {
             {
               studio_id: subscription.studio_id,
               studio: subscription.studio.name,
-              plan: subscription.subscription_items.find(
-                (i: SubscriptionItemDto) => i.type === PriceType.PLAN,
-              ).price.chargebee.name,
+              plan: plan.price.chargebee.name,
               plan_cadence: subscription.billing_period,
               all_access: !!subscription.all_access,
               membership_end_date: subscription.end_date,
@@ -151,6 +154,32 @@ export class AuthService {
             },
           );
         }
+
+        // Send Facebook CAPI event
+        await this.analyticsService.track(
+          'Order Completed', // default trigger on Segment
+          { userId: newUser.id },
+          {
+            action_source: 'website', // All signups happen on web for now
+            event_time: new Date(), // Date + time of signup
+            user_data: {
+              em: newUser.email.toLowerCase(),
+              fn: newUser.first_name.toLowerCase(),
+              ln: newUser.last_name.toLowerCase(),
+              db: format(newUser.birth_date, 'yyyyMMdd'), // formatted date
+              ph: newUser.phone, // Phone number - must include country code and exclude symbols (e.g. 1234567890)
+              country: 'au', // Requires lowercase, 2-letter codes
+              client_user_agent: createUserDto.client_user_agent,
+            },
+            content_ids: subscription.subscription_items.map(
+              (i) => i.price.price_id,
+            ), // TikTok property
+            content_type: 'product', // TikTok property
+            description: plan.price.chargebee.name, // TikTok property
+            currency: plan.price.currency, // ISO 4217 string
+            value: plan.price.price / 100.0, // float, e.g. 99.00
+          },
+        );
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Segment')
