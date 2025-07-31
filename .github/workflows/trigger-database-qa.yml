@@ -1,0 +1,17 @@
+name: Trigger Database Workflow on Backend QA Push
+
+on:
+  push:
+    branches: [qa]
+
+jobs:
+  trigger-db:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger pronto-database workflow
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+          repository: Pronto-Pilates/Pronto-Database
+          event-type: backend-qa-push
+          client-payload: '{"db_action": "migrate-qa"}'
