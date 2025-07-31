@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '@pronto-pilates/pronto-database';
 
 const classTypes = [
   {
