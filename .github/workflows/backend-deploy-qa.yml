@@ -8,7 +8,7 @@ on:
     branches: [qa]
 
   repository_dispatch:
-    types: [db-package-published]
+    types: [db-package-migrated]
 
 jobs:
   build-and-deploy:
@@ -72,7 +72,7 @@ jobs:
           client-payload: '{"db_action": "migrate-qa"}'
 
   post-deploy:
-    if: github.event_name == 'repository_dispatch' && github.event.action == 'db-package-published'
+    if: github.event_name == 'repository_dispatch' && github.event.action == 'db-package-migrated'
     runs-on: [self-hosted, backend, qa]
     defaults:
       run:
