@@ -47,4 +47,8 @@ export class CreateBookingDto {
   @IsNotEmpty()
   @IsEnum(CreditType)
   credit_type: CreditType;
+
+  @IsOptional()
+  @IsBoolean()
+  is_admin_action?: boolean = false;
 }

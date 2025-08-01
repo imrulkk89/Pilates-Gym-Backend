@@ -9,7 +9,7 @@ console.log('Script started');
 
 Sentry.init({
   dsn: process.env.SENTRY_DSN,
-  environment: process.env.CURRENT_ENV,
+  environment: process.env.SENTRY_ENV,
 
   tracesSampleRate: 1.0,
 });

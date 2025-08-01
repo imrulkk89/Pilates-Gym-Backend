@@ -183,9 +183,9 @@ export const getNextBillingAmount = (
     isNextRoaming,
     roamingPrice: roamingPrice,
     nextBill: nextBill,
+    downgradePlanPeriod: newPlan?.chargebee_price.period_unit,
     downgradePlan: newPlan,
     downgradePlanBill: newPlanBill,
-    downgradePlanPeriod: newPlan?.chargebee_price.period_unit,
     discountPrice: discountPrice?.toString(), // converted to string, since 0 is a valid value
     couponEndDate,
   };

@@ -320,7 +320,9 @@ export class BookingService {
     // Segment call
     try {
       const metrics: any = bookingCommonMetrics(userInfo, booking);
-      let eventName = 'BOOK_CLASS';
+      let eventName = createBookingDto.is_admin_action
+        ? 'ADMIN_BOOK_CLASS'
+        : 'BOOK_CLASS';
 
       if (booking.is_waitlist) {
         eventName = 'JOIN_CLASS_WAITING_LIST';

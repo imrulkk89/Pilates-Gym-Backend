@@ -23,7 +23,7 @@ export class SchedulerService implements OnModuleInit {
     configService: ConfigService,
     @InjectQueue('crons') private cronQueue: Queue,
   ) {
-    this.isDev = configService.get<string>('CURRENT_ENV') === 'development';
+    this.isDev = configService.get<string>('NODE_ENV') === 'development';
   }
 
   //this function will be triggered when application starts

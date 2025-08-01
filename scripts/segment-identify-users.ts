@@ -8,7 +8,7 @@ console.log('Script started');
 
 Sentry.init({
   dsn: process.env.SENTRY_DSN,
-  environment: process.env.CURRENT_ENV,
+  environment: process.env.SENTRY_ENV,
 
   // Performance Monitoring
   tracesSampleRate: 1.0, //  Capture 100% of the transactions
