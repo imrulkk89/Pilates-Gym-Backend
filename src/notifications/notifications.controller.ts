@@ -7,10 +7,10 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { Notification } from '@pronto-pilates/pronto-database';
 import { Request } from 'express';
-import { NotificationsService } from './notifications.service';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
-import { Notification } from '@prisma/client';
+import { NotificationsService } from './notifications.service';
 
 @Controller('notifications')
 export class NotificationsController {
@@ -24,7 +24,10 @@ export class NotificationsController {
     @Query('limit') limit?: number,
   ): Promise<Notification[]> {
     const userId = req.user['sub'];
-    return await this.notificationsService.findByUserId(userId, {isRead, limit});
+    return await this.notificationsService.findByUserId(userId, {
+      isRead,
+      limit,
+    });
   }
 
   @UseGuards(AccessTokenGuard)

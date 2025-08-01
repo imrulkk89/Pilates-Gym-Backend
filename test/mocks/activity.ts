@@ -1,4 +1,4 @@
-import { Activity } from '@prisma/client';
+import { Activity } from '@pronto-pilates/pronto-database';
 
 export const mockActivity: Activity = {
   id: '123',

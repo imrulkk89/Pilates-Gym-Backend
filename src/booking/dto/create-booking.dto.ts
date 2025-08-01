@@ -1,13 +1,13 @@
-import { CreditType } from '@prisma/client';
+import { CreditType } from '@pronto-pilates/pronto-database';
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsDate,
+  IsEnum,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
-  IsEnum,
-  IsDate,
 } from 'class-validator';
 
 export class CreateBookingDto {

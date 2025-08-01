@@ -1,4 +1,4 @@
-import { Prisma, ScheduledJobType } from '@prisma/client';
+import { Prisma, ScheduledJobType } from '@pronto-pilates/pronto-database';
 import {
   IsBoolean,
   IsNotEmpty,

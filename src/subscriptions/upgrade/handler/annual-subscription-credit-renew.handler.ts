@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
-import { UpgradeContext } from './context/upgrade-context';
-import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { ScheduledJobType } from '@pronto-pilates/pronto-database';
 import { addMinutes } from 'date-fns';
-import { ScheduledJobType } from '@prisma/client';
+import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { SubscriptionResponseDto } from 'src/subscriptions/dto/response/subscription-response.dto';
+import { UpgradeContext } from './context/upgrade-context';
 
 @Injectable()
 export class AnnualSubscriptionCreditRenewHandler extends BaseChainHandler<UpgradeContext> {

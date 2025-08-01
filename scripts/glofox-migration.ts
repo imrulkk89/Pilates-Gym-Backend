@@ -1,8 +1,8 @@
-import { PrismaClient } from '@prisma/client';
-import axios from 'axios';
-import * as argon2 from 'argon2';
-import * as Papa from 'papaparse';
+import { PrismaClient } from '@pronto-pilates/pronto-database';
 import * as Sentry from '@sentry/nestjs';
+import * as argon2 from 'argon2';
+import axios from 'axios';
+import * as Papa from 'papaparse';
 
 console.log('Script started');
 

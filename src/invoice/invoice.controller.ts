@@ -1,7 +1,8 @@
 import { Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { Request } from 'express';
-import { InvoiceService } from './invoice.service';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
+import { InvoiceService } from './invoice.service';
+import { InvoiceWithAllTransactions, InvoiceWithUser } from './types';
 
 @Controller('invoice')
 export class InvoiceController {
@@ -13,14 +14,16 @@ export class InvoiceController {
   } */
   @UseGuards(AccessTokenGuard)
   @Get('/transactions')
-  findAllTransactions(@Req() req: Request) {
+  findAllTransactions(
+    @Req() req: Request,
+  ): Promise<InvoiceWithAllTransactions[]> {
     const userId = req.user['sub'];
     return this.invoiceService.findAllTransactions(userId);
   }
 
   @UseGuards(AccessTokenGuard)
   @Get('/transactions/pending')
-  findAllPendingTransactions(@Req() req: Request) {
+  findAllPendingTransactions(@Req() req: Request): Promise<InvoiceWithUser[]> {
     const userId = req.user['sub'];
     return this.invoiceService.findAllPendingTransactions(userId);
   }

@@ -1,7 +1,7 @@
-import { Controller, UseGuards, Get, Param, Query } from '@nestjs/common';
-import { ClassService } from './class.service';
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
+import { WeekDay } from '@pronto-pilates/pronto-database';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
-import { WeekDay } from '@prisma/client';
+import { ClassService } from './class.service';
 
 @Controller('class')
 export class ClassController {

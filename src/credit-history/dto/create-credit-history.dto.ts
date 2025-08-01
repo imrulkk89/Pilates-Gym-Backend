@@ -1,5 +1,5 @@
-import { Prisma, CreditType } from '@prisma/client';
-import { IsNotEmpty, IsString, IsOptional, IsEnum } from 'class-validator';
+import { CreditType, Prisma } from '@pronto-pilates/pronto-database';
+import { IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 export class CreateCreditHistoryDto
   implements Prisma.CreditHistoryUncheckedCreateInput

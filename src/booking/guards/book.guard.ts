@@ -5,13 +5,13 @@ import {
   Inject,
   Injectable,
 } from '@nestjs/common';
-import { Subscription } from '@prisma/client';
+import { Subscription } from '@pronto-pilates/pronto-database';
 import { isWithinInterval } from 'date-fns';
-import { CreateBookingDto } from '../dto/create-booking.dto';
 import {
-  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
+  SubscriptionRepositoryInterface,
 } from 'src/subscriptions/repository/subscription.repository.interface';
+import { CreateBookingDto } from '../dto/create-booking.dto';
 
 @Injectable()
 export class BookGuard implements CanActivate {

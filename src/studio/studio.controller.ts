@@ -5,18 +5,18 @@ import {
   Get,
   Param,
   Post,
-  UseGuards,
   Req,
-  /*   Post,
-  Body,
-  Patch,
-  Param,
-  Delete, */
+  UseGuards,
 } from '@nestjs/common';
 import { Request } from 'express';
-import { StudioService } from './studio.service';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { CreateWaitlistDto } from './dto/create-waitlist.dto';
+import { StudioService } from './studio.service';
+import {
+  StudioWithDetails,
+  StudioWithPeakOffPeakDetails,
+  StudioWithPlanSetPrice,
+} from './types';
 //import { UpdateStudioDto } from './dto/update-studio.dto';
 /* import { CreateStudioDto } from './dto/create-studio.dto';
 import { UpdateStudioDto } from './dto/update-studio.dto'; */
@@ -31,12 +31,14 @@ export class StudioController {
   } */
 
   @Get()
-  findAll() {
+  findAll(): Promise<StudioWithDetails[]> {
     return this.studioService.findAll();
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
+  findOne(
+    @Param('id') id: string,
+  ): Promise<StudioWithPlanSetPrice | StudioWithPeakOffPeakDetails | null> {
     return this.studioService.findOne(id);
   }
 

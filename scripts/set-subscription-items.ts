@@ -1,4 +1,8 @@
-import { PriceType, Prisma, PrismaClient } from '@prisma/client';
+import {
+  PriceType,
+  Prisma,
+  PrismaClient,
+} from '@pronto-pilates/pronto-database';
 import * as Sentry from '@sentry/nestjs';
 import * as batchPromises from 'batch-promises';
 

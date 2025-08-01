@@ -1,10 +1,10 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { Notification } from '@pronto-pilates/pronto-database';
 import * as Sentry from '@sentry/nestjs';
-import { Notification } from '@prisma/client';
-import { PrismaService } from 'src/prisma/prisma.service';
 import { NullableType } from 'src/common/types';
-import { NotificationDto } from './dto/notificaton.dto';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { PushService } from 'src/push/push.service';
+import { NotificationDto } from './dto/notificaton.dto';
 
 @Injectable()
 export class NotificationsService {

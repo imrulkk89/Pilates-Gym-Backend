@@ -1,12 +1,12 @@
-import { Injectable, Inject } from '@nestjs/common';
-import { PauseType } from '@prisma/client';
-import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { Inject, Injectable } from '@nestjs/common';
+import { PauseType } from '@pronto-pilates/pronto-database';
+import { SubscriptionStatusGuard } from 'src/subscriptions/guards/subscription-status.guard';
 import {
-  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
+  SubscriptionRepositoryInterface,
 } from 'src/subscriptions/repository/subscription.repository.interface';
 import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
-import { SubscriptionStatusGuard } from 'src/subscriptions/guards/subscription-status.guard';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 @Injectable()
 export class UnPauseAllowedGuard extends SubscriptionStatusGuard {

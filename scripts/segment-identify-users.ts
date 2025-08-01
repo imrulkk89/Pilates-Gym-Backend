@@ -1,6 +1,6 @@
-import { PrismaClient } from '@prisma/client';
-import * as Sentry from '@sentry/nestjs';
+import { PrismaClient } from '@pronto-pilates/pronto-database';
 import { Analytics } from '@segment/analytics-node';
+import * as Sentry from '@sentry/nestjs';
 import * as batchPromises from 'batch-promises';
 import { addYears, getYear, isBefore, setYear } from 'date-fns';
 

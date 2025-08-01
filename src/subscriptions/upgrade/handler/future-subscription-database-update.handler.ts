@@ -1,15 +1,15 @@
-import { Injectable, Inject } from '@nestjs/common';
-import { PriceType } from '@prisma/client';
+import { Inject, Injectable } from '@nestjs/common';
+import { PriceType } from '@pronto-pilates/pronto-database';
+import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
-import { UpgradeContext } from './context/upgrade-context';
-import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
+import { PrismaService } from 'src/prisma/prisma.service';
 import {
   SUBSCRIPTION_REPOSITORY_INTERFACE,
   SubscriptionRepositoryInterface,
 } from 'src/subscriptions/repository/subscription.repository.interface';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
+import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
+import { UpgradeContext } from './context/upgrade-context';
 
 @Injectable()
 export class FutureSubscriptionDatabaseUpdateHandler extends BaseChainHandler<UpgradeContext> {

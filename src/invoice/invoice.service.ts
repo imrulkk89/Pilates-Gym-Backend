@@ -1,10 +1,14 @@
-import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
-import { Invoice, User } from '@prisma/client';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { Invoice, User } from '@pronto-pilates/pronto-database';
 import * as Sentry from '@sentry/nestjs';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
-import { PrismaService } from 'src/prisma/prisma.service';
 import { KisiService } from 'src/kisi/kisi.service';
-import { InvoiceWithUserSubscription } from './types';
+import { PrismaService } from 'src/prisma/prisma.service';
+import {
+  InvoiceWithAllTransactions,
+  InvoiceWithUser,
+  InvoiceWithUserSubscription,
+} from './types';
 
 @Injectable()
 export class InvoiceService {
@@ -17,7 +21,7 @@ export class InvoiceService {
     return 'This action adds a new invoice';
   } */
 
-  findAllTransactions(userId: string) {
+  findAllTransactions(userId: string): Promise<InvoiceWithAllTransactions[]> {
     return this.prismaService.invoice.findMany({
       where: { user_id: userId },
       include: {
@@ -36,7 +40,7 @@ export class InvoiceService {
     });
   }
 
-  findAllPendingTransactions(userId: string) {
+  findAllPendingTransactions(userId: string): Promise<InvoiceWithUser[]> {
     return this.prismaService.invoice.findMany({
       where: {
         user_id: userId,
