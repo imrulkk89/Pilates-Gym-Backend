@@ -4,11 +4,15 @@
 name: Backend QA
 
 on:
+  push:
+    branches: [qa]
+
   repository_dispatch:
     types: [db-package-published]
 
 jobs:
-  build:
+  build-and-deploy:
+    if: github.event_name == 'push'
     runs-on: [self-hosted, backend, qa]
     defaults:
       run:
@@ -58,6 +62,47 @@ jobs:
           rsync -arvz --progress --delete -e "ssh -i ~/.ssh/pronto-qa.pem -o StrictHostKeyChecking=no" \
           ~/pronto-backend/pronto-backend/Pronto-Backend/Pronto-Backend/ \
           "$TARGET_USER@$TARGET_HOST:~/httpdocs/Pronto-Backend/" > /dev/null
+
+      - name: Trigger pronto-database workflow
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+          repository: Pronto-Pilates/Pronto-Database
+          event-type: backend-qa-push
+          client-payload: '{"db_action": "migrate-qa"}'
+
+  post-deploy:
+    if: github.event_name == 'repository_dispatch' && github.event.action == 'db-package-published'
+    runs-on: [self-hosted, backend, qa]
+    defaults:
+      run:
+        shell: bash -leo pipefail {0}
+    environment: pronto-backend-qa
+    env:
+      TARGET_HOST: ${{ vars.SSH_HOST }}
+      TARGET_PORT: ${{ vars.SSH_PORT }}
+      TARGET_USER: ${{ vars.SSH_USER }}
+    strategy:
+      matrix:
+        node-version: [22.x]
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Use Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v3
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+
+      - name: Check Node.js version
+        run: node -v
+
+      - name: Set up SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{secrets.SSH_KEY}}" > ~/.ssh/pronto-qa.pem
+          chmod 600 ~/.ssh/pronto-qa.pem
+          ssh-keyscan -H "$TARGET_HOST" >> ~/.ssh/known_hosts
 
       - name: Running post_deploy.sh script
         run: |
