@@ -16,7 +16,7 @@ jobs:
     runs-on: [self-hosted, backend, qa]
     defaults:
       run:
-        shell: bash -leo pipefail {0}
+        shell: bash -eo pipefail {0}
     environment: pronto-backend-qa
     env:
       TARGET_HOST: ${{ vars.SSH_HOST }}
@@ -55,12 +55,12 @@ jobs:
           mkdir -p ~/.ssh
           echo "${{secrets.SSH_KEY}}" > ~/.ssh/pronto-qa.pem
           chmod 600 ~/.ssh/pronto-qa.pem
-          ssh-keyscan -H "$TARGET_HOST" >> ~/.ssh/known_hosts
+          ssh-keyscan -p "$TARGET_PORT" -H "$TARGET_HOST" >> ~/.ssh/known_hosts
 
       - name: Deploy files
         run: |
-          rsync -arvz --progress --delete -e "ssh -i ~/.ssh/pronto-qa.pem -o StrictHostKeyChecking=no" \
-          ~/pronto-backend/pronto-backend/Pronto-Backend/Pronto-Backend/ \
+          rsync -arvz --progress --delete -e "ssh -i ~/.ssh/pronto-qa.pem -p "$TARGET_PORT" -o StrictHostKeyChecking=no" \
+          ${{ github.workspace }}/ \
           "$TARGET_USER@$TARGET_HOST:~/httpdocs/Pronto-Backend/" > /dev/null
 
       - name: Trigger pronto-database workflow
@@ -76,7 +76,7 @@ jobs:
     runs-on: [self-hosted, backend, qa]
     defaults:
       run:
-        shell: bash -leo pipefail {0}
+        shell: bash -eo pipefail {0}
     environment: pronto-backend-qa
     env:
       TARGET_HOST: ${{ vars.SSH_HOST }}
@@ -102,8 +102,8 @@ jobs:
           mkdir -p ~/.ssh
           echo "${{secrets.SSH_KEY}}" > ~/.ssh/pronto-qa.pem
           chmod 600 ~/.ssh/pronto-qa.pem
-          ssh-keyscan -H "$TARGET_HOST" >> ~/.ssh/known_hosts
+          ssh-keyscan -p "$TARGET_PORT" -H "$TARGET_HOST" >> ~/.ssh/known_hosts
 
       - name: Running post_deploy.sh script
         run: |
-          ssh -i ~/.ssh/pronto-qa.pem -o StrictHostKeyChecking=no "$TARGET_USER@$TARGET_HOST" '~/scripts/backend_post_deploy.sh'
+          ssh -i ~/.ssh/pronto-qa.pem -p "$TARGET_PORT" -o StrictHostKeyChecking=no "$TARGET_USER@$TARGET_HOST" '~/scripts/backend_post_deploy.sh'
