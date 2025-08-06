@@ -870,6 +870,7 @@ export class ChargebeeService {
     nextBillingDate: Date,
     endDate: Date,
     timezone: string,
+    { isTrial = false }: { isTrial?: boolean } = {},
   ): Promise<{ next_billing_date: Date; end_date: Date }> {
     let next_billing_date = nextBillingDate;
     let end_date = endDate;
@@ -887,6 +888,10 @@ export class ChargebeeService {
         updatedChargebeeSub.next_billing_at,
       );
       end_date = fromTimestampInSeconds(updatedChargebeeSub.current_term_end);
+
+      if (isTrial) {
+        end_date = fromTimestampInSeconds(updatedChargebeeSub.trial_end);
+      }
     }
 
     return { next_billing_date, end_date };

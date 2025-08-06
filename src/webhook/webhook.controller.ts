@@ -1,7 +1,6 @@
 import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import { WebhookService } from './webhook.service';
-import { ChargebeeWebhookDTO } from './dto/chargebee-webhook.dto';
 import { ConfigService } from '@nestjs/config';
 
 @Controller('webhook')
@@ -23,7 +22,8 @@ export class WebhookController {
 
   @Post('/chargebee')
   @HttpCode(HttpStatus.ACCEPTED)
-  async chargebeeWebhook(@Body() body: ChargebeeWebhookDTO): Promise<any> {
+  // We use `any` type here because webhook data varies by event type
+  async chargebeeWebhook(@Body() body: any): Promise<any> {
     try {
       const eventType: string = body.event_type;
 
