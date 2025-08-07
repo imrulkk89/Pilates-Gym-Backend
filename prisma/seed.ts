@@ -34,6 +34,7 @@ const main = async () => {
 
   const australia = {
     name: 'Australia',
+    country_code: 'AU',
     currency: 'AUD',
     require_billing_address: false,
     language: 'en-AU',

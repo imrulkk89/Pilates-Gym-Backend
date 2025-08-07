@@ -2,8 +2,8 @@
 WITH aus AS (
   SELECT id FROM "Country" WHERE name = 'Australia' LIMIT 1
 )
-INSERT INTO "Country"(id, name, currency)
-SELECT gen_random_uuid(), 'Australia', 'AUD'
+INSERT INTO "Country"(id, name, currency, created_at, updated_at)
+SELECT gen_random_uuid(), 'Australia', 'AUD', NOW(), NOW()
 WHERE NOT EXISTS (SELECT 1 FROM aus);
 
 -- Step 2: Add the column as nullable first

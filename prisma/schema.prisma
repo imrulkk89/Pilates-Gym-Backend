@@ -313,6 +313,7 @@ model ScheduledSubscriptionChange {
 model Country {
   id                      String          @id @default(uuid())
   name                    String          @unique
+  country_code            String          @unique
   currency                String
   require_billing_address Boolean         @default(false)
   language                String?
