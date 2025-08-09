@@ -7,24 +7,24 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { randomUUID } from 'crypto';
-import { PriceType, Subscription, User } from '@prisma/client';
-import * as argon2 from 'argon2';
+import { PriceType, Subscription, User } from '@pronto-pilates/pronto-database';
 import * as Sentry from '@sentry/nestjs';
+import * as argon2 from 'argon2';
+import { randomUUID } from 'crypto';
+import { resetPasswordEmail, welcomeEmail } from 'src/common/constants/email';
+import { AnalyticsService } from 'src/segment/analytics.service';
+import { SegmentEventNames } from 'src/segment/common/events';
+import { getIdentifyMetrics } from 'src/segment/common/metrics';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { SubscriptionItemDto } from 'src/subscriptions/dto/response/subscription-response.dto';
+import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
+import { EmailDto } from 'src/users/dto/email.dto';
+import { UserWithSubscriptionCountry } from 'src/users/types';
 import { UsersService } from 'src/users/users.service';
 import { AuthDto } from './dto/auth.dto';
-import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
-import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
-import { AnalyticsService } from 'src/segment/analytics.service';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
-import { resetPasswordEmail, welcomeEmail } from 'src/common/constants/email';
-import { getIdentifyMetrics } from 'src/segment/common/metrics';
-import { UserWithSubscriptionCountry } from 'src/users/types';
-import { EmailDto } from 'src/users/dto/email.dto';
-import { SegmentEventNames } from 'src/segment/common/events';
-import { SubscriptionItemDto } from 'src/subscriptions/dto/response/subscription-response.dto';
-import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 type Token = {
   accessToken: string;
@@ -219,7 +219,11 @@ export class AuthService {
     }
   }
 
-  async login(data: AuthDto) {
+  async login(data: AuthDto): Promise<{
+    accessToken: string;
+    refreshToken: string;
+    subscription: Subscription;
+  }> {
     //check if user exist or not
     const user: User = await this.usersService.findUserByEmail(data.email);
     if (!user)
@@ -352,7 +356,7 @@ export class AuthService {
     });
   }
 
-  async resetPassword({ token, password }: ResetPasswordDto) {
+  async resetPassword({ token, password }: ResetPasswordDto): Promise<User> {
     // Find user with hashed token
     const user = await this.usersService.findUserByResetToken(token);
 

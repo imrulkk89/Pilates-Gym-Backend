@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, Subscription } from '@prisma/client';
+import { Prisma, Subscription } from '@pronto-pilates/pronto-database';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { SubscriptionRepositoryInterface } from './subscription.repository.interface';
-import { SubscriptionItemWithPrice } from '../types/subscription';
 import { SubscriptionResponseDto } from '../dto/response/subscription-response.dto';
 import { getCouponEndDate } from '../helpers';
+import { SubscriptionItemWithPrice } from '../types/subscription';
+import { SubscriptionRepositoryInterface } from './subscription.repository.interface';
 
 @Injectable()
 export class SubscriptionRepository implements SubscriptionRepositoryInterface {

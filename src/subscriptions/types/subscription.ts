@@ -1,6 +1,6 @@
-import { Prisma } from '@prisma/client';
-import { UpgradeContext } from '../upgrade/handler/context/upgrade-context';
+import { Prisma } from '@pronto-pilates/pronto-database';
 import { SubscriptionResponseDto } from '../dto/response/subscription-response.dto';
+import { UpgradeContext } from '../upgrade/handler/context/upgrade-context';
 
 export type SubscriptionDetails = Prisma.SubscriptionGetPayload<{
   include: {
@@ -14,6 +14,25 @@ export type SubscriptionDetails = Prisma.SubscriptionGetPayload<{
         chargebee_price: true;
       };
     };
+  };
+}>;
+
+export type PlanSetPriceWithPrice = Prisma.PlanSetPriceGetPayload<{
+  include: {
+    price: true;
+  };
+}>;
+
+export type PlanSetPriceWithInfo = Prisma.PlanSetPriceGetPayload<{
+  include: {
+    price: { include: { chargebee: true } };
+  };
+}>;
+
+export type SubscriptionWithUserStudio = Prisma.SubscriptionGetPayload<{
+  include: {
+    studio: true;
+    user: true;
   };
 }>;
 
@@ -36,24 +55,6 @@ export enum PlanUpdateType {
 export interface UpgradeActionStrategy {
   upgrade(context: UpgradeContext): Promise<SubscriptionResponseDto>;
 }
-export type PlanSetPriceWithPrice = Prisma.PlanSetPriceGetPayload<{
-  include: {
-    price: true;
-  };
-}>;
-
-export type PlanSetPriceWithInfo = Prisma.PlanSetPriceGetPayload<{
-  include: {
-    price: { include: { chargebee: true } };
-  };
-}>;
-
-export type SubscriptionWithUserStudio = Prisma.SubscriptionGetPayload<{
-  include: {
-    studio: true;
-    user: true;
-  };
-}>;
 
 export type SubscriptionWithUserStudioPrice = Prisma.SubscriptionGetPayload<{
   include: {

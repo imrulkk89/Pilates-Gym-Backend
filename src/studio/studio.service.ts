@@ -1,14 +1,21 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { CreateWaitlistDto } from './dto/create-waitlist.dto';
+import { HomeStudio } from '@pronto-pilates/pronto-database';
 import { LogExecutionTime } from 'src/decorators/performance.decorator';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { CreateWaitlistDto } from './dto/create-waitlist.dto';
+import {
+  StudioWithDetails,
+  StudioWithPeakOffPeakDetails,
+  StudioWithPlanSetPrice,
+  StudioWithRegistrationDetails,
+} from './types';
 
 @Injectable()
 export class StudioService {
   constructor(private readonly prismaService: PrismaService) {}
 
-  async findAll() {
+  async findAll(): Promise<StudioWithDetails[]> {
     const allStudios = await this.prismaService.homeStudio.findMany({
       include: {
         country: true,
@@ -46,13 +53,13 @@ export class StudioService {
     );
   }
 
-  findByKisiGroupId(kisiGroupId: string) {
+  findByKisiGroupId(kisiGroupId: string): Promise<HomeStudio | null> {
     return this.prismaService.homeStudio.findFirst({
       where: { kisi_group_id: kisiGroupId },
     });
   }
 
-  findByKisiPlaceId(kisiPlaceId: string) {
+  findByKisiPlaceId(kisiPlaceId: string): Promise<HomeStudio | null> {
     return this.prismaService.homeStudio.findFirst({
       where: { kisi_place_id: kisiPlaceId },
     });
@@ -78,7 +85,9 @@ export class StudioService {
     });
   }
 
-  async findOne(studioId: string) {
+  async findOne(
+    studioId: string,
+  ): Promise<StudioWithPlanSetPrice | StudioWithPeakOffPeakDetails | null> {
     const studio = await this.prismaService.homeStudio.findUnique({
       where: { id: studioId },
       include: {
@@ -112,7 +121,9 @@ export class StudioService {
   }
 
   @LogExecutionTime()
-  async findAllByState(stateId: string) {
+  async findAllByState(
+    stateId: string,
+  ): Promise<StudioWithRegistrationDetails[]> {
     const allStudiosInState = await this.prismaService.homeStudio.findMany({
       where: {
         state_id: stateId,

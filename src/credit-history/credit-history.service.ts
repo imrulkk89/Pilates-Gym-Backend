@@ -1,13 +1,13 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { CreditType } from '@pronto-pilates/pronto-database';
+import { addMonths, addSeconds } from 'date-fns';
+import { bookingReasonPoint } from 'src/helpers/index';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { CREDIT_HISTORY_REPOSITORY } from './constants';
 import { CreateCreditHistoryDto } from './dto/create-credit-history.dto';
 import { UpdateCreditHistoryDto } from './dto/update-credit-history.dto';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { addMonths, addSeconds } from 'date-fns';
-import { CreditType } from '@prisma/client';
-import { CreditHistory, CreditStatus } from './types';
-import { bookingReasonPoint } from 'src/helpers/index';
 import { CreditRepository } from './interfaces/credit-history.interface';
-import { CREDIT_HISTORY_REPOSITORY } from './constants';
+import { CreditHistory, CreditStatus } from './types';
 
 @Injectable()
 export class CreditHistoryService {

@@ -1,5 +1,6 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@pronto-pilates/pronto-database';
 import { SubscriptionItemWithPrice } from '../types/subscription';
+import { UpdateSubscriptionDto } from '../dto/update-subscription.dto';
 
 export const SUBSCRIPTION_REPOSITORY_INTERFACE = Symbol(
   'SubscriptionRepositoryInterface',

@@ -5,66 +5,66 @@ import {
   ScheduledJobType,
   SubscriptionItem,
   User,
-} from '@prisma/client';
+} from '@pronto-pilates/pronto-database';
 import * as Sentry from '@sentry/nestjs';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { AnalyticsService } from 'src/segment/analytics.service';
-import { ActivityService } from 'src/activity/activity.service';
-import { UsersService } from 'src/users/users.service';
-import { BookingService } from 'src/booking/booking.service';
-import { KisiService } from 'src/kisi/kisi.service';
-import { StudioService } from 'src/studio/studio.service';
-import { InvoiceService } from 'src/invoice/invoice.service';
-import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
-import { ChargebeeService } from 'src/chargebee/chargebee.service';
-import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
-import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
-import {
-  invoiceCommonMetrics,
-  kisiCommonMetrics,
-} from 'src/segment/common/metrics';
 import {
   addMinutes,
   addMonths,
   endOfDay,
   isBefore,
   isSameDay,
+  isSameMinute,
   startOfDay,
   subDays,
   subMinutes,
-  isSameMinute,
 } from 'date-fns';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
+import { ActivityService } from 'src/activity/activity.service';
+import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
+import { BookingService } from 'src/booking/booking.service';
+import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import {
   referralCreditsGivenEmail,
   renewalFailedEmail,
 } from 'src/common/constants/email';
+import { fromTimestampInSeconds } from 'src/helpers/date-converters';
+import delay from 'src/helpers/delay';
+import { getTimeDifference } from 'src/helpers/get-time-difference';
+import { HelperService } from 'src/helpers/helper.service';
+import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
+import { InvoiceService } from 'src/invoice/invoice.service';
+import { KisiService } from 'src/kisi/kisi.service';
+import { NotificationsService } from 'src/notifications/notifications.service';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { AnalyticsService } from 'src/segment/analytics.service';
+import { SegmentEventNames } from 'src/segment/common/events';
+import {
+  invoiceCommonMetrics,
+  kisiCommonMetrics,
+} from 'src/segment/common/metrics';
+import { InvoiceType } from 'src/segment/types/invoiceType';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { StudioService } from 'src/studio/studio.service';
 import {
   getCreditEndDate,
   getCreditStartDate,
   getNextBillingAmount,
 } from 'src/subscriptions/helpers';
-import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import { fromTimestampInSeconds } from 'src/helpers/date-converters';
-import { InvoiceType } from 'src/segment/types/invoiceType';
-import { ContentDTO } from './dto/chargebee-webhook.dto';
 import { PauseService } from 'src/subscriptions/pause/pause.service';
-import { getTimeDifference } from 'src/helpers/get-time-difference';
-import delay from 'src/helpers/delay';
 import {
-  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
+  SubscriptionRepositoryInterface,
 } from 'src/subscriptions/repository/subscription.repository.interface';
-import { SchedulerService } from 'src/scheduler/scheduler.service';
 import {
   SubscriptionWithUserStudio,
   SubscriptionWithUserStudioPrice,
 } from 'src/subscriptions/types/subscription';
-import { HelperService } from 'src/helpers/helper.service';
-import { getFullName } from 'src/users/helpers';
-import { NotificationsService } from 'src/notifications/notifications.service';
-import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { UpgradeService } from 'src/subscriptions/upgrade/upgrade.service';
-import { SegmentEventNames } from 'src/segment/common/events';
+import { getFullName } from 'src/users/helpers';
+import { UsersService } from 'src/users/users.service';
+import { ContentDTO } from './dto/chargebee-webhook.dto';
 import { KisiWebhookEvent } from './types/kisi';
 
 @Injectable()
@@ -97,8 +97,7 @@ export class WebhookService {
 
   private async init(): Promise<void> {
     WebhookService.isProd =
-      (await this.configService.get('CURRENT_ENV', 'production')) ===
-      'production';
+      (await this.configService.get('NODE_ENV', 'production')) === 'production';
   }
 
   async subscriptionRenewal(data: any) {

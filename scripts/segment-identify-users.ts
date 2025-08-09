@@ -1,6 +1,6 @@
-import { PrismaClient } from '@prisma/client';
-import * as Sentry from '@sentry/nestjs';
+import { PrismaClient } from '@pronto-pilates/pronto-database';
 import { Analytics } from '@segment/analytics-node';
+import * as Sentry from '@sentry/nestjs';
 import * as batchPromises from 'batch-promises';
 import { addYears, getYear, isBefore, setYear } from 'date-fns';
 
@@ -8,7 +8,7 @@ console.log('Script started');
 
 Sentry.init({
   dsn: process.env.SENTRY_DSN,
-  environment: process.env.CURRENT_ENV,
+  environment: process.env.SENTRY_ENV,
 
   // Performance Monitoring
   tracesSampleRate: 1.0, //  Capture 100% of the transactions

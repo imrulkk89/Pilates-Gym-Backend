@@ -1,5 +1,5 @@
+import { PauseType } from '@pronto-pilates/pronto-database';
 import { Exclude, Expose, Type } from 'class-transformer';
-import { PauseType } from '@prisma/client';
 
 class BookingSettingsDto {
   @Expose() id: string;
