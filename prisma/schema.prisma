@@ -66,11 +66,13 @@ model HomeStudio {
 model PlanSet {
   id              String         @id @default(uuid())
   name            String         @unique
+  country_id      String
   created_at      DateTime       @default(now())
   updated_at      DateTime       @updatedAt
   archived_at     DateTime?
   studio          HomeStudio[]
   plan_set_prices PlanSetPrice[]
+  country         Country        @relation(fields: [country_id], references: [id])
 }
 
 model PlanSetPrice {
@@ -311,6 +313,7 @@ model ScheduledSubscriptionChange {
 model Country {
   id                      String          @id @default(uuid())
   name                    String          @unique
+  country_code            String          @unique
   currency                String
   require_billing_address Boolean         @default(false)
   language                String?
@@ -324,6 +327,7 @@ model Country {
   state                   State[]
   town                    Town[]
   user                    User[]
+  plan_sets               PlanSet[]
 }
 
 model State {
