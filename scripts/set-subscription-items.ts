@@ -1,3 +1,4 @@
+/*
 import {
   PriceType,
   Prisma,
@@ -162,3 +163,5 @@ main()
 
     process.exit(1);
   });
+
+*/
