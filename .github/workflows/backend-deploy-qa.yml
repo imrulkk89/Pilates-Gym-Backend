@@ -55,23 +55,24 @@ jobs:
         if: always()
         run: rm -f .npmrc
 
-      - name: Building backend
-        run: npm run build --if-present
-
       - name: Creating env file
         run: |
           touch .env
           echo "${{secrets.QA_ENV_FILE}}" > .env
+          chmod 600 .env
 
       - name: Set up SSH key
         run: |
           mkdir -p ~/.ssh
-          echo "${{secrets.SSH_KEY}}" > ~/.ssh/pronto-qa.pem
-          chmod 600 ~/.ssh/pronto-qa.pem
-          ssh-keyscan -p "$TARGET_PORT" -H "$TARGET_HOST" >> ~/.ssh/known_hosts
 
       - name: Deploy files
         run: |
+          rsync -arvz --delete \
+            --exclude '.git' \
+            --exclude '.github' \
+            -e "ssh -i ~/.ssh/pronto-qa.pem -p $TARGET_PORT" \
+            "${{ github.workspace }}/" \
+            "$TARGET_USER@$TARGET_HOST:~/httpdocs/Pronto-Backend/"
           rsync -arvz --progress --delete -e "ssh -i ~/.ssh/pronto-qa.pem -p "$TARGET_PORT" -o StrictHostKeyChecking=no" \
           ${{ github.workspace }}/ \
           "$TARGET_USER@$TARGET_HOST:~/httpdocs/Pronto-Backend/" > /dev/null
@@ -119,4 +120,4 @@ jobs:
 
       - name: Running post_deploy.sh script
         run: |
-          ssh -i ~/.ssh/pronto-qa.pem -p "$TARGET_PORT" -o StrictHostKeyChecking=no "$TARGET_USER@$TARGET_HOST" '~/scripts/backend_post_deploy.sh'
+          ssh -i ~/.ssh/pronto-qa.pem -p "$TARGET_PORT" "$TARGET_USER@$TARGET_HOST" "bash -lc '\$HOME/scripts/backend_post_deploy.sh'"
