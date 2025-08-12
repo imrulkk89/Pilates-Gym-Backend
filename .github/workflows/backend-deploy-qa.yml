@@ -38,10 +38,10 @@ jobs:
       - name: Check Node.js version
         run: node -v
 
-      - name: Set up .npmrc for GitHub Packages
+      - name: Set up .npmrc for GitHub Packages (scoped to workspace)
         run: |
-          echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" > ~/.npmrc
-          chmod 600 ~/.npmrc
+          echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" > .npmrc
+          chmod 600 .npmrc
 
       - name: Install dependencies
         uses: nick-fields/retry@v3
@@ -50,6 +50,10 @@ jobs:
           max_attempts: 2
           retry_on: error
           command: npm ci
+
+      - name: Cleanup npm auth config
+        if: always()
+        run: rm -f .npmrc
 
       - name: Building backend
         run: npm run build --if-present
