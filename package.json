@@ -1,6 +1,6 @@
 {
   "name": "pronto-backend",
-  "version": "1.9.2",
+  "version": "1.9.3",
   "description": "",
   "author": "",
   "private": true,
@@ -46,7 +46,7 @@
     "@nestjs/passport": "^10.0.3",
     "@nestjs/platform-express": "^10.0.0",
     "@nestjs/schedule": "^4.0.2",
-    "@pronto-pilates/pronto-database": "^1.0.0",
+    "@pronto-pilates/pronto-database": "^1.1.0",
     "@segment/analytics-node": "^2.1.0",
     "@sentry/nestjs": "^9.22.0",
     "@socketlabs/email": "^1.4.4",
