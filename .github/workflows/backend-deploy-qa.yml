@@ -10,6 +10,11 @@ on:
   repository_dispatch:
     types: [db-package-migrated]
 
+permissions:
+  contents: read
+  packages: read
+  actions: read
+
 jobs:
   build-and-deploy:
     if: github.event_name == 'push'
