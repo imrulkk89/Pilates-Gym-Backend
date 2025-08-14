@@ -104,7 +104,7 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
 
     const commonProperties: any = {
       all_access: allAccess,
-      country: 'Australia',
+      country: userSubscription.user.country.name,
       membership_start_date: userSubscription.start_date,
       plan_cadence: userSubscription.billing_period,
       renewal_date: userSubscription.next_billing_date,
