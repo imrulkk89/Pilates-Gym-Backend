@@ -23,6 +23,7 @@ export const getIdentifyMetrics = async (
           studio: true,
         },
       },
+      country: true,
     },
   });
 
@@ -75,7 +76,7 @@ export const getIdentifyMetrics = async (
     sms_consent: user.marketing_sms,
     start_date: user.subscription?.start_date,
     last_name: user.last_name,
-    region: 'Australia',
+    region: user.country.name,
     discount_code: user.subscription?.coupon,
   };
 

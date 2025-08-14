@@ -152,8 +152,36 @@ export class ChargebeeService {
     }
 
     // Otherwise, create customer
-    const billingAddress =
+
+    // Tax inclusive regions do not collect billing address
+    // Only country is supplied in this case, for Chargebee to identify the region
+    const billingDetails =
       createCustomerDto.billing_address as BillingAddressDto;
+
+    const billingAddress: BillingAddressDto = {
+      country: billingDetails.country,
+    };
+
+    // If we collect the zip, it means we collect the entire billing address
+    if (billingDetails.zip) {
+      const billingNameParts = (billingDetails.full_name ?? '').split(' ');
+
+      billingAddress.first_name =
+        billingNameParts.length === 1
+          ? billingNameParts[0]
+          : billingNameParts.slice(0, -1).join(' ');
+
+      if (billingNameParts.length > 1) {
+        billingAddress.last_name =
+          billingNameParts[billingNameParts.length - 1];
+      }
+
+      billingAddress.line1 = billingDetails.line1 ?? '';
+      billingAddress.line2 = billingDetails.line2 ?? '';
+      billingAddress.city = billingDetails.city ?? '';
+      billingAddress.state = billingDetails.state ?? '';
+      billingAddress.zip = billingDetails.zip ?? '';
+    }
 
     const result = await this.chargebee.customer
       .create({

@@ -30,6 +30,7 @@ import { ExpressAdapter } from '@bull-board/express';
 import { HelperModule } from './helpers/helper.module';
 import { PushModule } from './push/push.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { CountryModule } from './country/country.module';
 
 @Module({
   imports: [
@@ -73,6 +74,7 @@ import { PrismaModule } from './prisma/prisma.module';
     PushModule,
     HelperModule,
     PrismaModule,
+    CountryModule,
   ],
   controllers: [AppController],
   providers: [AppService],

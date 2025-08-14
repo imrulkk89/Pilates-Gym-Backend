@@ -36,6 +36,9 @@ export class UsersController {
     return this.usersService.getUserInfoById(id);
   }
 
+  /**
+   * @deprecated This HTTP endpoint will be removed after Chargebee sync is migrated to a standalone script.
+   */
   @Get('sync/chargebee')
   async syncUsers(): Promise<void> {
     return await this.usersService.syncChargebee();

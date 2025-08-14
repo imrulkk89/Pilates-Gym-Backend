@@ -278,7 +278,7 @@ export class UpgradeService {
 
     const properties: any = {
       all_access: allAccess,
-      country: 'Australia',
+      country: userSubscription.user.country.name,
       membership_start_date: userSubscription.start_date,
       new_plan: scheduledPlan?.new_price_id,
       old_plan: scheduledPlan?.old_price_id,

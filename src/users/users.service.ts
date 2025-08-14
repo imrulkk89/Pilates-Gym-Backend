@@ -351,6 +351,10 @@ export class UsersService {
     }
   }
 
+  /**
+   * @deprecated Pending removal. Keep only for backfill/migration scripts.
+   * Prefer a dedicated one-off script or Prisma seeder instead.
+   */
   async syncChargebee(): Promise<any> {
     const myConsole = new console.Console(fs.createWriteStream('./output.txt'));
 
