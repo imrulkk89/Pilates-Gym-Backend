@@ -1,13 +1,13 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '@pronto-pilates/pronto-database';
 import * as Sentry from '@sentry/nestjs';
-import * as Papa from 'papaparse';
 import { promises as fs } from 'fs';
+import * as Papa from 'papaparse';
 
 console.log('Script started');
 
 Sentry.init({
   dsn: process.env.SENTRY_DSN,
-  environment: process.env.CURRENT_ENV,
+  environment: process.env.SENTRY_ENV,
 
   // Performance Monitoring
   tracesSampleRate: 1.0, //  Capture 100% of the transactions

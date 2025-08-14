@@ -1,23 +1,24 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Post,
   Req,
   UseGuards,
-  Delete,
-  HttpStatus,
-  HttpCode,
 } from '@nestjs/common';
+import { Subscription, User } from '@pronto-pilates/pronto-database';
 import { Request } from 'express';
-import { AuthService } from './auth.service';
-import { CreateUserDto } from 'src/users/dto/create-user.dto';
-import { AuthDto } from './dto/auth.dto';
-import { RefreshTokenGuard } from 'src/common/guard/refreshToken.guard';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
-import { UserExistsGuard } from './guards/user-exists.guard';
-import { ResetPasswordDto } from './dto/resetPassword.dto';
+import { RefreshTokenGuard } from 'src/common/guard/refreshToken.guard';
+import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { EmailDto } from 'src/users/dto/email.dto';
+import { AuthService } from './auth.service';
+import { AuthDto } from './dto/auth.dto';
+import { ResetPasswordDto } from './dto/resetPassword.dto';
+import { UserExistsGuard } from './guards/user-exists.guard';
 
 @Controller('auth')
 export class AuthController {
@@ -40,7 +41,11 @@ export class AuthController {
   }
 
   @Post('login')
-  async login(@Body() data: AuthDto) {
+  async login(@Body() data: AuthDto): Promise<{
+    accessToken: string;
+    refreshToken: string;
+    subscription: Subscription;
+  }> {
     return this.authService.login(data);
   }
 
@@ -50,7 +55,7 @@ export class AuthController {
   }
 
   @Post('reset-password/complete')
-  async resetPassword(@Body() data: ResetPasswordDto) {
+  async resetPassword(@Body() data: ResetPasswordDto): Promise<User> {
     return this.authService.resetPassword(data);
   }
 

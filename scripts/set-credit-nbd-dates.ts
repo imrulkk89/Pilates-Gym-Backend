@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '@pronto-pilates/pronto-database';
 import * as Sentry from '@sentry/nestjs';
 import * as batchPromises from 'batch-promises';
 import { differenceInMilliseconds, endOfDay, subDays } from 'date-fns';
@@ -9,7 +9,7 @@ console.log('Script started');
 
 Sentry.init({
   dsn: process.env.SENTRY_DSN,
-  environment: process.env.CURRENT_ENV,
+  environment: process.env.SENTRY_ENV,
 
   tracesSampleRate: 1.0,
 });

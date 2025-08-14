@@ -1,7 +1,8 @@
 import { Body, Controller, Post, UseGuards } from '@nestjs/common';
-import { SchedulerService } from './scheduler.service';
+import { ScheduledJob } from '@pronto-pilates/pronto-database';
 import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { ScheduleJobDto } from './dto/schedule-job.dto';
+import { SchedulerService } from './scheduler.service';
 
 @Controller('scheduler')
 export class SchedulerController {
@@ -9,7 +10,7 @@ export class SchedulerController {
 
   @UseGuards(JwtOrTokenAuthGuard)
   @Post('schedule-job')
-  async scheduleJob(@Body() body: ScheduleJobDto) {
+  async scheduleJob(@Body() body: ScheduleJobDto): Promise<ScheduledJob> {
     return this.schedulerService.createOrUpdateSchedule(
       body.executeAt,
       body.jobType,

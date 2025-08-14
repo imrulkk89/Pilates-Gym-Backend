@@ -17,8 +17,7 @@ export class HelperService {
 
   private async init(): Promise<void> {
     this.isProd =
-      (await this.configService.get('CURRENT_ENV', 'production')) ===
-      'production';
+      (await this.configService.get('NODE_ENV', 'production')) === 'production';
 
     this.checkTimeMachine();
   }

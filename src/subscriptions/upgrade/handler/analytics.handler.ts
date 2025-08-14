@@ -1,18 +1,18 @@
 import { Injectable } from '@nestjs/common';
+import { PriceType } from '@pronto-pilates/pronto-database';
+import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
-import { UpgradeContext } from './context/upgrade-context';
+import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
 import { AnalyticsService } from 'src/segment/analytics.service';
+import { SegmentEventNames } from 'src/segment/common/events';
 import {
   SubscriptionItemDto,
   SubscriptionResponseDto,
 } from 'src/subscriptions/dto/response/subscription-response.dto';
-import { PlanUpdateType } from 'src/subscriptions/types/subscription';
-import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
-import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
 import { UpgradeSubscriptionDto } from 'src/subscriptions/dto/upgrade-subscription.dto';
-import { SegmentEventNames } from 'src/segment/common/events';
-import { PriceType } from '@prisma/client';
+import { PlanUpdateType } from 'src/subscriptions/types/subscription';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { UpgradeContext } from './context/upgrade-context';
 
 export type AnalyticsOptions = {
   eventName: string;

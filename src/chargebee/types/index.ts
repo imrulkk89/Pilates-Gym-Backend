@@ -1,7 +1,8 @@
+import { Prisma } from '@pronto-pilates/pronto-database';
 import {
-  Subscription,
-  Customer,
   Card,
+  Customer,
+  Subscription,
 } from 'chargebee-typescript/lib/resources';
 
 export type SubscriptionListItem = {
@@ -45,3 +46,25 @@ export type ChargebeeSubscriptionUpdateOptions = {
   forceTermReset?: boolean;
   endTrial?: boolean;
 };
+
+export type ChargebeeInfoWithItemDetails = Prisma.ChargebeeInfoGetPayload<{
+  include: {
+    item_details: true;
+  };
+}>;
+
+export type ChargebeeItemWithChargebee = Prisma.ChargebeeItemGetPayload<{
+  include: {
+    chargebee: true;
+  };
+}>;
+
+export type PlanSetPriceWithDetails = Prisma.PlanSetPriceGetPayload<{
+  include: {
+    price: {
+      include: {
+        chargebee: true;
+      };
+    };
+  };
+}>;

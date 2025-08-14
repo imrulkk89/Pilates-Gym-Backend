@@ -16,9 +16,9 @@ import { SUBSCRIPTION_REPOSITORY_INTERFACE } from 'src/subscriptions/repository/
 import { SubscriptionRepository } from 'src/subscriptions/repository/subscription.repository';
 import { SchedulerModule } from 'src/scheduler/scheduler.module';
 import { HelperModule } from 'src/helpers/helper.module';
+import { UpgradeModule } from 'src/subscriptions/upgrade/upgrade.module';
 import { NotificationsModule } from 'src/notifications/notifications.module';
 import { PushModule } from 'src/push/push.module';
-import { UpgradeModule } from 'src/subscriptions/upgrade/upgrade.module';
 
 @Module({
   controllers: [WebhookController],
@@ -43,9 +43,10 @@ import { UpgradeModule } from 'src/subscriptions/upgrade/upgrade.module';
     SchedulerModule,
     HelperModule,
     PauseModule,
+    UpgradeModule,
     NotificationsModule,
     PushModule,
-    UpgradeModule,
+    PushModule,
   ],
 })
 export class WebhookModule {}

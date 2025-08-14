@@ -5,36 +5,114 @@ name: Backend QA
 
 on:
   push:
-    branches: ['qa']
+    branches: [qa]
+
+  repository_dispatch:
+    types: [db-package-migrated]
 
 jobs:
-  build:
+  build-and-deploy:
+    if: github.event_name == 'push'
     runs-on: [self-hosted, backend, qa]
+    defaults:
+      run:
+        shell: bash -eo pipefail {0}
+    environment: pronto-backend-qa
+    env:
+      TARGET_HOST: ${{ vars.SSH_HOST }}
+      TARGET_PORT: ${{ vars.SSH_PORT }}
+      TARGET_USER: ${{ vars.SSH_USER }}
     strategy:
       matrix:
         node-version: [22.x]
         # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
     steps:
       - uses: actions/checkout@v3
+
       - name: Use Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v3
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
+
       - name: Check Node.js version
         run: node -v
-      - uses: nick-fields/retry@v3
+
+      - name: Set up .npmrc for GitHub Packages
+        run: |
+          echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" > ~/.npmrc
+          chmod 600 ~/.npmrc
+
+      - name: Install dependencies
+        uses: nick-fields/retry@v3
         with:
           timeout_minutes: 2
           max_attempts: 2
           retry_on: error
           command: npm ci
-      - run: npm run build --if-present
+
+      - name: Building backend
+        run: npm run build --if-present
+
       - name: Creating env file
         run: |
           touch .env
           echo "${{secrets.QA_ENV_FILE}}" > .env
-      - name: Apply all pending migration to the database
-        run: npx prisma migrate deploy
-      - name: Restarting the application
-        run: pm2 restart backend
+
+      - name: Set up SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{secrets.SSH_KEY}}" > ~/.ssh/pronto-qa.pem
+          chmod 600 ~/.ssh/pronto-qa.pem
+          ssh-keyscan -p "$TARGET_PORT" -H "$TARGET_HOST" >> ~/.ssh/known_hosts
+
+      - name: Deploy files
+        run: |
+          rsync -arvz --progress --delete -e "ssh -i ~/.ssh/pronto-qa.pem -p "$TARGET_PORT" -o StrictHostKeyChecking=no" \
+          ${{ github.workspace }}/ \
+          "$TARGET_USER@$TARGET_HOST:~/httpdocs/Pronto-Backend/" > /dev/null
+
+      - name: Trigger pronto-database workflow
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+          repository: Pronto-Pilates/Pronto-Database
+          event-type: backend-qa-push
+          client-payload: '{"db_action": "migrate-qa"}'
+
+  post-deploy:
+    if: github.event_name == 'repository_dispatch' && github.event.action == 'db-package-migrated'
+    runs-on: [self-hosted, backend, qa]
+    defaults:
+      run:
+        shell: bash -eo pipefail {0}
+    environment: pronto-backend-qa
+    env:
+      TARGET_HOST: ${{ vars.SSH_HOST }}
+      TARGET_PORT: ${{ vars.SSH_PORT }}
+      TARGET_USER: ${{ vars.SSH_USER }}
+    strategy:
+      matrix:
+        node-version: [22.x]
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Use Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v3
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+
+      - name: Check Node.js version
+        run: node -v
+
+      - name: Set up SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{secrets.SSH_KEY}}" > ~/.ssh/pronto-qa.pem
+          chmod 600 ~/.ssh/pronto-qa.pem
+          ssh-keyscan -p "$TARGET_PORT" -H "$TARGET_HOST" >> ~/.ssh/known_hosts
+
+      - name: Running post_deploy.sh script
+        run: |
+          ssh -i ~/.ssh/pronto-qa.pem -p "$TARGET_PORT" -o StrictHostKeyChecking=no "$TARGET_USER@$TARGET_HOST" '~/scripts/backend_post_deploy.sh'

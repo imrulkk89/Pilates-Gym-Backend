@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@pronto-pilates/pronto-database';
 import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 export class CreateWaitlistDto

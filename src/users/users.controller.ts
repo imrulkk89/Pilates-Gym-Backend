@@ -8,14 +8,14 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { Request } from 'express';
-import { UsersService } from './users.service';
-import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
-import { UpdateUserDTO } from './dto/update-user.dto';
-import { User } from '@prisma/client';
-import { UserResponseDto } from './dto/response/user-response.dto';
+import { User } from '@pronto-pilates/pronto-database';
 import { plainToInstance } from 'class-transformer';
+import { Request } from 'express';
+import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
+import { UserResponseDto } from './dto/response/user-response.dto';
+import { UpdateUserDTO } from './dto/update-user.dto';
 import { UserTokenDto } from './dto/user-token.dto';
+import { UsersService } from './users.service';
 
 @Controller('users')
 export class UsersController {

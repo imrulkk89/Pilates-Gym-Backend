@@ -1,35 +1,36 @@
 import {
+  Body,
   Controller,
   Get,
+  Patch,
+  Post,
   Req,
   UseGuards,
-  Post,
-  Body,
-  Patch,
 } from '@nestjs/common';
+import { Subscription } from '@pronto-pilates/pronto-database';
 import { Request } from 'express';
-import { SubscriptionsService } from './subscriptions.service';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
+import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
+import { PendingInvoiceGuard } from 'src/invoice/guards/pending-invoice.guard';
+import { StudioLaunchedGuard } from 'src/studio/guards/studio-launched.guard';
+import { CancelScheduledChangeDto } from './dto/cancel-scheduled-change.dto';
+import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { PauseSubscriptionDto } from './dto/pause-subscription.dto';
 import { ReactivateSubsDto } from './dto/reactivate-cancel-subs.dto';
-import { UpgradeSubscriptionDto } from './dto/upgrade-subscription.dto';
-import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { ReactivateWithCouponDto } from './dto/reactivate-with-coupon.dto';
+import { UnpauseDto } from './dto/unpause.dto';
+import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
+import { UpgradeSubscriptionDto } from './dto/upgrade-subscription.dto';
+import { FutureStatusGuard } from './guards/future-status.guard';
+import { PauseStatusGuard } from './guards/pause-status.guard';
+import { ScheduleChangeGuard } from './guards/schedule-change.guard';
+import { PauseAllowedGuard } from './pause/guards/pause-allowed.guard';
+import { UnPauseAllowedGuard } from './pause/guards/unpause-allowed.guard';
 import { PauseService } from './pause/pause.service';
 import { DateValidationPipe } from './pause/pipe/date-validation.pipe';
-import { PauseAllowedGuard } from './pause/guards/pause-allowed.guard';
-import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
-import { UnpauseDto } from './dto/unpause.dto';
-import { PendingInvoiceGuard } from 'src/invoice/guards/pending-invoice.guard';
+import { SubscriptionsService } from './subscriptions.service';
+import { PlanCadenceType, SubscriptionDetails } from './types/subscription';
 import { UpgradeService } from './upgrade/upgrade.service';
-import { UnPauseAllowedGuard } from './pause/guards/unpause-allowed.guard';
-import { PlanCadenceType } from './types/subscription';
-import { CancelScheduledChangeDto } from './dto/cancel-scheduled-change.dto';
-import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
-import { FutureStatusGuard } from './guards/future-status.guard';
-import { StudioLaunchedGuard } from 'src/studio/guards/studio-launched.guard';
-import { ScheduleChangeGuard } from './guards/schedule-change.guard';
-import { PauseStatusGuard } from './guards/pause-status.guard';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -58,7 +59,7 @@ export class SubscriptionsController {
   async cancelSubscription(
     @Req() req: Request,
     @Body() body: CancelSubscriptionDto,
-  ) {
+  ): Promise<Subscription> {
     const userId = req.user['sub'];
     return await this.subscriptionsService.cancelSubscription(userId, body);
   }
@@ -74,14 +75,17 @@ export class SubscriptionsController {
   async pauseSubscription(
     @Req() req: Request,
     @Body(DateValidationPipe) body: PauseSubscriptionDto,
-  ) {
+  ): Promise<SubscriptionDetails> {
     const userId = req.user['sub'];
     return await this.pauseService.activatePause(userId, body);
   }
 
   @UseGuards(JwtOrTokenAuthGuard, UnPauseAllowedGuard)
   @Post('unpause')
-  async unpauseSubscription(@Req() req: Request, @Body() body: UnpauseDto) {
+  async unpauseSubscription(
+    @Req() req: Request,
+    @Body() body: UnpauseDto,
+  ): Promise<SubscriptionDetails> {
     const userId: string = req.user['sub'];
 
     if (body.end_pause_for_cancel) {
@@ -96,7 +100,7 @@ export class SubscriptionsController {
   async reactivateCancelSubs(
     @Req() req: Request,
     @Body() body: ReactivateSubsDto,
-  ) {
+  ): Promise<Subscription> {
     const userId = req.user['sub'];
     return await this.subscriptionsService.reactivateCanceledSubs(
       userId,
@@ -106,7 +110,10 @@ export class SubscriptionsController {
 
   @UseGuards(AccessTokenGuard, FutureStatusGuard, PauseStatusGuard)
   @Patch()
-  async udpate(@Req() req: Request, @Body() body: UpdateSubscriptionDto) {
+  async udpate(
+    @Req() req: Request,
+    @Body() body: UpdateSubscriptionDto,
+  ): Promise<Subscription> {
     const userId = req.user['sub'];
     return await this.subscriptionsService.update(userId, body);
   }
@@ -133,7 +140,7 @@ export class SubscriptionsController {
   async activatePlan(
     @Req() req: Request,
     @Body() body: ReactivateWithCouponDto,
-  ) {
+  ): Promise<Subscription> {
     const userId = req.user['sub'];
     return await this.subscriptionsService.activatePlan(userId, body);
   }
@@ -143,7 +150,7 @@ export class SubscriptionsController {
   async downgradePlan(
     @Req() req: Request,
     @Body() body: UpdateSubscriptionDto,
-  ) {
+  ): Promise<Subscription> {
     const userId = req.user['sub'];
     return await this.subscriptionsService.downgradePlan(userId, body);
   }

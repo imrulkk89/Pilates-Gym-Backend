@@ -1,4 +1,4 @@
-import { ScheduledJobType } from '@prisma/client';
+import { ScheduledJobType } from '@pronto-pilates/pronto-database';
 
 export const mockScheduledJob = {
   id: '123',

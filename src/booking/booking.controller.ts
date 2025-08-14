@@ -24,7 +24,7 @@ import { AuditTimestampPipe } from './pipes/audit-timestamp.pipe';
 export class BookingController {
   constructor(private readonly bookingService: BookingService) {}
 
-  @UseGuards(AccessTokenGuard, BookGuard)
+  @UseGuards(JwtOrTokenAuthGuard, BookGuard)
   @Post()
   @UsePipes(AuditTimestampPipe)
   create(@Req() req: Request, @Body() createBookingDto: CreateBookingDto) {

@@ -7,7 +7,7 @@ import { useContainer } from 'class-validator';
 
 Sentry.init({
   dsn: process.env.SENTRY_DSN,
-  environment: process.env.CURRENT_ENV,
+  environment: process.env.SENTRY_ENV,
   maxValueLength: 10000,
 
   // Performance Monitoring
@@ -30,10 +30,23 @@ async function bootstrap() {
   app.enableCors({
     origin: true,
   });
+
   app.useGlobalPipes(new ValidationPipe({ transform: true }));
   useContainer(app.select(AppModule), { fallbackOnErrors: true });
 
   const port = configService.get('PORT');
   await app.listen(port);
+
+  //To handle shutdown signal properly and close the app gracefully
+  process.on('SIGINT', async () => {
+    await app.close();
+    process.exit(0);
+  });
+
+  process.on('SIGTERM', async () => {
+    await app.close();
+    process.exit(0);
+  });
 }
+
 bootstrap();

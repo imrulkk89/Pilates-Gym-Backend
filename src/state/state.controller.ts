@@ -3,13 +3,9 @@ import {
   Controller,
   Get,
   Param,
-  /*   Post,
-  Body,
-  Patch,
-  Param,
-  Delete, */
 } from '@nestjs/common';
 import { StateService } from './state.service';
+import { StateWithTown } from './types';
 /* import { CreateStateDto } from './dto/create-state.dto'; */
 //import { UpdateStateDto } from './dto/update-state.dto';
 
@@ -43,7 +39,7 @@ export class StateController {
   } */
 
   @Get('in/country/:id')
-  findAllByCountry(@Param('id') id: string) {
+  findAllByCountry(@Param('id') id: string): Promise<StateWithTown[]> {
     return this.stateService.findAllByCountry(id);
   }
 }

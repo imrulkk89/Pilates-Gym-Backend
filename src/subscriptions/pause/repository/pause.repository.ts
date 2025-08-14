@@ -1,10 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import {
+  Coupon,
+  PauseType,
+  ScheduledJobType,
+  User,
+} from '@pronto-pilates/pronto-database';
 import * as Sentry from '@sentry/nestjs';
-import { User, PauseType, Coupon, ScheduledJobType } from '@prisma/client';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
 
 @Injectable()
 export class PauseRepository {

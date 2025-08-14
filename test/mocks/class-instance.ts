@@ -1,4 +1,4 @@
-import { ClassInstance } from '@prisma/client';
+import { ClassInstance } from '@pronto-pilates/pronto-database';
 
 export const mockInstance: ClassInstance = {
   id: '123',

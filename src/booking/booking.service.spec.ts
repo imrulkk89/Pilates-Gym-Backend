@@ -1,34 +1,34 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { PrismaClient } from '@prisma/client';
-import { mockDeep, DeepMockProxy } from 'jest-mock-extended';
 import { ConfigModule } from '@nestjs/config';
-import { BookingService } from './booking.service';
-import { WaitlistService } from './waitlist.service';
-import { BookingHelperService } from './booking-helper.service';
-import { PrismaModule } from 'src/prisma/prisma.module';
-import { CreditHistoryModule } from 'src/credit-history/credit-history.module';
-import { ChargebeeModule } from 'src/chargebee/chargebee.module';
-import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
+import { Test, TestingModule } from '@nestjs/testing';
+import { PrismaClient } from '@pronto-pilates/pronto-database';
+import { DeepMockProxy, mockDeep } from 'jest-mock-extended';
 import { ActivityModule } from 'src/activity/activity.module';
-import { AnalyticsModule } from 'src/segment/analytics.module';
-import { InvoiceModule } from 'src/invoice/invoice.module';
-import { SchedulerModule } from 'src/scheduler/scheduler.module';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
-import { AnalyticsService } from 'src/segment/analytics.service';
-import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { ChargebeeModule } from 'src/chargebee/chargebee.module';
 import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
 import { NewCreditHistoryRepository } from 'src/credit-history/credit-history-new.repository';
+import { CreditHistoryModule } from 'src/credit-history/credit-history.module';
+import { InvoiceModule } from 'src/invoice/invoice.module';
+import { PrismaModule } from 'src/prisma/prisma.module';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { SchedulerModule } from 'src/scheduler/scheduler.module';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { AnalyticsModule } from 'src/segment/analytics.module';
+import { AnalyticsService } from 'src/segment/analytics.service';
+import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { mockActivity } from 'test/mocks/activity';
 import {
   mockBooking,
   mockFullBooking,
   mockNewBooking,
 } from 'test/mocks/booking';
-import { mockInstance, mockDeletedInstance } from 'test/mocks/class-instance';
-import { mockUserWithSubscription } from 'test/mocks/user';
+import { mockDeletedInstance, mockInstance } from 'test/mocks/class-instance';
 import { mockCreditStatus, mockCreditTransaction } from 'test/mocks/credits';
-import { mockActivity } from 'test/mocks/activity';
 import { mockScheduledJob } from 'test/mocks/scheduled-job';
+import { mockUserWithSubscription } from 'test/mocks/user';
+import { BookingHelperService } from './booking-helper.service';
+import { BookingService } from './booking.service';
+import { WaitlistService } from './waitlist.service';
 
 describe('BookingService', () => {
   let service: BookingService;

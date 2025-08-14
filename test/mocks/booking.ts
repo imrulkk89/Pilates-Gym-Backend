@@ -1,4 +1,4 @@
-import { Booking, CreditType } from '@prisma/client';
+import { Booking, CreditType } from '@pronto-pilates/pronto-database';
 import { CreateBookingDto } from 'src/booking/dto/create-booking.dto';
 import { BookingWithClassAndStudio } from 'src/booking/types';
 

@@ -1,7 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { Subscription } from 'chargebee-typescript/lib/resources';
-import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
-import { RenewalDateHandler } from './renewal-date.handler';
 import {
   addDays,
   addHours,
@@ -14,6 +12,8 @@ import {
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { HelperService } from 'src/helpers/helper.service';
+import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
+import { RenewalDateHandler } from './renewal-date.handler';
 
 @Injectable()
 export class UnpauseRenewalDateHandler extends RenewalDateHandler {

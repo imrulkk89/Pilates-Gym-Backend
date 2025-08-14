@@ -1,16 +1,16 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { PriceType } from '@pronto-pilates/pronto-database';
+import { Invoice as ChargebeeInvoice } from 'chargebee-typescript/lib/resources/invoice';
 import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
-import { UpgradeContext } from './context/upgrade-context';
-import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
+import { InvoiceService } from 'src/invoice/invoice.service';
+import { PrismaService } from 'src/prisma/prisma.service';
 import {
   SUBSCRIPTION_REPOSITORY_INTERFACE,
   SubscriptionRepositoryInterface,
 } from 'src/subscriptions/repository/subscription.repository.interface';
-import { InvoiceService } from 'src/invoice/invoice.service';
-import { Invoice as ChargebeeInvoice } from 'chargebee-typescript/lib/resources/invoice';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { PriceType } from '@prisma/client';
+import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
+import { UpgradeContext } from './context/upgrade-context';
 
 @Injectable()
 export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {

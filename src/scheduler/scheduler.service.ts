@@ -1,13 +1,16 @@
+import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { SchedulerRegistry } from '@nestjs/schedule';
+import {
+  ScheduledJob,
+  ScheduledJobType,
+} from '@pronto-pilates/pronto-database';
+import { Queue } from 'bullmq';
 import { CronJob } from 'cron';
-import { ScheduledJob, ScheduledJobType } from '@prisma/client';
+import { addSeconds, isBefore } from 'date-fns';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { TaskService } from './task.service';
-import { Queue } from 'bullmq';
-import { InjectQueue } from '@nestjs/bullmq';
-import { addSeconds, isBefore } from 'date-fns';
-import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class SchedulerService implements OnModuleInit {
@@ -20,7 +23,7 @@ export class SchedulerService implements OnModuleInit {
     configService: ConfigService,
     @InjectQueue('crons') private cronQueue: Queue,
   ) {
-    this.isDev = configService.get<string>('CURRENT_ENV') === 'development';
+    this.isDev = configService.get<string>('NODE_ENV') === 'development';
   }
 
   //this function will be triggered when application starts

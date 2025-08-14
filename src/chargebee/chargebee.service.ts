@@ -6,29 +6,39 @@ import { Subscription } from 'chargebee-typescript/lib/resources';
 import { Result } from 'chargebee-typescript/lib/result';
 import { ConfigService } from '@nestjs/config';
 import * as Sentry from '@sentry/nestjs';
+import { ChargeBee } from 'chargebee-typescript';
 import {
-  BillingAddressDto,
-  CreateUserDto,
-} from 'src/users/dto/create-user.dto';
-import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
-import chargebeeSync from 'helpers/chargebee-sync';
-import delay from 'src/helpers/delay';
-import {
-  ChargebeePlanPrice,
-  ChargebeeRequestOptions,
-  ChargebeeSubscriptionUpdateOptions,
-  SubscriptionList,
-} from './types';
-import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
-import { ChargebeeException } from 'src/common/decorators/chargebee-exception.decorator';
+  Subscription as ChargebeeSubscription,
+  Subscription,
+} from 'chargebee-typescript/lib/resources';
+import { Result } from 'chargebee-typescript/lib/result';
 import { isSameSecond } from 'date-fns';
+import chargebeeSync from 'helpers/chargebee-sync';
+import { ChargebeeException } from 'src/common/decorators/chargebee-exception.decorator';
 import {
   fromTimestampInSeconds,
   getAdjustedNbd,
   toTimestampInSeconds,
 } from 'src/helpers/date-converters';
+import delay from 'src/helpers/delay';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { PlanSetPriceWithPrice } from 'src/subscriptions/types/subscription';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import {
+  BillingAddressDto,
+  CreateUserDto,
+} from 'src/users/dto/create-user.dto';
+import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
+import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
+import {
+  ChargebeeInfoWithItemDetails,
+  ChargebeeItemWithChargebee,
+  ChargebeePlanPrice,
+  ChargebeeRequestOptions,
+  ChargebeeSubscriptionUpdateOptions,
+  PlanSetPriceWithDetails,
+  SubscriptionList,
+} from './types';
 
 @Injectable()
 export class ChargebeeService {
@@ -725,7 +735,9 @@ export class ChargebeeService {
     return result;
   }
 
-  async findByItemId(itemId: string) {
+  async findByItemId(
+    itemId: string,
+  ): Promise<ChargebeeInfoWithItemDetails | null> {
     return this.prismaService.chargebeeInfo.findUnique({
       where: { item_id: itemId },
       include: {
@@ -734,7 +746,10 @@ export class ChargebeeService {
     });
   }
 
-  async findByPriceVersionId(priceId: string, price: number) {
+  async findByPriceVersionId(
+    priceId: string,
+    price: number,
+  ): Promise<ChargebeeItemWithChargebee | null> {
     return this.prismaService.chargebeeItem.findUnique({
       where: {
         price_version_id: {
@@ -784,7 +799,10 @@ export class ChargebeeService {
     }
   }
 
-  async getPricesFromPlanSet(planSetId: string, priceIds: string[]) {
+  async getPricesFromPlanSet(
+    planSetId: string,
+    priceIds: string[],
+  ): Promise<PlanSetPriceWithDetails[]> {
     try {
       return await this.prismaService.planSetPrice.findMany({
         where: {

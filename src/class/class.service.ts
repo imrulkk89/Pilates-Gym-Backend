@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, WeekDay } from '@prisma/client';
-import { PrismaService } from 'src/prisma/prisma.service';
+import { Prisma, WeekDay } from '@pronto-pilates/pronto-database';
 import { endOfDay, startOfDay } from 'date-fns';
 import { fromZonedTime } from 'date-fns-tz';
 import { LogExecutionTime } from 'src/decorators/performance.decorator';
+import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
 export class ClassService {

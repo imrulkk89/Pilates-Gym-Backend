@@ -1,9 +1,10 @@
-import { PrismaService } from 'src/prisma/prisma.service';
-import { BookingWithClassAndStudio } from 'src/booking/types';
-import { UserWithSubscription } from 'src/users/types';
-import { InvoiceWithUserSubscription } from 'src/invoice/types';
 import { addYears, getYear, isBefore, setYear } from 'date-fns';
+import { BookingWithClassAndStudio } from 'src/booking/types';
+import { InvoiceWithUserSubscription } from 'src/invoice/types';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { UserWithSubscription } from 'src/users/types';
+import { KisiCommonMetricsDetails } from '../types';
 
 export const getIdentifyMetrics = async (
   userId: string,
@@ -101,7 +102,9 @@ export const getIdentifyMetrics = async (
   return traits;
 };
 
-export const kisiCommonMetrics = async (email: string) => {
+export const kisiCommonMetrics = async (
+  email: string,
+): Promise<KisiCommonMetricsDetails> => {
   if (!email)
     throw new Error('Kisi: No email specified to get Segment metrics');
 

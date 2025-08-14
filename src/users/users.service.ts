@@ -1,26 +1,20 @@
 import {
-  Injectable,
   BadGatewayException,
-  NotFoundException,
   HttpException,
   HttpStatus,
+  Injectable,
+  NotFoundException,
 } from '@nestjs/common';
-import * as fs from 'fs';
 import { ConfigService } from '@nestjs/config';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { User, ScheduledJobType, Subscription } from '@prisma/client';
-import * as bcrypt from 'bcryptjs';
-import * as batchPromises from 'batch-promises';
-import * as argon2 from 'argon2';
+import {
+  ScheduledJobType,
+  Subscription,
+  User,
+} from '@pronto-pilates/pronto-database';
 import * as Sentry from '@sentry/nestjs';
-import { CreateUserDto } from './dto/create-user.dto';
-import { UpdateUserDTO } from './dto/update-user.dto';
-import { ChargebeeService } from 'src/chargebee/chargebee.service';
-import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
-import { InvoiceService } from 'src/invoice/invoice.service';
-import { KisiService } from 'src/kisi/kisi.service';
-import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
-import { AnalyticsService } from 'src/segment/analytics.service';
+import * as argon2 from 'argon2';
+import * as batchPromises from 'batch-promises';
+import * as bcrypt from 'bcryptjs';
 import {
   addDays,
   addMinutes,
@@ -30,18 +24,28 @@ import {
   startOfDay,
   subDays,
 } from 'date-fns';
-import { SchedulerService } from 'src/scheduler/scheduler.service';
-import delay from 'src/helpers/delay';
-import { emailUpdateKisiEmail } from 'src/common/constants/email';
-import { UserTokenDto } from './dto/user-token.dto';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import { HelperService } from 'src/helpers/helper.service';
-import { PauseService } from 'src/subscriptions/pause/pause.service';
+import * as fs from 'fs';
 import { BookingService } from 'src/booking/booking.service';
-import { addPeriodToDate } from 'src/subscriptions/helpers';
-import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
-import { UserWithSubscriptionCountry } from './types';
+import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { emailUpdateKisiEmail } from 'src/common/constants/email';
+import delay from 'src/helpers/delay';
+import { HelperService } from 'src/helpers/helper.service';
+import { InvoiceService } from 'src/invoice/invoice.service';
+import { KisiService } from 'src/kisi/kisi.service';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { PushToken } from 'src/push/types/push-token';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { AnalyticsService } from 'src/segment/analytics.service';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { addPeriodToDate } from 'src/subscriptions/helpers';
+import { PauseService } from 'src/subscriptions/pause/pause.service';
+import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateUserDTO } from './dto/update-user.dto';
+import { UserTokenDto } from './dto/user-token.dto';
+import { UserWithSubscriptionCountry } from './types';
 
 const FREE_TRIAL_DAYS = 5;
 

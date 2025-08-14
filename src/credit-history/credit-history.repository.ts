@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { CreditHistory, CreditStatus, NonExpiryCreditStatus } from './types';
-import { format } from 'date-fns';
+import { Prisma } from '@pronto-pilates/pronto-database';
 import * as Sentry from '@sentry/nestjs';
+import { format } from 'date-fns';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { CreditRepository } from './interfaces/credit-history.interface';
+import { CreditHistory, CreditStatus, NonExpiryCreditStatus } from './types';
 
 @Injectable()
 export class CreditHistoryRepository implements CreditRepository {

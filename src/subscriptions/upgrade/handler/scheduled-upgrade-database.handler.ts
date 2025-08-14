@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
-import { UpgradeContext } from './context/upgrade-context';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
+import { PriceType } from '@pronto-pilates/pronto-database';
 import { ChargebeePlanPrice } from 'src/chargebee/types';
+import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
+import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
-import { PriceType } from '@prisma/client';
+import { UpgradeContext } from './context/upgrade-context';
 
 @Injectable()
 export class ScheduledUpgradeDatabaseHandler extends BaseChainHandler<UpgradeContext> {
