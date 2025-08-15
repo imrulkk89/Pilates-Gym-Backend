@@ -44,7 +44,7 @@
 
     // Add studio_id and state_id
     if (studio?.id)
-      href += `&studio_id=${studio.id}&state_id=${studio.state_id}`;
+      href += `&region_id=${studio.country_id}&studio_id=${studio.id}&state_id=${studio.state_id}`;
 
     const landing_url = localStorage.getItem('first_page');
     if (landing_url) href += `&landing_url=${landing_url}`;
@@ -295,6 +295,7 @@
     const allStudios = await fetch(`${baseUrl}/studio`).then((res) =>
       res.json(),
     );
+
     // Find Studio
     const studio = allStudios.find(
       (studio: any) =>

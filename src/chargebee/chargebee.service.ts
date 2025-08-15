@@ -385,6 +385,31 @@ export class ChargebeeService {
   `;
   }
 
+  async findAllPlansByRegionId(regionId: string): Promise<any[]> {
+    try {
+      const region = await this.prismaService.country.findUniqueOrThrow({
+        where: { id: regionId },
+      });
+
+      const prices = await this.prismaService.chargebeeItem.findMany({
+        where: { currency: region.currency, is_default: true },
+        include: { chargebee: true },
+      });
+
+      return prices.map((price) => ({
+        ...price,
+        ...price.chargebee, // ChargebeeInfo data
+      }));
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Plans: findAllPlansByRegionId')
+        .captureException(error);
+
+      // Alert the FE and prevent charges
+      throw error;
+    }
+  }
+
   async findAllPlansByStudioId(studioId: string): Promise<any[]> {
     try {
       const studio = await this.prismaService.homeStudio.findUnique({

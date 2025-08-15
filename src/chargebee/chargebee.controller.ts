@@ -16,6 +16,13 @@ export class ChargebeeController {
     return await this.chargebeeService.findAllPlans();
   }
 
+  @Get('plan-list/regions/:regionId')
+  async findAllRegionsPlans(
+    @Param('regionId') regionId: string,
+  ): Promise<any[]> {
+    return await this.chargebeeService.findAllPlansByRegionId(regionId);
+  }
+
   @Get('plan-list/:studioId')
   async findAllStudioPlans(
     @Param('studioId') studioId: string,
