@@ -31,9 +31,11 @@ import {
   ChargebeePlanPrice,
   ChargebeeRequestOptions,
   ChargebeeSubscriptionUpdateOptions,
+  CreateItemsEstimateInput,
   PlanSetPriceWithDetails,
   SubscriptionList,
 } from './types';
+import { mapToChargebeeParams } from './helpers/chargebee-estimate.mapper';
 
 @Injectable()
 export class ChargebeeService {
@@ -990,5 +992,25 @@ export class ChargebeeService {
     return await this.chargebee.subscription
       .remove_scheduled_changes(subscriptionId)
       .request();
+  }
+
+  /**
+   * Preview creating a new subscription (PC 2.0: items)
+   * Returns prices, taxes, next billing date, etc. without creating anything.
+  */
+  async estimateCreateSubscriptionForItems(input: CreateItemsEstimateInput) {
+    // subscription_items, coupon_ids, billing_address, currency_code, etc.
+    const params = mapToChargebeeParams(input);
+
+    // Root-level start_date (epoch seconds) if provided
+    if (input.startDate) {
+      (params as any).start_date = Math.floor(input.startDate.getTime() / 1000);
+    }
+
+    const { estimate } = await this.chargebee.estimate
+      .create_sub_item_estimate(params as any) // no customerId here
+      .request();
+
+    return estimate;
   }
 }
