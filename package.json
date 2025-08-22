@@ -27,7 +27,8 @@
     "migrate:dev": "npx prisma migrate dev",
     "migrate:deploy": "npx prisma migrate deploy",
     "script:custom": "node dist/scripts/remove-cancelled-scheduled-changes.js",
-    "script:undo": "echo \"No undo script\"  && exit 1"
+    "script:undo": "echo \"No undo script\"  && exit 1",
+    "start:infisical:qa": "infisical run --env=qa -- npm run start"
   },
   "dependencies": {
     "@apollo/server": "^4.10.0",
