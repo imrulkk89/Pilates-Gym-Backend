@@ -54,11 +54,6 @@ jobs:
       - name: Building backend
         run: npm run build --if-present
 
-      - name: Creating env file
-        run: |
-          touch .env
-          echo "${{secrets.QA_ENV_FILE}}" > .env
-
       - name: Set up SSH key
         run: |
           mkdir -p ~/.ssh
