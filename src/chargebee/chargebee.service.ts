@@ -989,11 +989,6 @@ export class ChargebeeService {
     // subscription_items, coupon_ids, billing_address, currency_code, etc.
     const params = mapToChargebeeParams(input);
 
-    // Root-level start_date (epoch seconds) if provided
-    if (input.startDate) {
-      (params as any).start_date = Math.floor(input.startDate.getTime() / 1000);
-    }
-
     const { estimate } = await this.chargebee.estimate
       .create_sub_item_estimate(params as any) // no customerId here
       .request();
