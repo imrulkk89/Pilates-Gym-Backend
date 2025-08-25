@@ -1,15 +1,16 @@
+
 import { Test, TestingModule } from '@nestjs/testing';
-import { PricingController } from './pricing.controller';
+import { ChargebeeEstimateController } from './chargebee-estimate.controller';
 
 describe('PricingController', () => {
-  let controller: PricingController;
+  let controller: ChargebeeEstimateController;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      controllers: [PricingController],
+      controllers: [ChargebeeEstimateController],
     }).compile();
 
-    controller = module.get<PricingController>(PricingController);
+    controller = module.get<ChargebeeEstimateController>(ChargebeeEstimateController);
   });
 
   it('should be defined', () => {

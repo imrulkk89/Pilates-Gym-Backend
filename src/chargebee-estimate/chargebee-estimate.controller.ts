@@ -9,11 +9,11 @@ import * as Sentry from '@sentry/nestjs';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { EstimateCreateDto } from './dto/estimate-create.dto';
 
-@Controller('pricing')
-export class PricingController {
+@Controller('estimate')
+export class ChargebeeEstimateController {
     constructor(private readonly chargebee: ChargebeeService) { }
 
-    @Post('estimate/sales-tax')
+    @Post('sales-tax')
     async estimateCreate(@Body() dto: EstimateCreateDto) {
         try {
             const estimate = await this.chargebee.estimateCreateSubscriptionForItems({

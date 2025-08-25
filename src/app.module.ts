@@ -31,8 +31,7 @@ import { HelperModule } from './helpers/helper.module';
 import { PushModule } from './push/push.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { CountryModule } from './country/country.module';
-import { PricingController } from './pricing/pricing.controller';
-import { PricingModule } from './pricing/pricing.module';
+import { ChargebeeEstimateModule } from './chargebee-estimate/chargebee-estimate.module';
 
 @Module({
   imports: [
@@ -77,9 +76,9 @@ import { PricingModule } from './pricing/pricing.module';
     HelperModule,
     PrismaModule,
     CountryModule,
-    PricingModule,
+    ChargebeeEstimateModule,
   ],
-  controllers: [AppController, PricingController],
+  controllers: [AppController],
   providers: [AppService],
 })
 export class AppModule {}
