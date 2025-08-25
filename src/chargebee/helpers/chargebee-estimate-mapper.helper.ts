@@ -1,3 +1,4 @@
+import { toTimestampInSeconds } from "src/helpers/date-converters";
 import { CreateItemsEstimateInput, CreateSubItemEstimateParams } from "../types";
 
 export function mapToChargebeeParams(
@@ -22,7 +23,7 @@ export function mapToChargebeeParams(
       : {}),
     ...(input.currencyCode ? { currency_code: input.currencyCode } : {}),
     ...(input.customer ? { customer: input.customer } : {}),
-    ...(input.startDate ? { start_date: Math.floor(input.startDate.getTime() / 1000) } : {}),
+    ...(input.startDate ? { start_date: toTimestampInSeconds(input.startDate) } : {}),
   };
 
   return params;

@@ -25,14 +25,22 @@ process.on('unhandledRejection', (reason: any, _p) => {
   // eslint-disable-next-line no-console
   console.error(err);
   try { Sentry.captureException(err); } catch {}
-  if (process.env.NODE_ENV !== 'production') process.exit(1);
+  if (process.env.NODE_ENV === 'production') {
+    // ensure Sentry events are sent before shutdown
+    void Sentry.flush(2000)
+      .finally(() => process.exit(1));
+  }
 });
 
 process.on('uncaughtException', (err: any) => {
   // eslint-disable-next-line no-console
   console.error(err);
   try { Sentry.captureException(err); } catch {}
-  if (process.env.NODE_ENV !== 'production') process.exit(1);
+  if (process.env.NODE_ENV === 'production') {
+    // ensure Sentry events are sent before shutdown
+    void Sentry.flush(2000)
+      .finally(() => process.exit(1));
+  }
 });
 
 async function bootstrap() {
