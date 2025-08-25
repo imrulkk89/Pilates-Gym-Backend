@@ -31,6 +31,7 @@ import { HelperModule } from './helpers/helper.module';
 import { PushModule } from './push/push.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { CountryModule } from './country/country.module';
+import { ChargebeeEstimateModule } from './chargebee-estimate/chargebee-estimate.module';
 
 @Module({
   imports: [
@@ -75,6 +76,7 @@ import { CountryModule } from './country/country.module';
     HelperModule,
     PrismaModule,
     CountryModule,
+    ChargebeeEstimateModule,
   ],
   controllers: [AppController],
   providers: [AppService],

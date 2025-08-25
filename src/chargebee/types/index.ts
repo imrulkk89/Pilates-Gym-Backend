@@ -45,3 +45,5 @@ export type ChargebeeSubscriptionUpdateOptions = {
   forceTermReset?: boolean;
   endTrial?: boolean;
 };
+
+export * from './chargebee-estimate.types';
