@@ -17,10 +17,10 @@ export class ChargebeeEstimateController {
     async estimateCreate(@Body() dto: EstimateCreateDto) {
         try {
             const estimate = await this.chargebee.estimateCreateSubscriptionForItems({
-                items: dto.subscriptionItems.map(i => ({
-                    id: i.item_price_id,
-                    qty: i.quantity,
-                    unitPrice: i.unit_price,
+                items: dto.subscriptionItems.map(({ item_price_id, quantity, unit_price }) => ({
+                    id: item_price_id,
+                    qty: quantity ?? 1,
+                    ...(typeof unit_price === 'number' ? { unitPrice: unit_price } : {}),
                 })),
                 coupons: dto.couponIds,
                 billingAddress: dto.billingAddress,
@@ -33,9 +33,12 @@ export class ChargebeeEstimateController {
             return estimate;
         } catch (err: any) { // TODO: add Custom Exception Filter globally
             const eventId = Sentry.captureException(err);
+            if (err instanceof HttpException) {
+                throw err;
+            }
             throw new HttpException(
                 `Failed to estimate. Reference ID: ${eventId ?? 'unknown'}`,
-                HttpStatus.BAD_GATEWAY
+                HttpStatus.BAD_GATEWAY,
             );
         }
     }

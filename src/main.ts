@@ -79,6 +79,9 @@ async function bootstrap() {
     // eslint-disable-next-line no-console
     console.error('Bootstrap failed', err);
     try { Sentry.captureException(err); } catch {}
+    if (process.env.NODE_ENV === 'production') {
+      try { await Sentry.flush(2000); } catch {}
+    }
     process.exit(1);
   }
 }
