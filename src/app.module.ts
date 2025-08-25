@@ -31,6 +31,8 @@ import { HelperModule } from './helpers/helper.module';
 import { PushModule } from './push/push.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { CountryModule } from './country/country.module';
+import { PricingController } from './pricing/pricing.controller';
+import { PricingModule } from './pricing/pricing.module';
 
 @Module({
   imports: [
@@ -75,8 +77,9 @@ import { CountryModule } from './country/country.module';
     HelperModule,
     PrismaModule,
     CountryModule,
+    PricingModule,
   ],
-  controllers: [AppController],
+  controllers: [AppController, PricingController],
   providers: [AppService],
 })
 export class AppModule {}
