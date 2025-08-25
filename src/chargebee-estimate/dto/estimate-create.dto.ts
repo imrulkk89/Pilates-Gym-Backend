@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsArray, IsInt, IsOptional, IsString, Min, ValidateNested } from 'class-validator';
+import { IsArray, IsDate, IsInt, IsOptional, IsString, Min, ValidateNested } from 'class-validator';
 import { AddressDto } from './address.dto';
 import { SubscriptionItemDto } from './subscription-item.dto';
 
@@ -11,10 +11,12 @@ export class EstimateCreateDto {
 
   @IsOptional()
   @Type(() => AddressDto)
+  @ValidateNested()
   billingAddress?: AddressDto;
 
-  @IsOptional() @IsArray()
-  @Type(() => String)
+  @IsOptional() 
+  @IsArray() 
+  @IsString({ each: true })
   couponIds?: string[];
 
   @IsOptional() @IsString()
@@ -22,6 +24,7 @@ export class EstimateCreateDto {
 
   @IsOptional()
   @Type(() => Date)
+  @IsDate()
   startDate?: Date;
 
   @IsOptional() @IsInt() @Min(0)

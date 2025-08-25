@@ -32,14 +32,11 @@ export class ChargebeeEstimateController {
 
             return estimate;
         } catch (err: any) { // TODO: add Custom Exception Filter globally
-            const details =
-                err instanceof Error
-                    ? err.message
-                    : typeof err === 'object'
-                        ? JSON.stringify(err)
-                        : String(err);
-            Sentry.captureException(err);
-            throw new HttpException(`Failed to estimate: ${details}`, HttpStatus.BAD_GATEWAY);
+            const eventId = Sentry.captureException(err);
+            throw new HttpException(
+                `Failed to estimate. Reference ID: ${eventId ?? 'unknown'}`,
+                HttpStatus.BAD_GATEWAY
+            );
         }
     }
 }
