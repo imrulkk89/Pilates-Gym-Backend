@@ -9,7 +9,6 @@ export class EstimateCreateDto {
   @ValidateNested({ each: true })
   subscriptionItems: SubscriptionItemDto[];
 
-  @IsOptional()
   @Type(() => AddressDto)
   @ValidateNested()
   billingAddress?: AddressDto;
@@ -19,7 +18,7 @@ export class EstimateCreateDto {
   @IsString({ each: true })
   couponIds?: string[];
 
-  @IsOptional() @IsString()
+  @IsString()
   currencyCode?: string;
 
   @IsOptional()
