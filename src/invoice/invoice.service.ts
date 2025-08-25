@@ -117,7 +117,7 @@ export class InvoiceService {
       commonData.refunded_amount = creditNote.amount_refunded;
     }
 
-    return await this.prismaService.invoice.upsert({
+    const invoiceData = await this.prismaService.invoice.upsert({
       where: { chargebee_id: invoice.id },
       update: commonData,
       create: {
@@ -134,6 +134,22 @@ export class InvoiceService {
         },
       },
     });
+
+    const allTaxes = invoice?.taxes;
+
+    if (allTaxes && allTaxes.length > 0) {
+      for (const taxItem of allTaxes) {
+        await this.prismaService.taxDetails.create({
+          data: {
+            invoice_id: invoiceData.id,
+            name: taxItem.name,
+            amount: taxItem.amount.split('@')[1],
+          },
+        });
+      }
+    }
+
+    return invoiceData;
   }
 
   /**
