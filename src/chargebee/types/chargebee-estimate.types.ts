@@ -28,7 +28,9 @@ export type Address = {
   company?: string;
 };
 
-/** Guest customer (used when no customerId yet) */
+/** Guest customer (used when no customerId yet) 
+ * TODO: extend to support customer fields for tax calculation
+*/
 export type GuestCustomer = {
   first_name?: string;
   last_name?: string;

@@ -31,7 +31,7 @@ export class ChargebeeEstimateController {
             });
 
             return estimate;
-        } catch (err: any) {
+        } catch (err: any) { // TODO: add Custom Exception Filter globally
             const details =
                 err instanceof Error
                     ? err.message
