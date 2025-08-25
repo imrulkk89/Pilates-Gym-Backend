@@ -22,7 +22,7 @@ export function mapToChargebeeParams(
       : {}),
     ...(input.currencyCode ? { currency_code: input.currencyCode } : {}),
     ...(input.customer ? { customer: input.customer } : {}),
-    // start_date stays out; set it at call-site if provided
+    ...(input.startDate ? { start_date: Math.floor(input.startDate.getTime() / 1000) } : {}),
   };
 
   return params;
