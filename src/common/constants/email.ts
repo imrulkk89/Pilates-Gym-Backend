@@ -6,8 +6,8 @@ export const noCreditsEmail = {
   bcc: 'hello@prontopilates.com',
 };
 
-export const renewalFailedEmail = {
-  subject: 'Your renewal payment failed',
+export const paymentFailedEmail = {
+  subject: 'Your payment failed',
   templateId: 11,
   fromEmail: 'team@notifications.prontopilates.com',
   fromName: 'Pronto Pilates Team',

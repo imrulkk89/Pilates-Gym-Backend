@@ -522,7 +522,7 @@ export class UsersService {
         subscription: {
           status: {
             not: {
-              in: [SubscriptionStatus.IN_TRIAL, SubscriptionStatus.CANCELED],
+              in: [SubscriptionStatus.CANCELED],
             },
           },
         },
@@ -553,7 +553,7 @@ export class UsersService {
         subscription: {
           status: {
             not: {
-              in: [SubscriptionStatus.IN_TRIAL, SubscriptionStatus.CANCELED],
+              in: [SubscriptionStatus.CANCELED],
             },
           },
         },
