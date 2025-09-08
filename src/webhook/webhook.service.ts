@@ -36,7 +36,7 @@ import {
 } from 'date-fns';
 import {
   referralCreditsGivenEmail,
-  renewalFailedEmail,
+  paymentFailedEmail,
 } from 'src/common/constants/email';
 import {
   getCreditEndDate,
@@ -755,7 +755,7 @@ export class WebhookService {
 
         // Send payment failed email
         const options = {
-          ...renewalFailedEmail,
+          ...paymentFailedEmail,
           mergeData: {
             member_first_name: subscription.user.first_name,
             cta_link: `${this.configService.get('CLIENT_URL')}/payments`,
