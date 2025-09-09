@@ -129,13 +129,16 @@ jobs:
           echo "RUNNER_TEMP=${RUNNER_TEMP}"
           df -h "${RUNNER_TEMP:-/tmp}" || true
 
-      - run: |
-          echo "Check /tmp:"
-          id
-          ls -ld /tmp
-          mount | grep ' /tmp '
-          df -h /tmp || true
-          touch /tmp/write-test && echo ok > /tmp/write-test && ls -l /tmp/write-test && rm -f /tmp/write-test
+      - name: Check /tmp details (safe)
+        shell: bash
+        run: |
+          set +e  # avoid failing on non-zero exits for diagnostics
+          echo "id:"; id
+          echo "ls -ld /tmp:"; ls -ld /tmp
+          echo "mount entry for /tmp (if any):"; mount | awk '$3=="/tmp"{print}'
+          echo "df -h /tmp:"; df -h /tmp || true
+          echo "write test:"
+          echo ok > /tmp/write-test && ls -l /tmp/write-test && rm -f /tmp/write-test
 
 
 
