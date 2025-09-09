@@ -129,6 +129,16 @@ jobs:
           echo "RUNNER_TEMP=${RUNNER_TEMP}"
           df -h "${RUNNER_TEMP:-/tmp}" || true
 
+      - run: |
+          echo "Check /tmp:"
+          id
+          ls -ld /tmp
+          mount | grep ' /tmp '
+          df -h /tmp || true
+          touch /tmp/write-test && echo ok > /tmp/write-test && ls -l /tmp/write-test && rm -f /tmp/write-test
+
+
+
       # --- Secrets & SSH key (Infisical) -------------------------------------
       - name: Secrets - fetch env + region overlays (Infisical)
         # Builds .env from Application and overlays Platform (SSH_* etc. into env)
