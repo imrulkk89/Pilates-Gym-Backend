@@ -125,6 +125,10 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
 
+      - run: |
+          echo "RUNNER_TEMP=${RUNNER_TEMP}"
+          df -h "${RUNNER_TEMP:-/tmp}" || true
+
       # --- Secrets & SSH key (Infisical) -------------------------------------
       - name: Secrets - fetch env + region overlays (Infisical)
         # Builds .env from Application and overlays Platform (SSH_* etc. into env)
