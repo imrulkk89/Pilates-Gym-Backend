@@ -1,18 +1,28 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
-import { ChargeBee } from 'chargebee-typescript';
-import { Subscription } from 'chargebee-typescript/lib/resources';
-import { Result } from 'chargebee-typescript/lib/result';
 import { ConfigService } from '@nestjs/config';
 import * as Sentry from '@sentry/nestjs';
+import { ChargeBee } from 'chargebee-typescript';
+import { Estimate as ChargebeeEstimate, Subscription as ChargebeeSubscription, Subscription } from 'chargebee-typescript/lib/resources';
+import { Result } from 'chargebee-typescript/lib/result';
+import { isSameSecond } from 'date-fns';
+import chargebeeSync from 'helpers/chargebee-sync';
+import { ChargebeeException } from 'src/common/decorators/chargebee-exception.decorator';
+import {
+  fromTimestampInSeconds,
+  getAdjustedNbd,
+  toTimestampInSeconds,
+} from 'src/helpers/date-converters';
+import delay from 'src/helpers/delay';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { PlanSetPriceWithPrice } from 'src/subscriptions/types/subscription';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import {
   BillingAddressDto,
   CreateUserDto,
 } from 'src/users/dto/create-user.dto';
 import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
-import chargebeeSync from 'helpers/chargebee-sync';
-import delay from 'src/helpers/delay';
+import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
+import { mapToChargebeeParams } from './helpers/chargebee-estimate-mapper.helper';
 import {
   ChargebeePlanPrice,
   ChargebeeRequestOptions,
@@ -20,20 +30,6 @@ import {
   CreateItemsEstimateInput,
   SubscriptionList,
 } from './types';
-import {
-  Subscription as ChargebeeSubscription,
-  Estimate as ChargebeeEstimate,
-} from 'chargebee-typescript/lib/resources';
-import { ChargebeeException } from 'src/common/decorators/chargebee-exception.decorator';
-import { isSameSecond } from 'date-fns';
-import {
-  fromTimestampInSeconds,
-  getAdjustedNbd,
-  toTimestampInSeconds,
-} from 'src/helpers/date-converters';
-import { PlanSetPriceWithPrice } from 'src/subscriptions/types/subscription';
-import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
-import { mapToChargebeeParams } from './helpers/chargebee-estimate-mapper.helper';
 
 @Injectable()
 export class ChargebeeService {
@@ -436,9 +432,9 @@ export class ChargebeeService {
     }
   }
 
-  async findAllShopItems(): Promise<any[]> {
+  async findAllShopItems(userId: string): Promise<any[]> {
     return await this.prismaService.$queryRaw`
-    SELECT
+    SELECT DISTINCT
       CI.order,
       CT.id,
       CI.name, 
@@ -446,16 +442,22 @@ export class ChargebeeService {
       CT.price_id,       
       CI.total_class, 
       CI.class_price,
-	    CT.price,
-	    CT.tax,
+      CT.price,
+      CT.tax,
       CT.period_unit,
       CI.meta_data
-    FROM public."ChargebeeInfo" AS CI
-    INNER JOIN public."ChargebeeItem" AS CT ON 
-      CI.item_id = CT.item 
-      AND CT.is_default = true 
-      AND CI.status = 'active' 
-      AND (CI.item_id = 'Pronto-Grip-Socks')
+    FROM 
+        public."User" AS U
+    JOIN
+        public."Country" AS C ON C.id = U.country_id
+    JOIN 
+        public."ChargebeeItem" AS CT ON CT.country_id = C.id
+    JOIN
+        public."ChargebeeInfo" AS CI ON CI.item_id = CT.item
+        AND CT.is_default = true 
+        AND CI.status = 'active' 
+        AND (CI.item_id = 'Pronto-Grip-Socks')
+      AND U.id = ${userId}
     ORDER BY CI.order ASC;
   `;
   }
