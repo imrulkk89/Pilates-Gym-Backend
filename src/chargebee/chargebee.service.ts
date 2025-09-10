@@ -865,10 +865,13 @@ export class ChargebeeService {
     return result;
   }
 
-  async chargeForSingleClassPurchase(customerId: string) {
+  async chargeForSingleClassPurchase(
+    customerId: string,
+    singleClassChargeId: string,
+  ) {
     const planSetPrice = await this.getPlanSetPrice(
       customerId,
-      'Single-Class-AUD',
+      singleClassChargeId,
     );
 
     const result = await this.chargebee.invoice
