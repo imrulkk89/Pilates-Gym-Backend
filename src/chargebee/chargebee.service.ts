@@ -845,10 +845,13 @@ export class ChargebeeService {
     };
   }
 
-  async createLateFeeCharge(customerId: string) {
+  async createLateFeeCharge(
+    customerId: string,
+    lateCancelFeeId: string = 'Late-Cancellation-Fee-AUD',
+  ) {
     const planSetPrice = await this.getPlanSetPrice(
       customerId,
-      'Late-Cancellation-Fee-AUD',
+      lateCancelFeeId,
     );
 
     const result = await this.chargebee.invoice

@@ -977,9 +977,14 @@ export class BookingService {
         // 2. User has a previous late cancellation
         if (removedBooking.user.has_late_cancellation) {
           if (studioBookingSettings.is_late_cancellation_charged) {
+            const lateCancelFeeId =
+              await this.bookingHelperService.getLateCancelFeePriceId(
+                removedBooking.user_id,
+              );
             // IF so, charge fee
             const { invoice } = await this.chargebeeService.createLateFeeCharge(
               removedBooking.user.chargebee_id,
+              lateCancelFeeId,
             );
 
             //create invoice

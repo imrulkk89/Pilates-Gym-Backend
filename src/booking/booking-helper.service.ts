@@ -1,11 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { isWithinInterval, isAfter, startOfDay, endOfDay } from 'date-fns';
+import { endOfDay, isAfter, isWithinInterval, startOfDay } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
 import { CreditRepository } from 'src/credit-history/interfaces/credit-history.interface';
+import { PrismaService } from 'src/prisma/prisma.service';
 import {
-  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
+  SubscriptionRepositoryInterface,
 } from 'src/subscriptions/repository/subscription.repository.interface';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
@@ -16,6 +17,7 @@ export class BookingHelperService {
     private readonly creditHistoryRepository: CreditRepository,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
+    private readonly prismaService: PrismaService,
   ) {}
 
   async isCreditAvailable(
@@ -115,5 +117,36 @@ export class BookingHelperService {
     }
 
     return { dayStart, dayEnd };
+  }
+
+  async getLateCancelFeePriceId(userId: string): Promise<string | null> {
+    const result = await this.prismaService.user.findFirst({
+      where: { id: userId },
+      include: {
+        subscription: {
+          include: {
+            studio: {
+              include: {
+                plan_set: {
+                  include: {
+                    plan_set_prices: {
+                      where: {
+                        price: { item: 'Late-Cancellation-Fee' },
+                      },
+                      include: { price: true },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return (
+      result?.subscription?.studio?.plan_set?.plan_set_prices?.[0]?.price
+        ?.price_id || null
+    );
   }
 }
