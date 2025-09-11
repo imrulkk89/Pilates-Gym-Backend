@@ -435,30 +435,38 @@ export class ChargebeeService {
   async findAllShopItems(userId: string): Promise<any[]> {
     return await this.prismaService.$queryRaw`
     SELECT DISTINCT
-      CI.order,
-      CT.id,
-      CI.name, 
-      CI.item_id, 
-      CT.price_id,       
-      CI.total_class, 
-      CI.class_price,
-      CT.price,
-      CT.tax,
-      CT.period_unit,
-      CI.meta_data
-    FROM 
+        CI.order,
+        CI.id,
+        CI.name,
+        CI.item_id,
+        CT.price_id,
+        CI.total_class,
+        CI.class_price,
+        CT.price,
+        CT.tax,
+        CT.period_unit,
+        CI.meta_data
+    FROM
         public."User" AS U
     JOIN
-        public."Country" AS C ON C.id = U.country_id
-    JOIN 
-        public."ChargebeeItem" AS CT ON CT.country_id = C.id
+        public."Subscription" AS S ON S.user_id = U.id
+    JOIN
+        public."HomeStudio" AS HS ON HS.id = S.studio_id
+    JOIN
+        public."PlanSet" AS PS ON PS.id = HS.plan_set_id
+    JOIN
+        public."PlanSetPrice" AS PSP ON PSP.plan_set_id = PS.id
+    JOIN
+        public."ChargebeeItem" AS CT ON CT.id = PSP.price_id
     JOIN
         public."ChargebeeInfo" AS CI ON CI.item_id = CT.item
-        AND CT.is_default = true 
-        AND CI.status = 'active' 
-        AND (CI.item_id = 'Pronto-Grip-Socks')
-      AND U.id = ${userId}
-    ORDER BY CI.order ASC;
+    WHERE
+        CT.item = 'Pronto-Grip-Socks'
+        AND U.id = ${userId}
+        AND CT.is_default = true
+        AND CI.status = 'active'
+    ORDER BY
+        CI.order ASC;
   `;
   }
 
