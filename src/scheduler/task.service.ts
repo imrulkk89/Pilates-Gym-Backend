@@ -3,6 +3,7 @@ import { addMonths, subMinutes, isSameDay } from 'date-fns';
 import * as Sentry from '@sentry/nestjs';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { HelperService } from 'src/helpers/helper.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { ActivityType } from 'src/activity/types/activityTypes';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
@@ -16,6 +17,7 @@ export class TaskService extends WorkerHost {
     private readonly prisma: PrismaService,
     private readonly chargebeeService: ChargebeeService,
     private readonly invoiceService: InvoiceService,
+    private readonly helperService: HelperService,
   ) {
     super();
   }
@@ -100,9 +102,16 @@ export class TaskService extends WorkerHost {
 
     // If not, charge no show fee + save invoice
     try {
+      //Find no show fee chargebee price id
+      const noShowFeePriceId = await this.helperService.getSingeChargePriceId(
+        booking.user_id,
+        'No-Show-Fee',
+      );
+
       // Invoice is always returned for this chargebee endpoint
       const { invoice } = await this.chargebeeService.createNoShowCharge(
         booking.user.chargebee_id,
+        noShowFeePriceId,
       );
 
       await this.invoiceService.createOrUpdate(invoice);

@@ -914,10 +914,10 @@ export class ChargebeeService {
     return result;
   }
 
-  async createNoShowCharge(customerId: string) {
+  async createNoShowCharge(customerId: string, noShowFeePriceId: string) {
     const planSetPrice = await this.getPlanSetPrice(
       customerId,
-      'No-Show-Fee-AUD',
+      noShowFeePriceId,
     );
 
     const result: Result = await this.chargebee.invoice
