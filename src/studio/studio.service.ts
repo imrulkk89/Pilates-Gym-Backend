@@ -3,6 +3,12 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateWaitlistDto } from './dto/create-waitlist.dto';
 import { LogExecutionTime } from 'src/decorators/performance.decorator';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { getHoursString } from 'src/studio/helpers/get-working-hours-string';
+import getStudioFacilities from 'src/studio/helpers/get-studio-facilities';
+import getStudioSocials from 'src/studio/helpers/get-studio-socials';
+import { getAddressString } from 'src/studio/helpers/get-address-string';
+
+const COVER_IMAGE_PLACEHOLDER = 'https://picsum.photos/600/400';
 
 @Injectable()
 export class StudioService {
@@ -199,5 +205,53 @@ export class StudioService {
       );
     }
     return this.prismaService.studioWaitlist.create({ data: waitlistData });
+  }
+
+  async getStudioDetails(studioId: string) {
+    const studio = await this.prismaService.homeStudio.findUnique({
+      where: { id: studioId },
+      include: {
+        state: true,
+        country: true,
+        opening_hours: true,
+        studioFacilities: {
+          select: {
+            parking: true,
+            toilets: true,
+            storage: true,
+            air_condition: true,
+          },
+        },
+      },
+    });
+
+    if (!studio) {
+      throw new HttpException('Studio not found', HttpStatus.NOT_FOUND);
+    }
+
+    const location = studio?.state.name || studio?.country.name || '';
+
+    const hours = getHoursString(studio.opening_hours);
+
+    const address = getAddressString(studio);
+
+    const facilities = getStudioFacilities(studio);
+
+    const socials = getStudioSocials(studio);
+
+    return {
+      name: studio.name,
+      location,
+      image: studio.cover_image || COVER_IMAGE_PLACEHOLDER,
+      hours,
+      address,
+      description: studio.description,
+      facilities,
+      coordinates: {
+        latitude: studio.lat ?? null,
+        longitude: studio.long ?? null,
+      },
+      socials,
+    };
   }
 }

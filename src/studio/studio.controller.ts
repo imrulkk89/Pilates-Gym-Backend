@@ -64,4 +64,10 @@ export class StudioController {
       user_id: userId,
     });
   }
+
+  @UseGuards(AccessTokenGuard)
+  @Get('details/:id')
+  getStudioDetails(@Param('id') id: string) {
+    return this.studioService.getStudioDetails(id);
+  }
 }
