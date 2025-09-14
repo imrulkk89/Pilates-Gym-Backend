@@ -28,6 +28,7 @@ import {
   ChargebeeRequestOptions,
   ChargebeeSubscriptionUpdateOptions,
   CreateItemsEstimateInput,
+  ShopItem,
   SubscriptionList,
 } from './types';
 
@@ -432,7 +433,7 @@ export class ChargebeeService {
     }
   }
 
-  async findAllShopItems(userId: string): Promise<any[]> {
+  async findAllShopItems(userId: string): Promise<ShopItem[]> {
     return await this.prismaService.$queryRaw`
     SELECT DISTINCT
         CI.order,
@@ -873,13 +874,14 @@ export class ChargebeeService {
     return result;
   }
 
+  @ChargebeeException()
   async chargeForSingleClassPurchase(
     customerId: string,
-    singleClassChargeId: string,
+    priceId: string,
   ) {
     const planSetPrice = await this.getPlanSetPrice(
       customerId,
-      singleClassChargeId,
+      priceId,
     );
 
     const result = await this.chargebee.invoice

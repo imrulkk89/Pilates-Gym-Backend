@@ -118,39 +118,4 @@ export class BookingHelperService {
 
     return { dayStart, dayEnd };
   }
-
-  /*
-  async getSingeChargePriceId(
-    userId: string,
-    itemStr: string,
-  ): Promise<string | null> {
-    const result = await this.prismaService.user.findFirst({
-      where: { id: userId },
-      include: {
-        subscription: {
-          include: {
-            studio: {
-              include: {
-                plan_set: {
-                  include: {
-                    plan_set_prices: {
-                      where: {
-                        price: { item: itemStr },
-                      },
-                      include: { price: true },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    });
-
-    return (
-      result?.subscription?.studio?.plan_set?.plan_set_prices?.[0]?.price
-        ?.price_id || null
-    );
-  } */
 }

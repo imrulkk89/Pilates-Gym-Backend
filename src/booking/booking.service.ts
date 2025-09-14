@@ -186,15 +186,27 @@ export class BookingService {
     let purchaseClassInvoiceId = null;
     if (createBookingDto.credit_type === 'PURCHASED') {
       try {
-        const singleClassPurchaseId =
+        const singleClassPriceId =
           await this.helperService.getSingeChargePriceId(
             userId,
             'Single-Class',
           );
+
+        if (!singleClassPriceId) {
+          Sentry.captureMessage('Single-Class priceId not found for user', {
+            level: 'warning',
+            extra: { userId },
+          });
+          throw new HttpException(
+            'Single-Class purchase is not available for your plan/region.',
+            HttpStatus.UNPROCESSABLE_ENTITY,
+          );
+        }
+        
         const { invoice } =
           await this.chargebeeService.chargeForSingleClassPurchase(
             userInfo.chargebee_id,
-            singleClassPurchaseId,
+            singleClassPriceId,
           );
         //create invoice
         const purchaseInvoice =
