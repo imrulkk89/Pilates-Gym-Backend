@@ -1,0 +1,199 @@
+# ------------------------------------------------------------------------------------
+# Backend Deploy – Multi-Env, Multi-Region
+#
+# Overview
+# - Deploys the backend to a selected ENVIRONMENT (stage | qa | dev | prod)
+#   and one or more REGIONS (ap-southeast-2, us-west-2 via matrix).
+# - Secrets & SSH key from Infisical via org composite:
+#     Pronto-Pilates/Actions/infisical-get@main
+#   (OIDC auth, builds .env from Application layer, overlays Platform into job env,
+#    writes ~/.ssh/deploy_key if present).
+# - Deploys via rsync using org composite:
+#     Pronto-Pilates/Actions/rsync-deploy@main
+# - Runs a remote post-deploy script using:
+#     Pronto-Pilates/Actions/ssh-run-script@main
+#
+# Safety Rails
+# - PROD requires a typed password at dispatch time; verified against
+#   PRONTO_PROD_DEPLOY_PASS from Infisical (masked, never echoed).
+# - Concurrency guard prevents overlapping deploys per env/region/branch.
+# - prod appears last in environment choices to reduce accidental selection.
+#
+# Runner Requirements
+# - Self-hosted runner labels: `self-hosted`, `backend`, <environment>, <region>
+#   e.g., `backend`, `stage`, `ap-southeast-2` (or `prod`, `us-west-2`), etc.
+#
+# GitHub Variables / Secrets expected
+# - VARS:   INFISICAL_URL, INFISICAL_OIDC_AUDIENCE, INFISICAL_PROJECT_ID
+# - SECRETS: INFISICAL_IDENTITY_ID (Infisical Machine/Org Identity ID for OIDC)
+#
+# Branch Mapping (tweak as needed)
+# - prod → main, stage → staging, qa → qa, dev → dev
+# ------------------------------------------------------------------------------------
+
+name: Backend Deploy
+
+# Run name shows chosen environment and selected region (input value, not matrix).
+run-name: Backend Deploy - ${{ inputs.environment || 'stage' }}${{ inputs.region && format(' - {0}', inputs.region) || '' }}
+
+on:
+  push:
+    branches: ['staging']   # Auto-deploys from 'staging'. Add others if you want auto prod/dev/qa.
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment"
+        type: choice
+        required: true
+        options:
+          - stage
+          - qa
+          - dev
+          - prod            # prod last to minimize accidents
+        default: stage
+      region:
+        description: "Target region (choose 'all' to deploy to all)"
+        type: choice
+        required: true
+        options:
+          - all
+          - ap-southeast-2
+          - us-west-2
+        default: all
+      prod_password:
+        description: "Prod Deploy Password (required only for prod)"
+        type: string
+        required: false
+        default: ""
+
+jobs:
+  build:
+    name: Deploy (${{ inputs.environment }}) → ${{ matrix.region }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # Expand to both regions when 'all' is chosen; otherwise deploy only the selected region.
+        region: ${{ inputs.region == 'all'
+          && fromJson('["ap-southeast-2","us-west-2"]')
+          || fromJson(format('["{0}"]', inputs.region)) }}
+        node-version: [18.x]
+
+    # Target a runner by env + region + backend labels.
+    runs-on:
+      - self-hosted
+      - backend
+      - ${{ inputs.environment }}   # stage | qa | dev | prod
+      - ${{ matrix.region }}        # ap-southeast-2 | us-west-2
+
+    # Prevent overlapping deploys per env/region/branch.
+    concurrency:
+      group: pronto-backend-${{ inputs.environment }}-${{ matrix.region }}-${{ github.ref }}
+      cancel-in-progress: false
+
+    defaults:
+      run:
+        shell: bash -leo pipefail {0}
+
+    # Use GitHub Environments if you have approvals/protections per env.
+    environment: pronto-backend-${{ inputs.environment }}
+
+    permissions:
+      id-token: write     # Needed for OIDC to Infisical
+      contents: read
+
+    env:
+      REGION: ${{ matrix.region }}
+      # Map the ref to deploy based on environment.
+      DEPLOY_REF: ${{ inputs.environment == 'prod' && 'main'
+                      || inputs.environment == 'stage' && 'staging'
+                      || inputs.environment == 'qa' && 'qa'
+                      || inputs.environment == 'dev' && 'dev'
+                      || 'staging' }}
+
+    steps:
+      # --- Checkout the proper branch/tag ------------------------------------
+      - name: Checkout source (${{ env.DEPLOY_REF }})
+        uses: actions/checkout@v3
+        with:
+          ref: ${{ env.DEPLOY_REF }}
+
+      # --- Node toolchain -----------------------------------------------------
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v3
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+
+      - run: |
+          echo "RUNNER_TEMP=${RUNNER_TEMP}"
+          df -h "${RUNNER_TEMP:-/tmp}" || true
+
+      - name: Check /tmp details (safe)
+        shell: bash
+        run: |
+          set +e  # avoid failing on non-zero exits for diagnostics
+          echo "id:"; id
+          echo "ls -ld /tmp:"; ls -ld /tmp
+          echo "mount entry for /tmp (if any):"; mount | awk '$3=="/tmp"{print}'
+          echo "df -h /tmp:"; df -h /tmp || true
+          echo "write test:"
+          echo ok > /tmp/write-test && ls -l /tmp/write-test && rm -f /tmp/write-test
+
+
+
+      # --- Secrets & SSH key (Infisical) -------------------------------------
+      - name: Secrets - fetch env + region overlays (Infisical)
+        # Builds .env from Application and overlays Platform (SSH_* etc. into env)
+        uses: Pronto-Pilates/Actions/infisical-get@main
+        with:
+          infisical_url: ${{ vars.INFISICAL_URL }}
+          audience: ${{ vars.INFISICAL_OIDC_AUDIENCE }}
+          project_id: ${{ vars.INFISICAL_PROJECT_ID }}
+          env_name: ${{ inputs.environment }}   # switches stage/prod/qa/dev
+          region: ${{ matrix.region }}
+          identity_id: ${{ secrets.INFISICAL_IDENTITY_ID }}
+
+      # --- Prod password gate (only for prod) --------------------------------
+      - name: Safety - verify Prod Deploy Password
+        if: inputs.environment == 'prod'
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="${PRONTO_PROD_DEPLOY_PASS:-}"
+          provided="${{ inputs.prod_password }}"
+          if [ -z "$provided" ]; then
+            echo "❌ Prod Deploy Password is required for prod deployments."
+            exit 1
+          fi
+          if [ "$provided" != "$expected" ]; then
+            echo "❌ Prod Deploy Password is invalid."
+            exit 1
+          fi
+          echo "✅ Prod Deploy Password verified."
+
+      # --- Quick visibility ---------------------------------------------------
+      - name: Show effective env/region and .env presence
+        run: |
+          echo "Env=${{ inputs.environment }}  Region=$REGION  Ref=$DEPLOY_REF"
+          ls -la .env
+
+      # --- Install dependencies just before build -----------------------------
+      - name: Install dependencies
+        run: npm ci
+
+      # --- Build the backend --------------------------------------------------
+      - name: Build
+        run: npm run build --if-present
+
+      # --- Deploy via rsync (org action) -------------------------------------
+      - name: Deploy files (${{ inputs.environment }} / ${{ matrix.region }})
+        uses: Pronto-Pilates/Actions/rsync-deploy@main
+        with:
+          dest_subdir: Pronto-Backend   # repo-specific destination folder on remote
+
+      # --- Remote post-deploy script (org action) -----------------------------
+      - name: Post-deploy - run remote script (${{ inputs.environment }} / ${{ matrix.region }})
+        uses: Pronto-Pilates/Actions/ssh-run-script@main
+        with:
+          script_path: "~/scripts/post_deploy.sh"

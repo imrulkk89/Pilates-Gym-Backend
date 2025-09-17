@@ -97,7 +97,7 @@ export class EmailHandler extends BaseChainHandler<PauseContext> {
         member_first_name: subscriptionDetails.user.first_name,
         pause_start_date: format(zonedPauseDate, 'dd-MMM-yyyy'),
         pause_resume_date: format(zonedResumeDate, 'dd-MMM-yyyy'),
-        cta_link: `${this.configService.get('CLIENT_URL')}/change-plan`,
+        cta_link: `${this.configService.get('CLIENT_URL')}/manage-membership`,
       };
     }
 
@@ -122,7 +122,7 @@ export class EmailHandler extends BaseChainHandler<PauseContext> {
       member_first_name: subscriptionDetails.user.first_name,
       pause_start_date: format(zonedPauseDate, 'dd-MMM-yyyy'),
       pause_resume_date: format(zonedResumeDate, 'dd-MMM-yyyy'),
-      cta_link: `${this.configService.get('CLIENT_URL')}/change-plan`,
+      cta_link: `${this.configService.get('CLIENT_URL')}/manage-membership`,
     };
   }
 }
