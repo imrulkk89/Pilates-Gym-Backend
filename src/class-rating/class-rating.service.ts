@@ -1,0 +1,93 @@
+import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreateClassRatingDto } from './dto/create-class-rating.dto';
+import * as Sentry from '@sentry/nestjs';
+import { Booking, ClassRating } from '@prisma/client';
+import { instanceToPlain } from 'class-transformer';
+
+@Injectable()
+export class ClassRatingService {
+    constructor(private readonly prismaService: PrismaService) { }
+
+    async create(userId: string, dto: CreateClassRatingDto): Promise<ClassRating> {
+        try {
+            // check if booking exists and belongs to userId
+            const booking: Pick<Booking, 'user_id' | 'studio_id' | 'date'> | null = await this.prismaService.booking.findUnique({
+                where: { id: dto.booking_id },
+                select: { user_id: true, studio_id: true, date: true },
+            });
+
+            this.validateRatingRequest(booking, userId, dto);
+
+            // check if user has already submitted a rating for this booking
+            const existing = await this.prismaService.classRating.findUnique({
+                where: {
+                    booking_id_user_id: {
+                        booking_id: dto.booking_id,
+                        user_id: userId,
+                    },
+                },
+                select: { id: true },
+            });
+            if (existing) {
+                throw new HttpException(
+                    'You have already submitted a rating for this class.',
+                    HttpStatus.CONFLICT,
+                );
+            }
+
+            return this.prismaService.classRating.create({
+                data: {
+                    class_content_rating: dto.class_content_rating,
+                    studio_experience_rating: dto.studio_experience_rating,
+                    comment: dto.comment,
+                    booking_id: dto.booking_id,
+                    user_id: userId,
+                }
+            });
+        } catch (error) {
+            Sentry.withScope((scope) => {
+                scope.setTransactionName('ClassRatingService.create');
+
+                // Set context with dto and tag with userId
+                scope.setContext('CreateClassRatingDto', instanceToPlain(dto));
+                scope.setTag('userId', userId);
+
+                Sentry.captureException(error);
+            });
+
+            console.error('ClassRatingService.create: ', error);
+
+            throw error;
+        }
+    }
+
+    private validateRatingRequest(
+        booking: Pick<Booking, 'user_id' | 'studio_id' | 'date'> | null,
+        userId: string,
+        dto: CreateClassRatingDto,
+    ) {
+        if (!booking) {
+            throw new HttpException(
+                'The requested booking could not be found.',
+                HttpStatus.NOT_FOUND,
+            );
+        }
+        if (booking.user_id !== userId) {
+            throw new HttpException(
+                'You are not authorized to rate this class',
+                HttpStatus.FORBIDDEN,
+            );
+        }
+        // booking.date already stored in UTC. Compare with current date timestamp in UTC.
+        // TODO: use date-fns for checking a custom cutoff time towards the end of the class.
+        const bookingDateTimestamp = new Date(booking.date).getTime();
+        const nowTimestamp = Date.now();
+        if (bookingDateTimestamp > nowTimestamp) {
+            throw new HttpException(
+                'You may only submit a rating for classes that have already taken place.',
+                HttpStatus.UNPROCESSABLE_ENTITY,
+            );
+        }
+    }
+}

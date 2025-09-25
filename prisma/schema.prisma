@@ -231,6 +231,7 @@ model User {
   notifications         Notification[]
   inviter               Invite?         @relation("Inviter")
   invitees              Invite[]        @relation("Invitee")
+  ratings               ClassRating[]
 }
 
 model Invite {
@@ -540,6 +541,8 @@ model ClassInstance {
   class_template    ClassTemplate @relation(fields: [class_template_id], references: [id])
   class_type        ClassType     @relation(fields: [class_type_id], references: [id])
   bookings          Booking[]
+
+  @@index([class_type_id])        // speed up class type look up
 }
 
 model Booking {
@@ -561,6 +564,38 @@ model Booking {
   updated_at        DateTime       @updatedAt
   activity          Activity[]
   deleted_at        DateTime?
+  rating            ClassRating?
+
+  /// Composite uniqueness on (id, user_id) to support  
+  /// the foreign key from ClassRating(booking_id, user_id).
+  @@unique([id, user_id])
+
+  @@index([studio_id, created_at]) // speed up query by studio in Admin dashboard
+  @@index([class_id])              // speed up class id look up
+}
+
+model ClassRating {
+  id                       String         @id @default(uuid())
+
+  /// Rating fields
+  class_content_rating     Int            @db.SmallInt
+  studio_experience_rating Int            @db.SmallInt
+  comment                  String?        @db.VarChar(1000)
+  created_at               DateTime       @default(now())
+  updated_at               DateTime       @updatedAt
+
+  /// Foreign Keys
+  booking_id               String
+  user_id                  String
+
+  /// Relations
+  booking                  Booking        @relation(fields: [booking_id, user_id], references: [id, user_id], onDelete: Cascade)
+  user                     User           @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  /// Indexing
+  @@unique([booking_id, user_id])         // one rating per booking for a user
+  @@index([created_at])                   // speeds up date range queries
+  @@index([user_id, created_at])          // speed up query by user in User profile dashboard
 }
 
 model Interaction {
