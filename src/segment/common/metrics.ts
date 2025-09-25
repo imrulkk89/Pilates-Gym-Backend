@@ -4,6 +4,15 @@ import { UserWithSubscription } from 'src/users/types';
 import { InvoiceWithUserSubscription } from 'src/invoice/types';
 import { addYears, getYear, isBefore, setYear } from 'date-fns';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { countryReplyEmailMetrics } from 'src/country/helpers';
+
+type BillingAddress = {
+  line_1?: string;
+  line_2?: string;
+  city?: string;
+  state?: string;
+  zip?: string;
+};
 
 export const getIdentifyMetrics = async (
   userId: string,
@@ -52,6 +61,10 @@ export const getIdentifyMetrics = async (
     nextBirthDay = addYears(nextBirthDay, 1);
   }
 
+  const billingAddress = (user.billing_address ?? undefined) as
+    | Partial<BillingAddress>
+    | undefined;
+
   const traits: any = {
     card_expiry: user.card_exp_month
       ? `${user.card_exp_month}/${user.card_exp_year}`
@@ -76,6 +89,16 @@ export const getIdentifyMetrics = async (
     start_date: user.subscription?.start_date,
     last_name: user.last_name,
     region: user.country.name,
+    region_code: user.country.country_code,
+    address_line_1: billingAddress?.line_1,
+    address_line_2: billingAddress?.line_2,
+    city: billingAddress?.city,
+    state: billingAddress?.state,
+    postcode: billingAddress?.zip ?? '',
+    // TODO: Replace with value from country.regional_urls after adding that field to AD
+    reply_to_email: countryReplyEmailMetrics[user.country.country_code],
+    country: user.country.name,
+    country_code: user.country.country_code,
     discount_code: user.subscription?.coupon,
   };
 
