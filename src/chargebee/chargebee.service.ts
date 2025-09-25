@@ -20,7 +20,10 @@ import {
   CreateItemsEstimateInput,
   SubscriptionList,
 } from './types';
-import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
+import {
+  Subscription as ChargebeeSubscription,
+  Estimate as ChargebeeEstimate,
+} from 'chargebee-typescript/lib/resources';
 import { ChargebeeException } from 'src/common/decorators/chargebee-exception.decorator';
 import { isSameSecond } from 'date-fns';
 import {
@@ -981,16 +984,27 @@ export class ChargebeeService {
       .request();
   }
 
-    /**
+  /**
    * Preview creating a new subscription (PC 2.0: items)
    * Returns prices, taxes, next billing date, etc. without creating anything.
-  */
+   */
   async estimateCreateSubscriptionForItems(input: CreateItemsEstimateInput) {
     // subscription_items, coupon_ids, billing_address, currency_code, etc.
     const params = mapToChargebeeParams(input);
 
     const { estimate } = await this.chargebee.estimate
       .create_sub_item_estimate(params as any) // no customerId here
+      .request();
+
+    return estimate;
+  }
+
+  @ChargebeeException()
+  async getSubscriptionEstimate(
+    subscriptionId: string,
+  ): Promise<ChargebeeEstimate> {
+    const { estimate } = await this.chargebee.estimate
+      .renewal_estimate(subscriptionId)
       .request();
 
     return estimate;

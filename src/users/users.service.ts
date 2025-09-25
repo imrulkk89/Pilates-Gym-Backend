@@ -256,6 +256,7 @@ export class UsersService {
           creditStartDate,
           creditEndDate,
           { ...createUserDto, id: user.id },
+          invoice,
         );
 
       // Create subscription items records

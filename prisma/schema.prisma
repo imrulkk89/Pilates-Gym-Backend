@@ -266,6 +266,9 @@ model Subscription {
   created_at         DateTime                      @default(now())
   updated_at         DateTime                      @updatedAt
   billing_period     String?
+  tax_rate           Decimal?                      @db.Decimal(5,2)
+  sub_total          Int?
+  total              Int?
   invoice            Invoice[]
   chargebee          ChargebeeInfo                 @relation("ChargebeeSubscription", fields: [item], references: [item_id])
   studio             HomeStudio                    @relation(fields: [studio_id], references: [id])
