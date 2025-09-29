@@ -1,4 +1,3 @@
-trivial change to trigger deploy
 # Made with NestJS
 
 <p align="center">
