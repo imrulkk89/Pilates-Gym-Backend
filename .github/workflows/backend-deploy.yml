@@ -87,7 +87,7 @@ jobs:
         #region: ${{ inputs.region == 'all'
         #  && fromJson('["ap-southeast-2","us-west-2"]')
         #  || fromJson(format('["{0}"]', inputs.region)) }}
-        #node-version: [18.x]
+        node-version: [18.x]
 
     # Target a runner by env + region + backend labels.
     runs-on:
