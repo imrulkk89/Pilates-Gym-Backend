@@ -73,10 +73,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # If manually dispatched with a specific region (not "all"),
+        # run only that region; otherwise default to both.
         # Expand to both regions when 'all' is chosen; otherwise deploy only the selected region.
-        region: ${{ inputs.region == 'all'
-          && fromJson('["ap-southeast-2","us-west-2"]')
-          || fromJson(format('["{0}"]', inputs.region)) }}
+        region: ${{ fromJSON(
+          (github.event_name == 'workflow_dispatch' &&
+           github.event.inputs.region != '' &&
+           github.event.inputs.region != 'all')
+            && format('["{0}"]', github.event.inputs.region)
+            || '["ap-southeast-2","us-west-2"]'
+          ) }}
+        # Expand to both regions when 'all' is chosen; otherwise deploy only the selected region.
+        #region: ${{ inputs.region == 'all'
+        #  && fromJson('["ap-southeast-2","us-west-2"]')
+        #  || fromJson(format('["{0}"]', inputs.region)) }}
         node-version: [18.x]
 
     # Target a runner by env + region + backend labels.
