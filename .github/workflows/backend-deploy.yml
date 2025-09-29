@@ -83,6 +83,12 @@ jobs:
             && format('["{0}"]', github.event.inputs.region)
             || '["ap-southeast-2","us-west-2"]'
           ) }}
+        environment: ${{ fromJSON(
+          (github.event_name == 'workflow_dispatch' &&
+           github.event.inputs.environment != '' )
+            && format('["{0}"]', github.event.inputs.environment)
+            || '["stage"]'
+          ) }}
         # Expand to both regions when 'all' is chosen; otherwise deploy only the selected region.
         #region: ${{ inputs.region == 'all'
         #  && fromJson('["ap-southeast-2","us-west-2"]')
@@ -93,12 +99,12 @@ jobs:
     runs-on:
       - self-hosted
       - backend
-      - ${{ inputs.environment }}   # stage | qa | dev | prod
+      - ${{ matrix.environment }}   # stage | qa | dev | prod
       - ${{ matrix.region }}        # ap-southeast-2 | us-west-2
 
     # Prevent overlapping deploys per env/region/branch.
     concurrency:
-      group: pronto-backend-${{ inputs.environment }}-${{ matrix.region }}-${{ github.ref }}
+      group: pronto-backend-${{ matrix.environment }}-${{ matrix.region }}-${{ github.ref }}
       cancel-in-progress: false
 
     defaults:
@@ -106,7 +112,7 @@ jobs:
         shell: bash -leo pipefail {0}
 
     # Use GitHub Environments if you have approvals/protections per env.
-    environment: pronto-backend-${{ inputs.environment }}
+    environment: pronto-backend-${{ matrix.environment }}
 
     permissions:
       id-token: write     # Needed for OIDC to Infisical
@@ -115,10 +121,10 @@ jobs:
     env:
       REGION: ${{ matrix.region }}
       # Map the ref to deploy based on environment.
-      DEPLOY_REF: ${{ inputs.environment == 'prod' && 'main'
-                      || inputs.environment == 'stage' && 'staging'
-                      || inputs.environment == 'qa' && 'qa'
-                      || inputs.environment == 'dev' && 'dev'
+      DEPLOY_REF: ${{ matrix.environment == 'prod' && 'main'
+                      || matrix.environment == 'stage' && 'staging'
+                      || matrix.environment == 'qa' && 'qa'
+                      || matrix.environment == 'dev' && 'dev'
                       || 'staging' }}
 
     steps:
