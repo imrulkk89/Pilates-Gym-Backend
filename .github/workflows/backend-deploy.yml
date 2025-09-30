@@ -166,13 +166,13 @@ jobs:
           infisical_url: ${{ vars.INFISICAL_URL }}
           audience: ${{ vars.INFISICAL_OIDC_AUDIENCE }}
           project_id: ${{ vars.INFISICAL_PROJECT_ID }}
-          env_name: ${{ inputs.environment }}   # switches stage/prod/qa/dev
+          env_name: ${{ matrix.environment }}   # switches stage/prod/qa/dev
           region: ${{ matrix.region }}
           identity_id: ${{ secrets.INFISICAL_IDENTITY_ID }}
 
       # --- Prod password gate (only for prod) --------------------------------
       - name: Safety - verify Prod Deploy Password
-        if: inputs.environment == 'prod'
+        if: matrix.environment == 'prod'
         shell: bash
         run: |
           set -euo pipefail
@@ -191,7 +191,7 @@ jobs:
       # --- Quick visibility ---------------------------------------------------
       - name: Show effective env/region and .env presence
         run: |
-          echo "Env=${{ inputs.environment }}  Region=$REGION  Ref=$DEPLOY_REF"
+          echo "Env=${{ matrix.environment }}  Region=$REGION  Ref=$DEPLOY_REF"
           ls -la .env
 
       # --- Install dependencies just before build -----------------------------
@@ -203,13 +203,13 @@ jobs:
         run: npm run build --if-present
 
       # --- Deploy via rsync (org action) -------------------------------------
-      - name: Deploy files (${{ inputs.environment }} / ${{ matrix.region }})
+      - name: Deploy files (${{ matrix.environment }} / ${{ matrix.region }})
         uses: Pronto-Pilates/Actions/rsync-deploy@main
         with:
           dest_subdir: Pronto-Backend   # repo-specific destination folder on remote
 
       # --- Remote post-deploy script (org action) -----------------------------
-      - name: Post-deploy - run remote script (${{ inputs.environment }} / ${{ matrix.region }})
+      - name: Post-deploy - run remote script (${{ matrix.environment }} / ${{ matrix.region }})
         uses: Pronto-Pilates/Actions/ssh-run-script@main
         with:
           script_path: "~/scripts/post_deploy.sh"
