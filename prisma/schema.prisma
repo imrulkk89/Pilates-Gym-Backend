@@ -667,13 +667,13 @@ model Notification {
 }
 
 model StudioFacilities {
-  id            String     @id @default(uuid())
-  studio_id     String     @unique
-  parking       String?
-  toilets       String?
-  air_condition Boolean    @default(false)
-  storage       Boolean    @default(false)
-  created_at    DateTime   @default(now())
-  updated_at    DateTime   @updatedAt
-  studio        HomeStudio @relation(fields: [studio_id], references: [id], onDelete: Cascade)
+  id               String     @id @default(uuid())
+  studio_id        String     @unique
+  parking_details  String?
+  toilets_details  String?
+  air_conditioning Boolean    @default(false)
+  storage          Boolean    @default(false)
+  created_at       DateTime   @default(now())
+  updated_at       DateTime   @updatedAt
+  studio           HomeStudio @relation(fields: [studio_id], references: [id], onDelete: Cascade)
 }

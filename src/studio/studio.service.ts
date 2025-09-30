@@ -3,7 +3,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateWaitlistDto } from './dto/create-waitlist.dto';
 import { LogExecutionTime } from 'src/decorators/performance.decorator';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
-import { getHoursString } from 'src/studio/helpers/get-working-hours-string';
+import { getHoursStrings } from 'src/studio/helpers/get-working-hours-string';
 import getStudioFacilities from 'src/studio/helpers/get-studio-facilities';
 import getStudioSocials from 'src/studio/helpers/get-studio-socials';
 import { getAddressString } from 'src/studio/helpers/get-address-string';
@@ -216,10 +216,10 @@ export class StudioService {
         opening_hours: true,
         studioFacilities: {
           select: {
-            parking: true,
-            toilets: true,
+            parking_details: true,
+            toilets_details: true,
             storage: true,
-            air_condition: true,
+            air_conditioning: true,
           },
         },
       },
@@ -231,7 +231,7 @@ export class StudioService {
 
     const location = studio?.state.name || studio?.country.name || '';
 
-    const hours = getHoursString(studio.opening_hours);
+    const hours = getHoursStrings(studio.opening_hours);
 
     const address = getAddressString(studio);
 
