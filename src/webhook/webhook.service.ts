@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import {
   PriceType,
   ScheduledJobType,
+  ScheduledSubscriptionChange,
   SubscriptionItem,
   User,
 } from '@prisma/client';
@@ -136,11 +137,12 @@ export class WebhookService {
       // Check if subscription plan is changing
       let subscriptionItem = subscription.item;
 
-      let planChange: any;
+      let planChange: ScheduledSubscriptionChange;
 
       if (subscription.scheduled_changes.length) {
         planChange = subscription.scheduled_changes.find(
-          (change: any) => change.old_item !== 'Roaming',
+          (change: ScheduledSubscriptionChange) =>
+            change.old_item !== 'Roaming',
         );
 
         if (planChange) {
@@ -269,7 +271,8 @@ export class WebhookService {
       // Update Kisi access groups on remove Roaming
       if (!isRoaming) {
         const removeRoamingChange = subscription.scheduled_changes.find(
-          (change: any) => change.old_item === 'Roaming',
+          (change: ScheduledSubscriptionChange) =>
+            change.old_item === 'Roaming',
         );
 
         if (removeRoamingChange) {
@@ -343,11 +346,16 @@ export class WebhookService {
       }
 
       // Resolve Kisi access + send plan change email, analytics after all other renewal ops are done
+      // Set annual plan cron, if needed
       if (planChange) {
+        // Subscription has been updated by this point - see line 235
+        const isAnnual = subscription.billing_period === 'year';
+
         // resolve webhook for subscription upgrade
         await this.subscriptionUpgradeService.upgradeWebhookResolver(
           subscription.user_id,
           priceIds,
+          { isAnnual },
         );
       }
 

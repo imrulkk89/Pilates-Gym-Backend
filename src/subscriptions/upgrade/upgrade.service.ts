@@ -35,7 +35,8 @@ import { AnalyticsHandler } from './handler/analytics.handler';
 import { AllAccessHandler } from './handler/all-access.handler';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
 import { AnalyticsService } from 'src/segment/analytics.service';
-import { FutureUpgradeStrategy } from './strategy/future-upgrade.strategy';
+import { FutureMonthlyUpgradeStrategy } from './strategy/monthly/future-monthly-upgrade.strategy';
+import { FutureAnnualUpgradeStrategy } from './strategy/annual/future-annual-upgrade.strategy';
 import { FutureSubscriptionDatabaseUpdateHandler } from './handler/future-subscription-database-update.handler';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { cancelScheduledChangeEmail } from 'src/common/constants/email';
@@ -94,7 +95,7 @@ export class UpgradeService {
           emailHandler,
           analyticsHandler,
         ),
-      [PlanUpdateType.FUTURE]: new FutureUpgradeStrategy(
+      [PlanUpdateType.FUTURE]: new FutureMonthlyUpgradeStrategy(
         instantUpgradeChargebeeHandler,
         futureSubscriptionDatabaseUpdateHandler,
         analyticsHandler,
@@ -120,9 +121,10 @@ export class UpgradeService {
           emailHandler,
           analyticsHandler,
         ),
-      [PlanUpdateType.FUTURE]: new FutureUpgradeStrategy(
+      [PlanUpdateType.FUTURE]: new FutureAnnualUpgradeStrategy(
         instantUpgradeChargebeeHandler,
         futureSubscriptionDatabaseUpdateHandler,
+        annualSubscriptionCreditRenewHandler,
         analyticsHandler,
         emailHandler,
       ),
@@ -217,6 +219,7 @@ export class UpgradeService {
   async upgradeWebhookResolver(
     userId: string,
     newPriceIds: string[],
+    { isAnnual }: { isAnnual?: boolean } = {},
   ): Promise<void> {
     const [userSubscription, chargebeeSubscription] =
       await this.getSubscriptionInfoByUserId(userId);
@@ -236,10 +239,19 @@ export class UpgradeService {
       chargebeeSubscription,
     );
 
-    this.allAccessHandler
-      .setNext(this.analyticsHandler)
-      .setNext(this.emailHandler);
-    await this.allAccessHandler.handle(context);
+    if (isAnnual) {
+      this.annualSubscriptionCreditRenewHandler
+        .setNext(this.allAccessHandler)
+        .setNext(this.analyticsHandler)
+        .setNext(this.emailHandler);
+
+      await this.annualSubscriptionCreditRenewHandler.handle(context);
+    } else {
+      this.allAccessHandler
+        .setNext(this.analyticsHandler)
+        .setNext(this.emailHandler);
+      await this.allAccessHandler.handle(context);
+    }
   }
 
   @CatchWithSentry('Plan Upgrade Error: Cancel Scheduled Changes', {
