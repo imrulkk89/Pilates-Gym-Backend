@@ -18,3 +18,9 @@ export type ApplicationHealthResponse = {
   version: string;
   timestamp: string;
 };
+
+export enum PRICE_ID {
+  NO_SHOW_FEE = 'No-Show-Fee',
+  SINGLE_CLASS = 'Single-Class',
+  LATE_CANCELLATION_FEE = 'Late-Cancellation-Fee', 
+}

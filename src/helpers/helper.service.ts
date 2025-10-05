@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { TimeMachineStatus } from 'src/common/types';
 import { PrismaService } from 'src/prisma/prisma.service';
 
@@ -53,9 +54,18 @@ export class HelperService {
     return word.charAt(0).toUpperCase() + word.substring(1).toLowerCase();
   };
 
-  public async getSingeChargePriceId(
+  @CatchWithSentry(
+    'HelperService.getPriceIdFromUserPlanSet',
+    {
+      rethrowError: false,
+      httpExceptionMessage: 'Failed to get price id for the item',
+      httpStatusCode: HttpStatus.BAD_REQUEST,
+    },
+  )
+  public async getPriceIdFromUserPlanSet(
     userId: string,
     itemStr: string,
+    periodUnit?: string,
   ): Promise<string | null> {
     const result = await this.prismaService.user.findFirst({
       where: { id: userId },
@@ -81,9 +91,20 @@ export class HelperService {
       },
     });
 
-    return (
-      result?.subscription?.studio?.plan_set?.plan_set_prices?.[0]?.price
-        ?.price_id || null
-    );
+    const planSetPrices = result?.subscription?.studio?.plan_set?.plan_set_prices;
+
+    if(!planSetPrices || planSetPrices.length === 0) {
+      throw new Error(`No price ID found for item '${itemStr}' for this user.`);
+    }
+
+    if(periodUnit){
+      const planSetPriceInfo = planSetPrices.filter((planSetPrice) => planSetPrice.price.period_unit === periodUnit);
+      const priceId = planSetPriceInfo.length ? planSetPriceInfo[0].price.price_id : null;
+      if(!priceId)
+        throw new Error(`No price id found for the item '${itemStr}' with period unit '${periodUnit}'`);
+      return priceId;
+    }
+    
+    return planSetPrices[0].price.price_id;
   }
 }

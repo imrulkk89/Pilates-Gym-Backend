@@ -1,14 +1,15 @@
+import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
-import { addMonths, subMinutes, isSameDay } from 'date-fns';
+import { ScheduledJobType } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
-import { PrismaService } from 'src/prisma/prisma.service';
+import { Job } from 'bullmq';
+import { addMonths, isSameDay, subMinutes } from 'date-fns';
+import { ActivityType } from 'src/activity/types/activityTypes';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { PRICE_ID } from 'src/common/types';
 import { HelperService } from 'src/helpers/helper.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
-import { ActivityType } from 'src/activity/types/activityTypes';
-import { Processor, WorkerHost } from '@nestjs/bullmq';
-import { Job } from 'bullmq';
-import { ScheduledJobType } from '@prisma/client';
+import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
 @Processor('crons')
@@ -103,13 +104,18 @@ export class TaskService extends WorkerHost {
     // If not, charge no show fee + save invoice
     try {
       //Find no show fee chargebee price id
-      const noShowFeePriceId = await this.helperService.getSingeChargePriceId(
+      const noShowFeePriceId = await this.helperService.getPriceIdFromUserPlanSet(
         booking.user_id,
-        'No-Show-Fee',
+        PRICE_ID.NO_SHOW_FEE,
       );
 
+      if(!noShowFeePriceId){
+        Sentry.captureMessage(`No price_id for 'No-Show-Fee' (user_id=${booking.user_id}). Skipping no-show charge.`, 'warning',);
+        return;
+      }
+
       // Invoice is always returned for this chargebee endpoint
-      const { invoice } = await this.chargebeeService.createNoShowCharge(
+      const { invoice } = await this.chargebeeService.createCharge(
         booking.user.chargebee_id,
         noShowFeePriceId,
       );

@@ -29,6 +29,7 @@ import {
   watilistPromotionEmail,
   watilistSuccessEmail,
 } from 'src/common/constants/email';
+import { PRICE_ID } from 'src/common/types';
 import { CreditHistoryService } from 'src/credit-history/credit-history.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
 import { HelperService } from 'src/helpers/helper.service';
@@ -187,24 +188,13 @@ export class BookingService {
     if (createBookingDto.credit_type === 'PURCHASED') {
       try {
         const singleClassPriceId =
-          await this.helperService.getSingeChargePriceId(
+          await this.helperService.getPriceIdFromUserPlanSet(
             userId,
-            'Single-Class',
+            PRICE_ID.SINGLE_CLASS,
           );
-
-        if (!singleClassPriceId) {
-          Sentry.captureMessage('Single-Class priceId not found for user', {
-            level: 'warning',
-            extra: { userId },
-          });
-          throw new HttpException(
-            'Single-Class purchase is not available for your plan/region.',
-            HttpStatus.UNPROCESSABLE_ENTITY,
-          );
-        }
-        
+          
         const { invoice } =
-          await this.chargebeeService.chargeForSingleClassPurchase(
+          await this.chargebeeService.createCharge(
             userInfo.chargebee_id,
             singleClassPriceId,
           );
@@ -998,12 +988,12 @@ export class BookingService {
         if (removedBooking.user.has_late_cancellation) {
           if (studioBookingSettings.is_late_cancellation_charged) {
             const lateCancelFeeId =
-              await this.helperService.getSingeChargePriceId(
+              await this.helperService.getPriceIdFromUserPlanSet(
                 removedBooking.user_id,
-                'Late-Cancellation-Fee',
+                PRICE_ID.LATE_CANCELLATION_FEE,
               );
             // IF so, charge fee
-            const { invoice } = await this.chargebeeService.createLateFeeCharge(
+            const { invoice } = await this.chargebeeService.createCharge(
               removedBooking.user.chargebee_id,
               lateCancelFeeId,
             );

@@ -75,12 +75,12 @@ export type ShopItem = {
   name: string;
   item_id: string;
   price_id: string;
-  total_class: number;
-  class_price: number;
+  total_class: number | null;
+  class_price: number | null;
   price: number;
   tax: number;
-  period_unit: string;
-  meta_data: any;
+  period_unit: 'month' | 'year' | null;
+  meta_data: Prisma.JsonValue;
 }
 
 export * from './chargebee-estimate.types';

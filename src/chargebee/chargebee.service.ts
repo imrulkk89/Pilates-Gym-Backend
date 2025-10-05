@@ -435,9 +435,9 @@ export class ChargebeeService {
 
   async findAllShopItems(userId: string): Promise<ShopItem[]> {
     return await this.prismaService.$queryRaw`
-    SELECT DISTINCT
+    SELECT DISTINCT ON (CT.price_id)
         CI.order,
-        CI.id,
+        CI.id AS id,
         CI.name,
         CI.item_id,
         CT.price_id,
@@ -449,8 +449,13 @@ export class ChargebeeService {
         CI.meta_data
     FROM
         public."User" AS U
-    JOIN
-        public."Subscription" AS S ON S.user_id = U.id
+    JOIN LATERAL (
+        SELECT S.studio_id
+        FROM public."Subscription" AS S 
+        WHERE S.user_id = U.id AND S.status IN ('active', 'future')
+        ORDER BY CASE WHEN S.status='active' THEN 0 ELSE 1 END, S.created_at DESC
+        LIMIT 1
+    ) AS S ON TRUE
     JOIN
         public."HomeStudio" AS HS ON HS.id = S.studio_id
     JOIN
@@ -467,7 +472,7 @@ export class ChargebeeService {
         AND CT.is_default = true
         AND CI.status = 'active'
     ORDER BY
-        CI.order ASC;
+        CT.price_id, CI.order ASC;
   `;
   }
 
@@ -854,62 +859,19 @@ export class ChargebeeService {
     };
   }
 
-  async createLateFeeCharge(
-    customerId: string,
-    lateCancelFeeId: string = 'Late-Cancellation-Fee-AUD',
-  ) {
-    const planSetPrice = await this.getPlanSetPrice(
-      customerId,
-      lateCancelFeeId,
-    );
-
-    const result = await this.chargebee.invoice
-      .create_for_charge_items_and_charges({
-        customer_id: customerId,
-        item_prices: [this.getItemPriceIdFromPlanSet(planSetPrice)],
-        auto_collection: 'on',
-      })
-      .request();
-
-    return result;
-  }
-
   @ChargebeeException()
-  async chargeForSingleClassPurchase(
-    customerId: string,
-    priceId: string,
-  ) {
-    const planSetPrice = await this.getPlanSetPrice(
-      customerId,
-      priceId,
-    );
+  async createCharge(customerId: string, priceId: string, autoCollection = 'on') {
+  const planSetPrice = await this.getPlanSetPrice(customerId, priceId);
+  const result = await this.chargebee.invoice
+    .create_for_charge_items_and_charges({
+      customer_id: customerId,
+      item_prices: [this.getItemPriceIdFromPlanSet(planSetPrice)],
+      auto_collection: autoCollection,
+    })
+    .request();
 
-    const result = await this.chargebee.invoice
-      .create_for_charge_items_and_charges({
-        customer_id: customerId,
-        item_prices: [this.getItemPriceIdFromPlanSet(planSetPrice)],
-        auto_collection: 'on',
-      })
-      .request();
-
-    return result;
-  }
-
-  async chargeForShopPurchase(
-    customerId: string,
-    priceId: string = 'Pronto-Grip-Socks-AUD',
-  ) {
-    const planSetPrice = await this.getPlanSetPrice(customerId, priceId);
-    const result = await this.chargebee.invoice
-      .create_for_charge_items_and_charges({
-        customer_id: customerId,
-        item_prices: [this.getItemPriceIdFromPlanSet(planSetPrice)],
-        auto_collection: 'on',
-      })
-      .request();
-
-    return result;
-  }
+  return result;
+}
 
   async refundSingleClassPurchase(invoiceId: string, amount: number) {
     const result: Result = await this.chargebee.invoice
@@ -918,23 +880,6 @@ export class ChargebeeService {
         credit_note: {
           reason_code: 'Other',
         },
-      })
-      .request();
-
-    return result;
-  }
-
-  async createNoShowCharge(customerId: string, noShowFeePriceId: string) {
-    const planSetPrice = await this.getPlanSetPrice(
-      customerId,
-      noShowFeePriceId,
-    );
-
-    const result: Result = await this.chargebee.invoice
-      .create_for_charge_items_and_charges({
-        customer_id: customerId,
-        item_prices: [this.getItemPriceIdFromPlanSet(planSetPrice)],
-        auto_collection: 'on',
       })
       .request();
 
