@@ -109,11 +109,6 @@ export class TaskService extends WorkerHost {
         PRICE_ID.NO_SHOW_FEE,
       );
 
-      if(!noShowFeePriceId){
-        Sentry.captureMessage(`No price_id for 'No-Show-Fee' (user_id=${booking.user_id}). Skipping no-show charge.`, 'warning',);
-        return;
-      }
-
       // Invoice is always returned for this chargebee endpoint
       const { invoice } = await this.chargebeeService.createCharge(
         booking.user.chargebee_id,
