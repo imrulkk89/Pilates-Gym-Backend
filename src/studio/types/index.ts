@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 
-export type StudioWithDetails = Prisma.HomeStudioGetPayload<{
+export type StudioWithSettings = Prisma.HomeStudioGetPayload<{
   include: {
     country: true;
     state: true;
@@ -18,4 +18,7 @@ export type StudioWithDetails = Prisma.HomeStudioGetPayload<{
       };
     };
   };
-}>;
+}> & {
+  peak_plan_members: number;
+  off_peak_plan_members: number;
+};
