@@ -861,17 +861,20 @@ export class ChargebeeService {
 
   @ChargebeeException()
   async createCharge(customerId: string, priceId: string, autoCollection = 'on') {
-  const planSetPrice = await this.getPlanSetPrice(customerId, priceId);
-  const result = await this.chargebee.invoice
-    .create_for_charge_items_and_charges({
-      customer_id: customerId,
-      item_prices: [this.getItemPriceIdFromPlanSet(planSetPrice)],
-      auto_collection: autoCollection,
-    })
-    .request();
+    const planSetPrice = await this.getPlanSetPrice(customerId, priceId);
+    if (!planSetPrice) {
+      throw new Error(`Plan set price not configured for ${priceId}`);
+    }
+    const result = await this.chargebee.invoice
+      .create_for_charge_items_and_charges({
+        customer_id: customerId,
+        item_prices: [this.getItemPriceIdFromPlanSet(planSetPrice)],
+        auto_collection: autoCollection,
+      })
+      .request();
 
-  return result;
-}
+    return result;
+  }
 
   async refundSingleClassPurchase(invoiceId: string, amount: number) {
     const result: Result = await this.chargebee.invoice

@@ -67,44 +67,44 @@ export class HelperService {
     itemStr: string,
     periodUnit?: string,
   ): Promise<string | null> {
-    const result = await this.prismaService.user.findFirst({
-      where: { id: userId },
-      include: {
-        subscription: {
-          include: {
-            studio: {
-              include: {
-                plan_set: {
-                  include: {
-                    plan_set_prices: {
-                      where: {
-                        price: { item: itemStr },
-                      },
-                      include: { price: true },
-                    },
-                  },
-                },
-              },
-            },
+    // Optimized query: Fetch only the user's subscription with studio's plan_set_id
+    // Then query PlanSetPrice directly with the plan_set_id
+    const subscription = await this.prismaService.subscription.findUnique({
+      where: { user_id: userId },
+      select: {
+        studio: {
+          select: {
+            plan_set_id: true,
           },
         },
       },
     });
 
-    const planSetPrices = result?.subscription?.studio?.plan_set?.plan_set_prices;
+    if (!subscription?.studio?.plan_set_id) {
+      throw new Error(`No plan set found for user '${userId}'.`);
+    }
 
-    if(!planSetPrices || planSetPrices.length === 0) {
+    const planSetPrices = await this.prismaService.planSetPrice.findMany({
+      where: {
+        plan_set_id: subscription.studio.plan_set_id,
+        price: {
+          item: itemStr,
+          ...(periodUnit && { period_unit: periodUnit }),
+        },
+      },
+      select: {
+        price: {
+          select: {
+            price_id: true,
+          },
+        },
+      },
+    });
+
+    if (!planSetPrices || planSetPrices.length === 0) {
       throw new Error(`No price ID found for item '${itemStr}' for this user.`);
     }
 
-    if(periodUnit){
-      const planSetPriceInfo = planSetPrices.filter((planSetPrice) => planSetPrice.price.period_unit === periodUnit);
-      const priceId = planSetPriceInfo.length ? planSetPriceInfo[0].price.price_id : null;
-      if(!priceId)
-        throw new Error(`No price id found for the item '${itemStr}' with period unit '${periodUnit}'`);
-      return priceId;
-    }
-    
     return planSetPrices[0].price.price_id;
   }
 }

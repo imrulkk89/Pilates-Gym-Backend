@@ -31,14 +31,16 @@ export function CatchWithSentry(
 
         if (rethrowError) throw error; // Re-throw the error so the caller knows it failed
 
-        if (httpExceptionMessage && httpStatusCode) {
-           // Extract the message and status code from the error
-          const { message } = error;
-          const errorMessage = message || httpExceptionMessage;
-          const statusCode = httpStatusCode || HttpStatus.INTERNAL_SERVER_ERROR;
-
-          // Throw an HTTP exception with the extracted message and status code
-          throw new HttpException(errorMessage, statusCode);
+        if (httpExceptionMessage || httpStatusCode) {  
+          // Extract the message safely from the error  
+          const errorMessage = 
+           (error && typeof error === 'object' && 'message' in error 
+              ? error.message 
+              : null) || httpExceptionMessage || 'An error occurred';  
+          const statusCode = httpStatusCode || HttpStatus.INTERNAL_SERVER_ERROR;  
+  
+          // Throw an HTTP exception with the extracted message and status code  
+          throw new HttpException(errorMessage, statusCode);  
         }
       }
     };
