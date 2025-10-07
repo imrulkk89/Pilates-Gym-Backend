@@ -33,6 +33,11 @@ export function CatchWithSentry(
           throw error;
         }
 
+        // If error is already an HttpException, rethrow it as-is
+        if (error instanceof HttpException) {
+          throw error;
+        }
+
         // Extract the message safely from the error
         const errorMessage =
           httpExceptionMessage ||
