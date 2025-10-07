@@ -1,4 +1,4 @@
-import { HttpStatus } from '@nestjs/common';
+import { HttpException, HttpStatus } from '@nestjs/common';
 
 export function ChargebeeException() {
   return function (
@@ -13,6 +13,12 @@ export function ChargebeeException() {
         return await originalMethod.apply(this, args);
       } catch (exception) {
         console.log(exception); // For internal debugging
+        
+        // Preserve business logic errors (HttpException instances)
+        if (exception instanceof HttpException) {
+          throw exception;
+        }
+        
         //TODO: We need to create an array map to handle all the different Chargebee API error scenarios
         let error = {
           statusCode: HttpStatus.INTERNAL_SERVER_ERROR,

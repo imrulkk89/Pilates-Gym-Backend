@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as Sentry from '@sentry/nestjs';
 import { ChargeBee } from 'chargebee-typescript';
@@ -863,7 +863,7 @@ export class ChargebeeService {
   async createCharge(customerId: string, priceId: string, autoCollection = 'on') {
     const planSetPrice = await this.getPlanSetPrice(customerId, priceId);
     if (!planSetPrice) {
-      throw new Error(`Plan set price not configured for ${priceId}`);
+     throw new HttpException(`Plan set price not configured for ${priceId}`, HttpStatus.BAD_REQUEST);
     }
     const result = await this.chargebee.invoice
       .create_for_charge_items_and_charges({
