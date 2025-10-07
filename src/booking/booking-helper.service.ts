@@ -3,7 +3,6 @@ import { endOfDay, isAfter, isWithinInterval, startOfDay } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
 import { CreditRepository } from 'src/credit-history/interfaces/credit-history.interface';
-import { PrismaService } from 'src/prisma/prisma.service';
 import {
   SUBSCRIPTION_REPOSITORY_INTERFACE,
   SubscriptionRepositoryInterface,
@@ -17,7 +16,6 @@ export class BookingHelperService {
     private readonly creditHistoryRepository: CreditRepository,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
-    private readonly prismaService: PrismaService,
   ) {}
 
   async isCreditAvailable(

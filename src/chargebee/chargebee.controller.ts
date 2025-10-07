@@ -3,6 +3,7 @@ import { ChargebeeInfo } from '@prisma/client';
 import { Request } from 'express';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { ChargebeeService } from './chargebee.service';
+import { ShopItem } from './types';
 
 @Controller('chargebee')
 export class ChargebeeController {
@@ -34,7 +35,7 @@ export class ChargebeeController {
 
   @UseGuards(AccessTokenGuard)
   @Get('shop-list')
-  async findAllShopItems(@Req() req: Request): Promise<any[]> {
+  async findAllShopItems(@Req() req: Request): Promise<ShopItem[]> {
     const userId: string = req.user['sub'];
     return await this.chargebeeService.findAllShopItems(userId);
   }

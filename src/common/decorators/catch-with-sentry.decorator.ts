@@ -29,19 +29,19 @@ export function CatchWithSentry(
           .setTransactionName(transactionName)
           .captureException(error);
 
-        if (rethrowError) throw error; // Re-throw the error so the caller knows it failed
-
-        if (httpExceptionMessage || httpStatusCode) {  
-          // Extract the message safely from the error  
-          const errorMessage = 
-           (error && typeof error === 'object' && 'message' in error 
-              ? error.message 
-              : null) || httpExceptionMessage || 'An error occurred';  
-          const statusCode = httpStatusCode || HttpStatus.INTERNAL_SERVER_ERROR;  
-  
-          // Throw an HTTP exception with the extracted message and status code  
-          throw new HttpException(errorMessage, statusCode);  
+        if (rethrowError) {
+          throw error;
         }
+
+        // Extract the message safely from the error
+        const errorMessage =
+          httpExceptionMessage ||
+          (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
+            ? error.message
+            : 'An error occurred');
+        const statusCode = httpStatusCode || HttpStatus.INTERNAL_SERVER_ERROR;
+
+        throw new HttpException(errorMessage, statusCode);
       }
     };
 
