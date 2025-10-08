@@ -18,6 +18,7 @@ import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { UserExistsGuard } from './guards/user-exists.guard';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
 import { EmailDto } from 'src/users/dto/email.dto';
+import * as Sentry from '@sentry/node';
 
 @Controller('auth')
 export class AuthController {
@@ -63,6 +64,15 @@ export class AuthController {
   @UseGuards(RefreshTokenGuard)
   @Get('refresh')
   refreshTokens(@Req() req: Request) {
+    Sentry.captureEvent({
+      transaction: 'Refresh token request',
+      type: 'feedback',
+      level: 'log',
+      message: 'Refresh token request user',
+      extra: {
+        user: req.user,
+      },
+    });
     const userEmail = req.user['sub'];
     const refreshToken = req.user['refreshToken'];
     return this.authService.refreshTokens(userEmail, refreshToken);

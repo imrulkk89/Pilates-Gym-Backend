@@ -287,14 +287,38 @@ export class AuthService {
 
   async refreshTokens(userId: string, refreshToken: string) {
     const user = await this.usersService.findUserById(userId);
-    if (!user || !user.refresh_token)
+    if (!user || !user.refresh_token) {
+      Sentry.captureEvent({
+        transaction: 'Refresh token request',
+        type: 'feedback',
+        level: 'error',
+        message: 'no user or no refresh token provided',
+        extra: {
+          user,
+        },
+      });
       throw new ForbiddenException('Access Denied!');
+    }
 
     const refreshTokenMatches = await argon2.verify(
       user.refresh_token,
       refreshToken,
     );
-    if (!refreshTokenMatches) throw new ForbiddenException('Access Denied!');
+    if (!refreshTokenMatches) {
+      Sentry.captureEvent({
+        transaction: 'Refresh token request',
+        type: 'feedback',
+        level: 'error',
+        message: 'user refresh token and db refresh token does not match',
+        extra: {
+          user,
+          refreshTokenMatches,
+          refreshToken,
+          userRefreshToken: user.refresh_token,
+        },
+      });
+      throw new ForbiddenException('Access Denied!');
+    }
 
     const token: Token = await this.getTokens(user.id, user.email);
     await this.updateRefreshToken(user.id, token.refreshToken);
