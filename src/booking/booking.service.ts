@@ -20,6 +20,7 @@ import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { ActivityService } from 'src/activity/activity.service';
 import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { PRICE_ID } from 'src/chargebee/types';
 import {
   bookingCancelDueToAccountDeletionEmail,
   bookingCancelDueToDowngradeEmail,
@@ -29,7 +30,6 @@ import {
   watilistPromotionEmail,
   watilistSuccessEmail,
 } from 'src/common/constants/email';
-import { PRICE_ID } from 'src/common/types';
 import { CreditHistoryService } from 'src/credit-history/credit-history.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
 import { HelperService } from 'src/helpers/helper.service';

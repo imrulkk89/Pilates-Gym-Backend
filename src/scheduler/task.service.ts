@@ -6,7 +6,7 @@ import { Job } from 'bullmq';
 import { addMonths, isSameDay, subMinutes } from 'date-fns';
 import { ActivityType } from 'src/activity/types/activityTypes';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
-import { PRICE_ID } from 'src/common/types';
+import { PRICE_ID } from 'src/chargebee/types';
 import { HelperService } from 'src/helpers/helper.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { PrismaService } from 'src/prisma/prisma.service';

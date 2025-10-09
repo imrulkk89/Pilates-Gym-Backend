@@ -83,4 +83,10 @@ export type ShopItem = {
   meta_data: Prisma.JsonValue;
 }
 
+export enum PRICE_ID {
+  NO_SHOW_FEE = 'No-Show-Fee',
+  SINGLE_CLASS = 'Single-Class',
+  LATE_CANCELLATION_FEE = 'Late-Cancellation-Fee', 
+}
+
 export * from './chargebee-estimate.types';

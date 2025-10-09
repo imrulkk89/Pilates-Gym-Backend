@@ -67,39 +67,40 @@ export class HelperService {
     itemStr: string,
     periodUnit?: string,
   ): Promise<string | null> {
-    // Optimized query: Fetch only the user's subscription with studio's plan_set_id
-    // Then query PlanSetPrice directly with the plan_set_id
     const subscription = await this.prismaService.subscription.findUnique({
       where: { user_id: userId },
       select: {
         studio: {
           select: {
-            plan_set_id: true,
+            plan_set: {
+              select: {
+                plan_set_prices: {
+                  where: {
+                    price: {
+                      item: itemStr,
+                      ...(periodUnit && { period_unit: periodUnit }),
+                    },
+                  },
+                  select: {
+                    price: {
+                      select: {
+                        price_id: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
           },
         },
       },
     });
 
-    if (!subscription?.studio?.plan_set_id) {
+    if (!subscription?.studio?.plan_set) {
       throw new Error(`No plan set found for user '${userId}'.`);
     }
 
-    const planSetPrices = await this.prismaService.planSetPrice.findMany({
-      where: {
-        plan_set_id: subscription.studio.plan_set_id,
-        price: {
-          item: itemStr,
-          ...(periodUnit && { period_unit: periodUnit }),
-        },
-      },
-      select: {
-        price: {
-          select: {
-            price_id: true,
-          },
-        },
-      },
-    });
+    const planSetPrices = subscription.studio.plan_set.plan_set_prices;
 
     if (!planSetPrices || planSetPrices.length === 0) {
       throw new Error(`No price ID found for item '${itemStr}' for this user.`);

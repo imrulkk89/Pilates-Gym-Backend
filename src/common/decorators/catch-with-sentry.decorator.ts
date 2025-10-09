@@ -5,8 +5,8 @@ export function CatchWithSentry(
   transactionName: string,
    { 
       rethrowError = true, 
-      httpExceptionMessage = null, 
-      httpStatusCode = null 
+      httpExceptionMessage, 
+      httpStatusCode 
     }: 
     { 
       rethrowError?: boolean, 
@@ -29,21 +29,20 @@ export function CatchWithSentry(
           .setTransactionName(transactionName)
           .captureException(error);
 
-        if (rethrowError) {
-          throw error;
-        }
-
         // If error is already an HttpException, rethrow it as-is
-        if (error instanceof HttpException) {
+        if (rethrowError || error instanceof HttpException) {
           throw error;
         }
 
         // Extract the message safely from the error
-        const errorMessage =
-          httpExceptionMessage ||
-          (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
-            ? error.message
-            : 'An error occurred');
+         const errorMessage =  
+          httpExceptionMessage ||  
+          (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'  
+            ? error.message  
+            : typeof error === 'string'  
+              ? error  
+              : 'An error occurred');
+              
         const statusCode = httpStatusCode || HttpStatus.INTERNAL_SERVER_ERROR;
 
         throw new HttpException(errorMessage, statusCode);
