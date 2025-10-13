@@ -40,7 +40,7 @@ import { PauseService } from 'src/subscriptions/pause/pause.service';
 import { BookingService } from 'src/booking/booking.service';
 import { addPeriodToDate } from 'src/subscriptions/helpers';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
-import { UserWithSubscriptionCountry } from './types';
+import { UserInfoResponsePayload, UserWithBookingAndClass, UserWithSubscriptionCountry } from './types';
 import { PushToken } from 'src/push/types/push-token';
 import { FREE_TRIAL_DAYS } from 'src/subscriptions/constants';
 
@@ -543,6 +543,64 @@ export class UsersService {
       },
       include: { subscription: true },
     });
+  }
+
+  async getUserAndBookingInfoByInviteCode(
+    invite_code: string,
+    bookingId?: string,
+  ): Promise<UserInfoResponsePayload> {
+    const user: UserWithBookingAndClass = await this.prismaService.user.findFirst({
+      where: { 
+        invite_code,
+        deleted_at: null,
+        subscription: {
+          status: {
+            not: {
+              in: [SubscriptionStatus.CANCELED],
+            },
+          },
+        },
+      },
+      select: {
+        first_name: true,
+        last_name: true,
+        email: true,
+        invite_code: true,
+        Booking: bookingId ? {
+          where: { id: bookingId, deleted_at: null },
+          select: {
+            class: {
+              select: {
+                id: true,
+                start_time: true,
+                end_time: true,
+                start_date: true,
+              },
+            },
+            studio: {
+              select: {
+                id: true,
+                name: true,
+                city: true,
+              },
+            },
+          },
+        } : undefined,
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found or invalid invite code');
+    }
+
+    return {
+      first_name: user.first_name,
+      last_name: user.last_name,
+      email: user.email,
+      invite_code: user.invite_code,
+      class: user.Booking?.[0]?.class ?? undefined,
+      studio: user.Booking?.[0]?.studio ?? undefined,
+    } satisfies UserInfoResponsePayload;
   }
 
   async findUserByInviteCode(inviteCode: string): Promise<User | null> {

@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { ClassInstance, HomeStudio, Prisma } from '@prisma/client';
 
 export type UserWithSubscription = Prisma.UserGetPayload<{
   include: {
@@ -18,3 +18,23 @@ export type UserWithSubscriptionCountry = Prisma.UserGetPayload<{
     subscription: { include: { chargebee: true; studio: true } };
   };
 }>;
+
+export type UserWithBookingAndClass = {
+  first_name: string;
+  last_name: string;
+  email: string;
+  invite_code: string;
+  Booking?: {
+    class: Pick<ClassInstance, 'id' | 'start_time' | 'end_time' | 'start_date'>;
+    studio: Pick<HomeStudio, 'id' | 'name' | 'city'>;
+  }[];
+};
+
+export type UserInfoResponsePayload = {
+  first_name: string;
+  last_name: string;
+  email: string;
+  invite_code: string;
+  class?: Pick<ClassInstance, 'id' | 'start_time' | 'end_time' | 'start_date'>;
+  studio?: Pick<HomeStudio, 'id' | 'name' | 'city'>;
+};

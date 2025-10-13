@@ -231,6 +231,8 @@ model User {
   notifications         Notification[]
   inviter               Invite?         @relation("Inviter")
   invitees              Invite[]        @relation("Invitee")
+
+  @@index([invite_code, deleted_at], map: "idx_user_invite_deleted")
 }
 
 model Invite {
@@ -279,6 +281,8 @@ model Subscription {
   pause_type         PauseType?
   pause_period       PausePeriod[]
   subscription_items SubscriptionItem[]
+
+  @@index([user_id, status], map: "idx_subscription_user_status")
 }
 
 enum PriceType {
