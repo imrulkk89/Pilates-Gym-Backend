@@ -582,6 +582,7 @@ export class UsersService {
                 id: true,
                 name: true,
                 city: true,
+                timezone: true,
               },
             },
           },

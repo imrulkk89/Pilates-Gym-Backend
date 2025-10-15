@@ -26,7 +26,7 @@ export type UserWithBookingAndClass = {
   invite_code: string;
   Booking?: {
     class: Pick<ClassInstance, 'id' | 'start_time' | 'end_time' | 'start_date'>;
-    studio: Pick<HomeStudio, 'id' | 'name' | 'city'>;
+    studio: Pick<HomeStudio, 'id' | 'name' | 'city' | 'timezone'>;
   }[];
 };
 
@@ -36,5 +36,5 @@ export type UserInfoResponsePayload = {
   email: string;
   invite_code: string;
   class?: Pick<ClassInstance, 'id' | 'start_time' | 'end_time' | 'start_date'>;
-  studio?: Pick<HomeStudio, 'id' | 'name' | 'city'>;
+  studio?: Pick<HomeStudio, 'id' | 'name' | 'city' | 'timezone'>;
 };
