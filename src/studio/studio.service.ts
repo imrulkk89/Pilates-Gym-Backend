@@ -96,6 +96,7 @@ export class StudioService {
       where: { id: studioId },
       include: {
         capacity_settings: true,
+        state: true,
         plan_set: {
           include: {
             plan_set_prices: {
