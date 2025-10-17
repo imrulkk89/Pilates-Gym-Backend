@@ -264,6 +264,8 @@ model Subscription {
   meta_data          Json?
   status             String                        @default("active")
   initial_status     String?                       @default("active")
+  trial_at_signup    Boolean                       @default(false)
+  future_at_signup   Boolean                       @default(false)
   created_at         DateTime                      @default(now())
   updated_at         DateTime                      @updatedAt
   billing_period     String?

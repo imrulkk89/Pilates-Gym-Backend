@@ -294,6 +294,8 @@ export class SubscriptionResponseDto {
   @Expose() meta_data: string | null;
   @Expose() status: string;
   @Expose() initial_status: string | null;
+  @Expose() trial_at_signup: boolean;
+  @Expose() future_at_signup: boolean;
   @Expose() created_at: Date;
   @Expose() updated_at: Date;
   @Expose() billing_period: string;
