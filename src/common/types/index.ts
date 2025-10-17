@@ -18,5 +18,3 @@ export type ApplicationHealthResponse = {
   version: string;
   timestamp: string;
 };
-
-

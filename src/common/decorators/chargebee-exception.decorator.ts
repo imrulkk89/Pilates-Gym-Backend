@@ -16,9 +16,10 @@ export function ChargebeeException() {
 
         const transactionName = `${target.constructor.name}.${propertyKey}`;
 
-        Sentry.getCurrentScope()
-          .setTransactionName(transactionName)
-          .captureException(exception); // For internal debugging
+        Sentry.withScope((scope) => {
+          scope.setTransactionName(transactionName);
+          scope.captureException(exception);
+        });
         
         // Preserve business logic errors (HttpException instances)
         if (exception instanceof HttpException) {

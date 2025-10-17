@@ -54,12 +54,22 @@ export class HelperService {
     return word.charAt(0).toUpperCase() + word.substring(1).toLowerCase();
   };
 
+  /**
+   * Gets the price ID associated with a user's plan set item.
+   * @param userId The ID of the user to get the price ID for.
+   * @param itemStr The item string of the plan set price to get the ID for.
+   * @param periodUnit The period unit of the plan set price to get the ID for, if specified. 
+   * Without this parameter, both monthly and yearly prices will be returned for the non-single items (e.g. Casual-Plan, Enthusiast-Plan etc.).
+   * @returns The price ID associated with the user's plan set item, or null if no such price ID is found.
+   * @throws {Error} If no plan set is found for the user.
+   * @throws {Error} If no price ID is found for the item.
+   */
   @CatchWithSentry(
     'HelperService.getPriceIdFromUserPlanSet',
     {
       rethrowError: false,
-      httpExceptionMessage: 'Failed to get price id for the item',
-      httpStatusCode: HttpStatus.BAD_REQUEST,
+      rethrowStatusCode: HttpStatus.BAD_REQUEST,
+      rethrowMessage: 'Failed to get price id for the item',
     },
   )
   public async getPriceIdFromUserPlanSet(

@@ -452,7 +452,7 @@ export class ChargebeeService {
     JOIN LATERAL (
         SELECT S.studio_id
         FROM public."Subscription" AS S 
-        WHERE S.user_id = U.id AND S.status IN ('active', 'future')
+        WHERE S.user_id = U.id AND S.status != 'canceled'
         ORDER BY CASE WHEN S.status='active' THEN 0 ELSE 1 END, S.created_at DESC
         LIMIT 1
     ) AS S ON TRUE
@@ -469,7 +469,6 @@ export class ChargebeeService {
     WHERE
         CT.item = 'Pronto-Grip-Socks'
         AND U.id = ${userId}
-        AND CT.is_default = true
         AND CI.status = 'active'
     ORDER BY
         CT.price_id, CI.order ASC;

@@ -5,13 +5,13 @@ export function CatchWithSentry(
   transactionName: string,
    { 
       rethrowError = true, 
-      httpExceptionMessage, 
-      httpStatusCode 
+      rethrowMessage, 
+      rethrowStatusCode 
     }: 
     { 
       rethrowError?: boolean, 
-      httpExceptionMessage?: string, 
-      httpStatusCode?: HttpStatus 
+      rethrowMessage?: string, 
+      rethrowStatusCode?: HttpStatus 
     } = {},
 ) {
   return function (
@@ -25,9 +25,10 @@ export function CatchWithSentry(
       try {
         return await originalMethod.apply(this, args);
       } catch (error) {
-        Sentry.getCurrentScope()
-          .setTransactionName(transactionName)
-          .captureException(error);
+        Sentry.withScope((scope) => {
+          scope.setTransactionName(transactionName);
+          scope.captureException(error);
+        }); 
 
         // If error is already an HttpException, rethrow it as-is
         if (rethrowError || error instanceof HttpException) {
@@ -36,14 +37,14 @@ export function CatchWithSentry(
 
         // Extract the message safely from the error
          const errorMessage =  
-          httpExceptionMessage ||  
+          rethrowMessage ||  
           (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'  
             ? error.message  
             : typeof error === 'string'  
               ? error  
               : 'An error occurred');
               
-        const statusCode = httpStatusCode || HttpStatus.INTERNAL_SERVER_ERROR;
+        const statusCode = rethrowStatusCode || HttpStatus.INTERNAL_SERVER_ERROR;
 
         throw new HttpException(errorMessage, statusCode);
       }
