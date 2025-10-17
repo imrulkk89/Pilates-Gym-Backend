@@ -18,7 +18,7 @@ export function ChargebeeException() {
 
         Sentry.withScope((scope) => {
           scope.setTransactionName(transactionName);
-          scope.captureException(exception);
+          Sentry.captureException(exception);
         });
         
         // Preserve business logic errors (HttpException instances)

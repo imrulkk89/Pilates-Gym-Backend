@@ -27,7 +27,7 @@ export function CatchWithSentry(
       } catch (error) {
         Sentry.withScope((scope) => {
           scope.setTransactionName(transactionName);
-          scope.captureException(error);
+          Sentry.captureException(error);
         }); 
 
         // If error is already an HttpException, rethrow it as-is
