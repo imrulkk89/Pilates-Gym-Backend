@@ -1,15 +1,17 @@
-import { HomeStudio, StudioFacilities } from '@prisma/client';
+import { BookingSettings, HomeStudio, StudioFacilities } from '@prisma/client';
 
 export default function getStudioFacilities(
-  studio: HomeStudio & { studioFacilities: Partial<StudioFacilities> },
+  studio: HomeStudio & { booking_settings: BookingSettings } & {
+    studioFacilities: Partial<StudioFacilities>;
+  },
 ) {
   const facilities: { text: string; id: string }[] = [];
   const facility = studio.studioFacilities;
 
-  if (typeof studio.machine === 'number') {
+  if (typeof studio.booking_settings?.class_size === 'number') {
     facilities.push({
       id: 'reformers',
-      text: `${studio.machine} reformers`,
+      text: `${studio.booking_settings?.class_size} reformers`,
     });
   }
 

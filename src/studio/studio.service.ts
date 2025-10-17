@@ -8,8 +8,6 @@ import getStudioFacilities from 'src/studio/helpers/get-studio-facilities';
 import getStudioSocials from 'src/studio/helpers/get-studio-socials';
 import { getAddressString } from 'src/studio/helpers/get-address-string';
 
-const COVER_IMAGE_PLACEHOLDER = 'https://picsum.photos/600/400';
-
 @Injectable()
 export class StudioService {
   constructor(private readonly prismaService: PrismaService) {}
@@ -214,6 +212,7 @@ export class StudioService {
         state: true,
         country: true,
         opening_hours: true,
+        booking_settings: true,
         studioFacilities: {
           select: {
             parking_details: true,
@@ -239,10 +238,10 @@ export class StudioService {
 
     const socials = getStudioSocials(studio);
 
-    return {
+    const data = {
       name: studio.name,
       location,
-      image: studio.cover_image || COVER_IMAGE_PLACEHOLDER,
+      images: studio.images,
       hours,
       address,
       description: studio.description,
@@ -252,6 +251,9 @@ export class StudioService {
         longitude: studio.long ?? null,
       },
       socials,
+      studio,
     };
+
+    return data;
   }
 }

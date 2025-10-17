@@ -50,7 +50,7 @@ model HomeStudio {
   timezone          String?
   show_annual_plans Boolean?          @default(true)
   description       String?
-  cover_image       String? // A URL to the cover image for this studio, if one exists
+  images            String[] // An array of URLs for studio images
   created_at        DateTime          @default(now())
   updated_at        DateTime          @updatedAt
   booking_settings  BookingSettings?

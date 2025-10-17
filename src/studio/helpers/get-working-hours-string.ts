@@ -157,7 +157,9 @@ function buildDayGroups(openDays: DayInfo[]): DayGroup[] {
 
 export function getHoursStrings(openingHours: OpeningHours): string[] {
   try {
-    const weekdaysInfo = openingHours?.info as DayInfo[] | null;
+    const weekdaysInfo = JSON.parse(openingHours?.info as string) as
+      | DayInfo[]
+      | null;
 
     // Handle empty or null data
     if (!weekdaysInfo?.length) {
@@ -178,6 +180,7 @@ export function getHoursStrings(openingHours: OpeningHours): string[] {
     const allSameHours = openDays.every((day) =>
       hasSameHours(day, openDays[0]),
     );
+
     if (allSameHours && openDays.length === 7) {
       return [
         `Everyday, ${formatHours(openDays[0].start_time, openDays[0].end_time)}`,
