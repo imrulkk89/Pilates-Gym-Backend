@@ -250,6 +250,8 @@ export class StudioService {
         latitude: studio.lat ?? null,
         longitude: studio.long ?? null,
       },
+      google_maps_url: studio.google_maps_url,
+      google_maps_embed_url: studio.google_maps_embed_url,
       socials,
       studio,
     };
