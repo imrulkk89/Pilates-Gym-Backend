@@ -1390,7 +1390,7 @@ export class WebhookService {
               membership_status: updatedSubscription.status,
               from_future_subscription: true,
               country: updatedSubscription.user.country.name,
-              invite_type: updatedSubscription.user.invite_code,
+              invite_type: updatedSubscription.user.invite_type,
             },
           );
 
