@@ -98,6 +98,10 @@ export class AuthService {
         userDetails.trial_member_at_signup =
           newUser.subscription?.initial_status === SubscriptionStatus.IN_TRIAL;
 
+        if (createUserDto.invite_type) {
+          userDetails.invite_type = createUserDto.inviter_id;
+        }
+
         await this.analyticsService.identify(newUser.id, userDetails);
       } catch (error) {
         Sentry.getCurrentScope()
