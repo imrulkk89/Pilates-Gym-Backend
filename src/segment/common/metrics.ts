@@ -76,6 +76,7 @@ export const getIdentifyMetrics = async (
     last_name: user.last_name,
     region: 'Australia',
     discount_code: user.subscription?.coupon,
+    invite_type: user.invite_type,
   };
 
   if (isSignup) {
