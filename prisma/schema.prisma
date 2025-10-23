@@ -184,6 +184,11 @@ model ChargebeeItem {
   @@unique([price_id, price], name: "price_version_id")
 }
 
+enum InviteType {
+  pronto
+  class
+}
+
 model User {
   id                    String          @id @default(uuid())
   first_name            String
@@ -215,6 +220,7 @@ model User {
   has_late_cancellation Boolean         @default(false)
   tokens                Json?
   invite_code           String          @unique @default(dbgenerated("gen_random_uuid()"))
+  invite_type           InviteType?     // nullable enum
   created_at            DateTime        @default(now())
   updated_at            DateTime        @updatedAt
   deleted_at            DateTime?
