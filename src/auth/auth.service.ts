@@ -98,9 +98,7 @@ export class AuthService {
         userDetails.trial_member_at_signup =
           newUser.subscription?.initial_status === SubscriptionStatus.IN_TRIAL;
 
-        if (createUserDto.invite_type) {
-          userDetails.invite_type = createUserDto.inviter_id;
-        }
+        userDetails.invite_type = newUser.invite_type;
 
         await this.analyticsService.identify(newUser.id, userDetails);
       } catch (error) {
@@ -138,6 +136,7 @@ export class AuthService {
             membership_start_date: subscription.start_date,
             country: newUser.country.name,
             membership_status: subscription.status,
+            invite_type: newUser.invite_type
           },
         );
 
@@ -155,6 +154,7 @@ export class AuthService {
               membership_start_date: subscription.start_date,
               membership_status: subscription.status,
               country: subscription.user.country.name,
+              invite_type: newUser.invite_type,
             },
           );
         }

@@ -128,6 +128,7 @@ export class SubscriptionsService {
           country: subscription.user.country.name,
           is_free_trial: subscription.status === SubscriptionStatus.IN_TRIAL,
           membership_status: subscription.status,
+          invite_type: subscription.user.invite_type,
         };
 
         await this.analyticsService.track(
@@ -145,6 +146,7 @@ export class SubscriptionsService {
             create_date: subscription.created_at,
             membership_start_date: subscription.start_date,
             country: subscription.user.country.name,
+            invite_type: userData.invite_type,
           };
 
           await this.analyticsService.track(

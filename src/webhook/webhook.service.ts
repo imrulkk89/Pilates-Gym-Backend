@@ -547,6 +547,7 @@ export class WebhookService {
             )
               ? 'early'
               : 'organic',
+            invite_type: subscription.user.invite_type,
           },
         );
 
@@ -566,6 +567,7 @@ export class WebhookService {
             membership_status: subscription.status,
             from_trial_subscription: true,
             country: subscription.user.country.name,
+            invite_type: subscription.user.invite_type,
           },
         );
 
@@ -659,6 +661,7 @@ export class WebhookService {
             country: subscription.user.country.name,
             is_free_trial:
               initialSubscription.status === SubscriptionStatus.IN_TRIAL,
+            invite_type: subscription.user.invite_type,
           },
         );
 
@@ -682,6 +685,7 @@ export class WebhookService {
               membership_start_date: subscription.start_date,
               country: subscription.user.country.name,
               is_free_trial: true,
+              invite_type: subscription.user.invite_type,
             },
           );
         }
@@ -1386,6 +1390,7 @@ export class WebhookService {
               membership_status: updatedSubscription.status,
               from_future_subscription: true,
               country: updatedSubscription.user.country.name,
+              invite_type: updatedSubscription.user.invite_code,
             },
           );
 
