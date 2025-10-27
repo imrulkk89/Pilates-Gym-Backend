@@ -28,7 +28,7 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
     super();
   }
 
-  @CatchWithSentry('Upgrade - Analytics error', { rethrowError: false })
+  @CatchWithSentry('Upgrade - Analytics error')
   async execute(context: UpgradeContext): Promise<UpgradeContext> {
     const { subscriptionUpgradeInfo, userSubscription } = context;
 

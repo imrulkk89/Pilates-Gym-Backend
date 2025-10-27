@@ -242,9 +242,7 @@ export class UpgradeService {
     await this.allAccessHandler.handle(context);
   }
 
-  @CatchWithSentry('Plan Upgrade Error: Cancel Scheduled Changes', {
-    rethrowError: false,
-  })
+  @CatchWithSentry('Plan Upgrade Error: Cancel Scheduled Changes')
   private async scheduledCancelAnalyticsTracker(
     userSubscription: SubscriptionResponseDto,
   ): Promise<void> {
