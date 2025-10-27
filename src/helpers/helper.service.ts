@@ -1,7 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { TimeMachineStatus } from 'src/common/types';
+import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
 export class HelperService {
@@ -11,6 +13,7 @@ export class HelperService {
   constructor(
     private readonly chargebeeService: ChargebeeService,
     private readonly configService: ConfigService,
+    private readonly prismaService: PrismaService,
   ) {
     this.init();
   }
@@ -50,4 +53,68 @@ export class HelperService {
   public toTitleCase = (word: string) => {
     return word.charAt(0).toUpperCase() + word.substring(1).toLowerCase();
   };
+
+  /**
+   * Gets the price ID associated with a user's plan set item.
+   * @param userId The ID of the user to get the price ID for.
+   * @param itemStr itemStr The item string of the plan set price to get the ID for (e.g.: `Casual-Plan`, `Lifestyle-Plan`).
+   * @param periodUnit The period unit of the plan set price to get the ID for, if specified (e.g.: 'month', 'year'). 
+   * Without this parameter, both monthly and yearly prices will be returned for the non-single items (e.g. Casual-Plan, Enthusiast-Plan etc.).
+   * @returns The price ID associated with the user's plan set item, or null if no such price ID is found.
+   * @throws {Error} If no plan set is found for the user.
+   * @throws {Error} If no price ID is found for the item.
+   */
+  @CatchWithSentry(
+    'HelperService.getPriceIdFromUserPlanSet',
+    {
+      rethrowStatusCode: HttpStatus.BAD_REQUEST,
+      rethrowMessage: 'Failed to get price id for the item',
+    },
+  )
+  public async getPriceIdFromUserPlanSet(
+    userId: string,
+    itemStr: string,
+    periodUnit?: string,
+  ): Promise<string | null> {
+    const subscription = await this.prismaService.subscription.findUnique({
+      where: { user_id: userId },
+      select: {
+        studio: {
+          select: {
+            plan_set: {
+              select: {
+                plan_set_prices: {
+                  where: {
+                    price: {
+                      item: itemStr,
+                      ...(periodUnit && { period_unit: periodUnit }),
+                    },
+                  },
+                  select: {
+                    price: {
+                      select: {
+                        price_id: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!subscription?.studio?.plan_set) {
+      throw new Error(`No plan set found for user '${userId}'.`);
+    }
+
+    const planSetPrices = subscription.studio.plan_set.plan_set_prices;
+
+    if (!planSetPrices || planSetPrices.length === 0) {
+      throw new Error(`No price ID found for item '${itemStr}' for this user.`);
+    }
+
+    return planSetPrices[0].price.price_id;
+  }
 }
