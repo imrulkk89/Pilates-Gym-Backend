@@ -3,6 +3,10 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateWaitlistDto } from './dto/create-waitlist.dto';
 import { LogExecutionTime } from 'src/decorators/performance.decorator';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { getHoursStrings } from 'src/studio/helpers/get-working-hours-string';
+import getStudioFacilities from 'src/studio/helpers/get-studio-facilities';
+import getStudioSocials from 'src/studio/helpers/get-studio-socials';
+import { getAddressString } from 'src/studio/helpers/get-address-string';
 
 @Injectable()
 export class StudioService {
@@ -199,5 +203,59 @@ export class StudioService {
       );
     }
     return this.prismaService.studioWaitlist.create({ data: waitlistData });
+  }
+
+  async getStudioDetails(studioId: string) {
+    const studio = await this.prismaService.homeStudio.findUnique({
+      where: { id: studioId },
+      include: {
+        state: true,
+        country: true,
+        opening_hours: true,
+        booking_settings: true,
+        studioFacilities: {
+          select: {
+            parking_details: true,
+            toilets_details: true,
+            storage: true,
+            air_conditioning: true,
+          },
+        },
+      },
+    });
+
+    if (!studio) {
+      throw new HttpException('Studio not found', HttpStatus.NOT_FOUND);
+    }
+
+    const location = studio?.state.name || studio?.country.name || '';
+
+    const hours = getHoursStrings(studio.opening_hours);
+
+    const address = getAddressString(studio);
+
+    const facilities = getStudioFacilities(studio);
+
+    const socials = getStudioSocials(studio);
+
+    const data = {
+      name: studio.name,
+      location,
+      images: studio.images,
+      hours,
+      address,
+      description: studio.description,
+      facilities,
+      coordinates: {
+        latitude: studio.lat ?? null,
+        longitude: studio.long ?? null,
+      },
+      google_maps_url: studio.google_maps_url,
+      google_maps_embed_url: studio.google_maps_embed_url,
+      socials,
+      studio,
+    };
+
+    return data;
   }
 }
