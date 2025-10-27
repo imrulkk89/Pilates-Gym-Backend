@@ -212,4 +212,4 @@ jobs:
       - name: Post-deploy - run remote script (${{ matrix.environment }} / ${{ matrix.region }})
         uses: Pronto-Pilates/Actions/ssh-run-script@main
         with:
-          script_path: "~/scripts/post_deploy.sh"
+          script_path: "~/scripts/post_deploy.sh Pronto-Backend"
