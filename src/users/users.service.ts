@@ -8,7 +8,7 @@ import {
 import * as fs from 'fs';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { User, ScheduledJobType, Subscription } from '@prisma/client';
+import { User, ScheduledJobType, Subscription, InviteType } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import * as batchPromises from 'batch-promises';
 import * as argon2 from 'argon2';
@@ -282,7 +282,7 @@ export class UsersService {
       }
 
       if (createUserDto.inviter_id) {
-        await this.createInvite(createUserDto.inviter_id, user.id);
+        await this.createInvite(createUserDto.inviter_id, user.id, createUserDto.invite_type);
       }
 
       // Create invoice
@@ -511,6 +511,7 @@ export class UsersService {
           include: { chargebee: true, studio: true },
         },
         country: true,
+        inviter: { select: { invite_type: true } },
       },
     });
   }
@@ -542,7 +543,10 @@ export class UsersService {
         email: email.toLowerCase(),
         deleted_at: null,
       },
-      include: { subscription: true },
+      include: { 
+        subscription: true,
+        inviter: { select: { invite_type: true } }
+      },
     });
   }
 
@@ -563,6 +567,7 @@ export class UsersService {
         },
       },
       select: {
+        id: true,
         first_name: true,
         last_name: true,
         email: true,
@@ -596,6 +601,7 @@ export class UsersService {
     }
 
     return {
+      id: user.id,
       first_name: user.first_name,
       last_name: user.last_name,
       email: user.email,
@@ -967,6 +973,7 @@ export class UsersService {
           include: { chargebee: true, studio: true },
         },
         country: true,
+        inviter: { select: { invite_type: true } },
       },
     });
 
@@ -982,12 +989,14 @@ export class UsersService {
   private async createInvite(
     inviterId: string,
     inviteeId: string,
+    inviteType: InviteType,
   ): Promise<void> {
     try {
       await this.prismaService.invite.create({
         data: {
           inviter_id: inviterId,
           invitee_id: inviteeId,
+          invite_type: inviteType,
         },
       });
     } catch (error) {

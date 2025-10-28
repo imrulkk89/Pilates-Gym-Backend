@@ -432,7 +432,7 @@ export class WebhookService {
           {
             include: {
               studio: true,
-              user: { include: { country: true } },
+              user: { include: { country: true, inviter: true } },
             },
           },
         );
@@ -547,7 +547,7 @@ export class WebhookService {
             )
               ? 'early'
               : 'organic',
-            invite_type: subscription.user.invite_type,
+            invite_type: subscription.user?.inviter?.invite_type ?? null,
           },
         );
 
@@ -567,7 +567,7 @@ export class WebhookService {
             membership_status: subscription.status,
             from_trial_subscription: true,
             country: subscription.user.country.name,
-            invite_type: subscription.user.invite_type,
+            invite_type: subscription.user?.inviter?.invite_type ?? null,
           },
         );
 
@@ -606,7 +606,7 @@ export class WebhookService {
         },
         include: {
           studio: true,
-          user: { include: { country: true } },
+          user: { include: { country: true, inviter: true, } },
           chargebee: true,
         },
       });
@@ -661,7 +661,7 @@ export class WebhookService {
             country: subscription.user.country.name,
             is_free_trial:
               initialSubscription.status === SubscriptionStatus.IN_TRIAL,
-            invite_type: subscription.user.invite_type,
+            invite_type: subscription.user?.inviter?.invite_type ?? null,
           },
         );
 
@@ -685,7 +685,7 @@ export class WebhookService {
               membership_start_date: subscription.start_date,
               country: subscription.user.country.name,
               is_free_trial: true,
-              invite_type: subscription.user.invite_type,
+              invite_type: subscription.user?.inviter?.invite_type ?? null,
             },
           );
         }
@@ -1330,7 +1330,7 @@ export class WebhookService {
           },
           {
             include: {
-              user: { include: { country: true } },
+              user: { include: { country: true, inviter: true } },
               studio: true,
               subscription_items: {
                 include: { price: { include: { chargebee: true } } },
@@ -1390,7 +1390,7 @@ export class WebhookService {
               membership_status: updatedSubscription.status,
               from_future_subscription: true,
               country: updatedSubscription.user.country.name,
-              invite_type: updatedSubscription.user.invite_type,
+              invite_type: updatedSubscription.user?.inviter?.invite_type ?? null,
             },
           );
 

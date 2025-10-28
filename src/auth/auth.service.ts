@@ -98,8 +98,6 @@ export class AuthService {
         userDetails.trial_member_at_signup =
           newUser.subscription?.initial_status === SubscriptionStatus.IN_TRIAL;
 
-        userDetails.invite_type = newUser.invite_type;
-
         await this.analyticsService.identify(newUser.id, userDetails);
       } catch (error) {
         Sentry.getCurrentScope()
@@ -136,7 +134,7 @@ export class AuthService {
             membership_start_date: subscription.start_date,
             country: newUser.country.name,
             membership_status: subscription.status,
-            invite_type: newUser.invite_type
+            invite_type: newUser.inviter?.invite_type ?? null,
           },
         );
 
@@ -154,7 +152,7 @@ export class AuthService {
               membership_start_date: subscription.start_date,
               membership_status: subscription.status,
               country: subscription.user.country.name,
-              invite_type: newUser.invite_type,
+              invite_type: newUser.inviter?.invite_type ?? null,
             },
           );
         }

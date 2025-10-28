@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { InviteType, Prisma } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsArray,
@@ -47,11 +47,6 @@ export class BillingAddressDto {
   @IsOptional()
   @IsString()
   country?: string;
-}
-
-enum InviteType {
-  PRONTO = 'pronto',
-  CLASS = 'class',
 }
 
 export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
@@ -218,7 +213,7 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   @IsOptional()
   @IsArray()
   tokens?: Prisma.JsonValue | null;
-
+  
   @IsOptional()
   @ValidateIf((_, value) => value !== null)
   @IsEnum(InviteType, { message: 'invite_type must be either "pronto" or "class" or "null"' })
