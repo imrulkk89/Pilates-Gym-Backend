@@ -176,7 +176,6 @@ export class UsersService {
           regular_credits: selectedPlan.total_class,
           country_id: createUserDto.country_id,
           billing_address: createUserDto.billing_address,
-          invite_type: createUserDto.invite_type,
         },
         include: {
           country: true,

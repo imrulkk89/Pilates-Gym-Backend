@@ -184,11 +184,6 @@ model ChargebeeItem {
   @@unique([price_id, price], name: "price_version_id")
 }
 
-enum InviteType {
-  pronto
-  class
-}
-
 model User {
   id                    String          @id @default(uuid())
   first_name            String
