@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
-import { TimeMachineStatus } from 'src/common/types';
+import { SubscriptionWithPlanSet, TimeMachineStatus } from 'src/common/types';
 import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
@@ -69,14 +69,15 @@ export class HelperService {
     {
       rethrowStatusCode: HttpStatus.BAD_REQUEST,
       rethrowMessage: 'Failed to get price id for the item',
+      rethrowError: true,
     },
   )
   public async getPriceIdFromUserPlanSet(
     userId: string,
     itemStr: string,
     periodUnit?: string,
-  ): Promise<string | null> {
-    const subscription = await this.prismaService.subscription.findUnique({
+  ): Promise<string> {
+    const subscription: SubscriptionWithPlanSet = await this.prismaService.subscription.findUnique({
       where: { user_id: userId },
       select: {
         studio: {
