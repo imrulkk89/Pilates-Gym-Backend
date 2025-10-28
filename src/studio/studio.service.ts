@@ -1,8 +1,9 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { CreateWaitlistDto } from './dto/create-waitlist.dto';
 import { LogExecutionTime } from 'src/decorators/performance.decorator';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { CreateWaitlistDto } from './dto/create-waitlist.dto';
+import { StudioWithSettings } from './types';
 
 @Injectable()
 export class StudioService {
@@ -58,24 +59,36 @@ export class StudioService {
     });
   }
 
-  async getPeakSubsCount(studioId: string) {
-    return await this.prismaService.subscription.count({
+  private async getSubsCount(studioId: string | string[], type: 'peak' | 'off-peak') {
+    const baseFilter = { contains: 'Off-Peak' };
+    const itemFilter = type === 'peak' ? { not: baseFilter } : baseFilter;
+    
+    const isArray = Array.isArray(studioId);
+    const studioIds = isArray ? studioId : [studioId];
+
+    const result = await this.prismaService.subscription.groupBy({
+      by: ['studio_id'],
       where: {
-        studio_id: studioId,
-        item: { not: { contains: 'Off-Peak' } },
+        studio_id: { in: studioIds },
+        item: itemFilter,
         status: { not: { equals: SubscriptionStatus.CANCELED } },
       },
+      _count: { _all: true },
     });
+
+    const countMap = new Map(result.map(r => [r.studio_id, r._count._all]));
+    
+    return isArray 
+      ? countMap
+      : countMap.get(studioIds[0]) ?? 0;
   }
 
-  async getOffPeakSubsCount(studioId: string) {
-    return await this.prismaService.subscription.count({
-      where: {
-        studio_id: studioId,
-        item: { contains: 'Off-Peak' },
-        status: { not: { equals: SubscriptionStatus.CANCELED } },
-      },
-    });
+  async getPeakSubsCount(studioId: string | string[]) {
+    return this.getSubsCount(studioId, 'peak');
+  }
+
+  async getOffPeakSubsCount(studioId: string | string[]) {
+    return this.getSubsCount(studioId, 'off-peak');
   }
 
   async findOne(studioId: string) {
@@ -83,6 +96,7 @@ export class StudioService {
       where: { id: studioId },
       include: {
         capacity_settings: true,
+        state: true,
         plan_set: {
           include: {
             plan_set_prices: {
@@ -155,8 +169,8 @@ export class StudioService {
 
     return await Promise.all(
       allStudiosInState.map(async (studio) => {
-        const peakSubs = await this.getPeakSubsCount(studio.id);
-        const offPeakSubs = await this.getOffPeakSubsCount(studio.id);
+        const peakSubs = await this.getPeakSubsCount(studio.id) as number;
+        const offPeakSubs = await this.getOffPeakSubsCount(studio.id) as number;
 
         return {
           ...studio,
@@ -200,4 +214,66 @@ export class StudioService {
     }
     return this.prismaService.studioWaitlist.create({ data: waitlistData });
   }
+
+  async findAllStudiosByUserCountry(userId: string): Promise<StudioWithSettings[]> {
+    
+    const userDetails = await this.prismaService.user.findUnique({
+      where: { id: userId },
+      select: { country_id: true },
+    });
+
+    if(!userDetails?.country_id) {
+      throw new HttpException(
+        `User country not found`,
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    const allStudios = await this.prismaService.homeStudio.findMany({
+      where: { country_id: userDetails.country_id },
+      include: {
+        country: true,
+        state: true,
+        booking_settings: true,
+        capacity_settings: true,
+        plan_set: {
+          include: {
+            plan_set_prices: {
+              include: {
+                price: {
+                  include: { chargebee: true },
+                },
+              },
+            },
+          },
+        },
+      },
+      orderBy: {
+        name: 'asc',
+      },
+    });
+
+    if(allStudios.length === 0){
+      return [];
+    }
+
+    //Eliminate N+1 counting queries by batching with groupBy
+    const studioIds = allStudios.map((s) => s.id);
+    
+    const [peakCounts, offPeakCounts] = await Promise.all([
+      this.getPeakSubsCount(studioIds),
+      this.getOffPeakSubsCount(studioIds),
+    ]);
+
+    const peakMap = peakCounts as Map<string, number>;
+    const offPeakMap = offPeakCounts as Map<string, number>;
+
+    return allStudios.map((studio) => ({
+      ...studio,
+      peak_plan_members: peakMap.get(studio.id) ?? 0,
+      off_peak_plan_members: offPeakMap.get(studio.id) ?? 0,
+    }));
+
+  }
+
 }

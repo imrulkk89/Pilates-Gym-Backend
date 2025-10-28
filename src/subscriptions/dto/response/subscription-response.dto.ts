@@ -1,5 +1,5 @@
-import { Exclude, Expose, Type } from 'class-transformer';
 import { PauseType, PriceType } from '@prisma/client';
+import { Exclude, Expose, Type } from 'class-transformer';
 
 class BookingSettingsDto {
   @Expose() id: string;
@@ -67,6 +67,11 @@ class StudioDto {
 
 class BillingAddressDto {
   @Expose() country: string;
+  @Expose() state: string;
+  @Expose() city: string;
+  @Expose() zip: string;
+  @Expose() line1: string;
+  @Expose() line2: string;
 }
 
 class CountryDto {
@@ -74,11 +79,11 @@ class CountryDto {
   @Expose() name: string;
   @Expose() country_code: string;
   @Expose() currency: string;
-  @Expose() require_billing_address: boolean;
-  @Expose() language: string;
   @Expose() date_format: string;
+  @Expose() language: string;
+  @Expose() require_billing_address: boolean;
   @Expose() time_format: string;
-  @Expose() regional_urls: Record<string, string>;
+  @Expose() regional_urls: Record<string, string> | null;
 }
 
 class UserDto {
