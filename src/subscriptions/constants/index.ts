@@ -11,3 +11,5 @@ export const planNameMapper = {
   'Lifestyle-Plan': 'Lifestyle',
   'Off-Peak-Plan': 'Off-Peak',
 };
+
+export const FREE_TRIAL_DAYS = 5;

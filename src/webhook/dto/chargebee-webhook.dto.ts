@@ -214,6 +214,14 @@ export class SubscriptionDTO {
 
   @IsNumber()
   @IsOptional()
+  trial_start?: number;
+
+  @IsNumber()
+  @IsOptional()
+  trial_end?: number;
+
+  @IsNumber()
+  @IsOptional()
   current_term_start?: number;
 
   @IsNumber()
@@ -358,11 +366,13 @@ class WebhookDTO {
 export class ContentDTO {
   @ValidateNested()
   @Type(() => SubscriptionDTO)
-  subscription: SubscriptionDTO;
+  @IsOptional()
+  subscription?: SubscriptionDTO;
 
   @ValidateNested()
   @Type(() => CustomerDTO)
-  customer: CustomerDTO;
+  @IsOptional()
+  customer?: CustomerDTO;
 
   @ValidateNested()
   @Type(() => InvoiceDTO)

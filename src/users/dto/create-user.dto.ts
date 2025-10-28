@@ -220,6 +220,10 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   utm_params?: object;
 
   @IsOptional()
+  @IsString()
+  client_user_agent?: string;
+
+  @IsOptional()
   @IsArray()
   tokens?: Prisma.JsonValue | null;
 }

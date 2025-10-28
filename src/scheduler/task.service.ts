@@ -129,9 +129,11 @@ export class TaskService extends WorkerHost {
         );
       }
     } catch (e) {
-      Sentry.getCurrentScope()
-        .setTransactionName('No Show Fee Cron')
-        .captureException(e);
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('No Show Fee Task');
+        scope.setExtras({ booking_id: booking?.id });
+        Sentry.captureException(e);
+      });
 
       // Depending on how we handle these crons, we may want to throw this instead
       return;

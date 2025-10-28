@@ -1,6 +1,7 @@
 import { Coupon, PriceType } from '@prisma/client';
 import {
   add,
+  addDays,
   addHours,
   addMonths,
   endOfDay,
@@ -22,6 +23,7 @@ import {
 } from 'src/common/constants/email';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { SubscriptionStatus } from '../types/subscriptionStatus';
+import { FREE_TRIAL_DAYS } from '../constants';
 
 export const addPeriodToDate = (
   date: Date,
@@ -367,10 +369,18 @@ export const getCreditStartDate = (startDate: Date, timezone: string): Date => {
   return fromZonedTime(startOfDay(startDateStudioTimeZone), timezone);
 };
 
-export const getCreditEndDate = (startDate: Date, timezone: string): Date => {
+export const getCreditEndDate = (
+  startDate: Date,
+  timezone: string,
+  { isTrial = false }: { isTrial?: boolean } = {},
+): Date => {
   const startDateStudioTimeZone = toZonedTime(startDate, timezone);
-  return fromZonedTime(
-    addMonths(endOfDay(subDays(startDateStudioTimeZone, 1)), 1),
-    timezone,
-  );
+
+  const baseDate = endOfDay(subDays(startDateStudioTimeZone, 1));
+
+  const endDate = isTrial
+    ? addDays(baseDate, FREE_TRIAL_DAYS)
+    : addMonths(baseDate, 1);
+
+  return fromZonedTime(endDate, timezone);
 };

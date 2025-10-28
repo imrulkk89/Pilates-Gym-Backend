@@ -369,7 +369,7 @@ export class BookingService {
         subject: `${booking.class.class_type.name} Class Confirmed!`,
         mergeData: {
           member_first_name: userInfo.first_name,
-          cta_link: `${this.configService.get('CLIENT_URL')}/my-classes`,
+          cta_link: `${this.configService.get('CLIENT_URL')}/my-classes?bookingId=${booking.id}`,
           event_name: `${booking.class.class_type.name} Class`,
           event_start: formattedDate,
           studio_name: booking.studio.name,

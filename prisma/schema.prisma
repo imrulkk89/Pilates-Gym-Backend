@@ -24,43 +24,48 @@ model Survey {
 }
 
 model HomeStudio {
-  id                String            @id @default(uuid())
-  name              String
-  email             String
-  phone_number      String
-  kisi_group_id     String?
-  kisi_place_id     String?
-  cms_page_slug     String?
-  cms_waitlist_url  String?
-  facebook          String?
-  instagram         String?
-  website_url       String?
-  city              String?
-  address_1         String?
-  address_2         String?
-  plan_set_id       String?
-  seat              Int?
-  occupied          Int?
-  machine           Int?
-  lat               Float?
-  long              Float?
-  state_id          String?
-  country_id        String?
-  postal_code       String?
-  timezone          String?
-  show_annual_plans Boolean?          @default(true)
-  created_at        DateTime          @default(now())
-  updated_at        DateTime          @updatedAt
-  booking_settings  BookingSettings?
-  capacity_settings CapacitySettings?
-  country           Country?          @relation(fields: [country_id], references: [id])
-  state             State?            @relation(fields: [state_id], references: [id])
-  plan_set          PlanSet?          @relation(fields: [plan_set_id], references: [id])
-  opening_hours     OpeningHours?
-  schedules         Schedule[]
-  waitlist          StudioWaitlist[]
-  subscriptions     Subscription[]
-  bookings          Booking[]
+  id                    String            @id @default(uuid())
+  name                  String
+  email                 String
+  phone_number          String
+  kisi_group_id         String?
+  kisi_place_id         String?
+  cms_page_slug         String?
+  cms_waitlist_url      String?
+  facebook              String?
+  instagram             String?
+  website_url           String?
+  city                  String?
+  address_1             String?
+  address_2             String?
+  plan_set_id           String?
+  seat                  Int?
+  occupied              Int?
+  machine               Int?
+  lat                   Float?
+  long                  Float?
+  google_maps_url       String?
+  google_maps_embed_url String?
+  state_id              String?
+  country_id            String?
+  postal_code           String?
+  timezone              String?
+  show_annual_plans     Boolean?          @default(true)
+  description           String?
+  images                String[] // An array of URLs for studio images
+  created_at            DateTime          @default(now())
+  updated_at            DateTime          @updatedAt
+  booking_settings      BookingSettings?
+  capacity_settings     CapacitySettings?
+  country               Country?          @relation(fields: [country_id], references: [id])
+  state                 State?            @relation(fields: [state_id], references: [id])
+  plan_set              PlanSet?          @relation(fields: [plan_set_id], references: [id])
+  opening_hours         OpeningHours?
+  schedules             Schedule[]
+  waitlist              StudioWaitlist[]
+  subscriptions         Subscription[]
+  bookings              Booking[]
+  studioFacilities      StudioFacilities?
 }
 
 model PlanSet {
@@ -263,6 +268,8 @@ model Subscription {
   meta_data          Json?
   status             String                        @default("active")
   initial_status     String?                       @default("active")
+  trial_at_signup    Boolean                       @default(false)
+  future_at_signup   Boolean                       @default(false)
   created_at         DateTime                      @default(now())
   updated_at         DateTime                      @updatedAt
   billing_period     String?
@@ -674,4 +681,16 @@ model Notification {
   is_read     Boolean  @default(false)
   created_at  DateTime @default(now())
   user        User     @relation(fields: [user_id], references: [id])
+}
+
+model StudioFacilities {
+  id               String     @id @default(uuid())
+  studio_id        String     @unique
+  parking_details  String?
+  toilets_details  String?
+  air_conditioning Boolean    @default(false)
+  storage          Boolean    @default(false)
+  created_at       DateTime   @default(now())
+  updated_at       DateTime   @updatedAt
+  studio           HomeStudio @relation(fields: [studio_id], references: [id], onDelete: Cascade)
 }

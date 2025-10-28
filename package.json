@@ -26,7 +26,7 @@
     "migrate:reset:dev": "npx prisma migrate reset --skip-seed --force",
     "migrate:dev": "npx prisma migrate dev",
     "migrate:deploy": "npx prisma migrate deploy",
-    "script:custom": "node dist/scripts/remove-cancelled-scheduled-changes.js",
+    "script:custom": "node dist/scripts/backfill-signup-booleans.js",
     "script:undo": "echo \"No undo script\"  && exit 1"
   },
   "dependencies": {
@@ -34,6 +34,7 @@
     "@bull-board/api": "^6.5.2",
     "@bull-board/express": "^6.5.2",
     "@bull-board/nestjs": "^6.5.2",
+    "@growthbook/growthbook": "^1.6.1",
     "@nestjs/apollo": "^12.0.11",
     "@nestjs/axios": "^3.0.2",
     "@nestjs/bullmq": "^10.2.2",
@@ -55,6 +56,7 @@
     "axios": "^1.7.2",
     "batch-promises": "^0.0.3",
     "bcryptjs": "^2.4.3",
+    "bottleneck": "^2.19.5",
     "bullmq": "^5.26.2",
     "chargebee": "^2.47.0",
     "chargebee-typescript": "^2.45.0",

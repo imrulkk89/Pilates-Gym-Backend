@@ -1,9 +1,14 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
+import { ChargeBee } from 'chargebee-typescript';
+import {
+  Estimate as ChargebeeEstimate,
+  Subscription as ChargebeeSubscription,
+} from 'chargebee-typescript/lib/resources';
+import { Result } from 'chargebee-typescript/lib/result';
 import { ConfigService } from '@nestjs/config';
 import * as Sentry from '@sentry/nestjs';
-import { ChargeBee } from 'chargebee-typescript';
-import { Estimate as ChargebeeEstimate, Subscription as ChargebeeSubscription, Subscription } from 'chargebee-typescript/lib/resources';
-import { Result } from 'chargebee-typescript/lib/result';
 import { isSameSecond } from 'date-fns';
 import chargebeeSync from 'helpers/chargebee-sync';
 import { ChargebeeException } from 'src/common/decorators/chargebee-exception.decorator';
@@ -13,7 +18,6 @@ import {
   toTimestampInSeconds,
 } from 'src/helpers/date-converters';
 import delay from 'src/helpers/delay';
-import { PrismaService } from 'src/prisma/prisma.service';
 import { PlanSetPriceWithPrice } from 'src/subscriptions/types/subscription';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import {
@@ -21,7 +25,6 @@ import {
   CreateUserDto,
 } from 'src/users/dto/create-user.dto';
 import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
-import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
 import { mapToChargebeeParams } from './helpers/chargebee-estimate-mapper.helper';
 import {
   ChargebeePlanPrice,
@@ -66,7 +69,9 @@ export class ChargebeeService {
     return await this.chargebee.subscription.list(options).request();
   }
 
-  async getSubscriptionForCustomer(customerId: string): Promise<Subscription> {
+  async getSubscriptionForCustomer(
+    customerId: string,
+  ): Promise<ChargebeeSubscription> {
     const subscription = await this.chargebee.subscription
       .subscriptions_for_customer(customerId)
       .request();
@@ -255,7 +260,7 @@ export class ChargebeeService {
     // If exists, return customer
     if (existingSubscriptionList?.list?.length > 0) {
       // Loop through existing subs looking for active one
-      let activeSubscription: null | Subscription = null;
+      let activeSubscription: null | ChargebeeSubscription = null;
       let index = 0;
 
       while (
@@ -859,10 +864,17 @@ export class ChargebeeService {
   }
 
   @ChargebeeException()
-  async createCharge(customerId: string, priceId: string, autoCollection = 'on') {
+  async createCharge(
+    customerId: string,
+    priceId: string,
+    autoCollection = 'on',
+  ) {
     const planSetPrice = await this.getPlanSetPrice(customerId, priceId);
     if (!planSetPrice) {
-     throw new HttpException(`Plan set price not configured for ${priceId}`, HttpStatus.BAD_REQUEST);
+      throw new HttpException(
+        `Plan set price not configured for ${priceId}`,
+        HttpStatus.BAD_REQUEST,
+      );
     }
     const result = await this.chargebee.invoice
       .create_for_charge_items_and_charges({
@@ -893,6 +905,7 @@ export class ChargebeeService {
     nextBillingDate: Date,
     endDate: Date,
     timezone: string,
+    { isTrial = false }: { isTrial?: boolean } = {},
   ): Promise<{ next_billing_date: Date; end_date: Date }> {
     let next_billing_date = nextBillingDate;
     let end_date = endDate;
@@ -910,6 +923,10 @@ export class ChargebeeService {
         updatedChargebeeSub.next_billing_at,
       );
       end_date = fromTimestampInSeconds(updatedChargebeeSub.current_term_end);
+
+      if (isTrial) {
+        end_date = fromTimestampInSeconds(updatedChargebeeSub.trial_end);
+      }
     }
 
     return { next_billing_date, end_date };
