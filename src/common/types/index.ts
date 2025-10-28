@@ -28,5 +28,6 @@ export type SubscriptionWithPlanSet = {
             };
           }[];
         } | null;
-      } | null;
+      };
     } | null;
+    
