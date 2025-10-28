@@ -22,6 +22,7 @@ export const getIdentifyMetrics = async (
           studio: true,
         },
       },
+      inviter: { select: { invite_type: true } },
     },
   });
 
@@ -76,6 +77,7 @@ export const getIdentifyMetrics = async (
     last_name: user.last_name,
     region: 'Australia',
     discount_code: user.subscription?.coupon,
+    invite_type: user.inviter?.invite_type ?? null,
   };
 
   if (isSignup) {
