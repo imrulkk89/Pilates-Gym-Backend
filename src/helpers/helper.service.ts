@@ -60,9 +60,8 @@ export class HelperService {
    * @param itemStr itemStr The item string of the plan set price to get the ID for (e.g.: `Casual-Plan`, `Lifestyle-Plan`).
    * @param periodUnit The period unit of the plan set price to get the ID for, if specified (e.g.: 'month', 'year'). 
    * Without this parameter, both monthly and yearly prices will be returned for the non-single items (e.g. Casual-Plan, Enthusiast-Plan etc.).
-   * @returns The price ID associated with the user's plan set item, or null if no such price ID is found.
-   * @throws {Error} If no plan set is found for the user.
-   * @throws {Error} If no price ID is found for the item.
+   * @returns The price ID associated with the user's plan set item.
+   * @throws {Error} If no plan set is found for the user or no matching price ID exists.
    */
   @CatchWithSentry(
     'HelperService.getPriceIdFromUserPlanSet',
@@ -114,6 +113,12 @@ export class HelperService {
 
     if (!planSetPrices || planSetPrices.length === 0) {
       throw new Error(`No price ID found for item '${itemStr}' for this user.`);
+    }
+
+    if (!periodUnit && planSetPrices.length > 1) {
+      throw new Error(
+        `Multiple price IDs found for item '${itemStr}'. Please specify 'periodUnit' (e.g., 'month' | 'year').`
+      );
     }
 
     return planSetPrices[0].price.price_id;
