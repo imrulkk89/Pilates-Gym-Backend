@@ -3,7 +3,7 @@ import { LogExecutionTime } from 'src/decorators/performance.decorator';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { CreateWaitlistDto } from './dto/create-waitlist.dto';
-import { StudioWithSettings } from './types';
+import { StudioWithDetailsAndMemberStats } from './types';
 import { getHoursStrings } from 'src/studio/helpers/get-working-hours-string';
 import getStudioFacilities from 'src/studio/helpers/get-studio-facilities';
 import getStudioSocials from 'src/studio/helpers/get-studio-socials';
@@ -185,8 +185,8 @@ export class StudioService {
 
     return await Promise.all(
       allStudiosInState.map(async (studio) => {
-        const peakSubs = await this.getPeakSubsCount(studio.id);
-        const offPeakSubs = await this.getOffPeakSubsCount(studio.id);
+        const peakSubs = await this.getPeakSubsCount(studio.id) as number;
+        const offPeakSubs = await this.getOffPeakSubsCount(studio.id) as number;
 
         return {
           ...studio,
@@ -233,7 +233,7 @@ export class StudioService {
 
   async findAllStudiosByUserCountry(
     userId: string,
-  ): Promise<StudioWithSettings[]> {
+  ): Promise<StudioWithDetailsAndMemberStats[]> {
     const userDetails = await this.prismaService.user.findUnique({
       where: { id: userId },
       select: { country_id: true },
@@ -273,7 +273,6 @@ export class StudioService {
 
     //Eliminate N+1 counting queries by batching with groupBy
     const studioIds = allStudios.map((s) => s.id);
-
     const [peakCounts, offPeakCounts] = await Promise.all([
       this.getPeakSubsCount(studioIds),
       this.getOffPeakSubsCount(studioIds),
