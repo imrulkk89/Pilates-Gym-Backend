@@ -6,18 +6,21 @@ import {
   CreditType,
   ScheduledJobType,
 } from '@prisma/client';
+import * as Sentry from '@sentry/nestjs';
 import {
-  format,
-  differenceInMinutes,
-  startOfDay,
-  endOfDay,
-  differenceInDays,
-  addMinutes,
   addDays,
+  addMinutes,
+  differenceInDays,
+  differenceInMinutes,
+  endOfDay,
+  format,
+  startOfDay,
 } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import * as Sentry from '@sentry/nestjs';
-import { PrismaService } from 'src/prisma/prisma.service';
+import { ActivityService } from 'src/activity/activity.service';
+import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
+import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { PRICE_ID } from 'src/chargebee/types';
 import {
   bookingCancelDueToAccountDeletionEmail,
   bookingCancelDueToDowngradeEmail,
@@ -28,19 +31,18 @@ import {
   watilistSuccessEmail,
 } from 'src/common/constants/email';
 import { CreditHistoryService } from 'src/credit-history/credit-history.service';
-import { ChargebeeService } from 'src/chargebee/chargebee.service';
-import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
-import { AnalyticsService } from 'src/segment/analytics.service';
-import { ActivityService } from 'src/activity/activity.service';
-import { InvoiceService } from 'src/invoice/invoice.service';
-import { SchedulerService } from 'src/scheduler/scheduler.service';
-import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
-import { CreateBookingDto } from './dto/create-booking.dto';
-import { WaitlistService } from './waitlist.service';
-import { BookingDetails, WaitlistInfo } from './types';
-import { bookingCommonMetrics } from 'src/segment/common/metrics';
-import { BookingHelperService } from './booking-helper.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
+import { HelperService } from 'src/helpers/helper.service';
+import { InvoiceService } from 'src/invoice/invoice.service';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { AnalyticsService } from 'src/segment/analytics.service';
+import { bookingCommonMetrics } from 'src/segment/common/metrics';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { BookingHelperService } from './booking-helper.service';
+import { CreateBookingDto } from './dto/create-booking.dto';
+import { BookingDetails, WaitlistInfo } from './types';
+import { WaitlistService } from './waitlist.service';
 
 @Injectable()
 export class BookingService {
@@ -56,6 +58,7 @@ export class BookingService {
     private readonly bookingHelperService: BookingHelperService,
     private readonly invoiceService: InvoiceService,
     private readonly schedulerService: SchedulerService,
+    private readonly helperService: HelperService,
   ) {}
 
   async create(
@@ -184,9 +187,16 @@ export class BookingService {
     let purchaseClassInvoiceId = null;
     if (createBookingDto.credit_type === 'PURCHASED') {
       try {
+        const singleClassPriceId =
+          await this.helperService.getPriceIdFromUserPlanSet(
+            userId,
+            PRICE_ID.SINGLE_CLASS,
+          );
+          
         const { invoice } =
-          await this.chargebeeService.chargeForSingleClassPurchase(
+          await this.chargebeeService.createCharge(
             userInfo.chargebee_id,
+            singleClassPriceId,
           );
         //create invoice
         const purchaseInvoice =
@@ -359,7 +369,7 @@ export class BookingService {
         subject: `${booking.class.class_type.name} Class Confirmed!`,
         mergeData: {
           member_first_name: userInfo.first_name,
-          cta_link: `${this.configService.get('CLIENT_URL')}/my-classes`,
+          cta_link: `${this.configService.get('CLIENT_URL')}/my-classes?bookingId=${booking.id}`,
           event_name: `${booking.class.class_type.name} Class`,
           event_start: formattedDate,
           studio_name: booking.studio.name,
@@ -977,9 +987,15 @@ export class BookingService {
         // 2. User has a previous late cancellation
         if (removedBooking.user.has_late_cancellation) {
           if (studioBookingSettings.is_late_cancellation_charged) {
+            const lateCancelFeeId =
+              await this.helperService.getPriceIdFromUserPlanSet(
+                removedBooking.user_id,
+                PRICE_ID.LATE_CANCELLATION_FEE,
+              );
             // IF so, charge fee
-            const { invoice } = await this.chargebeeService.createLateFeeCharge(
+            const { invoice } = await this.chargebeeService.createCharge(
               removedBooking.user.chargebee_id,
+              lateCancelFeeId,
             );
 
             //create invoice

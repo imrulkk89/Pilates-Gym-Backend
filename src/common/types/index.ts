@@ -18,3 +18,16 @@ export type ApplicationHealthResponse = {
   version: string;
   timestamp: string;
 };
+
+export type SubscriptionWithPlanSet = {
+      studio: {
+        plan_set: {
+          plan_set_prices: {
+            price: {
+              price_id: string;
+            };
+          }[];
+        } | null;
+      };
+    } | null;
+    

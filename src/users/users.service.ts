@@ -42,8 +42,7 @@ import { addPeriodToDate } from 'src/subscriptions/helpers';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { UserWithSubscriptionCountry } from './types';
 import { PushToken } from 'src/push/types/push-token';
-
-const FREE_TRIAL_DAYS = 5;
+import { FREE_TRIAL_DAYS } from 'src/subscriptions/constants';
 
 @Injectable()
 export class UsersService {
@@ -528,7 +527,7 @@ export class UsersService {
         subscription: {
           status: {
             not: {
-              in: [SubscriptionStatus.IN_TRIAL, SubscriptionStatus.CANCELED],
+              in: [SubscriptionStatus.CANCELED],
             },
           },
         },
@@ -559,7 +558,7 @@ export class UsersService {
         subscription: {
           status: {
             not: {
-              in: [SubscriptionStatus.IN_TRIAL, SubscriptionStatus.CANCELED],
+              in: [SubscriptionStatus.CANCELED],
             },
           },
         },

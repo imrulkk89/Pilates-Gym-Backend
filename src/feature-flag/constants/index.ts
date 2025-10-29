@@ -1,0 +1,1 @@
+export const FEATURE_FLAG = Symbol('FEATURE_FLAG');

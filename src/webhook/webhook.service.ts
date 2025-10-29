@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import {
   PriceType,
   ScheduledJobType,
+  ScheduledSubscriptionChange,
   SubscriptionItem,
   User,
 } from '@prisma/client';
@@ -36,7 +37,7 @@ import {
 } from 'date-fns';
 import {
   referralCreditsGivenEmail,
-  renewalFailedEmail,
+  paymentFailedEmail,
 } from 'src/common/constants/email';
 import {
   getCreditEndDate,
@@ -136,11 +137,12 @@ export class WebhookService {
       // Check if subscription plan is changing
       let subscriptionItem = subscription.item;
 
-      let planChange: any;
+      let planChange: ScheduledSubscriptionChange;
 
       if (subscription.scheduled_changes.length) {
         planChange = subscription.scheduled_changes.find(
-          (change: any) => change.old_item !== 'Roaming',
+          (change: ScheduledSubscriptionChange) =>
+            change.old_item !== 'Roaming',
         );
 
         if (planChange) {
@@ -269,7 +271,8 @@ export class WebhookService {
       // Update Kisi access groups on remove Roaming
       if (!isRoaming) {
         const removeRoamingChange = subscription.scheduled_changes.find(
-          (change: any) => change.old_item === 'Roaming',
+          (change: ScheduledSubscriptionChange) =>
+            change.old_item === 'Roaming',
         );
 
         if (removeRoamingChange) {
@@ -343,11 +346,16 @@ export class WebhookService {
       }
 
       // Resolve Kisi access + send plan change email, analytics after all other renewal ops are done
+      // Set annual plan cron, if needed
       if (planChange) {
+        // Subscription has been updated by this point - see line 235
+        const isAnnual = subscription.billing_period === 'year';
+
         // resolve webhook for subscription upgrade
         await this.subscriptionUpgradeService.upgradeWebhookResolver(
           subscription.user_id,
           priceIds,
+          { isAnnual },
         );
       }
 
@@ -485,6 +493,24 @@ export class WebhookService {
           regular_credits: selectedPlan.total_class,
         },
       });
+
+      // Set annual cron, if needed
+      if (subscription.billing_period === 'year') {
+        let executeAt: Date = updatedSubscription.credit_end_date;
+
+        if (subscription.user.email.includes('prontotest.com')) {
+          executeAt = addMinutes(new Date(), 10);
+        }
+
+        this.schedulerService.createOrUpdateSchedule(
+          executeAt,
+          ScheduledJobType.ANNUAL_SUBS_CREDIT_RENEW,
+          true,
+          {
+            subscription_id: updatedSubscription.id,
+          },
+        );
+      }
 
       // Save invoice - invoice is optional in this webhook (such as for 100% discount members)
       if (invoiceData?.id) {
@@ -737,7 +763,7 @@ export class WebhookService {
 
         // Send payment failed email
         const options = {
-          ...renewalFailedEmail,
+          ...paymentFailedEmail,
           mergeData: {
             member_first_name: subscription.user.first_name,
             cta_link: `${this.configService.get('CLIENT_URL')}/payments`,
@@ -1247,10 +1273,17 @@ export class WebhookService {
 
       if (!subscription) return;
 
+      const isTrial = subscriptionData.status === SubscriptionStatus.IN_TRIAL;
+
       // Update subscription dates, status
-      const startDate = new Date(subscriptionData.current_term_start * 1000);
+      let startDate = new Date(subscriptionData.current_term_start * 1000);
       let nextBillingDate = new Date(subscriptionData.next_billing_at * 1000);
       let endDate = new Date(subscriptionData.current_term_end * 1000);
+
+      if (isTrial) {
+        startDate = new Date(subscriptionData.trial_start * 1000);
+        endDate = new Date(subscriptionData.trial_end * 1000);
+      }
 
       // Update NBD to 1AM, if needed
       const { next_billing_date, end_date } =
@@ -1259,6 +1292,7 @@ export class WebhookService {
           nextBillingDate,
           endDate,
           subscription.studio.timezone,
+          { isTrial },
         );
 
       nextBillingDate = next_billing_date;
@@ -1285,6 +1319,7 @@ export class WebhookService {
             credit_end_date: getCreditEndDate(
               startDate,
               subscription.studio.timezone,
+              { isTrial },
             ),
             coupon_applied_at: subscription.coupon ? startDate : null,
             coupon_expire_at: couponEndDate,
@@ -1318,7 +1353,7 @@ export class WebhookService {
         );
       }
 
-      // Save invoice - invoice is optional in this webhook (such as for 100% discount members)
+      // Save invoice - invoice is optional in this webhook (such as for 100% discount/trial members)
       if (invoiceData?.id) {
         await this.invoiceService.createOrUpdate(invoiceData);
         for (const transaction of invoiceData.linked_payments) {
@@ -1333,34 +1368,36 @@ export class WebhookService {
       await this.kisiService.updateUserAccess(subscription.user.kisi_id, true);
 
       // Make Segment call
-      try {
-        await this.analyticsService.track(
-          SegmentEventNames.SUB_ACTIVATED,
-          { userId: updatedSubscription.user.id },
-          {
-            studio_id: updatedSubscription.studio_id,
-            studio: updatedSubscription.studio.name,
-            plan: updatedSubscription.subscription_items.find(
-              (i: SubscriptionItem) => i.type === PriceType.PLAN,
-            ).price.chargebee.name,
-            plan_cadence: updatedSubscription.billing_period,
-            all_access: !!updatedSubscription.all_access,
-            membership_end_date: updatedSubscription.end_date,
-            membership_start_date: updatedSubscription.start_date,
-            membership_status: updatedSubscription.status,
-            from_future_subscription: true,
-            country: updatedSubscription.user.country.name,
-          },
-        );
+      if (!isTrial) {
+        try {
+          await this.analyticsService.track(
+            SegmentEventNames.SUB_ACTIVATED,
+            { userId: updatedSubscription.user.id },
+            {
+              studio_id: updatedSubscription.studio_id,
+              studio: updatedSubscription.studio.name,
+              plan: updatedSubscription.subscription_items.find(
+                (i: SubscriptionItem) => i.type === PriceType.PLAN,
+              ).price.chargebee.name,
+              plan_cadence: updatedSubscription.billing_period,
+              all_access: !!updatedSubscription.all_access,
+              membership_end_date: updatedSubscription.end_date,
+              membership_start_date: updatedSubscription.start_date,
+              membership_status: updatedSubscription.status,
+              from_future_subscription: true,
+              country: updatedSubscription.user.country.name,
+            },
+          );
 
-        // Update user-level membership status in Segment identify
-        await this.analyticsService.identify(updatedSubscription.user.id, {
-          membership_status: updatedSubscription.status,
-        });
-      } catch (error) {
-        Sentry.getCurrentScope()
-          .setTransactionName('Chargebee Webhook - Segment error')
-          .captureException(error);
+          // Update user-level membership status in Segment identify
+          await this.analyticsService.identify(updatedSubscription.user.id, {
+            membership_status: updatedSubscription.status,
+          });
+        } catch (error) {
+          Sentry.getCurrentScope()
+            .setTransactionName('Chargebee Webhook - Segment error')
+            .captureException(error);
+        }
       }
     } catch (error) {
       console.error(error);

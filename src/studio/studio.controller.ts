@@ -48,4 +48,9 @@ export class StudioController {
     const userId = req.user['sub'];
     return this.studioService.findAllStudiosByUserCountry(userId);
   }
+
+  @Get('details/:id')
+  getStudioDetails(@Param('id') id: string) {
+    return this.studioService.getStudioDetails(id);
+  }
 }

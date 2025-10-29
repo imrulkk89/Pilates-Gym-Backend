@@ -35,7 +35,8 @@ import { AnalyticsHandler } from './handler/analytics.handler';
 import { AllAccessHandler } from './handler/all-access.handler';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
 import { AnalyticsService } from 'src/segment/analytics.service';
-import { FutureUpgradeStrategy } from './strategy/future-upgrade.strategy';
+import { FutureMonthlyUpgradeStrategy } from './strategy/monthly/future-monthly-upgrade.strategy';
+import { FutureAnnualUpgradeStrategy } from './strategy/annual/future-annual-upgrade.strategy';
 import { FutureSubscriptionDatabaseUpdateHandler } from './handler/future-subscription-database-update.handler';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { cancelScheduledChangeEmail } from 'src/common/constants/email';
@@ -94,7 +95,7 @@ export class UpgradeService {
           emailHandler,
           analyticsHandler,
         ),
-      [PlanUpdateType.FUTURE]: new FutureUpgradeStrategy(
+      [PlanUpdateType.FUTURE]: new FutureMonthlyUpgradeStrategy(
         instantUpgradeChargebeeHandler,
         futureSubscriptionDatabaseUpdateHandler,
         analyticsHandler,
@@ -120,9 +121,10 @@ export class UpgradeService {
           emailHandler,
           analyticsHandler,
         ),
-      [PlanUpdateType.FUTURE]: new FutureUpgradeStrategy(
+      [PlanUpdateType.FUTURE]: new FutureAnnualUpgradeStrategy(
         instantUpgradeChargebeeHandler,
         futureSubscriptionDatabaseUpdateHandler,
+        annualSubscriptionCreditRenewHandler,
         analyticsHandler,
         emailHandler,
       ),
@@ -158,7 +160,7 @@ export class UpgradeService {
     return context;
   }
 
-  @CatchWithSentry('Plan Upgrade Error: Upgrade Monthly Plan')
+  @CatchWithSentry('Plan Upgrade Error: Upgrade Monthly Plan', { rethrowError: true })
   async upgradeMonthlySubscription(
     userId: string,
     subscriptionData: UpgradeSubscriptionDto,
@@ -169,7 +171,7 @@ export class UpgradeService {
     return strategy.upgrade(context);
   }
 
-  @CatchWithSentry('Plan Upgrade Error: Upgrade Annual Plan')
+  @CatchWithSentry('Plan Upgrade Error: Upgrade Annual Plan', { rethrowError: true })
   async upgradeAnnualSubscription(
     userId: string,
     subscriptionData: UpgradeSubscriptionDto,
@@ -217,6 +219,7 @@ export class UpgradeService {
   async upgradeWebhookResolver(
     userId: string,
     newPriceIds: string[],
+    { isAnnual }: { isAnnual?: boolean } = {},
   ): Promise<void> {
     const [userSubscription, chargebeeSubscription] =
       await this.getSubscriptionInfoByUserId(userId);
@@ -236,15 +239,22 @@ export class UpgradeService {
       chargebeeSubscription,
     );
 
-    this.allAccessHandler
-      .setNext(this.analyticsHandler)
-      .setNext(this.emailHandler);
-    await this.allAccessHandler.handle(context);
+    if (isAnnual) {
+      this.annualSubscriptionCreditRenewHandler
+        .setNext(this.allAccessHandler)
+        .setNext(this.analyticsHandler)
+        .setNext(this.emailHandler);
+
+      await this.annualSubscriptionCreditRenewHandler.handle(context);
+    } else {
+      this.allAccessHandler
+        .setNext(this.analyticsHandler)
+        .setNext(this.emailHandler);
+      await this.allAccessHandler.handle(context);
+    }
   }
 
-  @CatchWithSentry('Plan Upgrade Error: Cancel Scheduled Changes', {
-    rethrowError: false,
-  })
+  @CatchWithSentry('Plan Upgrade Error: Cancel Scheduled Changes')
   private async scheduledCancelAnalyticsTracker(
     userSubscription: SubscriptionResponseDto,
   ): Promise<void> {

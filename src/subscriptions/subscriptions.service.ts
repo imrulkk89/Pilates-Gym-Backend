@@ -137,6 +137,9 @@ export class SubscriptionsService {
           status: chargebeeSubscription.status ?? SubscriptionStatus.ACTIVE,
           initial_status:
             chargebeeSubscription.status ?? SubscriptionStatus.ACTIVE,
+          trial_at_signup: !!userData.inviter_id,
+          future_at_signup:
+            chargebeeSubscription.status === SubscriptionStatus.FUTURE,
         },
         include: {
           studio: { include: { capacity_settings: true } },
@@ -1369,6 +1372,8 @@ export class SubscriptionsService {
           all_access: allAccessType,
           status: subscription.status,
           initial_status: subscription.status,
+          trial_at_signup: subscription.status === SubscriptionStatus.IN_TRIAL,
+          future_at_signup: subscription.status === SubscriptionStatus.FUTURE,
           start_date: subscriptionStartDate,
           end_date: endDate,
           credit_start_date: creditStartDate,
