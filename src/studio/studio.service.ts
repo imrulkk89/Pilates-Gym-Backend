@@ -63,15 +63,22 @@ export class StudioService {
     });
   }
 
+  // Overloads to narrow return type at call sites
+  private getSubsCount(studioId: string, type: 'peak' | 'off-peak'): Promise<number>;
+  private getSubsCount(studioId: string[], type: 'peak' | 'off-peak'): Promise<Map<string, number>>;
   private async getSubsCount(
     studioId: string | string[],
     type: 'peak' | 'off-peak',
-  ) {
+  ): Promise<number | Map<string, number>> {
     const baseFilter = { contains: 'Off-Peak' };
     const itemFilter = type === 'peak' ? { not: baseFilter } : baseFilter;
 
     const isArray = Array.isArray(studioId);
     const studioIds = isArray ? studioId : [studioId];
+
+    if (isArray && studioIds.length === 0) {
+      return new Map<string, number>();
+    }
 
     const result = await this.prismaService.subscription.groupBy({
       by: ['studio_id'],
@@ -83,17 +90,21 @@ export class StudioService {
       _count: { _all: true },
     });
 
-    const countMap = new Map(result.map((r) => [r.studio_id, r._count._all]));
+    const countMap = new Map<string, number>(result.map((r) => [r.studio_id, r._count._all]));
 
     return isArray ? countMap : countMap.get(studioIds[0]) ?? 0;
   }
 
-  async getPeakSubsCount(studioId: string | string[]) {
-    return this.getSubsCount(studioId, 'peak');
+  async getPeakSubsCount(studioId: string): Promise<number>;
+  async getPeakSubsCount(studioId: string[]): Promise<Map<string, number>>;
+  async getPeakSubsCount(studioId: string | string[]): Promise<number | Map<string, number>> {
+    return this.getSubsCount(studioId as any, 'peak');
   }
 
-  async getOffPeakSubsCount(studioId: string | string[]) {
-    return this.getSubsCount(studioId, 'off-peak');
+  async getOffPeakSubsCount(studioId: string): Promise<number>;
+  async getOffPeakSubsCount(studioId: string[]): Promise<Map<string, number>>;
+  async getOffPeakSubsCount(studioId: string | string[]): Promise<number | Map<string, number>> {
+    return this.getSubsCount(studioId as any, 'off-peak');
   }
 
   async findOne(studioId: string) {
@@ -174,10 +185,8 @@ export class StudioService {
 
     return await Promise.all(
       allStudiosInState.map(async (studio) => {
-        const peakSubs = (await this.getPeakSubsCount(studio.id)) as number;
-        const offPeakSubs = (await this.getOffPeakSubsCount(
-          studio.id,
-        )) as number;
+        const peakSubs = await this.getPeakSubsCount(studio.id);
+        const offPeakSubs = await this.getOffPeakSubsCount(studio.id);
 
         return {
           ...studio,
@@ -270,8 +279,8 @@ export class StudioService {
       this.getOffPeakSubsCount(studioIds),
     ]);
 
-    const peakMap = peakCounts as Map<string, number>;
-    const offPeakMap = offPeakCounts as Map<string, number>;
+    const peakMap = peakCounts;
+    const offPeakMap = offPeakCounts;
 
     return allStudios.map((studio) => ({
       ...studio,
