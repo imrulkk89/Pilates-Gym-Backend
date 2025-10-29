@@ -185,8 +185,8 @@ export class StudioService {
 
     return await Promise.all(
       allStudiosInState.map(async (studio) => {
-        const peakSubs = await this.getPeakSubsCount(studio.id) as number;
-        const offPeakSubs = await this.getOffPeakSubsCount(studio.id) as number;
+        const peakSubs = await this.getPeakSubsCount(studio.id);
+        const offPeakSubs = await this.getOffPeakSubsCount(studio.id);
 
         return {
           ...studio,
