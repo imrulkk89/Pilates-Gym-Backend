@@ -11,7 +11,7 @@ import { Request } from 'express';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { CreateWaitlistDto } from './dto/create-waitlist.dto';
 import { StudioService } from './studio.service';
-import { StudioWithSettings } from './types';
+import { StudioWithDetailsAndMemberStats } from './types';
 
 @Controller('studio')
 export class StudioController {
@@ -44,7 +44,7 @@ export class StudioController {
 
   @UseGuards(AccessTokenGuard)
   @Get('in/country')
-  findAllByUserCountry(@Req() req: Request): Promise<StudioWithSettings[]> {
+  findAllByUserCountry(@Req() req: Request): Promise<StudioWithDetailsAndMemberStats[]> {
     const userId = req.user['sub'];
     return this.studioService.findAllStudiosByUserCountry(userId);
   }

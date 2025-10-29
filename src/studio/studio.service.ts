@@ -3,7 +3,7 @@ import { LogExecutionTime } from 'src/decorators/performance.decorator';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { CreateWaitlistDto } from './dto/create-waitlist.dto';
-import { StudioWithSettings } from './types';
+import { StudioWithDetailsAndMemberStats } from './types';
 import { getHoursStrings } from 'src/studio/helpers/get-working-hours-string';
 import getStudioFacilities from 'src/studio/helpers/get-studio-facilities';
 import getStudioSocials from 'src/studio/helpers/get-studio-socials';
@@ -233,7 +233,7 @@ export class StudioService {
 
   async findAllStudiosByUserCountry(
     userId: string,
-  ): Promise<StudioWithSettings[]> {
+  ): Promise<StudioWithDetailsAndMemberStats[]> {
     const userDetails = await this.prismaService.user.findUnique({
       where: { id: userId },
       select: { country_id: true },

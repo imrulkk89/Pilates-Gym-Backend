@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 
-export type StudioWithSettings = Prisma.HomeStudioGetPayload<{
+export type StudioWithDetailsAndMemberStats = Prisma.HomeStudioGetPayload<{
   include: {
     country: true;
     state: true;
