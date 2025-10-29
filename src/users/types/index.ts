@@ -15,11 +15,13 @@ export type UserWithCountry = Prisma.UserGetPayload<{
 export type UserWithSubscriptionCountry = Prisma.UserGetPayload<{
   include: {
     country: true;
+    inviter: { select: { invite_type: true } };
     subscription: { include: { chargebee: true; studio: true } };
   };
 }>;
 
 export type UserWithBookingAndClass = {
+  id: string;
   first_name: string;
   last_name: string;
   email: string;
@@ -31,6 +33,7 @@ export type UserWithBookingAndClass = {
 };
 
 export type UserInfoResponsePayload = {
+  id: string;
   first_name: string;
   last_name: string;
   email: string;
