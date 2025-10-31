@@ -134,7 +134,7 @@ export class AuthService {
             membership_start_date: subscription.start_date,
             country: newUser.country.name,
             membership_status: subscription.status,
-            invite_type: newUser.inviter?.invite_type ?? null,
+            invite_flow_type: newUser.inviter?.invite_flow_type ?? null,
           },
         );
 
@@ -152,7 +152,7 @@ export class AuthService {
               membership_start_date: subscription.start_date,
               membership_status: subscription.status,
               country: subscription.user.country.name,
-              invite_type: newUser.inviter?.invite_type ?? null,
+              invite_flow_type: newUser.inviter?.invite_flow_type ?? null,
             },
           );
         }

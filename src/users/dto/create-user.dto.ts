@@ -1,4 +1,4 @@
-import { InviteType, Prisma } from '@prisma/client';
+import { InviteFlowType, Prisma } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsArray,
@@ -216,6 +216,6 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   
   @IsOptional()
   @ValidateIf((_, value) => value !== null)
-  @IsEnum(InviteType, { message: 'invite_type must be either "pronto" or "class" or "null"' })
-  invite_type?: InviteType | null;
+  @IsEnum(InviteFlowType, { message: 'invite_flow_type must be either "pronto" or "class" or "null"' })
+  invite_flow_type?: InviteFlowType | null;
 }
