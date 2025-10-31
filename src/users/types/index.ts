@@ -15,7 +15,7 @@ export type UserWithCountry = Prisma.UserGetPayload<{
 export type UserWithSubscriptionCountry = Prisma.UserGetPayload<{
   include: {
     country: true;
-    inviter: { select: { invite_type: true } };
+    inviter: { select: { invite_flow_type: true } };
     subscription: { include: { chargebee: true; studio: true } };
   };
 }>;

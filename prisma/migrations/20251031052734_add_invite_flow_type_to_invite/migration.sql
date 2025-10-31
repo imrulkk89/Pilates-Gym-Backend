@@ -5,10 +5,10 @@
 
 */
 -- CreateEnum
-CREATE TYPE "InviteType" AS ENUM ('pronto', 'class');
+CREATE TYPE "InviteFlowType" AS ENUM ('pronto', 'class');
 
 -- AlterTable
-ALTER TABLE "Invite" ADD COLUMN     "invite_type" "InviteType";
+ALTER TABLE "Invite" ADD COLUMN     "invite_flow_type" "InviteFlowType";
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Invite_inviter_id_invitee_id_key" ON "Invite"("inviter_id", "invitee_id");

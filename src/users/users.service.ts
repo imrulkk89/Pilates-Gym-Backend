@@ -8,7 +8,7 @@ import {
 import * as fs from 'fs';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { User, ScheduledJobType, Subscription, InviteType } from '@prisma/client';
+import { User, ScheduledJobType, Subscription, InviteFlowType } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import * as batchPromises from 'batch-promises';
 import * as argon2 from 'argon2';
@@ -281,7 +281,7 @@ export class UsersService {
       }
 
       if (createUserDto.inviter_id) {
-        await this.createInvite(createUserDto.inviter_id, user.id, createUserDto.invite_type);
+        await this.createInvite(createUserDto.inviter_id, user.id, createUserDto.invite_flow_type);
       }
 
       // Create invoice
@@ -510,7 +510,7 @@ export class UsersService {
           include: { chargebee: true, studio: true },
         },
         country: true,
-        inviter: { select: { invite_type: true } },
+        inviter: { select: { invite_flow_type: true } },
       },
     });
   }
@@ -544,7 +544,7 @@ export class UsersService {
       },
       include: { 
         subscription: true,
-        inviter: { select: { invite_type: true } }
+        inviter: { select: { invite_flow_type: true } }
       },
     });
   }
@@ -972,7 +972,7 @@ export class UsersService {
           include: { chargebee: true, studio: true },
         },
         country: true,
-        inviter: { select: { invite_type: true } },
+        inviter: { select: { invite_flow_type: true } },
       },
     });
 
@@ -988,14 +988,14 @@ export class UsersService {
   private async createInvite(
     inviterId: string,
     inviteeId: string,
-    inviteType: InviteType,
+    inviteFlowType: InviteFlowType,
   ): Promise<void> {
     try {
       await this.prismaService.invite.create({
         data: {
           inviter_id: inviterId,
           invitee_id: inviteeId,
-          invite_type: inviteType,
+          invite_flow_type: inviteFlowType,
         },
       });
     } catch (error) {
