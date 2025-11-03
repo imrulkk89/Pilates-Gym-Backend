@@ -107,7 +107,7 @@ export class SubscriptionsService {
         },
         include: {
           studio: { include: { capacity_settings: true } },
-          user: { include: { country: true } },
+          user: { include: { country: true, inviter: { select: { invite_flow_type: true } } } },
           chargebee: true,
           coupon_details: true,
         },
@@ -131,6 +131,7 @@ export class SubscriptionsService {
           country: subscription.user.country.name,
           is_free_trial: subscription.status === SubscriptionStatus.IN_TRIAL,
           membership_status: subscription.status,
+          invite_flow_type: userData.invite_flow_type ?? null,
         };
 
         await this.analyticsService.track(
@@ -148,6 +149,7 @@ export class SubscriptionsService {
             create_date: subscription.created_at,
             membership_start_date: subscription.start_date,
             country: subscription.user.country.name,
+            invite_flow_type: userData.invite_flow_type ?? null,
           };
 
           await this.analyticsService.track(
@@ -319,7 +321,7 @@ export class SubscriptionsService {
               capacity_settings: true,
             },
           },
-          user: { include: { country: true } },
+          user: { include: { country: true, inviter: { select: { invite_flow_type: true } }, } },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: { price: { include: { chargebee: true } } },
@@ -382,6 +384,7 @@ export class SubscriptionsService {
               membership_start_date: updatedSubscription.start_date,
               country: updatedSubscription.user.country?.name,
               is_free_trial: true,
+              invite_flow_type: updatedSubscription.user?.inviter?.invite_flow_type ?? null,
             },
           );
         }

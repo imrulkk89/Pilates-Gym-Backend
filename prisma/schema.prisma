@@ -233,15 +233,25 @@ model User {
   notifications         Notification[]
   inviter               Invite?         @relation("Inviter")
   invitees              Invite[]        @relation("Invitee")
+
+  @@index([invite_code, deleted_at], map: "idx_user_invite_deleted")
+}
+
+enum InviteFlowType {
+  pronto
+  class
 }
 
 model Invite {
-  id         String   @id @default(uuid())
-  inviter_id String
-  invitee_id String   @unique
-  created_at DateTime @default(now())
-  inviter    User     @relation("Invitee", fields: [inviter_id], references: [id])
-  invitee    User     @relation("Inviter", fields: [invitee_id], references: [id])
+  id                String          @id @default(uuid())
+  inviter_id        String
+  invitee_id        String          @unique
+  invite_flow_type  InviteFlowType?
+  created_at        DateTime        @default(now())
+  inviter           User            @relation("Invitee", fields: [inviter_id], references: [id])
+  invitee           User            @relation("Inviter", fields: [invitee_id], references: [id])
+
+  @@unique([inviter_id, invitee_id])
 }
 
 model Subscription {
@@ -283,6 +293,8 @@ model Subscription {
   pause_type         PauseType?
   pause_period       PausePeriod[]
   subscription_items SubscriptionItem[]
+
+  @@index([user_id, status], map: "idx_subscription_user_status")
 }
 
 enum PriceType {
