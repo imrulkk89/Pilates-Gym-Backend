@@ -8,7 +8,12 @@ import {
 import * as fs from 'fs';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { User, ScheduledJobType, Subscription, InviteFlowType } from '@prisma/client';
+import {
+  User,
+  ScheduledJobType,
+  Subscription,
+  InviteFlowType,
+} from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import * as batchPromises from 'batch-promises';
 import * as argon2 from 'argon2';
@@ -40,7 +45,11 @@ import { PauseService } from 'src/subscriptions/pause/pause.service';
 import { BookingService } from 'src/booking/booking.service';
 import { addPeriodToDate } from 'src/subscriptions/helpers';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
-import { UserInfoResponsePayload, UserWithBookingAndClass, UserWithSubscriptionCountry } from './types';
+import {
+  UserInfoResponsePayload,
+  UserWithBookingAndClass,
+  UserWithSubscriptionCountry,
+} from './types';
 import { PushToken } from 'src/push/types/push-token';
 import { FREE_TRIAL_DAYS } from 'src/subscriptions/constants';
 
@@ -281,7 +290,11 @@ export class UsersService {
       }
 
       if (createUserDto.inviter_id) {
-        await this.createInvite(createUserDto.inviter_id, user.id, createUserDto.invite_flow_type);
+        await this.createInvite(
+          createUserDto.inviter_id,
+          user.id,
+          createUserDto.invite_flow_type,
+        );
       }
 
       // Create invoice
@@ -542,9 +555,9 @@ export class UsersService {
         email: email.toLowerCase(),
         deleted_at: null,
       },
-      include: { 
+      include: {
         subscription: true,
-        inviter: { select: { invite_flow_type: true } }
+        inviter: { select: { invite_flow_type: true } },
       },
     });
   }
@@ -553,47 +566,53 @@ export class UsersService {
     invite_code: string,
     bookingId?: string,
   ): Promise<UserInfoResponsePayload> {
-    const user: UserWithBookingAndClass = await this.prismaService.user.findFirst({
-      where: { 
-        invite_code,
-        deleted_at: null,
-        subscription: {
-          status: {
-            not: {
-              in: [SubscriptionStatus.CANCELED],
+    const user: UserWithBookingAndClass =
+      await this.prismaService.user.findFirst({
+        where: {
+          invite_code,
+          deleted_at: null,
+          subscription: {
+            status: {
+              not: {
+                in: [SubscriptionStatus.CANCELED],
+              },
             },
           },
         },
-      },
-      select: {
-        id: true,
-        first_name: true,
-        last_name: true,
-        email: true,
-        invite_code: true,
-        Booking: bookingId ? {
-          where: { id: bookingId, deleted_at: null },
-          select: {
-            class: {
-              select: {
-                id: true,
-                start_time: true,
-                end_time: true,
-                start_date: true,
-              },
-            },
-            studio: {
-              select: {
-                id: true,
-                name: true,
-                city: true,
-                timezone: true,
-              },
-            },
-          },
-        } : undefined,
-      },
-    });
+        select: {
+          id: true,
+          first_name: true,
+          last_name: true,
+          email: true,
+          invite_code: true,
+          Booking: bookingId
+            ? {
+                where: { id: bookingId, deleted_at: null },
+                select: {
+                  class: {
+                    select: {
+                      id: true,
+                      start_time: true,
+                      end_time: true,
+                      start_date: true,
+                    },
+                  },
+                  studio: {
+                    select: {
+                      id: true,
+                      name: true,
+                      city: true,
+                      timezone: true,
+                      state: {
+                        select: { id: true },
+                      },
+                    },
+                  },
+                },
+              }
+            : undefined,
+        },
+      });
 
     if (!user) {
       throw new NotFoundException('User not found or invalid invite code');
