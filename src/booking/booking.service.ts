@@ -41,6 +41,7 @@ import { BookingDetails, WaitlistInfo } from './types';
 import { bookingCommonMetrics } from 'src/segment/common/metrics';
 import { BookingHelperService } from './booking-helper.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
+import { NotificationsService } from 'src/notifications/notifications.service';
 
 @Injectable()
 export class BookingService {
@@ -56,6 +57,7 @@ export class BookingService {
     private readonly bookingHelperService: BookingHelperService,
     private readonly invoiceService: InvoiceService,
     private readonly schedulerService: SchedulerService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async create(
@@ -242,8 +244,11 @@ export class BookingService {
         studio: {
           include: { booking_settings: true, state: true },
         },
+        user: true,
       },
     });
+
+    const zonedTime = toZonedTime(booking.date, booking.studio.timezone);
 
     // Send email + call segment for no credits if needed
     if (
@@ -337,7 +342,6 @@ export class BookingService {
 
     // Send email
     let options = {};
-    const zonedTime = toZonedTime(booking.date, booking.studio.timezone);
     const formattedDate = `${format(zonedTime, 'iiii do MMMM')} at ${format(zonedTime, 'p')}`;
     const studioAddress = [
       booking.studio.address_1,
@@ -377,6 +381,25 @@ export class BookingService {
     }
 
     await this.socketLabsService.sendEmail(userInfo.email, options);
+
+    // Send notification to inviter
+    if (createBookingDto.inviter_booking_id) {
+      const inviterBooking = await this.prismaService.booking.findUnique({
+        where: { id: createBookingDto.inviter_booking_id },
+        include: {
+          user: true,
+        },
+      });
+
+      if (inviterBooking) {
+        // Send notification in DB to inviter
+        await this.notificationsService.create({
+          user_id: inviterBooking.user_id,
+          title: `You are doing a class with ${booking.user.first_name} ${booking.user.last_name}`,
+          description: `${booking.user.first_name} accepted your invite to the ${format(zonedTime, 'p')} class in ${booking.studio.name} on ${format(zonedTime, 'MMM do yyyy')}.`,
+        });
+      }
+    }
 
     return booking;
   }

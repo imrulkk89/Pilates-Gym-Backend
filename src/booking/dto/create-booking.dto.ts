@@ -47,4 +47,8 @@ export class CreateBookingDto {
   @IsNotEmpty()
   @IsEnum(CreditType)
   credit_type: CreditType;
+
+  @IsOptional()
+  @IsString()
+  inviter_booking_id?: string;
 }
