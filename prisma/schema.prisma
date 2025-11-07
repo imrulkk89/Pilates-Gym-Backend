@@ -720,3 +720,12 @@ model StudioFacilities {
   updated_at       DateTime   @updatedAt
   studio           HomeStudio @relation(fields: [studio_id], references: [id], onDelete: Cascade)
 }
+
+
+model TermsPrivacy {
+  id          String   @id @default(uuid())
+  terms_url   String
+  privacy_url String
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+}
