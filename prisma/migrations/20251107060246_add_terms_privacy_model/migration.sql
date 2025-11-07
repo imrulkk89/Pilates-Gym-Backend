@@ -1,6 +1,3 @@
--- DropIndex
-DROP INDEX "Invite_inviter_id_invitee_id_key";
-
 -- CreateTable
 CREATE TABLE "TermsPrivacy" (
     "id" TEXT NOT NULL,
