@@ -239,7 +239,10 @@ export class BookingService {
       },
       include: {
         class: {
-          include: { class_type: true },
+          include: {
+            class_type: true,
+            _count: { select: { bookings: { where: { deleted_at: null } } } },
+          },
         },
         studio: {
           include: { booking_settings: true, state: true },
