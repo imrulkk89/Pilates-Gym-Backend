@@ -4,6 +4,7 @@ import {
   Booking,
   ClassInstance,
   CreditType,
+  Prisma,
   ScheduledJobType,
 } from '@prisma/client';
 import {
@@ -37,7 +38,11 @@ import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { WaitlistService } from './waitlist.service';
-import { BookingDetails, WaitlistInfo } from './types';
+import {
+  BookingDetails,
+  BookingWithUserAndClassAndStudio,
+  WaitlistInfo,
+} from './types';
 import { bookingCommonMetrics } from 'src/segment/common/metrics';
 import { BookingHelperService } from './booking-helper.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
@@ -395,12 +400,15 @@ export class BookingService {
       });
 
       if (inviterBooking) {
+        // Create Class Invite
+        await this.createClassInvite(inviterBooking, booking);
+
         // Send notification in DB to inviter
-        await this.notificationsService.create({
-          user_id: inviterBooking.user_id,
-          title: `You are doing a class with ${booking.user.first_name} ${booking.user.last_name}`,
-          description: `${booking.user.first_name} accepted your invite to the ${format(zonedTime, 'p')} class in ${booking.studio.name} on ${format(zonedTime, 'MMM do yyyy')}.`,
-        });
+        await this.sendInviteAcceptedNotification(
+          inviterBooking,
+          booking,
+          zonedTime,
+        );
       }
     }
 
@@ -1214,5 +1222,73 @@ export class BookingService {
         auto_created: true,
       },
     });
+  }
+
+  private async sendInviteAcceptedNotification(
+    inviterBooking: Booking,
+    inviteeBooking: BookingWithUserAndClassAndStudio,
+    zonedTime: Date,
+  ) {
+    try {
+      await this.notificationsService.create({
+        user_id: inviterBooking.user_id,
+        title: `You are doing a class with ${inviteeBooking.user.first_name} ${inviteeBooking.user.last_name}`,
+        description: `${inviteeBooking.user.first_name} accepted your invite to the ${format(zonedTime, 'p')} class in ${inviteeBooking.studio.name} on ${format(zonedTime, 'MMM do yyyy')}.`,
+      });
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Send invite accepted notification error');
+        scope.setExtras({
+          inviterBookingId: inviterBooking.id,
+          inviteeBookingId: inviteeBooking.id,
+        });
+        Sentry.captureException(error);
+      });
+    }
+  }
+
+  private async createClassInvite(
+    inviterBooking: Booking,
+    inviteeBooking: Booking,
+  ) {
+    if (inviterBooking.user_id === inviteeBooking.user_id) return;
+
+    try {
+      await this.prismaService.classInvite.create({
+        data: {
+          inviter_booking_id: inviterBooking.id,
+          inviter_user_id: inviterBooking.user_id,
+          invitee_booking_id: inviteeBooking.id,
+          invitee_user_id: inviteeBooking.user_id,
+        },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        // Log to Sentry to see if this is happening
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Class invite already exists');
+          scope.setExtras({
+            inviterBookingId: inviterBooking.id,
+            inviteeBookingId: inviteeBooking.id,
+          });
+          Sentry.captureException(error);
+        });
+
+        // If invite already exists, do nothing
+        return;
+      }
+
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Create class invite error');
+        scope.setExtras({
+          inviterBookingId: inviterBooking.id,
+          inviteeBookingId: inviteeBooking.id,
+        });
+        Sentry.captureException(error);
+      });
+    }
   }
 }

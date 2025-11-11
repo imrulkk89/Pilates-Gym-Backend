@@ -187,52 +187,54 @@ model ChargebeeItem {
 }
 
 model User {
-  id                    String          @id @default(uuid())
-  first_name            String
-  last_name             String?
-  email                 String          @unique
-  chargebee_id          String          @unique
-  kisi_id               Int?            @unique
-  phone                 String?
-  password              String
-  refresh_token         String?
-  reset_token           String?
-  birth_date            DateTime        @default(now())
-  card_type             String?
-  masked_card_number    String?
-  card_exp_month        Int?
-  card_exp_year         Int?
-  address_line_1        String?
-  address_line_2        String?
-  town_suburb           String?
-  state                 String?
-  postcode              String?
-  emergency_name        String?
-  emergency_phone       String?
-  marketing_email       Boolean         @default(false)
-  marketing_sms         Boolean         @default(false)
-  status                String          @default("active")
-  regular_credits       Int             @default(0)
-  non_expiring_credits  Int             @default(0)
-  has_late_cancellation Boolean         @default(false)
-  tokens                Json?
-  invite_code           String          @unique @default(dbgenerated("gen_random_uuid()"))
-  created_at            DateTime        @default(now())
-  updated_at            DateTime        @updatedAt
-  deleted_at            DateTime?
-  billing_address       Json?
-  country_id            String?
-  invoice               Invoice[]
-  waitlist              StudioWaitlist?
-  subscription          Subscription?
-  country               Country?        @relation(fields: [country_id], references: [id])
-  Booking               Booking[]
-  interactions          Interaction[]
-  credit_history        CreditHistory[]
-  activity              Activity[]
-  notifications         Notification[]
-  inviter               Invite?         @relation("Inviter")
-  invitees              Invite[]        @relation("Invitee")
+  id                     String          @id @default(uuid())
+  first_name             String
+  last_name              String?
+  email                  String          @unique
+  chargebee_id           String          @unique
+  kisi_id                Int?            @unique
+  phone                  String?
+  password               String
+  refresh_token          String?
+  reset_token            String?
+  birth_date             DateTime        @default(now())
+  card_type              String?
+  masked_card_number     String?
+  card_exp_month         Int?
+  card_exp_year          Int?
+  address_line_1         String?
+  address_line_2         String?
+  town_suburb            String?
+  state                  String?
+  postcode               String?
+  emergency_name         String?
+  emergency_phone        String?
+  marketing_email        Boolean         @default(false)
+  marketing_sms          Boolean         @default(false)
+  status                 String          @default("active")
+  regular_credits        Int             @default(0)
+  non_expiring_credits   Int             @default(0)
+  has_late_cancellation  Boolean         @default(false)
+  tokens                 Json?
+  invite_code            String          @unique @default(dbgenerated("gen_random_uuid()"))
+  created_at             DateTime        @default(now())
+  updated_at             DateTime        @updatedAt
+  deleted_at             DateTime?
+  billing_address        Json?
+  country_id             String?
+  invoice                Invoice[]
+  waitlist               StudioWaitlist?
+  subscription           Subscription?
+  country                Country?        @relation(fields: [country_id], references: [id])
+  Booking                Booking[]
+  interactions           Interaction[]
+  credit_history         CreditHistory[]
+  activity               Activity[]
+  notifications          Notification[]
+  inviter                Invite?         @relation("Inviter")
+  invitees               Invite[]        @relation("Invitee")
+  class_invites_made     ClassInvite[]   @relation("InviterUser")
+  class_invites_accepted ClassInvite[]   @relation("InviteeUser")
 
   @@index([invite_code, deleted_at], map: "idx_user_invite_deleted")
 }
@@ -561,24 +563,47 @@ model ClassInstance {
 }
 
 model Booking {
-  id                String         @id @default(uuid())
-  class_id          String
-  studio_id         String
-  user_id           String
-  invoice_id        String?        @unique
-  invoice           Invoice?       @relation(fields: [invoice_id], references: [id])
-  date              DateTime
-  is_waitlist       Boolean?       @default(false)
-  waitlist_position Int?
-  class             ClassInstance  @relation(fields: [class_id], references: [id])
-  studio            HomeStudio     @relation(fields: [studio_id], references: [id])
-  user              User           @relation(fields: [user_id], references: [id])
-  credit_record     CreditHistory? @relation(fields: [credit_history_id], references: [id])
-  credit_history_id String?        @unique
-  created_at        DateTime       @default(now())
-  updated_at        DateTime       @updatedAt
-  activity          Activity[]
-  deleted_at        DateTime?
+  id                     String         @id @default(uuid())
+  class_id               String
+  studio_id              String
+  user_id                String
+  invoice_id             String?        @unique
+  invoice                Invoice?       @relation(fields: [invoice_id], references: [id])
+  date                   DateTime
+  is_waitlist            Boolean?       @default(false)
+  waitlist_position      Int?
+  class                  ClassInstance  @relation(fields: [class_id], references: [id])
+  studio                 HomeStudio     @relation(fields: [studio_id], references: [id])
+  user                   User           @relation(fields: [user_id], references: [id])
+  credit_record          CreditHistory? @relation(fields: [credit_history_id], references: [id])
+  credit_history_id      String?        @unique
+  created_at             DateTime       @default(now())
+  updated_at             DateTime       @updatedAt
+  activity               Activity[]
+  deleted_at             DateTime?
+  class_invites_made     ClassInvite[]  @relation("InviterBooking")
+  class_invites_accepted ClassInvite[]  @relation("InviteeBooking")
+}
+
+model ClassInvite {
+  id                 String   @id @default(uuid())
+  inviter_user_id    String
+  invitee_user_id    String
+  inviter_booking_id String
+  invitee_booking_id String
+  inviter_booking    Booking  @relation("InviterBooking", fields: [inviter_booking_id], references: [id])
+  invitee_booking    Booking  @relation("InviteeBooking", fields: [invitee_booking_id], references: [id])
+  inviter_user       User     @relation("InviterUser", fields: [inviter_user_id], references: [id])
+  invitee_user       User     @relation("InviteeUser", fields: [invitee_user_id], references: [id])
+  created_at         DateTime @default(now())
+  updated_at         DateTime @updatedAt
+
+  @@index([inviter_user_id], map: "idx_class_invite_inviter_user")
+  @@index([invitee_user_id], map: "idx_class_invite_invitee_user")
+  @@index([inviter_booking_id], map: "idx_class_invite_inviter_booking")
+  @@index([invitee_booking_id], map: "idx_class_invite_invitee_booking")
+
+  @@unique([inviter_booking_id, invitee_booking_id])
 }
 
 model Interaction {
