@@ -32,6 +32,7 @@ export const getIdentifyMetrics = async (
         },
       },
       country: true,
+      inviter: { select: { invite_flow_type: true } },
     },
   });
 
@@ -100,6 +101,7 @@ export const getIdentifyMetrics = async (
     country: user.country.name,
     country_code: user.country.country_code,
     discount_code: user.subscription?.coupon,
+    invite_flow_type: user.inviter?.invite_flow_type ?? null,
   };
 
   if (isSignup) {

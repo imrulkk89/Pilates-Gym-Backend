@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { forwardRef, Inject, Injectable } from '@nestjs/common';
 import { Expo, ExpoPushMessage } from 'expo-server-sdk';
 import * as Sentry from '@sentry/nestjs';
 import { PushToken, Recipient } from './types/push-token';
@@ -9,7 +9,10 @@ import { Notification } from '@prisma/client';
 export class PushService {
   private expo: Expo;
 
-  constructor(private usersService: UsersService) {
+  constructor(
+    @Inject(forwardRef(() => UsersService))
+    private usersService: UsersService,
+  ) {
     // Create a new Expo SDK client
     this.expo = new Expo({
       useFcmV1: true,

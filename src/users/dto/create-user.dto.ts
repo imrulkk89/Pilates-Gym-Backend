@@ -1,8 +1,9 @@
-import { Prisma } from '@prisma/client';
+import { InviteFlowType, Prisma } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
+  IsEnum,
   IsNotEmpty,
   IsNumber,
   IsObject,
@@ -11,6 +12,7 @@ import {
   Matches,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { isEmailDomainValid } from 'src/common/validators/email-domain-validator';
 import { Trim } from 'src/common/transformers';
@@ -226,4 +228,9 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   @IsOptional()
   @IsArray()
   tokens?: Prisma.JsonValue | null;
+  
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsEnum(InviteFlowType, { message: 'invite_flow_type must be either "pronto" or "class" or "null"' })
+  invite_flow_type?: InviteFlowType | null;
 }

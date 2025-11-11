@@ -4,6 +4,7 @@ import {
   Booking,
   ClassInstance,
   CreditType,
+  Prisma,
   ScheduledJobType,
 } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
@@ -41,8 +42,13 @@ import { bookingCommonMetrics } from 'src/segment/common/metrics';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { BookingHelperService } from './booking-helper.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
-import { BookingDetails, WaitlistInfo } from './types';
+import {
+  BookingDetails,
+  WaitlistInfo,
+  BookingWithUserAndClassAndStudio,
+} from './types';
 import { WaitlistService } from './waitlist.service';
+import { NotificationsService } from 'src/notifications/notifications.service';
 
 @Injectable()
 export class BookingService {
@@ -59,6 +65,7 @@ export class BookingService {
     private readonly invoiceService: InvoiceService,
     private readonly schedulerService: SchedulerService,
     private readonly helperService: HelperService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async create(
@@ -192,12 +199,11 @@ export class BookingService {
             userId,
             PRICE_ID.SINGLE_CLASS,
           );
-          
-        const { invoice } =
-          await this.chargebeeService.createCharge(
-            userInfo.chargebee_id,
-            singleClassPriceId,
-          );
+
+        const { invoice } = await this.chargebeeService.createCharge(
+          userInfo.chargebee_id,
+          singleClassPriceId,
+        );
         //create invoice
         const purchaseInvoice =
           await this.invoiceService.createOrUpdate(invoice);
@@ -247,13 +253,19 @@ export class BookingService {
       },
       include: {
         class: {
-          include: { class_type: true },
+          include: {
+            class_type: true,
+            _count: { select: { bookings: { where: { deleted_at: null } } } },
+          },
         },
         studio: {
-          include: { booking_settings: true },
+          include: { booking_settings: true, state: true },
         },
+        user: true,
       },
     });
+
+    const zonedTime = toZonedTime(booking.date, booking.studio.timezone);
 
     // Send email + call segment for no credits if needed
     if (
@@ -347,8 +359,15 @@ export class BookingService {
 
     // Send email
     let options = {};
-    const zonedTime = toZonedTime(booking.date, booking.studio.timezone);
     const formattedDate = `${format(zonedTime, 'iiii do MMMM')} at ${format(zonedTime, 'p')}`;
+    const studioAddress = [
+      booking.studio.address_1,
+      booking.studio.city,
+      booking.studio.state?.name,
+      booking.studio.postal_code,
+    ]
+      .filter(Boolean)
+      .join(', ');
 
     if (booking.is_waitlist) {
       // Send waitlist confirm email
@@ -359,7 +378,7 @@ export class BookingService {
           event_name: `${booking.class.class_type.name} Class`,
           event_start: formattedDate,
           studio_name: booking.studio.name,
-          studio_address: booking.studio.address_1,
+          studio_address: studioAddress,
         },
       };
     } else {
@@ -373,12 +392,34 @@ export class BookingService {
           event_name: `${booking.class.class_type.name} Class`,
           event_start: formattedDate,
           studio_name: booking.studio.name,
-          studio_address: booking.studio.address_1,
+          studio_address: studioAddress,
         },
       };
     }
 
     await this.socketLabsService.sendEmail(userInfo.email, options);
+
+    // Send notification to inviter
+    if (createBookingDto.inviter_booking_id) {
+      const inviterBooking = await this.prismaService.booking.findUnique({
+        where: { id: createBookingDto.inviter_booking_id },
+        include: {
+          user: true,
+        },
+      });
+
+      if (inviterBooking) {
+        // Create Class Invite
+        await this.createClassInvite(inviterBooking, booking);
+
+        // Send notification in DB to inviter
+        await this.sendInviteAcceptedNotification(
+          inviterBooking,
+          booking,
+          zonedTime,
+        );
+      }
+    }
 
     return booking;
   }
@@ -1196,5 +1237,73 @@ export class BookingService {
         auto_created: true,
       },
     });
+  }
+
+  private async sendInviteAcceptedNotification(
+    inviterBooking: Booking,
+    inviteeBooking: BookingWithUserAndClassAndStudio,
+    zonedTime: Date,
+  ) {
+    try {
+      await this.notificationsService.create({
+        user_id: inviterBooking.user_id,
+        title: `You are doing a class with ${inviteeBooking.user.first_name} ${inviteeBooking.user.last_name}`,
+        description: `${inviteeBooking.user.first_name} accepted your invite to the ${format(zonedTime, 'p')} class in ${inviteeBooking.studio.name} on ${format(zonedTime, 'MMM do yyyy')}.`,
+      });
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Send invite accepted notification error');
+        scope.setExtras({
+          inviterBookingId: inviterBooking.id,
+          inviteeBookingId: inviteeBooking.id,
+        });
+        Sentry.captureException(error);
+      });
+    }
+  }
+
+  private async createClassInvite(
+    inviterBooking: Booking,
+    inviteeBooking: Booking,
+  ) {
+    if (inviterBooking.user_id === inviteeBooking.user_id) return;
+
+    try {
+      await this.prismaService.classInvite.create({
+        data: {
+          inviter_booking_id: inviterBooking.id,
+          inviter_user_id: inviterBooking.user_id,
+          invitee_booking_id: inviteeBooking.id,
+          invitee_user_id: inviteeBooking.user_id,
+        },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        // Log to Sentry to see if this is happening
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Class invite already exists');
+          scope.setExtras({
+            inviterBookingId: inviterBooking.id,
+            inviteeBookingId: inviteeBooking.id,
+          });
+          Sentry.captureException(error);
+        });
+
+        // If invite already exists, do nothing
+        return;
+      }
+
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Create class invite error');
+        scope.setExtras({
+          inviterBookingId: inviterBooking.id,
+          inviteeBookingId: inviteeBooking.id,
+        });
+        Sentry.captureException(error);
+      });
+    }
   }
 }

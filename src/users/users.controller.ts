@@ -5,6 +5,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -16,6 +17,7 @@ import { User } from '@prisma/client';
 import { UserResponseDto } from './dto/response/user-response.dto';
 import { plainToInstance } from 'class-transformer';
 import { UserTokenDto } from './dto/user-token.dto';
+import { UserInfoResponsePayload } from './types';
 
 @Controller('users')
 export class UsersController {
@@ -34,6 +36,17 @@ export class UsersController {
   @Get(':id/user-info')
   findUserInfoById(@Param('id') id: string) {
     return this.usersService.getUserInfoById(id);
+  }
+
+  @Get('/invites/:invite_code/info')
+  async getUserInviteInfo(
+    @Param('invite_code') inviteCode: string,
+    @Query('booking_id') bookingId?: string,
+  ): Promise<UserInfoResponsePayload> {
+    return this.usersService.getUserAndBookingInfoByInviteCode(
+      inviteCode,
+      bookingId,
+    );
   }
 
   /**
