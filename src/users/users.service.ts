@@ -13,6 +13,7 @@ import {
   ScheduledJobType,
   Subscription,
   InviteFlowType,
+  LegalDocumentType,
 } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import * as batchPromises from 'batch-promises';
@@ -52,6 +53,7 @@ import {
 } from './types';
 import { PushToken } from 'src/push/types/push-token';
 import { FREE_TRIAL_DAYS } from 'src/subscriptions/constants';
+import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 
 @Injectable()
 export class UsersService {
@@ -1023,5 +1025,36 @@ export class UsersService {
         .captureException(error);
       throw new HttpException(error, HttpStatus.NOT_ACCEPTABLE);
     }
+  }
+
+  @CatchWithSentry('Accept legal document error')
+  async acceptLegalDocument(userId: string, type: LegalDocumentType) {
+
+    const userDetails = await this.prismaService.user.findUniqueOrThrow({
+      where: {
+        id: userId,
+      },
+      include: {
+        country: true,
+      },
+    });
+
+    if (!userDetails?.country) {
+      throw new HttpException('Country not found', HttpStatus.NOT_FOUND);
+    }
+
+    let details = '';
+    if(type === LegalDocumentType.TERMS_CONDITIONS) {
+      details = userDetails.country.terms_url;
+    } 
+
+    await this.prismaService.documentAcceptance.create({
+      data: {
+        user_id: userId,
+        type,
+        accepted_at: new Date(),
+        details,
+      },
+    });
   }
 }

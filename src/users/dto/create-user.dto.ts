@@ -218,4 +218,8 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   @ValidateIf((_, value) => value !== null)
   @IsEnum(InviteFlowType, { message: 'invite_flow_type must be either "pronto" or "class" or "null"' })
   invite_flow_type?: InviteFlowType | null;
+
+  @IsOptional()
+  @IsBoolean()
+  accept_terms_privacy?: boolean = false;
 }
