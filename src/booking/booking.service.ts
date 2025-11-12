@@ -1255,6 +1255,7 @@ export class BookingService {
     try {
       const options = {
         ...classInvitationAcceptedEmail,
+        subject: `${inviteeBooking.user.first_name} accepted your email to a Pronto class`,
         mergeData: {
           member_first_name: inviterBooking.user.first_name,
           invitee_first_name: inviteeBooking.user.first_name,
@@ -1262,14 +1263,14 @@ export class BookingService {
           class_date: format(zonedTime, 'MMM do yyyy'),
           studio_name: inviteeBooking.studio.name,
           studio_address: [
-            inviteeBooking.studio.address_1,
-            inviteeBooking.studio.city,
-            inviteeBooking.studio.state?.name,
-            inviteeBooking.studio.postal_code,
+            inviterBooking.studio.address_1,
+            inviterBooking.studio.city,
+            inviterBooking.studio.state?.name,
+            inviterBooking.studio.postal_code,
           ]
             .filter(Boolean)
             .join(', '),
-          cta_link: `${this.configService.get('CLIENT_URL')}/my-classes?bookingId=${inviteeBooking.id}`,
+          cta_link: `${this.configService.get('CLIENT_URL')}/my-classes?bookingId=${inviterBooking.id}`,
         },
       };
 
