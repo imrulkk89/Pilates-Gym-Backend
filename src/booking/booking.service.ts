@@ -1261,7 +1261,7 @@ export class BookingService {
           invitee_first_name: inviteeBooking.user.first_name,
           class_time: format(zonedTime, 'p'),
           class_date: format(zonedTime, 'MMM do yyyy'),
-          studio_name: inviteeBooking.studio.name,
+          studio_name: inviterBooking.studio.name,
           studio_address: [
             inviterBooking.studio.address_1,
             inviterBooking.studio.city,
