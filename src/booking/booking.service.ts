@@ -27,6 +27,7 @@ import {
   noCreditsEmail,
   watilistPromotionEmail,
   watilistSuccessEmail,
+  classInvitationAcceptedEmail,
 } from 'src/common/constants/email';
 import { CreditHistoryService } from 'src/credit-history/credit-history.service';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
@@ -40,7 +41,7 @@ import { CreateBookingDto } from './dto/create-booking.dto';
 import { WaitlistService } from './waitlist.service';
 import {
   BookingDetails,
-  BookingWithUserAndClassAndStudio,
+  BookingWithUserAndStudioAndState,
   WaitlistInfo,
 } from './types';
 import { bookingCommonMetrics } from 'src/segment/common/metrics';
@@ -396,6 +397,8 @@ export class BookingService {
         where: { id: createBookingDto.inviter_booking_id },
         include: {
           user: true,
+          class: { include: { class_type: true } },
+          studio: { include: { booking_settings: true, state: true } }
         },
       });
 
@@ -403,7 +406,7 @@ export class BookingService {
         // Create Class Invite
         await this.createClassInvite(inviterBooking, booking);
 
-        // Send notification in DB to inviter
+        // Send email & notification in DB to inviter
         await this.sendInviteAcceptedNotification(
           inviterBooking,
           booking,
@@ -1225,10 +1228,12 @@ export class BookingService {
   }
 
   private async sendInviteAcceptedNotification(
-    inviterBooking: Booking,
-    inviteeBooking: BookingWithUserAndClassAndStudio,
+    inviterBooking: BookingWithUserAndStudioAndState,
+    inviteeBooking: BookingWithUserAndStudioAndState,
     zonedTime: Date,
   ) {
+
+    // Notification
     try {
       await this.notificationsService.create({
         user_id: inviterBooking.user_id,
@@ -1238,6 +1243,41 @@ export class BookingService {
     } catch (error) {
       Sentry.withScope((scope) => {
         scope.setTransactionName('Send invite accepted notification error');
+        scope.setExtras({
+          inviterBookingId: inviterBooking.id,
+          inviteeBookingId: inviteeBooking.id,
+        });
+        Sentry.captureException(error);
+      });
+    }
+
+    // Email
+    try {
+      const options = {
+        ...classInvitationAcceptedEmail,
+        subject: `${inviteeBooking.user.first_name} accepted your invite to a Pronto class`,
+        mergeData: {
+          member_first_name: inviterBooking.user.first_name,
+          invitee_first_name: inviteeBooking.user.first_name,
+          class_time: format(zonedTime, 'p'),
+          class_date: format(zonedTime, 'MMM do yyyy'),
+          studio_name: inviterBooking.studio.name,
+          studio_address: [
+            inviterBooking.studio.address_1,
+            inviterBooking.studio.city,
+            inviterBooking.studio.state?.name,
+            inviterBooking.studio.postal_code,
+          ]
+            .filter(Boolean)
+            .join(', '),
+          cta_link: `${this.configService.get('CLIENT_URL')}/my-classes?bookingId=${inviterBooking.id}`,
+        },
+      };
+
+      await this.socketLabsService.sendEmail(inviterBooking.user.email, options);
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Send invite accepted email error');
         scope.setExtras({
           inviterBookingId: inviterBooking.id,
           inviteeBookingId: inviteeBooking.id,

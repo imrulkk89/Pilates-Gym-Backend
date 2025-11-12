@@ -135,3 +135,10 @@ export const referralCreditsGivenEmail = {
   fromEmail: 'team@notifications.prontopilates.com',
   fromName: 'Pronto Pilates Team',
 };
+
+export const classInvitationAcceptedEmail = {
+  subject: 'Your class invite is accepted!',
+  templateId: 35,
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+};
