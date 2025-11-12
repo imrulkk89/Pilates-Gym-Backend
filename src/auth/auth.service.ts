@@ -205,10 +205,12 @@ export class AuthService {
       await this.socketlabsService.sendEmail(newUser.email, options);
 
       if (createUserDto.accept_terms_privacy) {
-        await this.usersService.acceptLegalDocument(
+        this.usersService.acceptLegalDocument(
           newUser.id,
           LegalDocumentType.TERMS_CONDITIONS,
-        );
+        ).catch((error) => {
+          console.log('Error accepting legal document DB update:', error);
+        });
       }
 
       return {
