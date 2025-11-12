@@ -342,9 +342,7 @@ export class BookingService {
         metrics.purchase_date = booking.created_at;
       }
 
-      if (createBookingDto.inviter_booking_id) {
-        metrics.is_invited = true;
-      }
+      metrics.is_invited = !!createBookingDto.inviter_booking_id;
 
       await this.analyticsService.track(eventName, { userId }, { ...metrics });
     } catch (error) {
