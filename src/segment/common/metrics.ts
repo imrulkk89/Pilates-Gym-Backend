@@ -146,6 +146,7 @@ export const bookingCommonMetrics = (
     class_type: booking.class.class_type.name,
     booking_date: booking.created_at,
     num_reformers: booking.class.class_size,
+    is_invited: false,
   };
 };
 

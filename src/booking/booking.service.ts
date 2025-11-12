@@ -342,6 +342,10 @@ export class BookingService {
         metrics.purchase_date = booking.created_at;
       }
 
+      if (createBookingDto.inviter_booking_id) {
+        metrics.is_invited = true;
+      }
+
       await this.analyticsService.track(eventName, { userId }, { ...metrics });
     } catch (error) {
       Sentry.getCurrentScope()
