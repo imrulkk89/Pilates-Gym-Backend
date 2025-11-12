@@ -1255,7 +1255,7 @@ export class BookingService {
     try {
       const options = {
         ...classInvitationAcceptedEmail,
-        subject: `${inviteeBooking.user.first_name} accepted your email to a Pronto class`,
+        subject: `${inviteeBooking.user.first_name} accepted your invite to a Pronto class`,
         mergeData: {
           member_first_name: inviterBooking.user.first_name,
           invitee_first_name: inviteeBooking.user.first_name,
