@@ -1028,27 +1028,31 @@ export class UsersService {
   }
 
   @CatchWithSentry('Accept legal document error', {rethrowError: false})
-  async acceptLegalDocument(userId: string, type: LegalDocumentType) {
-
-    const userDetails = await this.prismaService.user.findUniqueOrThrow({
-      where: {
-        id: userId,
-      },
-      include: {
-        country: {
-          select: { terms_url: true }
-        }
-      },
-    });
-
-    if (!userDetails?.country) {
-      throw new HttpException('Country not found', HttpStatus.NOT_FOUND);
-    }
-
+  async acceptLegalDocument(userId: string, type: LegalDocumentType): Promise<void> {
+    
     let details = '';
     if(type === LegalDocumentType.TERMS_CONDITIONS) {
+      const userDetails = await this.prismaService.user.findUniqueOrThrow({
+        where: {
+          id: userId,
+        },
+        include: {
+          country: {
+            select: { terms_url: true }
+          }
+        },
+      });
+
+      if (!userDetails?.country) {
+        throw new HttpException('Country not found', HttpStatus.NOT_FOUND);
+      }
+
       details = userDetails.country.terms_url;
-    } 
+    }
+    
+    if(type === LegalDocumentType.WAIVER) {
+      details = `By participating in our classes, you accept full responsibility for any injuries you may incur while training at Pronto Pilates.`;
+    }
 
     await this.prismaService.documentAcceptance.create({
       data: {

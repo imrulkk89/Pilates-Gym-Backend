@@ -209,7 +209,16 @@ export class AuthService {
           newUser.id,
           LegalDocumentType.TERMS_CONDITIONS,
         ).catch((error) => {
-          console.log('Error accepting legal document DB update:', error);
+          console.log('Error accepting Terms & Conditions DB update:', error);
+        });
+      }
+
+      if(createUserDto.accept_waiver) {
+        this.usersService.acceptLegalDocument(
+          newUser.id,
+          LegalDocumentType.WAIVER,
+        ).catch((error) => {
+          console.log('Error accepting Waiver DB update:', error);
         });
       }
 
