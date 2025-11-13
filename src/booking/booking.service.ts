@@ -522,6 +522,7 @@ export class BookingService {
       class: {
         ...booking.class,
         booked_slots: booking.class._count.bookings,
+        is_class_full: booking.class._count.bookings >= booking.class.class_size,
       },
     }));
 
