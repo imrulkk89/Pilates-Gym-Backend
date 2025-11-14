@@ -235,6 +235,7 @@ model User {
   invitees               Invite[]        @relation("Invitee")
   class_invites_made     ClassInvite[]   @relation("InviterUser")
   class_invites_accepted ClassInvite[]   @relation("InviteeUser")
+  documentAcceptances   DocumentAcceptance[]
 
   @@index([invite_code, deleted_at], map: "idx_user_invite_deleted")
 }
@@ -719,4 +720,20 @@ model StudioFacilities {
   created_at       DateTime   @default(now())
   updated_at       DateTime   @updatedAt
   studio           HomeStudio @relation(fields: [studio_id], references: [id], onDelete: Cascade)
+}
+
+enum LegalDocumentType {
+  TERMS_CONDITIONS
+  WAIVER
+}
+
+model DocumentAcceptance {
+  id          String            @id @default(uuid())
+  user_id     String
+  type        LegalDocumentType
+  accepted_at DateTime          @default(now())
+  details     String?
+  user        User              @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  created_at  DateTime          @default(now())
+  updated_at  DateTime          @updatedAt
 }
