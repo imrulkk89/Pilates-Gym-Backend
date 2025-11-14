@@ -342,6 +342,8 @@ export class BookingService {
         metrics.purchase_date = booking.created_at;
       }
 
+      metrics.is_invited = !!createBookingDto.inviter_booking_id;
+
       await this.analyticsService.track(eventName, { userId }, { ...metrics });
     } catch (error) {
       Sentry.getCurrentScope()
@@ -520,6 +522,7 @@ export class BookingService {
       class: {
         ...booking.class,
         booked_slots: booking.class._count.bookings,
+        is_class_full: booking.class._count.bookings >= booking.class.class_size,
       },
     }));
 
