@@ -229,6 +229,7 @@ export class ClassService {
               select: {
                 is_wait_list_enabled: true,
                 wait_list_spaces: true,
+                time_table_weeks: true,
               },
             },
           },
@@ -279,6 +280,9 @@ export class ClassService {
         name: studioData.name,
         city: studioData.city,
         timezone: studioData.timezone,
+        booking_settings: {
+          time_table_weeks: studioData.booking_settings?.time_table_weeks,
+        },
       },
     };
   }

@@ -233,9 +233,9 @@ model User {
   notifications          Notification[]
   inviter                Invite?              @relation("Inviter")
   invitees               Invite[]             @relation("Invitee")
-  documentAcceptances    DocumentAcceptance[]
   class_invites_made     ClassInvite[]        @relation("InviterUser")
-  class_invites_received ClassInvite[]        @relation("InviteeUser")
+  class_invites_accepted ClassInvite[]        @relation("InviteeUser")
+  documentAcceptances    DocumentAcceptance[]
 
   @@index([invite_code, deleted_at], map: "idx_user_invite_deleted")
 }
