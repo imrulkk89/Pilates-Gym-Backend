@@ -62,6 +62,13 @@ async function main() {
     );
 
     // Process users here (e.g., backfill terms and conditions)
+    const acceptancesToCreate: {
+      user_id: string;
+      type: LegalDocumentType;
+      accepted_at: Date;
+      details: string;
+    }[] = [];
+
     for (const user of users) {
       console.log(`Processing user ${user.id}`);
 
@@ -76,13 +83,18 @@ async function main() {
         continue;
       }
 
-      await prisma.documentAcceptance.create({
-        data: {
-          user_id: user.id,
-          type: LegalDocumentType.TERMS_CONDITIONS,
-          accepted_at: user.created_at,
-          details: user.country.terms_url,
-        },
+      acceptancesToCreate.push({
+        user_id: user.id,
+        type: LegalDocumentType.TERMS_CONDITIONS,
+        accepted_at: user.created_at,
+        details: user.country.terms_url,
+      });
+    }
+
+    if (acceptancesToCreate.length > 0) {
+      await prisma.documentAcceptance.createMany({
+        data: acceptancesToCreate,
+        skipDuplicates: true,
       });
     }
 
@@ -108,7 +120,6 @@ main()
   .catch(async (e) => {
     recordError(e, 'Backfill Terms and Conditions script');
      await prisma.$disconnect();
-
      await Sentry.close(1000);
 
     console.log('Close Sentry');
