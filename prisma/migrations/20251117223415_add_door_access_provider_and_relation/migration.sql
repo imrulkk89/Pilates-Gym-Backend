@@ -36,7 +36,7 @@ SELECT
     gen_random_uuid(),
     c.id,
     'VERKADA'::"DoorAccessProviderType",
-    '{"api_key": "api.au"}'::jsonb,
+    '{"api_region": "api.au"}'::jsonb,
     NOW(),
     NOW()
 FROM "Country" c
