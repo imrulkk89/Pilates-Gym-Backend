@@ -77,6 +77,7 @@ export class VerkadaService {
 
       // if user.verkada_id exists, user already exists in Verkada - directly add to access group
       if (user.verkada_id) {
+        // addUserToAccessGroup throws on failure, so if we reach here, the operation succeeded
         await this.addUserToAccessGroup(groupId, user.id, apiRegion);
         return true;
       }
@@ -140,6 +141,7 @@ export class VerkadaService {
 
     // Add user to access group if groupId is provided
     if (groupId && verkadaMember) {
+      // addUserToAccessGroup throws on failure, so if we reach here, the operation succeeded
       await this.addUserToAccessGroup(groupId, verkadaMember.external_id, apiRegion);
     }
 
@@ -172,7 +174,8 @@ export class VerkadaService {
    * @param groupId - The Verkada access group ID
    * @param externalId - The user's external ID (Pronto user ID as string)
    * @param apiRegion - The Verkada API region (e.g., 'api.au', 'api.us')
-   * @returns The result from Verkada API
+   * @returns The result from Verkada API, or throws if the operation failed
+   * @throws Error if the operation fails (e.g., 400/404 status, null response, or invalid configuration)
    */
   async addUserToAccessGroup(
     groupId: string,
@@ -185,15 +188,40 @@ export class VerkadaService {
       );
     }
 
-    return await this.request(VERKADA_ENDPOINTS.ACCESS_GROUPS_ADD_USER, apiRegion, {
-      method: 'PUT',
-      query: {
-        group_id: groupId,
-      },
-      body: {
-        external_id: externalId,
-      },
-    });
+    try {
+      const result = await this.request(VERKADA_ENDPOINTS.ACCESS_GROUPS_ADD_USER, apiRegion, {
+        method: 'PUT',
+        query: {
+          group_id: groupId,
+        },
+        body: {
+          external_id: externalId,
+        },
+      });
+
+      // Note: PUT requests should throw on 400/404 errors, so if we reach here,
+      // the operation succeeded. Null/undefined is acceptable for 204 No Content responses.
+      // However, if result is null and we expected data, it might indicate an issue.
+      // We'll allow null as valid for 204 responses but validate otherwise.
+      if (result === undefined) {
+        throw new Error(
+          `Failed to add user to Verkada access group: unexpected undefined response. groupId: ${groupId}, external_id: ${externalId}, apiRegion: ${apiRegion}`,
+        );
+      }
+
+      return result;
+    } catch (error: any) {
+      // Enhance error with context if not already present
+      if (error) {
+        const errorMessage = `Failed to add user to Verkada access group. groupId: ${groupId}, external_id: ${externalId}, apiRegion: ${apiRegion}`;
+        const enhancedError = new Error(errorMessage);
+        (enhancedError as any).original = error;
+        (enhancedError as any).status = error.status;
+        (enhancedError as any).data = error.data;
+        throw enhancedError;
+      }
+      throw error;
+    }
   }
 
   // ==================== PRIVATE METHODS ====================
@@ -244,29 +272,36 @@ export class VerkadaService {
           catchError((error: AxiosError) => {
             const status = error.response?.status;
             
-            // Handle 404 and 400 as expected errors that shouldn't break the flow
-            if (status === 404 || status === 400) {
-              // Return null for 404/400 errors to allow callers to handle gracefully
+            // Only allow silent handling of 404/400 for GET requests (user not found is expected)
+            // For mutating operations (PUT/POST/DELETE/PATCH), these indicate real errors
+            const isGetRequest = method.toUpperCase() === 'GET';
+            
+            if ((status === 404 || status === 400) && isGetRequest) {
+              // Return null for 404/400 errors on GET requests to allow callers to handle gracefully
               return of({ data: null, status });
             }
 
-            // For other errors, throw and report to Sentry
-            const fullError: any = new Error('Request to Verkada Failed.');
+            // For mutating operations or other errors, throw and report to Sentry
+            const fullError: any = new Error(
+              `Request to Verkada Failed. ${method} ${endpoint} returned ${status}`,
+            );
 
             fullError.original = error;
             fullError.data = error.response?.data;
+            fullError.status = status;
             throw fullError;
           }),
         ),
       );
 
       // Allow 204 (No Content), 404 (Not Found), and 400 (Bad Request) to have no data
+      // Note: 404/400 should only reach here for GET requests (handled above)
       if (!result?.data && ![204, 404, 400].includes(result?.status)) {
         throw new Error('Verkada result is undefined');
       }
 
       // NOTE: Verkada DELETE requests return no data
-      // Return null for 404/400 errors to allow graceful handling by callers
+      // Return null for 404/400 errors on GET requests to allow graceful handling by callers
       return result?.data;
     } catch (error) {
       Sentry.getCurrentScope()

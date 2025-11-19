@@ -362,7 +362,7 @@ model DoorAccessProvider {
   id         String                 @id @default(uuid())
   country_id String                 @unique
   name       DoorAccessProviderType
-  config     Json?                  // Provider-specific configuration (e.g., { region_id: "...", group_id: "..." } for Verkada)
+  config     Json?                  // Provider-specific configuration (e.g., { group_id: "..." } for Verkada)
   created_at DateTime               @default(now())
   updated_at DateTime               @updatedAt
   country    Country                @relation(fields: [country_id], references: [id], onDelete: Cascade)
