@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  DoorAccessProviderType,
   PriceType,
   ScheduledJobType,
   ScheduledSubscriptionChange,
@@ -67,6 +68,7 @@ import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper
 import { UpgradeService } from 'src/subscriptions/upgrade/upgrade.service';
 import { SegmentEventNames } from 'src/segment/common/events';
 import { KisiWebhookEvent } from './types/kisi';
+import { VerkadaService } from 'src/verkada/verkada.service';
 
 @Injectable()
 export class WebhookService {
@@ -92,6 +94,7 @@ export class WebhookService {
     private readonly subscriptionHelpers: SubscriptionHelper,
     private readonly subscriptionUpgradeService: UpgradeService,
     private readonly notificationService: NotificationsService,
+    private readonly verkadaService: VerkadaService,
   ) {
     this.init();
   }
@@ -846,7 +849,7 @@ export class WebhookService {
           subscriptionData?.id ?? '',
           {
             include: {
-              user: true,
+              user: { include: { country: { include: { door_access_provider: true } } } },
               scheduled_changes: true,
               chargebee: { include: { item_details: true } },
             },
@@ -863,6 +866,16 @@ export class WebhookService {
         } catch (error) {
           Sentry.getCurrentScope()
             .setTransactionName('Chargebee Webhook - Kisi error')
+            .captureException(error);
+        }
+
+        try {
+          if(subscription.user.country?.door_access_provider?.name === DoorAccessProviderType.VERKADA) {
+            await this.verkadaService.grantUserDoorAccess(subscription.user);
+          }
+        } catch (error) {
+          Sentry.getCurrentScope()
+            .setTransactionName('Chargebee Webhook - paymentSucceeded - Verkada error')
             .captureException(error);
         }
 
@@ -1330,7 +1343,7 @@ export class WebhookService {
           },
           {
             include: {
-              user: { include: { country: true, inviter: true } },
+              user: { include: { country: { include: { door_access_provider: true } }, inviter: true } },
               studio: true,
               subscription_items: {
                 include: { price: { include: { chargebee: true } } },
@@ -1370,6 +1383,16 @@ export class WebhookService {
 
       // Grant Kisi access
       await this.kisiService.updateUserAccess(subscription.user.kisi_id, true);
+
+      try {
+        if(updatedSubscription.user.country?.door_access_provider?.name === DoorAccessProviderType.VERKADA) {
+          await this.verkadaService.grantUserDoorAccess(updatedSubscription.user);
+        }
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Chargebee Webhook - Future Subscription - Verkada error')
+          .captureException(error);
+      }
 
       // Make Segment call
       if (!isTrial) {
