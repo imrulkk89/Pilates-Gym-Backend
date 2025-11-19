@@ -354,6 +354,22 @@ model Country {
   plan_sets               PlanSet[]
   terms_url      String?
   privacy_url    String?
+  door_access_provider    DoorAccessProvider?
+}
+
+model DoorAccessProvider {
+  id         String                 @id @default(uuid())
+  country_id String                 @unique
+  name       DoorAccessProviderType
+  config     Json?                  // Provider-specific configuration (e.g., { region_id: "...", group_id: "..." } for Verkada)
+  created_at DateTime               @default(now())
+  updated_at DateTime               @updatedAt
+  country    Country                @relation(fields: [country_id], references: [id], onDelete: Cascade)
+}
+
+enum DoorAccessProviderType {
+  KISI
+  VERKADA
 }
 
 model State {
