@@ -17,6 +17,7 @@ import {
   PriceType,
   ScheduledJobType,
   Prisma,
+  DoorAccessProviderType,
 } from '@prisma/client';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { ChargebeePlanPrice } from 'src/chargebee/types';
@@ -45,6 +46,7 @@ import {
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from './repository/subscription.repository.interface';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { VerkadaService } from 'src/verkada/verkada.service';
 
 @Injectable()
 export class SubscriptionsService {
@@ -57,6 +59,7 @@ export class SubscriptionsService {
     private readonly configService: ConfigService,
     private readonly socketLabsService: SocketlabsService,
     private readonly schedulerService: SchedulerService,
+    private readonly verkadaService: VerkadaService,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {}
@@ -474,11 +477,25 @@ export class SubscriptionsService {
             include: { price: { include: { chargebee: true } } },
             where: { removed_at: null },
           },
-          user: { include: { country: true } },
+          user: { include: { country: {
+            include: { door_access_provider: true },
+          } } },
         },
       });
 
       const isRoaming = !!userSubscription?.all_access;
+      
+      // Re-add user to Verkada access group
+      try {
+        const doorAccessProvider = userSubscription?.user?.country?.door_access_provider;
+        if(doorAccessProvider && doorAccessProvider?.name === DoorAccessProviderType.VERKADA) {
+          await this.verkadaService.grantUserDoorAccess(userSubscription.user);
+        }
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Reactivate - reactivateCanceledSubs - Verkada error')
+          .captureException(error);
+      }
 
       try {
         await this.analyticsService.track(
@@ -1225,7 +1242,7 @@ export class SubscriptionsService {
           subscription_items: {
             where: { removed_at: null },
           },
-          user: { include: { country: true } },
+          user: { include: { country: { include: { door_access_provider: true } } } },
         },
       });
 
@@ -1409,7 +1426,7 @@ export class SubscriptionsService {
         },
         include: {
           studio: true,
-          user: { include: { country: true } },
+          user: { include: { country: { include: { door_access_provider: true } } } },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: { price: { include: { chargebee: true } } },
@@ -1472,6 +1489,14 @@ export class SubscriptionsService {
           userSubscription.user.kisi_id,
           true,
         );
+      } catch (error) {
+        Sentry.captureException(error);
+      }
+
+      try {
+        if(userSubscription.user.country?.door_access_provider?.name === DoorAccessProviderType.VERKADA) {
+          await this.verkadaService.grantUserDoorAccess(userSubscription.user);
+        }
       } catch (error) {
         Sentry.captureException(error);
       }
