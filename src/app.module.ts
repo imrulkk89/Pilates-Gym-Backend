@@ -17,6 +17,7 @@ import { FeatureFlagModule } from './feature-flag/feature-flag.module';
 import { HelperModule } from './helpers/helper.module';
 import { InvoiceModule } from './invoice/invoice.module';
 import { KisiModule } from './kisi/kisi.module';
+import { VerkadaModule } from './verkada/verkada.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { CountryModule } from './country/country.module';
@@ -68,6 +69,7 @@ import { WebhookModule } from './webhook/webhook.module';
     CreditHistoryModule,
     ScriptsModule,
     KisiModule,
+    VerkadaModule,
     ActivityModule,
     ShopModule,
     SchedulerModule,

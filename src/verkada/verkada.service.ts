@@ -1,0 +1,375 @@
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { HttpService } from '@nestjs/axios';
+import { catchError, firstValueFrom, of } from 'rxjs';
+import { AxiosError } from 'axios';
+import * as Sentry from '@sentry/nestjs';
+import { VERKADA_ENDPOINTS } from './constants/endpoints';
+import { UserWithDoorAccessProvider } from 'src/users/types';
+import { DoorAccessProviderType } from '@prisma/client';
+import { PrismaService } from 'src/prisma/prisma.service';
+
+export interface CreateVerkadaMemberPayload {
+  external_id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone?: string;
+}
+
+@Injectable()
+export class VerkadaService {
+  private apiKey: string;
+  private token: string | null = null;
+  private tokenExpiresAt: number | null = null;
+  private readonly TOKEN_VALIDITY_MS = 30 * 60 * 1000; // 30 minutes in milliseconds
+  private tokenRefreshPromise: Promise<string> | null = null;
+
+  constructor(
+    configService: ConfigService,
+    private readonly prismaService: PrismaService,
+    private readonly httpService: HttpService,
+  ) {
+    this.apiKey = configService.get<string>('VERKADA_API_KEY');
+    if (!this.apiKey) {
+      throw new Error('VERKADA_API_KEY is not configured');
+    }
+  }
+
+  // ==================== PUBLIC METHODS ====================
+
+  /**
+   * Creates a Verkada member if not already exists and adds them to the access group
+   * Updates verkada_id in user record
+   * This handles all Verkada-specific logic internally: finding/creating member, adding to group
+   * @param user - User object with country and door_access_provider
+   * @returns The verkada_id if user was created/found and added to group, null if Verkada is not the provider
+   */
+  async grantUserDoorAccess(
+    user: UserWithDoorAccessProvider,
+  ): Promise<boolean> {
+    const doorAccessProvider = user.country?.door_access_provider;
+    if (!doorAccessProvider) {
+      throw new Error(`No door access provider found for country - ${user.country?.name || '-'} for user - ${user.email}`);
+    }
+
+    // Only proceed if Verkada is the door access provider
+    if (doorAccessProvider?.name !== DoorAccessProviderType.VERKADA) {
+      return null;
+    }
+
+    try {
+      const config = doorAccessProvider.config as Record<string, any> | null;
+      const groupId = config?.['group_id'];
+      const configRegion = config?.['api_region'];
+      const apiRegion =
+        configRegion || `api.${user.country?.country_code?.toLowerCase()}`;
+
+      if (!groupId) {
+        const error = new Error(
+          `No group ID found for Verkada access provider for user - ${user.email}`,
+        );
+        Sentry.getCurrentScope()
+          .setTransactionName('Verkada - addUserToAccessGroup error')
+          .captureException(error);
+        throw error;
+      }
+
+      // if user.verkada_id exists, user already exists in Verkada - directly add to access group
+      if (user.verkada_id) {
+        await this.addUserToAccessGroup(groupId, user.id, apiRegion);
+        return true;
+      }
+
+      // If user.verkada_id doesn't exist, create user first and add to access group
+      const verkadaMemberData: CreateVerkadaMemberPayload = {
+        external_id: user.id,
+        first_name: user.first_name,
+        last_name: user.last_name || '',
+        email: user.email.toLowerCase(),
+        phone: user.phone,
+      };
+
+      const verkadaMember = await this.createVerkadaMemberAndAddToAccessGroup(
+        verkadaMemberData,
+        apiRegion,
+        groupId,
+      );
+
+      if (!verkadaMember) {
+        throw new Error(`Verkada member creation unsuccessful for user - ${user.email}`);
+      }
+
+      const updatedUser = await this.prismaService.user.update({
+        where: { id: user.id },
+        data: {
+          verkada_id: verkadaMember.id,
+        },
+      });
+
+      if (!updatedUser) {
+        throw new Error(`Verkada member creation unsuccessful for user - ${user.email}`);
+      }
+      return true;
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Verkada - addUserToAccessGroup error')
+        .captureException(error);
+      throw error;
+    }
+  }
+
+  async createVerkadaMemberAndAddToAccessGroup(
+    payload: CreateVerkadaMemberPayload,
+    apiRegion: string,
+    groupId?: string,
+  ): Promise<any> {
+    const { external_id } = payload;
+
+    // Fetch member from Verkada by external_id, if they already exist
+    let verkadaMember = null;
+    const existingMember = await this.getVerkadaMember(external_id, apiRegion);
+
+    if (existingMember) {
+      verkadaMember = existingMember;
+    } else {
+      // Create new Verkada user
+      // external_id is required, other fields are optional
+      verkadaMember = await this.createVerkadaMember(payload, apiRegion);
+    }
+
+    // Add user to access group if groupId is provided
+    if (groupId && verkadaMember) {
+      await this.addUserToAccessGroup(groupId, verkadaMember.external_id, apiRegion);
+    }
+
+    return verkadaMember;
+  }
+
+  async getVerkadaMember(
+    external_id: string,
+    apiRegion: string,
+  ): Promise<any> {
+    return await this.request(VERKADA_ENDPOINTS.CORE_USER, apiRegion, {
+      method: 'GET',
+      query: { external_id },
+    });
+  }
+
+  async createVerkadaMember(
+    payload: CreateVerkadaMemberPayload,
+    apiRegion: string,
+  ): Promise<any> {
+    return await this.request(VERKADA_ENDPOINTS.CORE_USER, apiRegion, {
+      method: 'POST',
+      body: payload,
+    });
+  }
+
+  /**
+   * Adds a user to a Verkada access group
+   * This is typically used when user first signup, reactivating memberships or unpausing subscriptions
+   * @param groupId - The Verkada access group ID
+   * @param externalId - The user's external ID (Pronto user ID as string)
+   * @param apiRegion - The Verkada API region (e.g., 'api.au', 'api.us')
+   * @returns The result from Verkada API
+   */
+  async addUserToAccessGroup(
+    groupId: string,
+    externalId: string,
+    apiRegion: string,
+  ): Promise<any> {
+    if (!groupId || !externalId || !apiRegion) {
+      throw new Error(
+        'groupId, external_id, and apiRegion are required to add user to Verkada access group',
+      );
+    }
+
+    return await this.request(VERKADA_ENDPOINTS.ACCESS_GROUPS_ADD_USER, apiRegion, {
+      method: 'PUT',
+      query: {
+        group_id: groupId,
+      },
+      body: {
+        external_id: externalId,
+      },
+    });
+  }
+
+  // ==================== PRIVATE METHODS ====================
+
+  private async request(
+    endpoint: string,
+    apiRegion: string,
+    {
+      method = 'GET',
+      body = null,
+      query = null,
+    }: { method?: string; body?: any; query?: any } = {},
+  ): Promise<any> {
+    // Always get a valid token before making the request
+    const token = await this.getValidToken(apiRegion);
+
+    const verkadaEndpoint = this.getEndpoint(apiRegion);
+    let url = `${verkadaEndpoint}/${endpoint}`;
+
+    if (query) {
+      const params = new URLSearchParams();
+      Object.keys(query).forEach((key) => {
+        if (query[key] != null) {
+          params.append(key, String(query[key]));
+        }
+      });
+      const queryString = params.toString();
+      if (queryString) {
+        url += `?${queryString}`;
+      }
+    }
+
+    const options: any = {
+      method,
+      url,
+      headers: {
+        'x-verkada-auth': token,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+    };
+
+    if (body) options.data = body;
+
+    try {
+      const result = await firstValueFrom(
+        this.httpService.request(options).pipe(
+          catchError((error: AxiosError) => {
+            const status = error.response?.status;
+            
+            // Handle 404 and 400 as expected errors that shouldn't break the flow
+            if (status === 404 || status === 400) {
+              // Return null for 404/400 errors to allow callers to handle gracefully
+              return of({ data: null, status });
+            }
+
+            // For other errors, throw and report to Sentry
+            const fullError: any = new Error('Request to Verkada Failed.');
+
+            fullError.original = error;
+            fullError.data = error.response?.data;
+            throw fullError;
+          }),
+        ),
+      );
+
+      // Allow 204 (No Content), 404 (Not Found), and 400 (Bad Request) to have no data
+      if (!result?.data && ![204, 404, 400].includes(result?.status)) {
+        throw new Error('Verkada result is undefined');
+      }
+
+      // NOTE: Verkada DELETE requests return no data
+      // Return null for 404/400 errors to allow graceful handling by callers
+      return result?.data;
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Verkada Request error')
+        .captureException(error);
+      throw error;
+    }
+  }
+
+  /**
+   * Constructs Verkada API endpoint from region
+   * @param apiRegion - Region from config (e.g., 'api.au', 'api.us')
+   * @returns Full API endpoint URL
+   */
+  private getEndpoint(apiRegion: string): string {
+    // Construct endpoint: https://{region}.verkada.com
+    // apiRegion format: 'api.au' -> 'https://api.au.verkada.com'
+    return `https://${apiRegion}.verkada.com`;
+  }
+
+  /**
+   * Ensures always a valid token is available, refreshing if necessary
+   * @param apiRegion - Region from config (e.g., 'api.au', 'api.us')
+   * @returns A valid authentication token
+   */
+  private async getValidToken(apiRegion: string): Promise<string> {
+    const now = Date.now();
+    const isTokenExpired =
+      !this.token || !this.tokenExpiresAt || now >= this.tokenExpiresAt;
+
+    if (isTokenExpired) {
+      if (this.tokenRefreshPromise) {
+        return await this.tokenRefreshPromise;
+      }
+      this.tokenRefreshPromise = this.getToken(apiRegion).finally(() => {
+        this.tokenRefreshPromise = null;
+      });
+      return await this.tokenRefreshPromise;
+    }
+
+    return this.token;
+  }
+
+  /**
+   * Fetches a new authentication token from Verkada API
+   * Documentation: https://apidocs.verkada.com/reference/postloginapikeyviewv2
+   * Endpoint: POST https://{region}.verkada.com/token
+   * @param apiRegion - Region from config (e.g., 'api.au', 'api.us')
+   * @returns The authentication token
+   */
+  private async getToken(apiRegion: string): Promise<string> {
+    const verkadaEndpoint = this.getEndpoint(apiRegion);
+    const url = `${verkadaEndpoint}/${VERKADA_ENDPOINTS.TOKEN}`;
+
+    const options: any = {
+      method: 'POST',
+      url,
+      headers: {
+        'x-api-key': this.apiKey,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+    };
+
+    try {
+      const result = await firstValueFrom(
+        this.httpService.request(options).pipe(
+          catchError(async (error: AxiosError) => {
+            const fullError: any = new Error('Failed to get Verkada token.');
+            
+            // Log detailed error for debugging
+            console.error('Verkada token request error:', {
+              url: options.url,
+              method: options.method,
+              status: error.response?.status,
+              statusText: error.response?.statusText,
+              responseData: error.response?.data,
+              hasApiKey: !!this.apiKey,
+            });
+
+            fullError.original = error;
+            fullError.data = error.response?.data;
+            throw fullError;
+          }),
+        ),
+      );
+
+      const token = result?.data?.token;
+      if (!token) {
+        throw new Error('Token not found in Verkada response');
+      }
+
+      // Store token and expiration time
+      this.token = token;
+      this.tokenExpiresAt = Date.now() + this.TOKEN_VALIDITY_MS;
+
+      return token;
+    } catch (error) {
+      console.error('Error fetching Verkada token:', error);
+      Sentry.getCurrentScope()
+        .setTransactionName('Verkada Token Request error')
+        .captureException(error);
+      throw error;
+    }
+  }
+}
