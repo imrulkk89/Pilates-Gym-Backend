@@ -5,6 +5,8 @@ import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { KisiService } from 'src/kisi/kisi.service';
 import { InvoiceWithUserSubscription } from './types';
+import { VerkadaService } from 'src/verkada/verkada.service';
+import { DoorAccessProviderType } from '@prisma/client';
 
 @Injectable()
 export class InvoiceService {
@@ -12,6 +14,7 @@ export class InvoiceService {
     private readonly prismaService: PrismaService,
     private readonly chargebeeService: ChargebeeService,
     private readonly kisiService: KisiService,
+    private readonly verkadaService: VerkadaService,
   ) {}
   /*  create(createInvoiceDto: CreateInvoiceDto) {
     return 'This action adds a new invoice';
@@ -126,6 +129,7 @@ export class InvoiceService {
             subscription: {
               include: { studio: true },
             },
+            country: { include: { door_access_provider: true } },
           },
         },
       },
@@ -222,6 +226,16 @@ export class InvoiceService {
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Retry Payment - Kisi error')
+          .captureException(error);
+      }
+
+      try {
+        if(updatedInvoice?.user?.country?.door_access_provider?.name === DoorAccessProviderType.VERKADA) {
+          await this.verkadaService.grantUserDoorAccess(updatedInvoice.user);
+        }
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Retry Payment - Verkada error')
           .captureException(error);
       }
 
