@@ -1,9 +1,9 @@
 import {
-    Body,
-    Controller,
-    HttpException,
-    HttpStatus,
-    Post,
+  Body,
+  Controller,
+  HttpException,
+  HttpStatus,
+  Post,
 } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
@@ -11,35 +11,48 @@ import { EstimateCreateDto } from './dto/estimate-create.dto';
 
 @Controller('estimate')
 export class ChargebeeEstimateController {
-    constructor(private readonly chargebee: ChargebeeService) { }
+  constructor(private readonly chargebee: ChargebeeService) {}
 
-    @Post('sales-tax')
-    async estimateCreate(@Body() dto: EstimateCreateDto) {
-        try {
-            const estimate = await this.chargebee.estimateCreateSubscriptionForItems({
-                items: dto.subscriptionItems.map(({ item_price_id, quantity, unit_price }) => ({
-                    id: item_price_id,
-                    qty: quantity ?? 1,
-                    ...(typeof unit_price === 'number' ? { unitPrice: unit_price } : {}),
-                })),
-                coupons: dto.couponIds,
-                billingAddress: dto.billingAddress,
-                startDate: dto.startDate,
-                trialEndEpoch: dto.trialEnd,
-                invoiceNow: true,
-                currencyCode: dto.currencyCode,
-            });
+  @Post('sales-tax')
+  async estimateCreate(@Body() dto: EstimateCreateDto) {
+    try {
+      const estimate = await this.chargebee.estimateCreateSubscriptionForItems({
+        items: dto.subscriptionItems.map(
+          ({ item_price_id, quantity, unit_price }) => ({
+            id: item_price_id,
+            qty: quantity ?? 1,
+            ...(typeof unit_price === 'number'
+              ? { unitPrice: unit_price }
+              : {}),
+          }),
+        ),
+        coupons: dto.couponIds,
+        shippingAddress: dto.shippingAddress,
+        billingAddress: dto.billingAddress,
+        startDate: dto.startDate,
+        trialEndEpoch: dto.trialEnd,
+        invoiceNow: true,
+        currencyCode: dto.currencyCode,
+      });
 
-            return estimate;
-        } catch (err: any) { // TODO: add Custom Exception Filter globally
-            const eventId = Sentry.captureException(err);
-            if (err instanceof HttpException) {
-                throw err;
-            }
-            throw new HttpException(
-                `Failed to estimate. Reference ID: ${eventId ?? 'unknown'}`,
-                HttpStatus.BAD_GATEWAY,
-            );
-        }
+      return estimate;
+    } catch (err: any) {
+      // TODO: add Custom Exception Filter globally
+      let eventId: string | undefined;
+
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Chargebee Estimate Create');
+        scope.setExtra('dto', dto);
+        eventId = Sentry.captureException(err);
+      });
+
+      if (err instanceof HttpException) {
+        throw err;
+      }
+      throw new HttpException(
+        `Failed to estimate. Reference ID: ${eventId ?? 'unknown'}`,
+        HttpStatus.BAD_GATEWAY,
+      );
     }
+  }
 }

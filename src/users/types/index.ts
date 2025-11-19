@@ -32,6 +32,7 @@ export type UserWithBookingAndClass = {
       state: { id: string };
     };
   }[];
+  country_id: string;
 };
 
 export type UserInfoResponsePayload = {
@@ -44,4 +45,5 @@ export type UserInfoResponsePayload = {
   studio?: Pick<HomeStudio, 'id' | 'name' | 'city' | 'timezone'> & {
     state: { id: string };
   };
+  country_id: string;
 };

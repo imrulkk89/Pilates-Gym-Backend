@@ -590,6 +590,7 @@ export class UsersService {
           last_name: true,
           email: true,
           invite_code: true,
+          country_id: true,
           Booking: bookingId
             ? {
                 where: { id: bookingId, deleted_at: null },
@@ -631,6 +632,7 @@ export class UsersService {
       invite_code: user.invite_code,
       class: user.Booking?.[0]?.class ?? undefined,
       studio: user.Booking?.[0]?.studio ?? undefined,
+      country_id: user.country_id,
     } satisfies UserInfoResponsePayload;
   }
 
