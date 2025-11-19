@@ -13,6 +13,7 @@ import {
   ScheduledJobType,
   Subscription,
   InviteFlowType,
+  DoorAccessProviderType,
 } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import * as batchPromises from 'batch-promises';
@@ -24,6 +25,7 @@ import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { KisiService } from 'src/kisi/kisi.service';
+import { VerkadaService } from 'src/verkada/verkada.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import {
@@ -62,6 +64,7 @@ export class UsersService {
     private readonly bookingService: BookingService,
     private readonly pauseService: PauseService,
     private readonly kisiService: KisiService,
+    private readonly verkadaService: VerkadaService,
     private readonly invoiceService: InvoiceService,
     private readonly schedulerService: SchedulerService,
     private readonly configService: ConfigService,
@@ -187,7 +190,11 @@ export class UsersService {
           billing_address: createUserDto.billing_address,
         },
         include: {
-          country: true,
+          country: {
+            include: {
+              door_access_provider: true,
+            },
+          },
         },
       });
 
@@ -350,6 +357,22 @@ export class UsersService {
         Sentry.getCurrentScope()
           .setTransactionName('Signup - Kisi error')
           .captureException(error);
+      }
+
+      // Create Verkada Member account after user + subscription are created
+      // Only proceed if the country uses Verkada as the door access provider
+      try {
+        if (user?.country?.door_access_provider?.name === DoorAccessProviderType.VERKADA) {
+          const verkadaAccess = await this.verkadaService.grantUserDoorAccess(user);
+
+          if(!verkadaAccess) {
+            throw new Error(`Verkada member creation unsuccessful. Unable to grant door access for user - ${user.email} - in country - ${user.country?.name}`);
+          }
+        }
+      } catch (error) {
+        Sentry.getCurrentScope()
+        .setTransactionName('Signup - Verkada error')
+        .captureException(error);
       }
 
       return await this.findUserById(user.id);

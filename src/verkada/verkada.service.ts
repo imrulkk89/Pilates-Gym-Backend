@@ -55,7 +55,7 @@ export class VerkadaService {
 
     // Only proceed if Verkada is the door access provider
     if (doorAccessProvider?.name !== DoorAccessProviderType.VERKADA) {
-      return null;
+      return false;
     }
 
     try {
@@ -67,7 +67,7 @@ export class VerkadaService {
 
       if (!groupId) {
         const error = new Error(
-          `No group ID found for Verkada access provider for user - ${user.email}`,
+          `No group ID found for Verkada access provider for user - ${user.email} in country - ${user.country?.name || '-'}`,
         );
         Sentry.getCurrentScope()
           .setTransactionName('Verkada - addUserToAccessGroup error')

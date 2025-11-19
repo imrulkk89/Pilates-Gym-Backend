@@ -7,6 +7,7 @@ import { UsersController } from './users.controller';
 import { DnsModule } from 'src/dns/dns.module';
 import { EmailDomainValidator } from 'src/common/validators/email-domain-validator';
 import { KisiModule } from 'src/kisi/kisi.module';
+import { VerkadaModule } from 'src/verkada/verkada.module';
 import { InvoiceModule } from 'src/invoice/invoice.module';
 import { SchedulerModule } from 'src/scheduler/scheduler.module';
 import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
@@ -24,6 +25,7 @@ import { BookingModule } from 'src/booking/booking.module';
     PauseModule,
     DnsModule,
     KisiModule,
+    VerkadaModule,
     InvoiceModule,
     SchedulerModule,
     SocketlabsModule,
