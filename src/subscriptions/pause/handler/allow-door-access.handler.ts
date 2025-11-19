@@ -28,19 +28,19 @@ export class AllowDoorAccessHandler extends RollbackChainHandler<
   async execute(context: PauseContext): Promise<PauseContext> {
     const { subscriptionDetails, chargebeeSubscription } = context;
 
-    const memberKisiId: number = await this.pauseRepository.getMemberKisiId(
-      subscriptionDetails.user_id,
-    );
-
-    if (this.isActive(chargebeeSubscription)){
-      if(subscriptionDetails.user.country?.door_access_provider?.name === DoorAccessProviderType.VERKADA) {
-        await this.verkadaService.grantUserDoorAccess(subscriptionDetails.user);
-      } else {
-        await this.kisiService.updateUserAccess(memberKisiId, true);
-      }
+    if (!this.isActive(chargebeeSubscription)) {
+      return context;
     }
-
-    return context;
+    
+    const providerName = subscriptionDetails.user.country?.door_access_provider?.name;
+    
+    if (providerName === DoorAccessProviderType.VERKADA) {
+      await this.verkadaService.grantUserDoorAccess(subscriptionDetails.user);
+    } else {
+      const memberKisiId: number =
+        await this.pauseRepository.getMemberKisiId(subscriptionDetails.user_id);
+      await this.kisiService.updateUserAccess(memberKisiId, true);
+    }
   }
 
   cloneContext(context: PauseContext): PrevContext {

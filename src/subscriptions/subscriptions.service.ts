@@ -1494,11 +1494,13 @@ export class SubscriptionsService {
       }
 
       try {
-        if(userSubscription.user.country?.door_access_provider?.name === DoorAccessProviderType.VERKADA) {
+        if (userSubscription.user.country?.door_access_provider?.name === DoorAccessProviderType.VERKADA) {
           await this.verkadaService.grantUserDoorAccess(userSubscription.user);
         }
       } catch (error) {
-        Sentry.captureException(error);
+          Sentry.getCurrentScope()
+            .setTransactionName('Activate Plan - Verkada error')
+            .captureException(error);
       }
 
       try {
