@@ -66,7 +66,7 @@ export class DoorAccessService {
       } catch (error) {
         // Provider type exists in DB but not registered in factory
         console.warn(
-          `Provider type '${doorAccessProvider.name}' found in database but not registered in factory for user ${user.email}`,
+          `Provider type '${doorAccessProvider.name}' found in database but not registered in factory for user id - ${user.id}`,
         );
         return null;
       }
