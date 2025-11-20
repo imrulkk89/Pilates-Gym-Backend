@@ -39,7 +39,7 @@ export class VerkadaService {
   // ==================== PUBLIC METHODS ====================
 
   /**
-   * Grants user door access by creating a Verkada member (if needed) and adding them to the access group.
+   * Set up user in verkada system creating a Verkada member (if needed) and adding them to the access group.
    * Updates verkada_id in user record after successful member creation.
    * This handles all Verkada-specific logic internally: finding/creating member, adding to group.
    *
@@ -53,7 +53,7 @@ export class VerkadaService {
    *   - Verkada API operations fail (member creation, adding to access group, etc.)
    * All thrown errors are captured by Sentry with appropriate transaction names.
    */
-  async grantUserDoorAccess(
+  async setupVerkadaUserAccess(
     user: UserWithDoorAccessProvider,
   ): Promise<boolean> {
     const doorAccessProvider = user.country?.door_access_provider;
@@ -78,9 +78,10 @@ export class VerkadaService {
         const error = new Error(
           `No group ID found for Verkada access provider for user - ${user.email} in country - ${user.country?.name || '-'}`,
         );
-        Sentry.getCurrentScope()
-          .setTransactionName('Verkada - addUserToAccessGroup error')
-          .captureException(error);
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Verkada - addUserToAccessGroup error');
+          Sentry.captureException(error);
+        });
         throw error;
       }
 
@@ -96,7 +97,7 @@ export class VerkadaService {
         external_id: user.id,
         first_name: user.first_name,
         last_name: user.last_name || '',
-        email: user.email.toLowerCase(),
+        email: user.email,
         phone: user.phone,
       };
 
@@ -122,9 +123,10 @@ export class VerkadaService {
       }
       return true;
     } catch (error) {
-      Sentry.getCurrentScope()
-        .setTransactionName('Verkada - addUserToAccessGroup error')
-        .captureException(error);
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Verkada - addUserToAccessGroup error');
+        Sentry.captureException(error);
+      });
       throw error;
     }
   }
@@ -233,6 +235,49 @@ export class VerkadaService {
     }
   }
 
+  /**
+   * Removes a user from a Verkada access group
+   * @param groupId - The Verkada access group ID
+   * @param externalId - The user's external ID (Pronto user ID as string)
+   * @param apiRegion - The Verkada API region (e.g., 'api.au', 'api.us')
+   * @returns The result from Verkada API, or throws if the operation failed
+   * @throws Error if the operation fails
+   */
+  async removeUserFromAccessGroup(
+    groupId: string,
+    externalId: string,
+    apiRegion: string,
+  ): Promise<any> {
+    if (!groupId || !externalId || !apiRegion) {
+      throw new Error(
+        'groupId, external_id, and apiRegion are required to remove user from Verkada access group',
+      );
+    }
+
+    try {
+      // Verkada DELETE endpoint for removing user from access group
+      const result = await this.request(VERKADA_ENDPOINTS.ACCESS_GROUPS_ADD_USER, apiRegion, {
+        method: 'DELETE',
+        query: {
+          group_id: groupId,
+          external_id: externalId,
+        },
+      });
+
+      return result;
+    } catch (error: any) {
+      if (error) {
+        const errorMessage = `Failed to remove user from Verkada access group. groupId: ${groupId}, external_id: ${externalId}, apiRegion: ${apiRegion}`;
+        const enhancedError = new Error(errorMessage);
+        (enhancedError as any).original = error;
+        (enhancedError as any).status = error.status;
+        (enhancedError as any).data = error.data;
+        throw enhancedError;
+      }
+      throw error;
+    }
+  }
+
   // ==================== PRIVATE METHODS ====================
 
   private async request(
@@ -247,8 +292,8 @@ export class VerkadaService {
     // Always get a valid token before making the request
     const token = await this.getValidToken(apiRegion);
 
-    const verkadaEndpoint = this.getEndpoint(apiRegion);
-    let url = `${verkadaEndpoint}/${endpoint}`;
+    const verkadaApiDomain = this.getEndpoint(apiRegion);
+    let url = `${verkadaApiDomain}/${endpoint}`;
 
     if (query) {
       const params = new URLSearchParams();
@@ -313,9 +358,10 @@ export class VerkadaService {
       // Return null for 404/400 errors on GET requests to allow graceful handling by callers
       return result?.data;
     } catch (error) {
-      Sentry.getCurrentScope()
-        .setTransactionName('Verkada Request error')
-        .captureException(error);
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Verkada Request error');
+        Sentry.captureException(error);
+      });
       throw error;
     }
   }
@@ -336,7 +382,7 @@ export class VerkadaService {
    * @param apiRegion - Region from config (e.g., 'api.au', 'api.us')
    * @returns A valid authentication token
    */
-  private async getValidToken(apiRegion: string): Promise<string> {
+  async getValidToken(apiRegion: string): Promise<string> {
     const now = Date.now();
     const isTokenExpired =
       !this.token || !this.tokenExpiresAt || now >= this.tokenExpiresAt;
@@ -362,8 +408,8 @@ export class VerkadaService {
    * @returns The authentication token
    */
   private async getToken(apiRegion: string): Promise<string> {
-    const verkadaEndpoint = this.getEndpoint(apiRegion);
-    const url = `${verkadaEndpoint}/${VERKADA_ENDPOINTS.TOKEN}`;
+    const verkadaApiDomain = this.getEndpoint(apiRegion);
+    const url = `${verkadaApiDomain}/${VERKADA_ENDPOINTS.TOKEN}`;
 
     const options: any = {
       method: 'POST',
@@ -410,9 +456,10 @@ export class VerkadaService {
       return token;
     } catch (error) {
       console.error('Error fetching Verkada token:', error);
-      Sentry.getCurrentScope()
-        .setTransactionName('Verkada Token Request error')
-        .captureException(error);
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Verkada Token Request error');
+        Sentry.captureException(error);
+      });
       throw error;
     }
   }
