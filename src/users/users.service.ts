@@ -365,7 +365,7 @@ export class UsersService {
         if (user?.country?.door_access_provider?.name === DoorAccessProviderType.VERKADA) {
           const verkadaAccess = await this.verkadaService.grantUserDoorAccess(user);
 
-          if(!verkadaAccess) {
+          if (!verkadaAccess) {
             throw new Error(`Verkada member creation unsuccessful. Unable to grant door access for user - ${user.email} - in country - ${user.country?.name}`);
           }
         }
