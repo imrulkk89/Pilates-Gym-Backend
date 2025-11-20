@@ -99,6 +99,10 @@ export class VerkadaProvider implements DoorAccessProvider {
         throw error;
       }
 
+      if (!apiRegion) {
+        throw new Error(`Unable to determine API region for user ID: ${user.id}`);
+      }
+
       // Remove user from access group
       await this.verkadaService.removeUserFromAccessGroup(groupId, user.id, apiRegion);
       return true;
