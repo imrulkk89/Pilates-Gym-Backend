@@ -37,7 +37,7 @@ export class VerkadaProvider implements DoorAccessProvider {
   async provisionUser(user: UserWithDoorAccessProvider): Promise<boolean> {
     const doorAccessProvider = user.country?.door_access_provider;
     if (!doorAccessProvider) {
-      throw new Error(`No door access provider found for country - ${user.country?.name || '-'} for user - ${user.email}`);
+      throw new Error(`No door access provider found for country - ${user.country?.name || '-'} for user id - ${user.id}`);
     }
 
     // Only proceed if Verkada is the door access provider
@@ -68,7 +68,7 @@ export class VerkadaProvider implements DoorAccessProvider {
   async revokeUser(user: UserWithDoorAccessProvider): Promise<boolean> {
     const doorAccessProvider = user.country?.door_access_provider;
     if (!doorAccessProvider) {
-      throw new Error(`No door access provider found for country - ${user.country?.name || '-'} for user - ${user.email}`);
+      throw new Error(`No door access provider found for country - ${user.country?.name || '-'} for user id - ${user.id}`);
     }
 
     // Only proceed if Verkada is the door access provider
@@ -90,7 +90,7 @@ export class VerkadaProvider implements DoorAccessProvider {
 
       if (!groupId) {
         const error = new Error(
-          `No group ID found for Verkada access provider for user - ${user.email} in country - ${user.country?.name || '-'}`,
+          `No group ID found for Verkada access provider for user id - ${user.id} in country - ${user.country?.name || '-'}`,
         );
         Sentry.withScope((scope) => {
           scope.setTransactionName('Verkada - revokeUser error');
