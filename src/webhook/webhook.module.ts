@@ -19,7 +19,6 @@ import { HelperModule } from 'src/helpers/helper.module';
 import { NotificationsModule } from 'src/notifications/notifications.module';
 import { PushModule } from 'src/push/push.module';
 import { UpgradeModule } from 'src/subscriptions/upgrade/upgrade.module';
-import { VerkadaModule } from 'src/verkada/verkada.module';
 
 @Module({
   controllers: [WebhookController],
@@ -37,7 +36,6 @@ import { VerkadaModule } from 'src/verkada/verkada.module';
     UsersModule,
     BookingModule,
     KisiModule,
-    VerkadaModule,
     StudioModule,
     InvoiceModule,
     SocketlabsModule,
