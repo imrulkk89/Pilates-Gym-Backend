@@ -13,7 +13,7 @@ import { EstimateCreateDto } from './dto/estimate-create.dto';
 export class ChargebeeEstimateController {
   constructor(private readonly chargebee: ChargebeeService) {}
 
-  @Post('sales-tax')
+  @Post('all-cost')
   async estimateCreate(@Body() dto: EstimateCreateDto) {
     try {
       const estimate = await this.chargebee.estimateCreateSubscriptionForItems({
