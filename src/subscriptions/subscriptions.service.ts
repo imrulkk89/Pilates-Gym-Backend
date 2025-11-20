@@ -477,25 +477,11 @@ export class SubscriptionsService {
             include: { price: { include: { chargebee: true } } },
             where: { removed_at: null },
           },
-          user: { include: { country: {
-            include: { door_access_provider: true },
-          } } },
+          user: { include: { country: true } },
         },
       });
 
       const isRoaming = !!userSubscription?.all_access;
-      
-      // Re-add user to Verkada access group
-      try {
-        const doorAccessProvider = userSubscription?.user?.country?.door_access_provider;
-        if(doorAccessProvider && doorAccessProvider?.name === DoorAccessProviderType.VERKADA) {
-          await this.verkadaService.grantUserDoorAccess(userSubscription.user);
-        }
-      } catch (error) {
-        Sentry.getCurrentScope()
-          .setTransactionName('Reactivate - reactivateCanceledSubs - Verkada error')
-          .captureException(error);
-      }
 
       try {
         await this.analyticsService.track(
