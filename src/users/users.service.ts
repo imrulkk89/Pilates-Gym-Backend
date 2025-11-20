@@ -13,7 +13,6 @@ import {
   ScheduledJobType,
   Subscription,
   InviteFlowType,
-  DoorAccessProviderType,
 } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import * as batchPromises from 'batch-promises';
@@ -25,7 +24,7 @@ import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { KisiService } from 'src/kisi/kisi.service';
-import { VerkadaService } from 'src/verkada/verkada.service';
+import { DoorAccessService } from 'src/door-access/door-access.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import {
@@ -64,7 +63,7 @@ export class UsersService {
     private readonly bookingService: BookingService,
     private readonly pauseService: PauseService,
     private readonly kisiService: KisiService,
-    private readonly verkadaService: VerkadaService,
+    private readonly doorAccessService: DoorAccessService,
     private readonly invoiceService: InvoiceService,
     private readonly schedulerService: SchedulerService,
     private readonly configService: ConfigService,
@@ -359,20 +358,23 @@ export class UsersService {
           .captureException(error);
       }
 
-      // Create Verkada Member account after user + subscription are created
-      // Only proceed if the country uses Verkada as the door access provider
+      // Provision user in door access system after signup + subscription
+      // The DoorAccessService automatically resolves the correct provider based on the user's country
       try {
-        if (user?.country?.door_access_provider?.name === DoorAccessProviderType.VERKADA) {
-          const verkadaAccess = await this.verkadaService.grantUserDoorAccess(user);
+        const isUserDoorAccessProvisioned = await this.doorAccessService.provisionUser(user);
 
-          if (!verkadaAccess) {
-            throw new Error(`Verkada member creation unsuccessful. Unable to grant door access for user - ${user.email} - in country - ${user.country?.name}`);
-          }
+        if (!isUserDoorAccessProvisioned) {
+          // No provider configured for this country, or provider doesn't handle this user
+          // This is not necessarily an error - some countries may not have door access providers
+          console.log(`No door access provider configured for user - ${user.email} - in country - ${user.country?.name}`);
         }
       } catch (error) {
-        Sentry.getCurrentScope()
-        .setTransactionName('Signup - Verkada error')
-        .captureException(error);
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Signup - Door Access error');
+          Sentry.captureException(error);
+        });
+        // Log error but don't fail signup - door access is important but not critical for account creation
+        console.error(`Failed to provision door access for user ${user.email}:`, error);
       }
 
       return await this.findUserById(user.id);
