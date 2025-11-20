@@ -39,7 +39,7 @@ export class VerkadaService {
   // ==================== PUBLIC METHODS ====================
 
   /**
-   * Grants user door access by creating a Verkada member (if needed) and adding them to the access group.
+   * Set up user in verkada system creating a Verkada member (if needed) and adding them to the access group.
    * Updates verkada_id in user record after successful member creation.
    * This handles all Verkada-specific logic internally: finding/creating member, adding to group.
    *
@@ -53,7 +53,7 @@ export class VerkadaService {
    *   - Verkada API operations fail (member creation, adding to access group, etc.)
    * All thrown errors are captured by Sentry with appropriate transaction names.
    */
-  async grantUserDoorAccess(
+  async setupVerkadaUserAccess(
     user: UserWithDoorAccessProvider,
   ): Promise<boolean> {
     const doorAccessProvider = user.country?.door_access_provider;
@@ -235,6 +235,49 @@ export class VerkadaService {
     }
   }
 
+  /**
+   * Removes a user from a Verkada access group
+   * @param groupId - The Verkada access group ID
+   * @param externalId - The user's external ID (Pronto user ID as string)
+   * @param apiRegion - The Verkada API region (e.g., 'api.au', 'api.us')
+   * @returns The result from Verkada API, or throws if the operation failed
+   * @throws Error if the operation fails
+   */
+  async removeUserFromAccessGroup(
+    groupId: string,
+    externalId: string,
+    apiRegion: string,
+  ): Promise<any> {
+    if (!groupId || !externalId || !apiRegion) {
+      throw new Error(
+        'groupId, external_id, and apiRegion are required to remove user from Verkada access group',
+      );
+    }
+
+    try {
+      // Verkada DELETE endpoint for removing user from access group
+      const result = await this.request(VERKADA_ENDPOINTS.ACCESS_GROUPS_ADD_USER, apiRegion, {
+        method: 'DELETE',
+        query: {
+          group_id: groupId,
+          external_id: externalId,
+        },
+      });
+
+      return result;
+    } catch (error: any) {
+      if (error) {
+        const errorMessage = `Failed to remove user from Verkada access group. groupId: ${groupId}, external_id: ${externalId}, apiRegion: ${apiRegion}`;
+        const enhancedError = new Error(errorMessage);
+        (enhancedError as any).original = error;
+        (enhancedError as any).status = error.status;
+        (enhancedError as any).data = error.data;
+        throw enhancedError;
+      }
+      throw error;
+    }
+  }
+
   // ==================== PRIVATE METHODS ====================
 
   private async request(
@@ -339,7 +382,7 @@ export class VerkadaService {
    * @param apiRegion - Region from config (e.g., 'api.au', 'api.us')
    * @returns A valid authentication token
    */
-  private async getValidToken(apiRegion: string): Promise<string> {
+  async getValidToken(apiRegion: string): Promise<string> {
     const now = Date.now();
     const isTokenExpired =
       !this.token || !this.tokenExpiresAt || now >= this.tokenExpiresAt;
