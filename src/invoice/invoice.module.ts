@@ -4,12 +4,11 @@ import { InvoiceController } from './invoice.controller';
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { ChargebeeModule } from 'src/chargebee/chargebee.module';
 import { KisiModule } from 'src/kisi/kisi.module';
-import { VerkadaModule } from 'src/verkada/verkada.module';
 
 @Module({
   controllers: [InvoiceController],
   providers: [InvoiceService],
-  imports: [PrismaModule, ChargebeeModule, KisiModule, VerkadaModule],
+  imports: [PrismaModule, ChargebeeModule, KisiModule],
   exports: [InvoiceService],
 })
 export class InvoiceModule {}
