@@ -18,7 +18,7 @@ import { StudioModule } from 'src/studio/studio.module';
 import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 import { ScheduleChangeGuard } from './guards/schedule-change.guard';
 import { SchedulerModule } from 'src/scheduler/scheduler.module';
-import { VerkadaModule } from 'src/verkada/verkada.module';
+import { DoorAccessModule } from 'src/door-access/door-access.module';
 
 @Module({
   providers: [
@@ -37,7 +37,7 @@ import { VerkadaModule } from 'src/verkada/verkada.module';
     AnalyticsModule,
     KisiModule,
     InvoiceModule,
-    VerkadaModule,
+    DoorAccessModule,
     PauseModule,
     StudioModule,
     JwtModule,

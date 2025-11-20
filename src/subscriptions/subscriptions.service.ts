@@ -17,7 +17,6 @@ import {
   PriceType,
   ScheduledJobType,
   Prisma,
-  DoorAccessProviderType,
 } from '@prisma/client';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { ChargebeePlanPrice } from 'src/chargebee/types';
@@ -46,7 +45,7 @@ import {
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from './repository/subscription.repository.interface';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
-import { VerkadaService } from 'src/verkada/verkada.service';
+import { DoorAccessService } from 'src/door-access/door-access.service';
 
 @Injectable()
 export class SubscriptionsService {
@@ -59,7 +58,7 @@ export class SubscriptionsService {
     private readonly configService: ConfigService,
     private readonly socketLabsService: SocketlabsService,
     private readonly schedulerService: SchedulerService,
-    private readonly verkadaService: VerkadaService,
+    private readonly doorAccessService: DoorAccessService,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {}
@@ -1479,12 +1478,14 @@ export class SubscriptionsService {
         Sentry.captureException(error);
       }
 
+      // Re-instate door access
       try {
-        if(userSubscription.user.country?.door_access_provider?.name === DoorAccessProviderType.VERKADA) {
-          await this.verkadaService.grantUserDoorAccess(userSubscription.user);
-        }
+        await this.doorAccessService.provisionUser(userSubscription.user);
       } catch (error) {
-        Sentry.captureException(error);
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Reactivate Subscription - Door Access error');
+          Sentry.captureException(error);
+        });
       }
 
       try {
