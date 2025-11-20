@@ -78,9 +78,10 @@ export class VerkadaService {
         const error = new Error(
           `No group ID found for Verkada access provider for user - ${user.email} in country - ${user.country?.name || '-'}`,
         );
-        Sentry.getCurrentScope()
-          .setTransactionName('Verkada - addUserToAccessGroup error')
-          .captureException(error);
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Verkada - addUserToAccessGroup error');
+          Sentry.captureException(error);
+        });
         throw error;
       }
 
@@ -122,9 +123,10 @@ export class VerkadaService {
       }
       return true;
     } catch (error) {
-      Sentry.getCurrentScope()
-        .setTransactionName('Verkada - addUserToAccessGroup error')
-        .captureException(error);
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Verkada - addUserToAccessGroup error');
+        Sentry.captureException(error);
+      });
       throw error;
     }
   }
@@ -313,9 +315,10 @@ export class VerkadaService {
       // Return null for 404/400 errors on GET requests to allow graceful handling by callers
       return result?.data;
     } catch (error) {
-      Sentry.getCurrentScope()
-        .setTransactionName('Verkada Request error')
-        .captureException(error);
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Verkada Request error');
+        Sentry.captureException(error);
+      });
       throw error;
     }
   }
@@ -410,9 +413,10 @@ export class VerkadaService {
       return token;
     } catch (error) {
       console.error('Error fetching Verkada token:', error);
-      Sentry.getCurrentScope()
-        .setTransactionName('Verkada Token Request error')
-        .captureException(error);
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Verkada Token Request error');
+        Sentry.captureException(error);
+      });
       throw error;
     }
   }
