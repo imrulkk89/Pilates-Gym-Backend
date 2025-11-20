@@ -4,9 +4,7 @@ import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handle
 import { PauseContext } from './context/pause-context';
 import { PauseRepository } from '../repository/pause.repository';
 import { KisiService } from 'src/kisi/kisi.service';
-import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
-import { VerkadaService } from 'src/verkada/verkada.service';
-import { DoorAccessProviderType } from '@prisma/client';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';;
 
 type PrevContext = {
   userId: string;
@@ -20,7 +18,6 @@ export class AllowDoorAccessHandler extends RollbackChainHandler<
   constructor(
     private readonly pauseRepository: PauseRepository,
     private readonly kisiService: KisiService,
-    private readonly verkadaService: VerkadaService,
   ) {
     super();
   }
@@ -33,11 +30,7 @@ export class AllowDoorAccessHandler extends RollbackChainHandler<
     );
 
     if (this.isActive(chargebeeSubscription)){
-      if(subscriptionDetails.user.country?.door_access_provider?.name === DoorAccessProviderType.VERKADA) {
-        await this.verkadaService.grantUserDoorAccess(subscriptionDetails.user);
-      } else {
-        await this.kisiService.updateUserAccess(memberKisiId, true);
-      }
+      await this.kisiService.updateUserAccess(memberKisiId, true);
     }
 
     return context;

@@ -34,7 +34,7 @@ export class DoorAccessService {
   }
 
   /**
-   * Revokes a user's door access.
+   * Revokes a user from door access provider.
    * Automatically resolves the correct provider based on the user's country.
    * 
    * @param user - User object with country and door_access_provider relation
