@@ -247,8 +247,8 @@ export class VerkadaService {
     // Always get a valid token before making the request
     const token = await this.getValidToken(apiRegion);
 
-    const verkadaEndpoint = this.getEndpoint(apiRegion);
-    let url = `${verkadaEndpoint}/${endpoint}`;
+    const verkadaApiDomain = this.getEndpoint(apiRegion);
+    let url = `${verkadaApiDomain}/${endpoint}`;
 
     if (query) {
       const params = new URLSearchParams();
@@ -362,8 +362,8 @@ export class VerkadaService {
    * @returns The authentication token
    */
   private async getToken(apiRegion: string): Promise<string> {
-    const verkadaEndpoint = this.getEndpoint(apiRegion);
-    const url = `${verkadaEndpoint}/${VERKADA_ENDPOINTS.TOKEN}`;
+    const verkadaApiDomain = this.getEndpoint(apiRegion);
+    const url = `${verkadaApiDomain}/${VERKADA_ENDPOINTS.TOKEN}`;
 
     const options: any = {
       method: 'POST',
