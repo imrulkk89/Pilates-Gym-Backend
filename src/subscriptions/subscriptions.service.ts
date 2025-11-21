@@ -45,6 +45,7 @@ import {
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from './repository/subscription.repository.interface';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { DoorAccessService } from 'src/door-access/door-access.service';
 
 @Injectable()
 export class SubscriptionsService {
@@ -57,6 +58,7 @@ export class SubscriptionsService {
     private readonly configService: ConfigService,
     private readonly socketLabsService: SocketlabsService,
     private readonly schedulerService: SchedulerService,
+    private readonly doorAccessService: DoorAccessService,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {}
@@ -1225,7 +1227,7 @@ export class SubscriptionsService {
           subscription_items: {
             where: { removed_at: null },
           },
-          user: { include: { country: true } },
+          user: { include: { country: { include: { door_access_provider: true } } } },
         },
       });
 
@@ -1409,7 +1411,7 @@ export class SubscriptionsService {
         },
         include: {
           studio: true,
-          user: { include: { country: true } },
+          user: { include: { country: { include: { door_access_provider: true } } } },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: { price: { include: { chargebee: true } } },
@@ -1474,6 +1476,16 @@ export class SubscriptionsService {
         );
       } catch (error) {
         Sentry.captureException(error);
+      }
+
+      // Re-instate door access
+      try {
+        await this.doorAccessService.provisionUser(userSubscription.user);
+      } catch (error) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Reactivate Subscription - Door Access error');
+          Sentry.captureException(error);
+        });
       }
 
       try {
