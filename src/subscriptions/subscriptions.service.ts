@@ -363,7 +363,7 @@ export class SubscriptionsService {
               capacity_settings: true,
             },
           },
-          user: { include: { country: { include: { door_access_provider: true } }, inviter: { select: { invite_flow_type: true } }, } },
+          user: { include: { country: true, inviter: { select: { invite_flow_type: true } }, } },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: { price: { include: { chargebee: true } } },
@@ -439,18 +439,6 @@ export class SubscriptionsService {
         Sentry.getCurrentScope()
           .setTransactionName('Segment Error')
           .captureException(error);
-      }
-
-      // Revoke user from door access provider
-      try {
-        await this.doorAccessService.revokeUser(updatedSubscription.user);
-      } catch (error) {
-        Sentry.withScope((scope) => {
-          scope.setTransactionName('Cancel Subscription - Door Access error');
-          Sentry.captureException(error);
-        });
-        // Log error but don't fail cancellation - door access revocation is important but not critical
-        console.error(`Failed to revoke door access for user ${userId}:`, error);
       }
 
       return updatedSubscription;
