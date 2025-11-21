@@ -31,4 +31,3 @@ export interface DoorAccessProvider {
    */
   revokeUser(user: UserWithDoorAccessProvider): Promise<boolean>;
 }
-

@@ -16,7 +16,7 @@ import { VerkadaProvider } from './providers/verkada.provider';
     VerkadaProvider,
     // Future providers:
     // KisiProvider,
-    
+
     // Factory and service
     DoorAccessProviderFactory,
     DoorAccessService,
@@ -27,4 +27,3 @@ import { VerkadaProvider } from './providers/verkada.provider';
   ],
 })
 export class DoorAccessModule {}
-

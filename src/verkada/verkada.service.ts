@@ -63,7 +63,9 @@ export class VerkadaService {
   ): Promise<boolean> {
     const doorAccessProvider = user.country?.door_access_provider;
     if (!doorAccessProvider) {
-      throw new Error(`No door access provider found for country - ${user.country?.name || '-'} for user  id - ${user.id}`);
+      throw new Error(
+        `No door access provider found for country - ${user.country?.name || '-'} for user  id - ${user.id}`,
+      );
     }
 
     // Only proceed if Verkada is the door access provider
@@ -108,7 +110,9 @@ export class VerkadaService {
       );
 
       if (!verkadaMember) {
-        throw new Error(`Verkada member creation unsuccessful for user  id - ${user.id}`);
+        throw new Error(
+          `Verkada member creation unsuccessful for user  id - ${user.id}`,
+        );
       }
 
       const updatedUser = await this.prismaService.user.update({
@@ -119,7 +123,9 @@ export class VerkadaService {
       });
 
       if (!updatedUser) {
-        throw new Error(`Verkada member creation unsuccessful for user  id - ${user.id}`);
+        throw new Error(
+          `Verkada member creation unsuccessful for user  id - ${user.id}`,
+        );
       }
       return true;
     } catch (error) {
@@ -158,18 +164,14 @@ export class VerkadaService {
     return verkadaMember;
   }
 
-  async getVerkadaMember(
-    external_id: string,
-  ): Promise<any> {
+  async getVerkadaMember(external_id: string): Promise<any> {
     return await this.request(VERKADA_ENDPOINTS.CORE_USER, {
       method: 'GET',
       query: { external_id },
     });
   }
 
-  async createVerkadaMember(
-    payload: CreateVerkadaMemberPayload,
-  ): Promise<any> {
+  async createVerkadaMember(payload: CreateVerkadaMemberPayload): Promise<any> {
     return await this.request(VERKADA_ENDPOINTS.CORE_USER, {
       method: 'POST',
       body: payload,
@@ -195,15 +197,18 @@ export class VerkadaService {
     }
 
     try {
-      const result = await this.request(VERKADA_ENDPOINTS.ACCESS_GROUPS_ADD_USER, {
-        method: 'PUT',
-        query: {
-          group_id: groupId,
+      const result = await this.request(
+        VERKADA_ENDPOINTS.ACCESS_GROUPS_ADD_USER,
+        {
+          method: 'PUT',
+          query: {
+            group_id: groupId,
+          },
+          body: {
+            external_id: externalId,
+          },
         },
-        body: {
-          external_id: externalId,
-        },
-      });
+      );
 
       // Note: PUT requests should throw on 400/404 errors, so if we reach here,
       // the operation succeeded. Null/undefined is acceptable for 204 No Content responses.
@@ -218,10 +223,10 @@ export class VerkadaService {
       return result;
     } catch (error: any) {
       // Handle idempotent case: user already in group (400 error with "User already a member" message)
-      const isAlreadyMember = 
-        error?.status === 400 && 
+      const isAlreadyMember =
+        error?.status === 400 &&
         error?.data?.message === 'User already a member';
-      
+
       if (isAlreadyMember) {
         // User is already in group - this is a success case (idempotent operation)
         // Silently ignore and continue
@@ -260,13 +265,16 @@ export class VerkadaService {
 
     try {
       // Verkada DELETE endpoint for removing user from access group
-      const result = await this.request(VERKADA_ENDPOINTS.ACCESS_GROUPS_ADD_USER, {
-        method: 'DELETE',
-        query: {
-          group_id: groupId,
-          external_id: externalId,
+      const result = await this.request(
+        VERKADA_ENDPOINTS.ACCESS_GROUPS_ADD_USER,
+        {
+          method: 'DELETE',
+          query: {
+            group_id: groupId,
+            external_id: externalId,
+          },
         },
-      });
+      );
 
       return result;
     } catch (error: any) {
@@ -328,11 +336,11 @@ export class VerkadaService {
         this.httpService.request(options).pipe(
           catchError((error: AxiosError) => {
             const status = error.response?.status;
-            
+
             // Only allow silent handling of 404/400 for GET requests (user not found is expected)
             // For mutating operations (PUT/POST/DELETE/PATCH), these indicate real errors
             const isGetRequest = method.toUpperCase() === 'GET';
-            
+
             if ((status === 404 || status === 400) && isGetRequest) {
               // Return null for 404/400 errors on GET requests to allow callers to handle gracefully
               return of({ data: null, status });
@@ -426,7 +434,7 @@ export class VerkadaService {
         this.httpService.request(options).pipe(
           catchError(async (error: AxiosError) => {
             const fullError: any = new Error('Failed to get Verkada token.');
-            
+
             // Log detailed error for debugging
             console.error('Verkada token request error:', {
               url: options.url,
