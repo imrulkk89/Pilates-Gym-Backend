@@ -74,10 +74,6 @@ export class VerkadaService {
     try {
       const config = doorAccessProvider.config as Record<string, any> | null;
       const groupId = config?.['group_id'];
-      // Use api_region from config if available, otherwise fall back to country code pattern
-      const configRegion = config?.['api_region'];
-      const apiRegion =
-        configRegion || `api.${user.country?.country_code?.toLowerCase()}`;
 
       if (!groupId) {
         const error = new Error(
@@ -222,6 +218,17 @@ export class VerkadaService {
 
       return result;
     } catch (error: any) {
+      // Handle idempotent case: user already in group (400 error with "User already a member" message)
+      const isAlreadyMember = 
+        error?.status === 400 && 
+        error?.data?.message === 'User already a member';
+      
+      if (isAlreadyMember) {
+        // User is already in group - this is a success case (idempotent operation)
+        // Silently ignore and continue
+        return { success: true, alreadyExists: true };
+      }
+
       // Enhance error with context if not already present
       if (error) {
         const errorMessage = `Failed to add user to Verkada access group. groupId: ${groupId}, external_id: ${externalId}, apiRegion: ${this.apiRegion}`;
