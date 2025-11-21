@@ -2,17 +2,9 @@ import { UserWithDoorAccessProvider } from 'src/users/types';
 
 /**
  * Minimal contract for door access providers.
- * All providers must implement these three core operations.
+ * All providers must implement these two core operations.
  */
 export interface DoorAccessProvider {
-  /**
-   * Authenticates with the provider's API and returns a valid token.
-   * This is typically called internally by the provider when needed.
-   * @param apiRegion - Optional region identifier for multi-region providers
-   * @returns Promise resolving to an authentication token
-   */
-  authenticate(apiRegion?: string): Promise<string>;
-
   /**
    * Provisions a user in the door access system.
    * This may involve creating a user account, adding them to access groups, etc.
