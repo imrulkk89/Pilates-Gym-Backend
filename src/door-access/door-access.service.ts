@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { UserWithDoorAccessProvider } from 'src/users/types';
 import { DoorAccessProviderFactory } from './factory/door-access-provider.factory';
 import { DoorAccessProvider } from './interfaces/door-access-provider.interface';
+import * as Sentry from '@sentry/nestjs';
 
 /**
  * Service that provides a clean, provider-agnostic interface for door access operations.
@@ -68,6 +69,11 @@ export class DoorAccessService {
         console.warn(
           `Provider type '${doorAccessProvider.name}' found in database but not registered in factory for user id - ${user.id}`,
         );
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Door access provider not registered in factory');
+          scope.setContext('user', { id: user.id, country_code: user.country?.country_code });
+          Sentry.captureException(error);
+        });
         return null;
       }
     }
@@ -78,6 +84,14 @@ export class DoorAccessService {
         return await this.providerFactory.getProviderByCountry(user.country.country_code);
       } catch (error) {
         // No provider configured for this country
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Door access provider not registered in factory');
+          scope.setContext('user', { id: user.id, country_code: user.country?.country_code });
+          Sentry.captureException(error);
+        });
+        console.warn(
+          `No provider configured for country code '${user.country?.country_code}' for user id - ${user.id}`,
+        );
         return null;
       }
     }
