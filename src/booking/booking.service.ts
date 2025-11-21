@@ -400,7 +400,7 @@ export class BookingService {
         include: {
           user: true,
           class: { include: { class_type: true } },
-          studio: { include: { booking_settings: true, state: true } }
+          studio: { include: { booking_settings: true, state: true } },
         },
       });
 
@@ -522,7 +522,8 @@ export class BookingService {
       class: {
         ...booking.class,
         booked_slots: booking.class._count.bookings,
-        is_class_full: booking.class._count.bookings >= booking.class.class_size,
+        is_class_full:
+          booking.class._count.bookings >= booking.class.class_size,
       },
     }));
 
@@ -1235,13 +1236,12 @@ export class BookingService {
     inviteeBooking: BookingWithUserAndStudioAndState,
     zonedTime: Date,
   ) {
-
     // Notification
     try {
       await this.notificationsService.create({
         user_id: inviterBooking.user_id,
-        title: `You are doing a class with ${inviteeBooking.user.first_name} ${inviteeBooking.user.last_name}`,
-        description: `${inviteeBooking.user.first_name} accepted your invite to the ${format(zonedTime, 'p')} class in ${inviteeBooking.studio.name} on ${format(zonedTime, 'MMM do yyyy')}.`,
+        title: `${inviteeBooking.user.first_name} accepted your class invite`,
+        description: `${inviteeBooking.user.first_name} ${inviteeBooking.user.last_name} is joining you at the ${format(zonedTime, 'p')} class in ${inviteeBooking.studio.name} on ${format(zonedTime, 'MMM do yyyy')}.`,
       });
     } catch (error) {
       Sentry.withScope((scope) => {
@@ -1277,7 +1277,10 @@ export class BookingService {
         },
       };
 
-      await this.socketLabsService.sendEmail(inviterBooking.user.email, options);
+      await this.socketLabsService.sendEmail(
+        inviterBooking.user.email,
+        options,
+      );
     } catch (error) {
       Sentry.withScope((scope) => {
         scope.setTransactionName('Send invite accepted email error');
