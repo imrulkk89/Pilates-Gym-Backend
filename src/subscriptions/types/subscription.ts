@@ -58,7 +58,7 @@ export type SubscriptionWithUserStudio = Prisma.SubscriptionGetPayload<{
 export type SubscriptionWithUserStudioPrice = Prisma.SubscriptionGetPayload<{
   include: {
     studio: true;
-    user: { include: { country: true, inviter: { select: { invite_flow_type: true } } } };
+    user: { include: { country: { include: { door_access_provider: true } }, inviter: { select: { invite_flow_type: true } } } };
     subscription_items: {
       include: { price: { include: { chargebee: true } } };
     };

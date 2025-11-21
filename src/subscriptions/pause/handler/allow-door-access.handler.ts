@@ -29,8 +29,9 @@ export class AllowDoorAccessHandler extends RollbackChainHandler<
       subscriptionDetails.user_id,
     );
 
-    if (this.isActive(chargebeeSubscription))
+    if (this.isActive(chargebeeSubscription)) {
       await this.kisiService.updateUserAccess(memberKisiId, true);
+    }
 
     return context;
   }

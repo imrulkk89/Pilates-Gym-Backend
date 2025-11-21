@@ -195,6 +195,7 @@ model User {
   email                  String          @unique
   chargebee_id           String          @unique
   kisi_id                Int?            @unique
+  verkada_id             Int?            @unique
   phone                  String?
   password               String
   refresh_token          String?
@@ -285,7 +286,7 @@ model Subscription {
   created_at         DateTime                      @default(now())
   updated_at         DateTime                      @updatedAt
   billing_period     String?
-  tax_rate           Decimal?                      @db.Decimal(5,2)
+  tax_rate           Decimal?                      @db.Decimal(5, 2)
   sub_total          Int?
   total              Int?
   invoice            Invoice[]
@@ -335,25 +336,41 @@ model ScheduledSubscriptionChange {
 }
 
 model Country {
-  id                      String          @id @default(uuid())
-  name                    String          @unique
-  country_code            String          @unique
+  id                      String              @id @default(uuid())
+  name                    String              @unique
+  country_code            String              @unique
   currency                String
-  require_billing_address Boolean         @default(false)
+  require_billing_address Boolean             @default(false)
   language                String?
   date_format             String?
   time_format             String?
   regional_urls           Json?
-  created_at              DateTime        @default(now())
-  updated_at              DateTime        @updatedAt
+  created_at              DateTime            @default(now())
+  updated_at              DateTime            @updatedAt
   chargebee_item          ChargebeeItem[]
   studio                  HomeStudio[]
   state                   State[]
   town                    Town[]
   user                    User[]
   plan_sets               PlanSet[]
-  terms_url      String?
-  privacy_url    String?
+  terms_url               String?
+  privacy_url             String?
+  door_access_provider    DoorAccessProvider?
+}
+
+model DoorAccessProvider {
+  id         String                 @id @default(uuid())
+  country_id String                 @unique
+  name       DoorAccessProviderType
+  config     Json? // Provider-specific configuration (e.g., { group_id: "..." } for Verkada)
+  created_at DateTime               @default(now())
+  updated_at DateTime               @updatedAt
+  country    Country                @relation(fields: [country_id], references: [id], onDelete: Cascade)
+}
+
+enum DoorAccessProviderType {
+  KISI
+  VERKADA
 }
 
 model State {
@@ -611,12 +628,11 @@ model ClassInvite {
   created_at         DateTime @default(now())
   updated_at         DateTime @updatedAt
 
+  @@unique([inviter_booking_id, invitee_booking_id])
   @@index([inviter_user_id], map: "idx_class_invite_inviter_user")
   @@index([invitee_user_id], map: "idx_class_invite_invitee_user")
   @@index([inviter_booking_id], map: "idx_class_invite_inviter_booking")
   @@index([invitee_booking_id], map: "idx_class_invite_invitee_booking")
-
-  @@unique([inviter_booking_id, invitee_booking_id])
 }
 
 model Interaction {

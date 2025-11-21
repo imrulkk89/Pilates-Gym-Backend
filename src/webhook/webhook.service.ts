@@ -67,6 +67,7 @@ import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper
 import { UpgradeService } from 'src/subscriptions/upgrade/upgrade.service';
 import { SegmentEventNames } from 'src/segment/common/events';
 import { KisiWebhookEvent } from './types/kisi';
+import { DoorAccessService } from 'src/door-access/door-access.service';
 
 @Injectable()
 export class WebhookService {
@@ -92,6 +93,7 @@ export class WebhookService {
     private readonly subscriptionHelpers: SubscriptionHelper,
     private readonly subscriptionUpgradeService: UpgradeService,
     private readonly notificationService: NotificationsService,
+    private readonly doorAccessService: DoorAccessService,
   ) {
     this.init();
   }
@@ -606,7 +608,7 @@ export class WebhookService {
         },
         include: {
           studio: true,
-          user: { include: { country: true, inviter: true, } },
+          user: { include: { country: { include: { door_access_provider: true } }, inviter: true, } },
           chargebee: true,
         },
       });
@@ -642,6 +644,18 @@ export class WebhookService {
         Sentry.getCurrentScope()
           .setTransactionName('Chargebee Webhook - Kisi error')
           .captureException(error);
+      }
+
+      // Revoke door access (handles all providers including Verkada)
+      try {
+        await this.doorAccessService.revokeUser(subscription.user);
+      } catch (error) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Chargebee Webhook - Door Access error');
+          Sentry.captureException(error);
+        });
+        // Log error but don't fail webhook processing
+        console.error(`Failed to revoke door access for user ${user.id}:`, error);
       }
 
       // Make Segment call
