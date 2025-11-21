@@ -181,7 +181,6 @@ export class VerkadaService {
    * This is typically used when user first signup, reactivating memberships or unpausing subscriptions
    * @param groupId - The Verkada access group ID
    * @param externalId - The user's external ID (Pronto user ID as string)
-   * @param apiRegion - The Verkada API region (e.g., 'api.au', 'api.us')
    * @returns The result from Verkada API, or throws if the operation failed
    * @throws Error if the operation fails (e.g., 400/404 status, null response, or invalid configuration)
    */
@@ -246,7 +245,6 @@ export class VerkadaService {
    * Removes a user from a Verkada access group
    * @param groupId - The Verkada access group ID
    * @param externalId - The user's external ID (Pronto user ID as string)
-   * @param apiRegion - The Verkada API region (e.g., 'api.au', 'api.us')
    * @returns The result from Verkada API, or throws if the operation failed
    * @throws Error if the operation fails
    */
@@ -373,7 +371,6 @@ export class VerkadaService {
 
   /**
    * Constructs Verkada API endpoint from region
-   * @param apiRegion - Region from config (e.g., 'api.au', 'api.us')
    * @returns Full API endpoint URL
    */
   private getEndpoint(): string {
@@ -384,7 +381,6 @@ export class VerkadaService {
 
   /**
    * Ensures always a valid token is available, refreshing if necessary
-   * @param apiRegion - Region from config (e.g., 'api.au', 'api.us')
    * @returns A valid authentication token
    */
   async getValidToken(): Promise<string> {
@@ -409,7 +405,6 @@ export class VerkadaService {
    * Fetches a new authentication token from Verkada API
    * Documentation: https://apidocs.verkada.com/reference/postloginapikeyviewv2
    * Endpoint: POST https://{region}.verkada.com/token
-   * @param apiRegion - Region from config (e.g., 'api.au', 'api.us')
    * @returns The authentication token
    */
   private async getToken(): Promise<string> {
