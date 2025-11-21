@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { UserWithDoorAccessProvider } from 'src/users/types';
 import { DoorAccessProviderFactory } from './factory/door-access-provider.factory';
 import { DoorAccessProvider } from './interfaces/door-access-provider.interface';
+import * as Sentry from '@sentry/nestjs';
 
 /**
  * Service that provides a clean, provider-agnostic interface for door access operations.
@@ -12,6 +13,8 @@ import { DoorAccessProvider } from './interfaces/door-access-provider.interface'
  */
 @Injectable()
 export class DoorAccessService {
+  private readonly logger = new Logger(DoorAccessService.name);
+
   constructor(
     private readonly providerFactory: DoorAccessProviderFactory,
   ) {}
@@ -65,9 +68,14 @@ export class DoorAccessService {
         return this.providerFactory.getProviderByType(doorAccessProvider.name);
       } catch (error) {
         // Provider type exists in DB but not registered in factory
-        console.warn(
+        this.logger.warn(
           `Provider type '${doorAccessProvider.name}' found in database but not registered in factory for user id - ${user.id}`,
         );
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('DoorAccess - unregistered provider type');
+          scope.setContext('user', { id: user.id, country_code: user.country?.country_code });
+          Sentry.captureException(error);
+        });
         return null;
       }
     }
@@ -78,6 +86,14 @@ export class DoorAccessService {
         return await this.providerFactory.getProviderByCountry(user.country.country_code);
       } catch (error) {
         // No provider configured for this country
+        this.logger.warn(
+          `No provider configured for country code '${user.country?.country_code}' for user id - ${user.id}`,
+        );
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('DoorAccess - no provider configured');
+          scope.setContext('user', { id: user.id, country_code: user.country?.country_code });
+          Sentry.captureException(error);
+        });
         return null;
       }
     }

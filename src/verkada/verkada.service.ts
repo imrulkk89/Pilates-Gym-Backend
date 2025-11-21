@@ -20,6 +20,7 @@ export interface CreateVerkadaMemberPayload {
 @Injectable()
 export class VerkadaService {
   private apiKey: string;
+  private apiRegion: string;
   private token: string | null = null;
   private tokenExpiresAt: number | null = null;
   private readonly TOKEN_VALIDITY_MS = 30 * 60 * 1000; // 30 minutes in milliseconds
@@ -33,6 +34,10 @@ export class VerkadaService {
     this.apiKey = configService.get<string>('VERKADA_API_KEY');
     if (!this.apiKey) {
       throw new Error('VERKADA_API_KEY is not configured');
+    }
+    this.apiRegion = configService.get<string>('VERKADA_API_REGION');
+    if (!this.apiRegion) {
+      throw new Error('VERKADA_API_REGION is not configured');
     }
   }
 
@@ -58,7 +63,7 @@ export class VerkadaService {
   ): Promise<boolean> {
     const doorAccessProvider = user.country?.door_access_provider;
     if (!doorAccessProvider) {
-      throw new Error(`No door access provider found for country - ${user.country?.name || '-'} for user - ${user.email}`);
+      throw new Error(`No door access provider found for country - ${user.country?.name || '-'} for user  id - ${user.id}`);
     }
 
     // Only proceed if Verkada is the door access provider
@@ -69,14 +74,10 @@ export class VerkadaService {
     try {
       const config = doorAccessProvider.config as Record<string, any> | null;
       const groupId = config?.['group_id'];
-      // Use api_region from config if available, otherwise fall back to country code pattern
-      const configRegion = config?.['api_region'];
-      const apiRegion =
-        configRegion || `api.${user.country?.country_code?.toLowerCase()}`;
 
       if (!groupId) {
         const error = new Error(
-          `No group ID found for Verkada access provider for user - ${user.email} in country - ${user.country?.name || '-'}`,
+          `No group ID found for Verkada access provider for user id - ${user.id} in country - ${user.country?.name || '-'}`,
         );
         Sentry.withScope((scope) => {
           scope.setTransactionName('Verkada - addUserToAccessGroup error');
@@ -88,7 +89,7 @@ export class VerkadaService {
       // if user.verkada_id exists, user already exists in Verkada - directly add to access group
       if (user.verkada_id) {
         // addUserToAccessGroup throws on failure, so if we reach here, the operation succeeded
-        await this.addUserToAccessGroup(groupId, user.id, apiRegion);
+        await this.addUserToAccessGroup(groupId, user.id);
         return true;
       }
 
@@ -103,12 +104,11 @@ export class VerkadaService {
 
       const verkadaMember = await this.createVerkadaMemberAndAddToAccessGroup(
         verkadaMemberData,
-        apiRegion,
         groupId,
       );
 
       if (!verkadaMember) {
-        throw new Error(`Verkada member creation unsuccessful for user - ${user.email}`);
+        throw new Error(`Verkada member creation unsuccessful for user  id - ${user.id}`);
       }
 
       const updatedUser = await this.prismaService.user.update({
@@ -119,7 +119,7 @@ export class VerkadaService {
       });
 
       if (!updatedUser) {
-        throw new Error(`Verkada member creation unsuccessful for user - ${user.email}`);
+        throw new Error(`Verkada member creation unsuccessful for user  id - ${user.id}`);
       }
       return true;
     } catch (error) {
@@ -133,27 +133,26 @@ export class VerkadaService {
 
   async createVerkadaMemberAndAddToAccessGroup(
     payload: CreateVerkadaMemberPayload,
-    apiRegion: string,
     groupId?: string,
   ): Promise<any> {
     const { external_id } = payload;
 
     // Fetch member from Verkada by external_id, if they already exist
     let verkadaMember = null;
-    const existingMember = await this.getVerkadaMember(external_id, apiRegion);
+    const existingMember = await this.getVerkadaMember(external_id);
 
     if (existingMember) {
       verkadaMember = existingMember;
     } else {
       // Create new Verkada user
       // external_id is required, other fields are optional
-      verkadaMember = await this.createVerkadaMember(payload, apiRegion);
+      verkadaMember = await this.createVerkadaMember(payload);
     }
 
     // Add user to access group if groupId is provided
     if (groupId && verkadaMember) {
       // addUserToAccessGroup throws on failure, so if we reach here, the operation succeeded
-      await this.addUserToAccessGroup(groupId, verkadaMember.external_id, apiRegion);
+      await this.addUserToAccessGroup(groupId, verkadaMember.external_id);
     }
 
     return verkadaMember;
@@ -161,9 +160,8 @@ export class VerkadaService {
 
   async getVerkadaMember(
     external_id: string,
-    apiRegion: string,
   ): Promise<any> {
-    return await this.request(VERKADA_ENDPOINTS.CORE_USER, apiRegion, {
+    return await this.request(VERKADA_ENDPOINTS.CORE_USER, {
       method: 'GET',
       query: { external_id },
     });
@@ -171,9 +169,8 @@ export class VerkadaService {
 
   async createVerkadaMember(
     payload: CreateVerkadaMemberPayload,
-    apiRegion: string,
   ): Promise<any> {
-    return await this.request(VERKADA_ENDPOINTS.CORE_USER, apiRegion, {
+    return await this.request(VERKADA_ENDPOINTS.CORE_USER, {
       method: 'POST',
       body: payload,
     });
@@ -184,23 +181,21 @@ export class VerkadaService {
    * This is typically used when user first signup, reactivating memberships or unpausing subscriptions
    * @param groupId - The Verkada access group ID
    * @param externalId - The user's external ID (Pronto user ID as string)
-   * @param apiRegion - The Verkada API region (e.g., 'api.au', 'api.us')
    * @returns The result from Verkada API, or throws if the operation failed
    * @throws Error if the operation fails (e.g., 400/404 status, null response, or invalid configuration)
    */
   async addUserToAccessGroup(
     groupId: string,
     externalId: string,
-    apiRegion: string,
   ): Promise<any> {
-    if (!groupId || !externalId || !apiRegion) {
+    if (!groupId || !externalId) {
       throw new Error(
-        'groupId, external_id, and apiRegion are required to add user to Verkada access group',
+        'groupId, external_id are required to add user to Verkada access group',
       );
     }
 
     try {
-      const result = await this.request(VERKADA_ENDPOINTS.ACCESS_GROUPS_ADD_USER, apiRegion, {
+      const result = await this.request(VERKADA_ENDPOINTS.ACCESS_GROUPS_ADD_USER, {
         method: 'PUT',
         query: {
           group_id: groupId,
@@ -216,15 +211,26 @@ export class VerkadaService {
       // We'll allow null as valid for 204 responses but validate otherwise.
       if (result === undefined) {
         throw new Error(
-          `Failed to add user to Verkada access group: unexpected undefined response. groupId: ${groupId}, external_id: ${externalId}, apiRegion: ${apiRegion}`,
+          `Failed to add user to Verkada access group: unexpected undefined response. groupId: ${groupId}, external_id: ${externalId}, apiRegion: ${this.apiRegion}`,
         );
       }
 
       return result;
     } catch (error: any) {
+      // Handle idempotent case: user already in group (400 error with "User already a member" message)
+      const isAlreadyMember = 
+        error?.status === 400 && 
+        error?.data?.message === 'User already a member';
+      
+      if (isAlreadyMember) {
+        // User is already in group - this is a success case (idempotent operation)
+        // Silently ignore and continue
+        return { success: true, alreadyExists: true };
+      }
+
       // Enhance error with context if not already present
       if (error) {
-        const errorMessage = `Failed to add user to Verkada access group. groupId: ${groupId}, external_id: ${externalId}, apiRegion: ${apiRegion}`;
+        const errorMessage = `Failed to add user to Verkada access group. groupId: ${groupId}, external_id: ${externalId}, apiRegion: ${this.apiRegion}`;
         const enhancedError = new Error(errorMessage);
         (enhancedError as any).original = error;
         (enhancedError as any).status = error.status;
@@ -239,24 +245,22 @@ export class VerkadaService {
    * Removes a user from a Verkada access group
    * @param groupId - The Verkada access group ID
    * @param externalId - The user's external ID (Pronto user ID as string)
-   * @param apiRegion - The Verkada API region (e.g., 'api.au', 'api.us')
    * @returns The result from Verkada API, or throws if the operation failed
    * @throws Error if the operation fails
    */
   async removeUserFromAccessGroup(
     groupId: string,
     externalId: string,
-    apiRegion: string,
   ): Promise<any> {
-    if (!groupId || !externalId || !apiRegion) {
+    if (!groupId || !externalId) {
       throw new Error(
-        'groupId, external_id, and apiRegion are required to remove user from Verkada access group',
+        'groupId, external_id are required to remove user from Verkada access group',
       );
     }
 
     try {
       // Verkada DELETE endpoint for removing user from access group
-      const result = await this.request(VERKADA_ENDPOINTS.ACCESS_GROUPS_ADD_USER, apiRegion, {
+      const result = await this.request(VERKADA_ENDPOINTS.ACCESS_GROUPS_ADD_USER, {
         method: 'DELETE',
         query: {
           group_id: groupId,
@@ -267,7 +271,7 @@ export class VerkadaService {
       return result;
     } catch (error: any) {
       if (error) {
-        const errorMessage = `Failed to remove user from Verkada access group. groupId: ${groupId}, external_id: ${externalId}, apiRegion: ${apiRegion}`;
+        const errorMessage = `Failed to remove user from Verkada access group. groupId: ${groupId}, external_id: ${externalId}, apiRegion: ${this.apiRegion}`;
         const enhancedError = new Error(errorMessage);
         (enhancedError as any).original = error;
         (enhancedError as any).status = error.status;
@@ -282,7 +286,6 @@ export class VerkadaService {
 
   private async request(
     endpoint: string,
-    apiRegion: string,
     {
       method = 'GET',
       body = null,
@@ -290,9 +293,9 @@ export class VerkadaService {
     }: { method?: string; body?: any; query?: any } = {},
   ): Promise<any> {
     // Always get a valid token before making the request
-    const token = await this.getValidToken(apiRegion);
+    const token = await this.getValidToken();
 
-    const verkadaApiDomain = this.getEndpoint(apiRegion);
+    const verkadaApiDomain = this.getEndpoint();
     let url = `${verkadaApiDomain}/${endpoint}`;
 
     if (query) {
@@ -368,21 +371,19 @@ export class VerkadaService {
 
   /**
    * Constructs Verkada API endpoint from region
-   * @param apiRegion - Region from config (e.g., 'api.au', 'api.us')
    * @returns Full API endpoint URL
    */
-  private getEndpoint(apiRegion: string): string {
+  private getEndpoint(): string {
     // Construct endpoint: https://{region}.verkada.com
     // apiRegion format: 'api.au' -> 'https://api.au.verkada.com'
-    return `https://${apiRegion}.verkada.com`;
+    return `https://${this.apiRegion}.verkada.com`;
   }
 
   /**
    * Ensures always a valid token is available, refreshing if necessary
-   * @param apiRegion - Region from config (e.g., 'api.au', 'api.us')
    * @returns A valid authentication token
    */
-  async getValidToken(apiRegion: string): Promise<string> {
+  async getValidToken(): Promise<string> {
     const now = Date.now();
     const isTokenExpired =
       !this.token || !this.tokenExpiresAt || now >= this.tokenExpiresAt;
@@ -391,7 +392,7 @@ export class VerkadaService {
       if (this.tokenRefreshPromise) {
         return await this.tokenRefreshPromise;
       }
-      this.tokenRefreshPromise = this.getToken(apiRegion).finally(() => {
+      this.tokenRefreshPromise = this.getToken().finally(() => {
         this.tokenRefreshPromise = null;
       });
       return await this.tokenRefreshPromise;
@@ -404,11 +405,10 @@ export class VerkadaService {
    * Fetches a new authentication token from Verkada API
    * Documentation: https://apidocs.verkada.com/reference/postloginapikeyviewv2
    * Endpoint: POST https://{region}.verkada.com/token
-   * @param apiRegion - Region from config (e.g., 'api.au', 'api.us')
    * @returns The authentication token
    */
-  private async getToken(apiRegion: string): Promise<string> {
-    const verkadaApiDomain = this.getEndpoint(apiRegion);
+  private async getToken(): Promise<string> {
+    const verkadaApiDomain = this.getEndpoint();
     const url = `${verkadaApiDomain}/${VERKADA_ENDPOINTS.TOKEN}`;
 
     const options: any = {

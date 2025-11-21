@@ -18,11 +18,8 @@ export class VerkadaProvider implements DoorAccessProvider {
    * @param apiRegion - Region from config (e.g., 'api.au', 'api.us')
    * @returns The authentication token
    */
-  async authenticate(apiRegion?: string): Promise<string> {
-    if (!apiRegion) {
-      throw new Error('apiRegion is required for Verkada authentication');
-    }
-    return await this.verkadaService.getValidToken(apiRegion);
+  async authenticate(): Promise<string> {
+    return await this.verkadaService.getValidToken();
   }
 
   /**
@@ -104,7 +101,7 @@ export class VerkadaProvider implements DoorAccessProvider {
       }
 
       // Remove user from access group
-      await this.verkadaService.removeUserFromAccessGroup(groupId, user.id, apiRegion);
+      await this.verkadaService.removeUserFromAccessGroup(groupId, user.id);
       return true;
     } catch (error) {
       Sentry.withScope((scope) => {
