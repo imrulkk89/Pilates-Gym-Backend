@@ -63,7 +63,7 @@ export class VerkadaService {
   ): Promise<boolean> {
     const doorAccessProvider = user.country?.door_access_provider;
     if (!doorAccessProvider) {
-      throw new Error(`No door access provider found for country - ${user.country?.name || '-'} for user - ${user.email}`);
+      throw new Error(`No door access provider found for country - ${user.country?.name || '-'} for user  id - ${user.id}`);
     }
 
     // Only proceed if Verkada is the door access provider
@@ -108,7 +108,7 @@ export class VerkadaService {
       );
 
       if (!verkadaMember) {
-        throw new Error(`Verkada member creation unsuccessful for user - ${user.email}`);
+        throw new Error(`Verkada member creation unsuccessful for user  id - ${user.id}`);
       }
 
       const updatedUser = await this.prismaService.user.update({
@@ -119,7 +119,7 @@ export class VerkadaService {
       });
 
       if (!updatedUser) {
-        throw new Error(`Verkada member creation unsuccessful for user - ${user.email}`);
+        throw new Error(`Verkada member creation unsuccessful for user  id - ${user.id}`);
       }
       return true;
     } catch (error) {
