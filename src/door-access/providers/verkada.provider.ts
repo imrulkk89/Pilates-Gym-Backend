@@ -14,15 +14,6 @@ export class VerkadaProvider implements DoorAccessProvider {
   constructor(private readonly verkadaService: VerkadaService) {}
 
   /**
-   * Authenticates with Verkada API and returns a valid token.
-   * @param apiRegion - Region from config (e.g., 'api.au', 'api.us')
-   * @returns The authentication token
-   */
-  async authenticate(): Promise<string> {
-    return await this.verkadaService.getValidToken();
-  }
-
-  /**
    * Provisions a user in Verkada by creating a member (if needed) and adding them to the access group.
    * Updates verkada_id in user record after successful member creation.
    * @param user - User object with country and door_access_provider relation
@@ -81,9 +72,6 @@ export class VerkadaProvider implements DoorAccessProvider {
     try {
       const config = doorAccessProvider.config as Record<string, any> | null;
       const groupId = config?.['group_id'];
-      const configRegion = config?.['api_region'];
-      const apiRegion =
-        configRegion || `api.${user.country?.country_code?.toLowerCase()}`;
 
       if (!groupId) {
         const error = new Error(
@@ -94,10 +82,6 @@ export class VerkadaProvider implements DoorAccessProvider {
           Sentry.captureException(error);
         });
         throw error;
-      }
-
-      if (!apiRegion) {
-        throw new Error(`Unable to determine API region for user ID: ${user.id}`);
       }
 
       // Remove user from access group
