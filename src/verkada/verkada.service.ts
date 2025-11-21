@@ -77,7 +77,7 @@ export class VerkadaService {
 
       if (!groupId) {
         const error = new Error(
-          `No group ID found for Verkada access provider for user - ${user.email} in country - ${user.country?.name || '-'}`,
+          `No group ID found for Verkada access provider for user id - ${user.id} in country - ${user.country?.name || '-'}`,
         );
         Sentry.withScope((scope) => {
           scope.setTransactionName('Verkada - addUserToAccessGroup error');
