@@ -32,7 +32,6 @@ import { UnPauseAllowedGuard } from './guards/unpause-allowed.guard';
 import { ScheduledPauseAdjustDateHandler } from './handler/schedule-pause-adjust-date.handler';
 import { WebhookPauseAdjustDateHandler } from './handler/webhook-pause-adjust-date.handler';
 import { SchedulerModule } from 'src/scheduler/scheduler.module';
-import { VerkadaModule } from 'src/verkada/verkada.module';
 
 @Module({
   providers: [
@@ -67,7 +66,6 @@ import { VerkadaModule } from 'src/verkada/verkada.module';
     ChargebeeModule,
     AnalyticsModule,
     KisiModule,
-    VerkadaModule,
     BookingModule,
     ConfigModule,
     SocketlabsModule,

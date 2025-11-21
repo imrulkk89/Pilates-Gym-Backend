@@ -4,7 +4,7 @@ import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handle
 import { PauseContext } from './context/pause-context';
 import { PauseRepository } from '../repository/pause.repository';
 import { KisiService } from 'src/kisi/kisi.service';
-import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';;
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 type PrevContext = {
   userId: string;
