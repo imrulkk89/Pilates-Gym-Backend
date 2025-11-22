@@ -1236,6 +1236,9 @@ export class BookingService {
     inviteeBooking: BookingWithUserAndStudioAndState,
     zonedTime: Date,
   ) {
+    // Guard sending accepted email for joining waitlist
+    if(inviteeBooking.is_waitlist) return;
+    
     // Notification
     try {
       await this.notificationsService.create({
