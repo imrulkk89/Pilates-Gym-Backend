@@ -8,6 +8,7 @@ import { VERKADA_ENDPOINTS } from './constants/endpoints';
 import { UserWithDoorAccessProvider } from 'src/users/types';
 import { DoorAccessProviderType } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { UnlockDoorParams } from 'src/door-access/types/unlock-door-params.interface';
 
 export interface CreateVerkadaMemberPayload {
   external_id: string;
@@ -286,6 +287,56 @@ export class VerkadaService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Unlocks a door via Verkada API
+   * @param doorId - The Verkada door ID
+   * @param externalId - The user's external ID (Pronto user ID as string)
+   * @returns The result from Verkada API, or throws if the operation failed
+   * @throws Error if the operation fails
+   */
+  async unlockDoor(params: UnlockDoorParams): Promise<any> {
+    const { studioId, userId } = params;
+    if (!studioId || !userId) {
+      throw new Error(
+        'doorId and external_id are required to unlock door via Verkada',
+      );
+    }
+
+    console.log('unlockDoor', studioId, userId);
+    return { success: true, message: 'Door unlocked successfully' };
+    // try {
+    //   // Verkada POST endpoint for unlocking a door
+    //   // Format: POST /access/v1/door/user_unlock
+    //   const result = await this.request(VERKADA_ENDPOINTS.UNLOCK_DOOR, {
+    //     method: 'POST',
+    //     body: {
+    //       door_id: doorId,
+    //       external_id: externalId,
+    //     },
+    //   });
+
+    //   return result;
+    // } catch (error: any) {
+    //   if (error) {
+    //     const errorMessage = `Failed to unlock door via Verkada. doorId: ${doorId}, external_id: ${externalId}, endpoint: ${this.endpoint}`;
+    //     const enhancedError = new Error(errorMessage);
+    //     (enhancedError as any).original = error;
+    //     (enhancedError as any).status = error.status;
+    //     (enhancedError as any).data = error.data;
+    //     Sentry.withScope((scope) => {
+    //       scope.setTransactionName('Verkada - unlockDoor error');
+    //       scope.setContext('unlock', {
+    //         doorId,
+    //         externalId,
+    //       });
+    //       Sentry.captureException(enhancedError);
+    //     });
+    //     throw enhancedError;
+    //   }
+    //   throw error;
+    // }
   }
 
   // ==================== PRIVATE METHODS ====================

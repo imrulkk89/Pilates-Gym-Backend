@@ -1,9 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { UserWithDoorAccessProvider } from 'src/users/types';
 import { DoorAccessProviderType } from '@prisma/client';
 import { VerkadaService } from 'src/verkada/verkada.service';
 import { DoorAccessProvider } from '../interfaces/door-access-provider.interface';
+import { PrismaService } from 'src/prisma/prisma.service';
 import * as Sentry from '@sentry/nestjs';
+import { UnlockDoorParams } from '../types/unlock-door-params.interface';
 
 /**
  * VerkadaProvider implements the DoorAccessProvider interface by delegating to VerkadaService.
@@ -11,7 +13,12 @@ import * as Sentry from '@sentry/nestjs';
  */
 @Injectable()
 export class VerkadaProvider implements DoorAccessProvider {
-  constructor(private readonly verkadaService: VerkadaService) {}
+  private readonly logger = new Logger(VerkadaProvider.name);
+
+  constructor(
+    private readonly verkadaService: VerkadaService,
+    private readonly prismaService: PrismaService,
+  ) {}
 
   /**
    * Provisions a user in Verkada by creating a member (if needed) and adding them to the access group.
@@ -98,5 +105,40 @@ export class VerkadaProvider implements DoorAccessProvider {
       });
       throw error;
     }
+  }
+
+  /**
+   * Unlocks a door via Verkada API.
+   * Performs Verkada-specific validations before calling the unlock API.
+   * 
+   * @param studioId - The studio ID
+   * @param externalId - The user's external ID (Pronto user ID as string)
+   * @returns Promise resolving to the result from Verkada API
+   * @throws BadRequestException if user doesn't have verkada_id
+   * @throws Error if unlock fails
+   */
+  async unlockDoor(params: UnlockDoorParams): Promise<any> {
+    const { userId } = params;
+    // Verkada-specific validation: user must have verkada_id
+    const user = await this.prismaService.user.findUnique({
+      where: { id: userId },
+      select: { verkada_id: true },
+    });
+
+    if (!user?.verkada_id) {
+      this.logger.error('User has not been provisioned for Verkada door access', { userId });
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Verkada - unlockDoor error');
+        Sentry.captureException(new Error(
+          'User has not been provisioned for Verkada door access',
+        ));
+      });
+      throw new BadRequestException(
+        'User has not been provisioned for Verkada door access',
+      );
+    }
+
+    // Call Verkada API to unlock the door
+    return await this.verkadaService.unlockDoor(params);
   }
 }
