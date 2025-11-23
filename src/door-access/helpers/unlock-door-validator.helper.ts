@@ -12,6 +12,8 @@ import {
 } from './timezone.helper';
 import { calculateDistance } from './distance.helper';
 import { Coordinates } from '../types/unlock-door-params.interface';
+import { addMinutes } from 'date-fns';
+import { toZonedTime, fromZonedTime } from 'date-fns-tz';
 
 /**
  * Helper class for validating door unlock requests.
@@ -308,43 +310,63 @@ export class UnlockDoorValidator {
       );
     }
 
-    // Scenario 2: All bookings in the past (late check-in)
-    const allBookingsInPast = bookingsToday.every(
-      (booking) => booking.date < nowUtc,
-    );
+    // Calculate unlock windows for each booking
+    // User can unlock: 15 minutes before start time through end of class
+    const validBookings = bookingsToday.filter((booking) => {
+      const bookingStartUtc = booking.date;
+      const bookingEndUtc = this.calculateBookingEndTime(
+        bookingStartUtc,
+        booking.class.end_time,
+        studio.timezone,
+      );
 
-    if (allBookingsInPast) {
-      this.loggerService.warn(
-        this.logger,
-        `All bookings for today have passed. userId: ${userId}, studioId: ${studioId}, bookingsTodayCount: ${bookingsToday.length}`,
-        {
-          transactionName: 'DoorAccess - late check in',
-          context: {
-            unlock: {
-              userId,
-              studioId,
-              bookingsTodayCount: bookingsToday.length,
+      // Calculate 15 minutes before booking start
+      const fifteenMinutesBeforeStart = addMinutes(bookingStartUtc, -15);
+
+      // Check if current time is within the unlock window
+      // Window: 15 minutes before start <= nowUtc <= end of class
+      return (
+        nowUtc >= fifteenMinutesBeforeStart && nowUtc <= bookingEndUtc
+      );
+    });
+
+    // Scenario 2: All bookings are in the past (late check-in)
+    if (validBookings.length === 0) {
+      // Check if all bookings have ended
+      const allBookingsEnded = bookingsToday.every((booking) => {
+        const bookingEndUtc = this.calculateBookingEndTime(
+          booking.date,
+          booking.class.end_time,
+          studio.timezone,
+        );
+        return nowUtc > bookingEndUtc;
+      });
+
+      if (allBookingsEnded) {
+        this.loggerService.warn(
+          this.logger,
+          `All bookings for today have ended. userId: ${userId}, studioId: ${studioId}, bookingsTodayCount: ${bookingsToday.length}`,
+          {
+            transactionName: 'DoorAccess - late check in',
+            context: {
+              unlock: {
+                userId,
+                studioId,
+                bookingsTodayCount: bookingsToday.length,
+              },
             },
           },
-        },
-      );
-      return mapStatusToResponse(
-        DoorUnlockStatusResponseType.late_check_in,
-        'All your bookings for today have passed. You can only unlock the door within 15 minutes of your booking time.',
-      );
-    }
+        );
+        return mapStatusToResponse(
+          DoorUnlockStatusResponseType.late_check_in,
+          'All your bookings for today have passed. You can only unlock the door within 15 minutes of your booking time or during your class.',
+        );
+      }
 
-    // Scenario 3: Check if any bookings are within 15-minute window (early check-in)
-    // Compare UTC dates (booking.date is UTC, nowUtc and fifteenMinutesFromNowUtc are UTC)
-    const upcomingBookings = bookingsToday.filter(
-      (booking) =>
-        booking.date >= nowUtc && booking.date <= fifteenMinutesFromNowUtc,
-    );
-
-    if (upcomingBookings.length === 0) {
+      // Scenario 3: Bookings exist but not within unlock window (early check-in)
       this.loggerService.warn(
         this.logger,
-        `User has bookings today but not within 15 minutes. userId: ${userId}, studioId: ${studioId}`,
+        `User has bookings today but not within unlock window. userId: ${userId}, studioId: ${studioId}`,
         {
           transactionName: 'DoorAccess - early check in',
           context: {
@@ -358,12 +380,38 @@ export class UnlockDoorValidator {
       );
       return mapStatusToResponse(
         DoorUnlockStatusResponseType.early_check_in,
-        'You have a booking today, but it is not within the next 15 minutes. Please wait until your booking time to unlock the door.',
+        'You have a booking today, but it is not within the next 15 minutes. Please wait until 15 minutes before your booking time to unlock the door.',
       );
     }
 
-    // Validation passed - user has bookings within the 15-minute window
+    // Validation passed - user has bookings within the unlock window
     return null;
+  }
+
+  /**
+   * Calculates the booking end time in UTC from booking start time and class end time.
+   * @param bookingStartUtc - Booking start time in UTC
+   * @param endTimeString - Class end time as string (e.g., "10:00") in studio timezone
+   * @param timezone - Studio timezone (e.g., 'America/New_York')
+   * @returns Booking end time in UTC
+   */
+  private calculateBookingEndTime(
+    bookingStartUtc: Date,
+    endTimeString: string,
+    timezone: string,
+  ): Date {
+    // Parse the end time string (format: "HH:mm")
+    const [hours, minutes] = endTimeString.split(':').map(Number);
+
+    // Convert booking start time to studio timezone to get the date
+    const bookingStartZoned = toZonedTime(bookingStartUtc, timezone);
+
+    // Create end time in studio timezone with the same date as booking start
+    const bookingEndZoned = new Date(bookingStartZoned);
+    bookingEndZoned.setHours(hours, minutes, 0, 0);
+
+    // Convert back to UTC
+    return fromZonedTime(bookingEndZoned, timezone);
   }
 
   /**
@@ -374,7 +422,12 @@ export class UnlockDoorValidator {
    * @param studioId - The studio ID
    * @returns Error response if validation fails, null if valid
    */
-  async validateUserCoordinates(coordinates: Coordinates, studio: StudioWithDoorAccess, userId: string, studioId: string): Promise<UnlockDoorResponseWithHttpStatus | null> {
+  async validateUserCoordinates(
+    coordinates: Coordinates,
+    studio: StudioWithDoorAccess,
+    userId: string,
+    studioId: string,
+  ): Promise<UnlockDoorResponseWithHttpStatus | null> {
     // Studio coordinates from lat/long fields
     if (!studio.lat || !studio.long) {
       // Studio doesn't have coordinates configured, skip validation
