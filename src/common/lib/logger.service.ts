@@ -34,7 +34,7 @@ export class LoggerService {
 
     // Log to NestJS Logger
     if (logContext) {
-      logger.error(message, logContext);
+      logger.error(message, '', JSON.stringify(logContext));
     } else {
       logger.error(message);
     }
