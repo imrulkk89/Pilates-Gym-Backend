@@ -118,7 +118,7 @@ export class VerkadaService {
       const updatedUser = await this.prismaService.user.update({
         where: { id: user.id },
         data: {
-          verkada_id: verkadaMember.id,
+          verkada_id: verkadaMember.user_id,
         },
       });
 
