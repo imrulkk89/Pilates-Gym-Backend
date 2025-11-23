@@ -429,7 +429,7 @@ export class UnlockDoorValidator {
     studioId: string,
   ): Promise<UnlockDoorResponseWithHttpStatus | null> {
     // Studio coordinates from lat/long fields
-    if (!studio.lat || !studio.long) {
+    if (studio.lat === null || studio.long === null) {
       // Studio doesn't have coordinates configured, skip validation
       return null;
     }
