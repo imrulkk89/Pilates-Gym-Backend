@@ -146,7 +146,7 @@ export class LoggerService {
       }
 
       if (logContext) {
-        scope.setContext('log', JSON(logContext));
+        scope.setContext('log', logContext);
       }
 
       Sentry.captureException(error);
