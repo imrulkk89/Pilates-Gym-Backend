@@ -10,6 +10,8 @@ import {
   getTodayDateRangeInUtc,
   getFifteenMinutesFromNowInUtc,
 } from './timezone.helper';
+import { calculateDistance } from './distance.helper';
+import { Coordinates } from '../types/unlock-door-params.interface';
 
 /**
  * Helper class for validating door unlock requests.
@@ -214,7 +216,7 @@ export class UnlockDoorValidator {
     if (doorId && !studio.verkadaDoorIds.includes(doorId)) {
       this.loggerService.error(
         this.logger,
-        `Door id ${doorId} not found in studio.verkadaDoorIds for studio id - ${studioId}, studioName: ${studio.name}`,
+        `Door id ${doorId} not found in studio.verkadaDoorIds for studio id - ${studioId}, studioName: ${studio.name}. User ID: ${userId}.`,
         {
           transactionName:
             'DoorAccess - door id not found in studio.verkadaDoorIds',
@@ -289,7 +291,7 @@ export class UnlockDoorValidator {
     if (bookingsToday.length === 0) {
       this.loggerService.warn(
         this.logger,
-        `No bookings found for today. userId: ${userId}, studioId: ${studioId}`,
+        `No bookings found for today. userId: ${userId}, studioId: ${studioId}. User ID: ${userId}.`,
         {
           transactionName: 'DoorAccess - no booking today',
           context: {
@@ -361,6 +363,41 @@ export class UnlockDoorValidator {
     }
 
     // Validation passed - user has bookings within the 15-minute window
+    return null;
+  }
+
+  /**
+   * Validates that user coordinates are within the studio's radius
+   * @param coordinates - The user coordinates to validate
+   * @param studio - The studio object
+   * @param userId - The user ID
+   * @param studioId - The studio ID
+   * @returns Error response if validation fails, null if valid
+   */
+  async validateUserCoordinates(coordinates: Coordinates, studio: StudioWithDoorAccess, userId: string, studioId: string): Promise<UnlockDoorResponseWithHttpStatus | null> {
+    // Studio coordinates from lat/long fields
+    if (!studio.lat || !studio.long) {
+      // Studio doesn't have coordinates configured, skip validation
+      return null;
+    }
+    
+    const studioCoordinates: Coordinates = {
+      latitude: studio.lat,
+      longitude: studio.long,
+    };
+    
+    const distance = calculateDistance(coordinates, studioCoordinates);
+    
+    // Default radius: 100 meters (can be configured in doorAccessSettings if needed)
+    const radius = 100; // meters
+    
+    if (distance > radius) {
+      return mapStatusToResponse(
+        DoorUnlockStatusResponseType.not_at_studio,
+        'You are not within the radius of the studio. Please move closer to the studio to unlock the door.',
+      );
+    }
+
     return null;
   }
 }

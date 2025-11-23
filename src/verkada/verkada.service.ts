@@ -297,17 +297,27 @@ export class VerkadaService {
    * @throws Error if the operation fails
    */
   async unlockDoor(params: UnlockDoorParams): Promise<any> {
-    const { doorId, userId: externalId } = params;
 
     try {
-      const result = await this.request(VERKADA_ENDPOINTS.UNLOCK_DOOR, {
+      const { doorId, userId: externalId } = params;
+
+      this.logger.log('Unlock Door Request - Triggered. Verakda API Request', {
+        transactionName: 'Verkada - unlockDoor',
+        context: {
+          unlock: {
+            doorId,
+            externalId,
+          },
+        },
+      });
+
+      return await this.request(VERKADA_ENDPOINTS.UNLOCK_DOOR, {
         method: 'POST',
         body: {
           door_id: doorId,
           external_id: externalId,
         },
       });
-      return result;
     } catch (error: any) {
       this.loggerService.exception(this.logger, error, {
         transactionName: 'Verkada - unlockDoor error',

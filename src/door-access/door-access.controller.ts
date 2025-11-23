@@ -11,7 +11,7 @@ import {
 import { Request, Response } from 'express';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { DoorAccessService } from './door-access.service';
-import { UnlockDoorParams } from './types/unlock-door-params.interface';
+import { UnlockDoorParams, Coordinates } from './types/unlock-door-params.interface';
 import { LoggerService } from 'src/common/lib/logger.service';
 import { UnlockDoorValidator } from './helpers/unlock-door-validator.helper';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -41,12 +41,23 @@ export class DoorAccessController {
   async unlockDoor(
     @Query('studio_id') studioIdQueryParam: string,
     @Req() req: Request,
-    @Body() body: { door_id: string; studio_id: string },
+    @Body() body: { door_id: string; studio_id: string; coordinates?: Coordinates },
     @Res() res: Response,
   ): Promise<void> {
     const studioId = body.studio_id || studioIdQueryParam;
     const doorId = body.door_id;
     const userId: string = req.user?.['sub'] || 'unknown';
+    const coordinates = body.coordinates;
+
+    this.loggerService.log(this.logger, 'door-open request received', {
+      transactionName: 'DoorAccess - unlockDoor',
+      context: {
+        doorId,
+        studioId,
+        coordinates,
+        userId,
+      },
+    });
 
     // Initialize validation helper
     const validator = new UnlockDoorValidator(
@@ -72,10 +83,12 @@ export class DoorAccessController {
       userId: req.user['sub'],
       studioId,
       doorId,
+      coordinates,
     };
 
     const responseWithStatus =
       await this.doorAccessService.unlockDoor(unlockParams);
+
     // Extract httpStatus and remove it from the response payload
     const { httpStatus, ...response } = responseWithStatus;
     res.status(httpStatus).json(response);

@@ -128,7 +128,7 @@ export class DoorAccessService {
   async unlockDoor(
     params: UnlockDoorParams,
   ): Promise<UnlockDoorResponseWithHttpStatus> {
-    const { userId, studioId, doorId } = params;
+    const { userId, studioId, doorId, coordinates } = params;
 
     // Initialize validation helper
     const validator = new UnlockDoorValidator(
@@ -159,7 +159,19 @@ export class DoorAccessService {
     );
     if (doorAccessError) return doorAccessError;
 
-    // Step 4: Validate door ID belongs to studio
+    // Step 4: Validate user coordinates are within the studio's radius
+    // TODO: coordinates check is optional, so validating only if it is provided
+    if (coordinates) {
+      const coordinatesError = await validator.validateUserCoordinates(
+        coordinates,
+        studio,
+        userId,
+        studioId,
+      );
+      if (coordinatesError) return coordinatesError;
+    }
+
+    // Step 5: Validate door ID belongs to studio
     const doorIdError = validator.validateDoorId(
       doorId,
       studio,
@@ -168,7 +180,7 @@ export class DoorAccessService {
     );
     if (doorIdError) return doorIdError;
 
-    // Step 5: Validate studio's access control type is MEMBERSHIP_ACCESS or BOOKING_ACCESS
+    // Step 6: Validate studio's access control type is MEMBERSHIP_ACCESS or BOOKING_ACCESS
     const bookingError = await validator.validateBookingAccess(
       userId,
       studioId,
@@ -176,8 +188,7 @@ export class DoorAccessService {
     );
     if (bookingError) return bookingError;
 
-    // If all validations passed - proceed with unlock by rosolving the studio's door access provider
-    // Step 6: Get the provider instance
+    // Step 7: Get the provider instance
     const doorAccessProvider = studio.country?.door_access_provider;
     let provider: DoorAccessProvider;
     try {
@@ -202,7 +213,7 @@ export class DoorAccessService {
       );
     }
 
-    // Step 7: Provider-specific validations and unlock
+    // Step 8: Provider-specific validations and unlock
     // The provider will handle its own validations (e.g., Verkada checks for verkada_id)
     try {
       await provider.unlockDoor({
