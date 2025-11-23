@@ -13,9 +13,8 @@ import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { DoorAccessService } from './door-access.service';
 import { UnlockDoorParams } from './types/unlock-door-params.interface';
 import { LoggerService } from 'src/common/lib/logger.service';
-import { UnlockDoorResponse } from './types/unlock-door-response.interface';
-import { DoorUnlockStatusResponseType } from './types/door-unlock-status-response-type.enum';
-import { mapStatusToResponse } from './helpers/unlock-door-response.helper';
+import { UnlockDoorValidator } from './helpers/unlock-door-validator.helper';
+import { PrismaService } from 'src/prisma/prisma.service';
 
 @Controller()
 export class DoorAccessController {
@@ -24,6 +23,7 @@ export class DoorAccessController {
   constructor(
     private readonly doorAccessService: DoorAccessService,
     private readonly loggerService: LoggerService,
+    private readonly prismaService: PrismaService,
   ) {}
 
   /**
@@ -46,43 +46,30 @@ export class DoorAccessController {
   ): Promise<void> {
     const studioId = body.studio_id || studioIdQueryParam;
     const doorId = body.door_id;
+    const userId: string = req.user?.['sub'] || 'unknown';
 
-    if (!doorId || !studioId) {
-      const userId: string = req.user?.['sub'] || 'unknown';
+    // Initialize validation helper
+    const validator = new UnlockDoorValidator(
+      this.prismaService,
+      this.loggerService,
+      this.logger,
+    );
 
-      this.loggerService.warn(
-        this.logger,
-        `Missing required parameters for door unlock. userId: ${userId}, studioId: ${studioId || 'missing'}, doorId: ${doorId || 'missing'}`,
-        {
-          transactionName: 'DoorAccess - missing parameters',
-          context: {
-            unlock: {
-              userId,
-              studioId: studioId || 'missing',
-              doorId: doorId || 'missing',
-              endpoint: 'door-open',
-            },
-          },
-        },
-      );
-
-      const responseWithStatus = mapStatusToResponse(
-        DoorUnlockStatusResponseType.error,
-        !doorId
-          ? 'door_id is required in body'
-          : 'studio_id query parameter is required',
-      );
-
-      // Extract httpStatus and remove it from the response payload
-      const { httpStatus, ...response } = responseWithStatus;
+    // Validate required parameters
+    const paramError = validator.validateRequiredParameters(
+      doorId,
+      studioId,
+      userId,
+    );
+    if (paramError) {
+      const { httpStatus, ...response } = paramError;
       res.status(httpStatus).json(response);
       return;
     }
 
-    const userId: string = req.user['sub'];
-
+    // All validations passed - proceed with unlock
     const unlockParams: UnlockDoorParams = {
-      userId,
+      userId: req.user['sub'],
       studioId,
       doorId,
     };
