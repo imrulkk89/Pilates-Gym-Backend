@@ -80,7 +80,7 @@ export class DoorAccessController {
 
     // All validations passed - proceed with unlock
     const unlockParams: UnlockDoorParams = {
-      userId: req.user['sub'],
+      userId,
       studioId,
       doorId,
       coordinates,

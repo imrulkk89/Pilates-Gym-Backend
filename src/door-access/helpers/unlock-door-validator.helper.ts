@@ -57,7 +57,7 @@ export class UnlockDoorValidator {
         DoorUnlockStatusResponseType.error,
         !doorId
           ? 'door_id is required in body'
-          : 'studio_id query parameter is required',
+          : 'studio_id is required',
       );
     }
 
