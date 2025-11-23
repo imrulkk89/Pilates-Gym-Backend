@@ -68,7 +68,7 @@ export class LoggerService {
 
     // Log to NestJS Logger
     if (logContext) {
-      logger.warn(message, logContext);
+      logger.warn(message, JSON.stringify(logContext));
     } else {
       logger.warn(message);
     }
@@ -98,7 +98,7 @@ export class LoggerService {
 
     // Log to NestJS Logger
     if (logContext) {
-      logger.log(message, logContext);
+      logger.log(message, JSON.stringify(logContext));
     } else {
       logger.log(message);
     }
@@ -146,7 +146,7 @@ export class LoggerService {
       }
 
       if (logContext) {
-        scope.setContext('log', logContext);
+        scope.setContext('log', JSON(logContext));
       }
 
       Sentry.captureException(error);

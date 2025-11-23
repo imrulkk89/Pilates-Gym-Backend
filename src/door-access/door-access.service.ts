@@ -284,7 +284,7 @@ export class DoorAccessService {
 
       // If no bookings today, return no_booking_today
       if (bookingsToday.length === 0) {
-        this.loggerService.error(
+        this.loggerService.warn(
           this.logger,
           `No bookings found for today. userId: ${userId}, studioId: ${studioId}`,
           {
@@ -309,7 +309,7 @@ export class DoorAccessService {
       );
 
       if (allBookingsInPast) {
-        this.loggerService.error(
+        this.loggerService.warn(
           this.logger,
           `All bookings for today have passed. userId: ${userId}, studioId: ${studioId}, bookingsTodayCount: ${bookingsToday.length}`,
           {
@@ -338,7 +338,7 @@ export class DoorAccessService {
 
       // If no bookings within 15 minutes, return early_check_in
       if (upcomingBookings.length === 0) {
-        this.loggerService.error(
+        this.loggerService.warn(
           this.logger,
           `User has bookings today but not within 15 minutes. userId: ${userId}, studioId: ${studioId}`,
           {
@@ -379,7 +379,7 @@ export class DoorAccessService {
         },
       });
       return mapStatusToResponse(
-        DoorUnlockStatusResponseType.network_error,
+        DoorUnlockStatusResponseType.error,
         `Door access provider '${doorAccessProvider.name}' is not available`,
       );
     }
