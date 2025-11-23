@@ -16,6 +16,7 @@ import { CreditHistoryModule } from './credit-history/credit-history.module';
 import { FeatureFlagModule } from './feature-flag/feature-flag.module';
 import { HelperModule } from './helpers/helper.module';
 import { InvoiceModule } from './invoice/invoice.module';
+import { CommonModule } from './common/common.module';
 import { KisiModule } from './kisi/kisi.module';
 import { DoorAccessModule } from './door-access/door-access.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -38,6 +39,7 @@ import { WebhookModule } from './webhook/webhook.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    CommonModule,
     ScheduleModule.forRoot(),
     BullModule.forRootAsync({
       imports: [ConfigModule],

@@ -4,56 +4,79 @@ import {
   Query,
   Req,
   UseGuards,
-  BadRequestException,
   Logger,
+  Body,
+  Res,
 } from '@nestjs/common';
-import { Request } from 'express';
+import { Request, Response } from 'express';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { DoorAccessService } from './door-access.service';
-import * as Sentry from '@sentry/nestjs';
 import { UnlockDoorParams } from './types/unlock-door-params.interface';
+import { LoggerService } from 'src/common/lib/logger.service';
+import { UnlockDoorResponse } from './types/unlock-door-response.interface';
+import { DoorUnlockStatusResponseType } from './types/door-unlock-status-response-type.enum';
+import { mapStatusToResponse } from './helpers/unlock-door-response.helper';
 
 @Controller()
 export class DoorAccessController {
   private readonly logger = new Logger(DoorAccessController.name);
 
-  constructor(private readonly doorAccessService: DoorAccessService) {}
+  constructor(
+    private readonly doorAccessService: DoorAccessService,
+    private readonly loggerService: LoggerService,
+  ) {}
 
   /**
    * Unlocks a door for the authenticated user.
-   * 
+   *
    * Deeplink format: app.prontopilates.com/door-open?studio_id={studio_id}
-   * 
+   *
    * @param studioId - Studio ID from query parameter
    * @param req - Express request with authenticated user
-   * @returns Success response from door access provider API
-   * @throws BadRequestException if validations fail or unlock fails
+   * @param res - Express response object
+   * @returns UnlockDoorResponse with status and message (httpStatus is set on response, not in payload)
    */
   @UseGuards(AccessTokenGuard)
   @Post('door-open')
   async unlockDoor(
-    @Query('studio_id') studioId: string,
+    @Query('studio_id') studioIdQueryParam: string,
     @Req() req: Request,
-  ): Promise<any> {
-    if (!studioId) {
-      const userId: string = req.user?.['sub'];
-      
-      this.logger.error(
-        `Missing studio_id query parameter for door unlock request. userId: ${userId || 'unknown'}`,
+    @Body() body: { door_id: string; studio_id: string },
+    @Res() res: Response,
+  ): Promise<void> {
+    const studioId = body.studio_id || studioIdQueryParam;
+    const doorId = body.door_id;
+
+    if (!doorId || !studioId) {
+      const userId: string = req.user?.['sub'] || 'unknown';
+
+      this.loggerService.warn(
+        this.logger,
+        `Missing required parameters for door unlock. userId: ${userId}, studioId: ${studioId || 'missing'}, doorId: ${doorId || 'missing'}`,
+        {
+          transactionName: 'DoorAccess - missing parameters',
+          context: {
+            unlock: {
+              userId,
+              studioId: studioId || 'missing',
+              doorId: doorId || 'missing',
+              endpoint: 'door-open',
+            },
+          },
+        },
       );
 
-      Sentry.withScope((scope) => {
-        scope.setTransactionName('DoorAccess - missing studio_id');
-        scope.setContext('unlock', {
-          userId: userId || 'unknown',
-          endpoint: 'door-open',
-        });
-        Sentry.captureMessage('Missing studio_id query parameter for door unlock', {
-          level: 'warning',
-        });
-      });
+      const responseWithStatus = mapStatusToResponse(
+        DoorUnlockStatusResponseType.error,
+        !doorId
+          ? 'door_id is required in body'
+          : 'studio_id query parameter is required',
+      );
 
-      throw new BadRequestException('studio_id query parameter is required');
+      // Extract httpStatus and remove it from the response payload
+      const { httpStatus, ...response } = responseWithStatus;
+      res.status(httpStatus).json(response);
+      return;
     }
 
     const userId: string = req.user['sub'];
@@ -61,9 +84,13 @@ export class DoorAccessController {
     const unlockParams: UnlockDoorParams = {
       userId,
       studioId,
+      doorId,
     };
 
-    return await this.doorAccessService.unlockDoor(unlockParams);
+    const responseWithStatus =
+      await this.doorAccessService.unlockDoor(unlockParams);
+    // Extract httpStatus and remove it from the response payload
+    const { httpStatus, ...response } = responseWithStatus;
+    res.status(httpStatus).json(response);
   }
 }
-

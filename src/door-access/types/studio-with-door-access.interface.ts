@@ -13,4 +13,3 @@ export type StudioWithDoorAccess = Prisma.HomeStudioGetPayload<{
     doorAccessSettings: true;
   };
 }>;
-

@@ -1,17 +1,17 @@
-import {
-  Injectable,
-  Logger,
-  BadRequestException,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { UserWithDoorAccessProvider } from 'src/users/types';
 import { DoorAccessProviderFactory } from './factory/door-access-provider.factory';
 import { DoorAccessProvider } from './interfaces/door-access-provider.interface';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { addMinutes } from 'date-fns';
-import * as Sentry from '@sentry/nestjs';
+import { addMinutes, startOfDay, endOfDay } from 'date-fns';
 import { UnlockDoorParams } from './types/unlock-door-params.interface';
 import { StudioWithDoorAccess } from './types/studio-with-door-access.interface';
+import { AccessControlType } from '@prisma/client';
+import { DoorUnlockStatusResponseType } from './types/door-unlock-status-response-type.enum';
+import { UnlockDoorResponseWithHttpStatus } from './types/unlock-door-response.interface';
+import { LoggerService } from 'src/common/lib/logger.service';
+import { mapStatusToResponse } from './helpers/unlock-door-response.helper';
+import { toZonedTime, fromZonedTime } from 'date-fns-tz';
 
 /**
  * Service that provides a clean, provider-agnostic interface for door access operations.
@@ -27,6 +27,7 @@ export class DoorAccessService {
   constructor(
     private readonly providerFactory: DoorAccessProviderFactory,
     private readonly prismaService: PrismaService,
+    private readonly loggerService: LoggerService,
   ) {}
 
   /**
@@ -80,16 +81,14 @@ export class DoorAccessService {
         return this.providerFactory.getProviderByType(doorAccessProvider.name);
       } catch (error) {
         // Provider type exists in DB but not registered in factory
-        this.logger.warn(
-          `Provider type '${doorAccessProvider.name}' found in database but not registered in factory for user id - ${user.id}`,
-        );
-        Sentry.withScope((scope) => {
-          scope.setTransactionName('DoorAccess - unregistered provider type');
-          scope.setContext('user', {
-            id: user.id,
-            country_code: user.country?.country_code,
-          });
-          Sentry.captureException(error);
+        this.loggerService.exception(this.logger, error, {
+          transactionName: 'DoorAccess - unregistered provider type',
+          context: {
+            user: {
+              id: user.id,
+              country_code: user.country?.country_code,
+            },
+          },
         });
         return null;
       }
@@ -103,16 +102,14 @@ export class DoorAccessService {
         );
       } catch (error) {
         // No provider configured for this country
-        this.logger.warn(
-          `No provider configured for country code '${user.country?.country_code}' for user id - ${user.id}`,
-        );
-        Sentry.withScope((scope) => {
-          scope.setTransactionName('DoorAccess - no provider configured');
-          scope.setContext('user', {
-            id: user.id,
-            country_code: user.country?.country_code,
-          });
-          Sentry.captureException(error);
+        this.loggerService.exception(this.logger, error, {
+          transactionName: 'DoorAccess - no provider configured',
+          context: {
+            user: {
+              id: user.id,
+              country_code: user.country?.country_code,
+            },
+          },
         });
         return null;
       }
@@ -128,36 +125,40 @@ export class DoorAccessService {
    * @param params - Unlock door parameters
    * @param params.userId - The user ID
    * @param params.studioId - The studio ID
-   * @returns Promise resolving to the result from the door access provider API
-   * @throws NotFoundException if user or studio not found
-   * @throws BadRequestException if access control validations fail
+   * @returns Promise resolving to UnlockDoorResponseWithHttpStatus (httpStatus is used by controller, not in JSON payload)
    */
-  async unlockDoor(params: UnlockDoorParams): Promise<any> {
-    const { userId, studioId } = params;
+  async unlockDoor(
+    params: UnlockDoorParams,
+  ): Promise<UnlockDoorResponseWithHttpStatus> {
+    const { userId, studioId, doorId } = params;
     // Step 1: Fetch user and studio
     const user = await this.prismaService.user.findUnique({
       where: { id: userId },
     });
 
+    // Step 2: Check if user exists
     if (!user) {
-      this.logger.error(
+      this.loggerService.error(
+        this.logger,
         `User not found for door unlock request. userId: ${userId}, studioId: ${studioId}`,
+        {
+          transactionName: 'DoorAccess - user not found',
+          context: {
+            unlock: {
+              userId,
+              studioId,
+            },
+          },
+        },
       );
 
-      Sentry.withScope((scope) => {
-        scope.setTransactionName('DoorAccess - user not found');
-        scope.setContext('unlock', {
-          userId,
-          studioId,
-        });
-        Sentry.captureMessage('User not found for door unlock request', {
-          level: 'error',
-        });
-      });
-
-      throw new NotFoundException('User not found');
+      return mapStatusToResponse(
+        DoorUnlockStatusResponseType.error,
+        'User not found',
+      );
     }
 
+    // Step 3: Check if studio exists
     const studio: StudioWithDoorAccess | null =
       await this.prismaService.homeStudio.findUnique({
         where: { id: studioId },
@@ -172,71 +173,108 @@ export class DoorAccessService {
       });
 
     if (!studio) {
-      this.logger.error(
+      this.loggerService.error(
+        this.logger,
         `Studio not found for door unlock request. userId: ${userId}, studioId: ${studioId}`,
+        {
+          transactionName: 'DoorAccess - studio not found',
+          context: {
+            unlock: {
+              userId,
+              studioId,
+            },
+          },
+        },
       );
 
-      Sentry.withScope((scope) => {
-        scope.setTransactionName('DoorAccess - studio not found');
-        scope.setContext('unlock', {
-          userId,
-          studioId,
-        });
-        Sentry.captureMessage('Studio not found for door unlock request', {
-          level: 'error',
-        });
-      });
-
-      throw new NotFoundException('Studio not found');
+      return mapStatusToResponse(
+        DoorUnlockStatusResponseType.error,
+        'Studio not found',
+      );
     }
 
+    // Step 4: Check if studio has door access provider configured
     if (!studio.country?.door_access_provider) {
       const studioName = studio.name || 'Unknown';
       const countryName = studio.country?.name || 'Unknown';
 
-      this.logger.warn(
+      this.loggerService.error(
+        this.logger,
         `Door access not configured for studio. userId: ${userId}, studioId: ${studioId}, studioName: ${studioName}, countryName: ${countryName}`,
+        {
+          transactionName: 'DoorAccess - door access not configured',
+          context: {
+            unlock: {
+              userId,
+              studioId,
+              studioName,
+              countryName,
+            },
+          },
+        },
       );
 
-      Sentry.withScope((scope) => {
-        scope.setTransactionName('DoorAccess - door access not configured');
-        scope.setContext('unlock', {
-          userId,
-          studioId,
-          studioName,
-          countryName,
-        });
-        Sentry.captureMessage(
-          'Door access is not configured for this studio\'s country',
-          {
-            level: 'warning',
-          },
-        );
-      });
-
-      throw new BadRequestException(
+      return mapStatusToResponse(
+        DoorUnlockStatusResponseType.error,
         `Door access is not configured for ${studioName} (${countryName}). Please contact support for assistance.`,
       );
     }
 
-    // Step 2: General validations - check access control type
+    // Step 5: Check if door id is valid for the studio
+    if (doorId && !studio.verkadaDoorIds.includes(doorId)) {
+      this.loggerService.error(
+        this.logger,
+        `Door id ${doorId} not found in studio.verkadaDoorIds for studio id - ${studioId}, studioName: ${studio.name}`,
+        {
+          transactionName:
+            'DoorAccess - door id not found in studio.verkadaDoorIds',
+          context: {
+            unlock: {
+              userId,
+              studioId,
+              doorId,
+              studioName: studio.name,
+            },
+          },
+        },
+      );
+      return mapStatusToResponse(
+        DoorUnlockStatusResponseType.wrong_studio,
+        `Door id ${doorId} not found in studio ${studio.name}. Please contact support for assistance.`,
+      );
+    }
+
+    // Step 6: Determine access control type
     const doorAccessSettings = studio.doorAccessSettings;
     const accessControlType =
-      doorAccessSettings?.accessControlType || 'BOOKING_CONTROL_ACCESS';
+      doorAccessSettings?.accessControlType ||
+      AccessControlType.BOOKING_CONTROL_ACCESS;
 
-    if (accessControlType === 'BOOKING_CONTROL_ACCESS') {
-      // Check if user has bookings within the next 15 minutes
-      const now = new Date();
-      const fifteenMinutesFromNow = addMinutes(now, 15);
+    if (accessControlType === AccessControlType.BOOKING_CONTROL_ACCESS) {
+      // Get current time in studio timezone
+      const nowZoned = toZonedTime(new Date(), studio.timezone);
+      const todayStartZoned = startOfDay(nowZoned);
+      const todayEndZoned = endOfDay(nowZoned);
+      const fifteenMinutesFromNowZoned = addMinutes(nowZoned, 15);
 
-      const upcomingBookings = await this.prismaService.booking.findMany({
+      // Convert to UTC for database query (bookings are stored in UTC)
+      const todayStartUtc = fromZonedTime(todayStartZoned, studio.timezone);
+      const todayEndUtc = fromZonedTime(todayEndZoned, studio.timezone);
+      const nowUtc = fromZonedTime(nowZoned, studio.timezone);
+      const fifteenMinutesFromNowUtc = fromZonedTime(
+        fifteenMinutesFromNowZoned,
+        studio.timezone,
+      );
+
+      // Scenario 1: Check if user has any bookings today (same day as unlock request)
+      const bookingsToday = await this.prismaService.booking.findMany({
         where: {
           user_id: userId,
           studio_id: studioId,
           deleted_at: null,
           date: {
-            gte: now,
-            lte: fifteenMinutesFromNow,
+            gte: todayStartUtc,
+            lte: todayEndUtc,
           },
         },
         include: {
@@ -244,81 +282,156 @@ export class DoorAccessService {
         },
       });
 
-      if (upcomingBookings.length === 0) {
-        this.logger.error(
-          `No upcoming bookings found for user id - ${userId}, studioId: ${studioId}`,
+      // If no bookings today, return no_booking_today
+      if (bookingsToday.length === 0) {
+        this.loggerService.error(
+          this.logger,
+          `No bookings found for today. userId: ${userId}, studioId: ${studioId}`,
+          {
+            transactionName: 'DoorAccess - no booking today',
+            context: {
+              unlock: {
+                userId,
+                studioId,
+              },
+            },
+          },
         );
-        Sentry.withScope((scope) => {
-          scope.setTransactionName('DoorAccess - no upcoming bookings');
-          scope.setContext('unlock', {
-            userId,
-            studioId,
-          });
-          Sentry.captureMessage('No upcoming bookings found for user', {
-            level: 'warning',
-          });
-        });
-        throw new BadRequestException(
-          'No upcoming bookings found. You must have a booking within the next 15 minutes to unlock the door.',
+        return mapStatusToResponse(
+          DoorUnlockStatusResponseType.no_booking_today,
+          'You have no booking today. You must have a booking to unlock the door.',
+        );
+      }
+
+      // Scenario 2: Check if all bookings today are in the past (late check-in)
+      const allBookingsInPast = bookingsToday.every(
+        (booking) => booking.date < nowUtc,
+      );
+
+      if (allBookingsInPast) {
+        this.loggerService.error(
+          this.logger,
+          `All bookings for today have passed. userId: ${userId}, studioId: ${studioId}, bookingsTodayCount: ${bookingsToday.length}`,
+          {
+            transactionName: 'DoorAccess - late check in',
+            context: {
+              unlock: {
+                userId,
+                studioId,
+                bookingsTodayCount: bookingsToday.length,
+              },
+            },
+          },
+        );
+        return mapStatusToResponse(
+          DoorUnlockStatusResponseType.late_check_in,
+          'All your bookings for today have passed. You can only unlock the door within 15 minutes of your booking time.',
+        );
+      }
+
+      // Scenario 3: User has bookings today, but check if any are within the 15-minute window
+      // Compare UTC dates (booking.date is UTC, nowUtc and fifteenMinutesFromNowUtc are UTC)
+      const upcomingBookings = bookingsToday.filter(
+        (booking) =>
+          booking.date >= nowUtc && booking.date <= fifteenMinutesFromNowUtc,
+      );
+
+      // If no bookings within 15 minutes, return early_check_in
+      if (upcomingBookings.length === 0) {
+        this.loggerService.error(
+          this.logger,
+          `User has bookings today but not within 15 minutes. userId: ${userId}, studioId: ${studioId}`,
+          {
+            transactionName: 'DoorAccess - early check in',
+            context: {
+              unlock: {
+                userId,
+                studioId,
+                bookingsTodayCount: bookingsToday.length,
+              },
+            },
+          },
+        );
+        return mapStatusToResponse(
+          DoorUnlockStatusResponseType.early_check_in,
+          'You have a booking today, but it is not within the next 15 minutes. Please wait until your booking time to unlock the door.',
         );
       }
     }
-    // If MEMBERSHIP_ACCESS, proceed to next step
 
-    // Step 3: Find provider type using studio's country door_access_provider
+    // User has bookings today AND within the 15-minute window - proceed to unlock
+    // Step 7: Get the provider instance
     const doorAccessProvider = studio.country?.door_access_provider;
-    if (!doorAccessProvider) {
-      throw new BadRequestException(
-        'No door access provider configured for this studio\'s country',
-      );
-    }
-
-    // Step 4: Get the provider instance
     let provider: DoorAccessProvider;
     try {
-      provider = this.providerFactory.getProviderByType(doorAccessProvider.name);
-    } catch (error) {
-      this.logger.warn(
-        `Provider type '${doorAccessProvider.name}' not registered in factory for studio id - ${studioId}`,
+      provider = this.providerFactory.getProviderByType(
+        doorAccessProvider.name,
       );
-      Sentry.withScope((scope) => {
-        scope.setTransactionName('DoorAccess - unregistered provider type');
-        scope.setContext('unlock', {
-          userId,
-          studioId,
-          providerType: doorAccessProvider.name,
-        });
-        Sentry.captureException(error);
+    } catch (error) {
+      this.loggerService.exception(this.logger, error, {
+        transactionName: 'DoorAccess - unregistered provider type',
+        context: {
+          unlock: {
+            userId,
+            studioId,
+            providerType: doorAccessProvider.name,
+          },
+        },
       });
-      throw new BadRequestException(
+      return mapStatusToResponse(
+        DoorUnlockStatusResponseType.network_error,
         `Door access provider '${doorAccessProvider.name}' is not available`,
       );
     }
 
-    // Step 5: Provider-specific validations and unlock
+    // Step 8: Provider-specific validations and unlock
     // The provider will handle its own validations (e.g., Verkada checks for verkada_id)
     try {
-      const result = await provider.unlockDoor({
+      await provider.unlockDoor({
         userId: user.id,
-        studioId,
+        doorId,
+      } as UnlockDoorParams);
+
+      return mapStatusToResponse(
+        DoorUnlockStatusResponseType.opened,
+        'You can get in now',
+      );
+    } catch (error: any) {
+      this.loggerService.exception(this.logger, error, {
+        transactionName: 'DoorAccess - unlockDoor error',
+        context: {
+          unlock: {
+            userId,
+            studioId,
+            providerType: doorAccessProvider.name,
+          },
+        },
       });
-      return {
-        success: true,
-        message: 'Door unlocked successfully',
-        data: result,
-      };
-    } catch (error) {
-      Sentry.withScope((scope) => {
-        scope.setTransactionName('DoorAccess - unlockDoor error');
-        scope.setContext('unlock', {
-          userId,
-          studioId,
-          providerType: doorAccessProvider.name,
-        });
-        Sentry.captureException(error);
-      });
-      throw new BadRequestException(
-        `Failed to unlock door: ${error.message || 'Unknown error'}`,
+
+      // Check for specific error types
+      if (error?.message?.includes('not been provisioned')) {
+        return mapStatusToResponse(
+          DoorUnlockStatusResponseType.error,
+          error.message || 'User has not been provisioned for door access',
+        );
+      }
+
+      // Check if it's a network-related error
+      if (
+        error?.message?.includes('network') ||
+        error?.message?.includes('timeout') ||
+        error?.message?.includes('ECONNREFUSED') ||
+        error?.status >= 500
+      ) {
+        return mapStatusToResponse(
+          DoorUnlockStatusResponseType.network_error,
+          error?.message || 'Network error occurred while unlocking door',
+        );
+      }
+
+      return mapStatusToResponse(
+        DoorUnlockStatusResponseType.error,
+        error?.message || 'Failed to unlock door',
       );
     }
   }

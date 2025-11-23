@@ -1,11 +1,10 @@
-import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { UserWithDoorAccessProvider } from 'src/users/types';
 import { DoorAccessProviderType } from '@prisma/client';
 import { VerkadaService } from 'src/verkada/verkada.service';
 import { DoorAccessProvider } from '../interfaces/door-access-provider.interface';
-import { PrismaService } from 'src/prisma/prisma.service';
-import * as Sentry from '@sentry/nestjs';
 import { UnlockDoorParams } from '../types/unlock-door-params.interface';
+import { LoggerService } from 'src/common/lib/logger.service';
 
 /**
  * VerkadaProvider implements the DoorAccessProvider interface by delegating to VerkadaService.
@@ -17,7 +16,7 @@ export class VerkadaProvider implements DoorAccessProvider {
 
   constructor(
     private readonly verkadaService: VerkadaService,
-    private readonly prismaService: PrismaService,
+    private readonly loggerService: LoggerService,
   ) {}
 
   /**
@@ -45,9 +44,8 @@ export class VerkadaProvider implements DoorAccessProvider {
     try {
       return await this.verkadaService.setupVerkadaUserAccess(user);
     } catch (error) {
-      Sentry.withScope((scope) => {
-        scope.setTransactionName('Verkada - provisionUser error');
-        Sentry.captureException(error);
+      this.loggerService.exception(this.logger, error, {
+        transactionName: 'Verkada - provisionUser error',
       });
       throw error;
     }
@@ -88,9 +86,8 @@ export class VerkadaProvider implements DoorAccessProvider {
         const error = new Error(
           `No group ID found for Verkada access provider for user id - ${user.id} in country - ${user.country?.name || '-'}`,
         );
-        Sentry.withScope((scope) => {
-          scope.setTransactionName('Verkada - revokeUser error');
-          Sentry.captureException(error);
+        this.loggerService.exception(this.logger, error, {
+          transactionName: 'Verkada - revokeUser error',
         });
         throw error;
       }
@@ -99,9 +96,8 @@ export class VerkadaProvider implements DoorAccessProvider {
       await this.verkadaService.removeUserFromAccessGroup(groupId, user.id);
       return true;
     } catch (error) {
-      Sentry.withScope((scope) => {
-        scope.setTransactionName('Verkada - revokeUser error');
-        Sentry.captureException(error);
+      this.loggerService.exception(this.logger, error, {
+        transactionName: 'Verkada - revokeUser error',
       });
       throw error;
     }
@@ -110,35 +106,12 @@ export class VerkadaProvider implements DoorAccessProvider {
   /**
    * Unlocks a door via Verkada API.
    * Performs Verkada-specific validations before calling the unlock API.
-   * 
-   * @param studioId - The studio ID
-   * @param externalId - The user's external ID (Pronto user ID as string)
+   *
+   * @param params - Unlock door parameters
    * @returns Promise resolving to the result from Verkada API
-   * @throws BadRequestException if user doesn't have verkada_id
-   * @throws Error if unlock fails
+   * @throws Error if unlock fails (errors are logged by the calling service layer)
    */
   async unlockDoor(params: UnlockDoorParams): Promise<any> {
-    const { userId } = params;
-    // Verkada-specific validation: user must have verkada_id
-    const user = await this.prismaService.user.findUnique({
-      where: { id: userId },
-      select: { verkada_id: true },
-    });
-
-    if (!user?.verkada_id) {
-      this.logger.error('User has not been provisioned for Verkada door access', { userId });
-      Sentry.withScope((scope) => {
-        scope.setTransactionName('Verkada - unlockDoor error');
-        Sentry.captureException(new Error(
-          'User has not been provisioned for Verkada door access',
-        ));
-      });
-      throw new BadRequestException(
-        'User has not been provisioned for Verkada door access',
-      );
-    }
-
-    // Call Verkada API to unlock the door
     return await this.verkadaService.unlockDoor(params);
   }
 }

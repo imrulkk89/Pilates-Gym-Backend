@@ -6,5 +6,5 @@ export interface UnlockDoorParams {
   userId: string;
   /** The studio ID where the door is located */
   studioId: string;
+  doorId: string;
 }
-
