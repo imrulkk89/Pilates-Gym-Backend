@@ -16,14 +16,14 @@ export function calculateDistance(
   coord2: Coordinates,
 ): number {
   const R = 6371e3; // Earth's radius in meters
-  const φ1 = (coord1.latitude * Math.PI) / 180;
-  const φ2 = (coord2.latitude * Math.PI) / 180;
-  const Δφ = ((coord2.latitude - coord1.latitude) * Math.PI) / 180;
-  const Δλ = ((coord2.longitude - coord1.longitude) * Math.PI) / 180;
+  const latitude1InRadians = (coord1.latitude * Math.PI) / 180;
+  const latitude2InRadians = (coord2.latitude * Math.PI) / 180;
+  const deltaLatitudeInRadians = ((coord2.latitude - coord1.latitude) * Math.PI) / 180;
+  const deltaLongitudeInRadians = ((coord2.longitude - coord1.longitude) * Math.PI) / 180;
 
   const a =
-    Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
-    Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
+    Math.sin(deltaLatitudeInRadians / 2) * Math.sin(deltaLatitudeInRadians / 2) +
+    Math.cos(latitude1InRadians) * Math.cos(latitude2InRadians) * Math.sin(deltaLongitudeInRadians / 2) * Math.sin(deltaLongitudeInRadians / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 
   return R * c; // Distance in meters
