@@ -187,6 +187,11 @@ export class DoorAccessService {
     const doorAccessProvider = studio.country?.door_access_provider;
     let provider: DoorAccessProvider;
     try {
+      // Guard against studio not configured with a door access provider
+      if (!doorAccessProvider) {
+        throw new Error('No door access provider configured for this studio');
+      }
+
       // Fetch provider using factory helper method
       provider = this.providerFactory.getProviderByType(
         doorAccessProvider.name,
