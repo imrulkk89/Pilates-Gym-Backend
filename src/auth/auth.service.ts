@@ -8,7 +8,12 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { randomUUID } from 'crypto';
-import { PriceType, User } from '@prisma/client';
+import {
+  LegalDocumentType,
+  PriceType,
+  Subscription,
+  User,
+} from '@prisma/client';
 import * as argon2 from 'argon2';
 import * as Sentry from '@sentry/nestjs';
 import { format } from 'date-fns';
@@ -29,6 +34,7 @@ import {
   SubscriptionResponseDto,
 } from 'src/subscriptions/dto/response/subscription-response.dto';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+
 
 type Token = {
   accessToken: string;
@@ -200,6 +206,15 @@ export class AuthService {
       };
 
       await this.socketlabsService.sendEmail(newUser.email, options);
+
+      if (createUserDto.accept_terms_privacy) {
+        this.usersService.acceptLegalDocument(
+          newUser.id,
+          LegalDocumentType.TERMS_CONDITIONS,
+        ).catch((error) => {
+          console.log('Error accepting legal document DB update:', error);
+        });
+      }
 
       return {
         ...token,

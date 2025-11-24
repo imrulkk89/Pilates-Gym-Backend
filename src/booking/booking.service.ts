@@ -30,6 +30,7 @@ import {
   noCreditsEmail,
   watilistPromotionEmail,
   watilistSuccessEmail,
+  classInvitationAcceptedEmail,
 } from 'src/common/constants/email';
 import { CreditHistoryService } from 'src/credit-history/credit-history.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
@@ -44,6 +45,7 @@ import { BookingHelperService } from './booking-helper.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import {
   BookingDetails,
+  BookingWithUserAndStudioAndState,
   WaitlistInfo,
   BookingWithUserAndClassAndStudio,
 } from './types';
@@ -350,6 +352,8 @@ export class BookingService {
         metrics.purchase_date = booking.created_at;
       }
 
+      metrics.is_invited = !!createBookingDto.inviter_booking_id;
+
       await this.analyticsService.track(eventName, { userId }, { ...metrics });
     } catch (error) {
       Sentry.getCurrentScope()
@@ -405,6 +409,8 @@ export class BookingService {
         where: { id: createBookingDto.inviter_booking_id },
         include: {
           user: true,
+          class: { include: { class_type: true } },
+          studio: { include: { booking_settings: true, state: true } },
         },
       });
 
@@ -412,7 +418,7 @@ export class BookingService {
         // Create Class Invite
         await this.createClassInvite(inviterBooking, booking);
 
-        // Send notification in DB to inviter
+        // Send email & notification in DB to inviter
         await this.sendInviteAcceptedNotification(
           inviterBooking,
           booking,
@@ -1242,19 +1248,61 @@ export class BookingService {
   }
 
   private async sendInviteAcceptedNotification(
-    inviterBooking: Booking,
-    inviteeBooking: BookingWithUserAndClassAndStudio,
+    inviterBooking: BookingWithUserAndStudioAndState,
+    inviteeBooking: BookingWithUserAndStudioAndState,
     zonedTime: Date,
   ) {
+    // Guard sending accepted email for joining waitlist
+    if(inviteeBooking.is_waitlist) return;
+    
+    // Notification
     try {
       await this.notificationsService.create({
         user_id: inviterBooking.user_id,
-        title: `You are doing a class with ${inviteeBooking.user.first_name} ${inviteeBooking.user.last_name}`,
-        description: `${inviteeBooking.user.first_name} accepted your invite to the ${format(zonedTime, 'p')} class in ${inviteeBooking.studio.name} on ${format(zonedTime, 'MMM do yyyy')}.`,
+        title: `${inviteeBooking.user.first_name} accepted your class invite`,
+        description: `${inviteeBooking.user.first_name} ${inviteeBooking.user.last_name} is joining you at the ${format(zonedTime, 'p')} class in ${inviteeBooking.studio.name} on ${format(zonedTime, 'MMM do yyyy')}.`,
       });
     } catch (error) {
       Sentry.withScope((scope) => {
         scope.setTransactionName('Send invite accepted notification error');
+        scope.setExtras({
+          inviterBookingId: inviterBooking.id,
+          inviteeBookingId: inviteeBooking.id,
+        });
+        Sentry.captureException(error);
+      });
+    }
+
+    // Email
+    try {
+      const options = {
+        ...classInvitationAcceptedEmail,
+        subject: `${inviteeBooking.user.first_name} accepted your invite to a Pronto class`,
+        mergeData: {
+          member_first_name: inviterBooking.user.first_name,
+          invitee_first_name: inviteeBooking.user.first_name,
+          class_time: format(zonedTime, 'p'),
+          class_date: format(zonedTime, 'MMM do yyyy'),
+          studio_name: inviterBooking.studio.name,
+          studio_address: [
+            inviterBooking.studio.address_1,
+            inviterBooking.studio.city,
+            inviterBooking.studio.state?.name,
+            inviterBooking.studio.postal_code,
+          ]
+            .filter(Boolean)
+            .join(', '),
+          cta_link: `${this.configService.get('CLIENT_URL')}/my-classes?bookingId=${inviterBooking.id}`,
+        },
+      };
+
+      await this.socketLabsService.sendEmail(
+        inviterBooking.user.email,
+        options,
+      );
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Send invite accepted email error');
         scope.setExtras({
           inviterBookingId: inviterBooking.id,
           inviteeBookingId: inviteeBooking.id,

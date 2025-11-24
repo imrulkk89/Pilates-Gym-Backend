@@ -14,8 +14,8 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import { isEmailDomainValid } from 'src/common/validators/email-domain-validator';
 import { Trim } from 'src/common/transformers';
+import { isEmailDomainValid } from 'src/common/validators/email-domain-validator';
 
 export class BillingAddressDto {
   @IsOptional()
@@ -233,4 +233,8 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   @ValidateIf((_, value) => value !== null)
   @IsEnum(InviteFlowType, { message: 'invite_flow_type must be either "pronto" or "class" or "null"' })
   invite_flow_type?: InviteFlowType | null;
+
+  @IsNotEmpty()
+  @IsBoolean()
+  accept_terms_privacy: boolean = false;
 }

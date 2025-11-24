@@ -229,6 +229,10 @@ export class ClassService {
               select: {
                 is_wait_list_enabled: true,
                 wait_list_spaces: true,
+                time_table_weeks: true,
+                is_late_cancellation_charged: true,
+                is_no_show_charged: true,
+                cancel_limit: true,
               },
             },
           },
@@ -279,6 +283,7 @@ export class ClassService {
         name: studioData.name,
         city: studioData.city,
         timezone: studioData.timezone,
+        booking_settings: studioData.booking_settings,
       },
     };
   }
