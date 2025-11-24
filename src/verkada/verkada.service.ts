@@ -301,16 +301,6 @@ export class VerkadaService {
     try {
       const { doorId, userId: externalId } = params;
 
-      this.logger.log('Unlock Door Request - Triggered. Verakda API Request', {
-        transactionName: 'Verkada - unlockDoor',
-        context: {
-          unlock: {
-            doorId,
-            externalId,
-          },
-        },
-      });
-
       return await this.request(VERKADA_ENDPOINTS.UNLOCK_DOOR, {
         method: 'POST',
         body: {
