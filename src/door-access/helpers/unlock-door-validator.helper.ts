@@ -14,7 +14,7 @@ import { calculateDistance } from './distance.helper';
 import { Coordinates } from '../types/unlock-door-params.interface';
 import { addMinutes } from 'date-fns';
 import { toZonedTime, fromZonedTime } from 'date-fns-tz';
-import { UNLOCK_WINDOW_MINUTES_BEFORE_START } from './door-access.constants';
+import { UNLOCK_WINDOW_MINUTES_BEFORE_START, UNLOCK_STUDIO_RADIUS } from './door-access.constants';
 
 /**
  * Helper class for validating door unlock requests.
@@ -467,11 +467,8 @@ export class UnlockDoorValidator {
     };
     
     const distance = calculateDistance(coordinates, studioCoordinates);
-    
-    // Default radius: 100 meters (can be configured in doorAccessSettings if needed)
-    const radius = 100; // meters
-    
-    if (distance > radius) {
+  
+    if (distance > UNLOCK_STUDIO_RADIUS) {
       return mapStatusToResponse(
         DoorUnlockStatusResponseType.not_at_studio
       );
