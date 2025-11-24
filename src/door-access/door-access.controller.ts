@@ -46,7 +46,7 @@ export class DoorAccessController {
   ): Promise<void> {
     const studioId = body.studio_id || studioIdQueryParam;
     const doorId = body.door_id;
-    const userId: string = req.user?.['sub'] || 'unknown';
+    const userId: string = req.user?.['sub'];
     const coordinates = body.coordinates;
 
     this.loggerService.log(this.logger, 'door-open request received', {
@@ -79,18 +79,17 @@ export class DoorAccessController {
     }
 
     // All validations passed - proceed with unlock
-    const unlockParams: UnlockDoorParams = {
-      userId,
-      studioId,
-      doorId,
-      coordinates,
-    };
-
     const responseWithStatus =
-      await this.doorAccessService.unlockDoor(unlockParams);
+      await this.doorAccessService.unlockDoor({
+        userId,
+        studioId,
+        doorId,
+        coordinates,
+      } as UnlockDoorParams);
 
     // Extract httpStatus and remove it from the response payload
     const { httpStatus, ...response } = responseWithStatus;
     res.status(httpStatus).json(response);
+    return;
   }
 }
