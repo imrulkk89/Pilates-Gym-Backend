@@ -163,8 +163,6 @@ export class DoorAccessService {
     const coordinatesError = await validator.validateUserCoordinates(
       coordinates,
       studio,
-      userId,
-      studioId,
     );
     if (coordinatesError) return coordinatesError;
 

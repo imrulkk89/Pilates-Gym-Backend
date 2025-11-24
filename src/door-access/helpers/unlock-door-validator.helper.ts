@@ -454,8 +454,6 @@ export class UnlockDoorValidator {
   async validateUserCoordinates(
     coordinates: Coordinates,
     studio: StudioWithDoorAccess,
-    userId: string,
-    studioId: string,
   ): Promise<UnlockDoorResponseWithHttpStatus | null> {
     // Studio coordinates from lat/long fields
     if (studio.lat === null || studio.long === null) {

@@ -19,5 +19,5 @@ export interface UnlockDoorParams {
   /** The door ID to unlock */
   doorId: string;
   /** The coordinates of the user requesting the door unlock */
-  coordinates?: Coordinates;
+  coordinates: Coordinates;
 }
