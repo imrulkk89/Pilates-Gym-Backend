@@ -160,19 +160,16 @@ export class DoorAccessService {
     if (doorAccessError) return doorAccessError;
 
     // Step 4: Validate user coordinates are within the studio's radius
-    // TODO: coordinates check is optional, so validating only if it is provided
-    if (coordinates) {
-      const coordinatesError = await validator.validateUserCoordinates(
-        coordinates,
-        studio,
-        userId,
-        studioId,
-      );
-      if (coordinatesError) return coordinatesError;
-    }
+    const coordinatesError = await validator.validateUserCoordinates(
+      coordinates,
+      studio,
+      userId,
+      studioId,
+    );
+    if (coordinatesError) return coordinatesError;
 
     // Step 5: Validate door ID belongs to studio
-    const doorIdError = validator.validateDoorId(
+    const doorIdError = await validator.validateDoorId(
       doorId,
       studio,
       userId,
