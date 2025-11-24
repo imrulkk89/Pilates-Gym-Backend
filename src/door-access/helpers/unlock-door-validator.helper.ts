@@ -8,18 +8,20 @@ import { mapStatusToResponse } from './unlock-door-response.helper';
 import { AccessControlType } from '@prisma/client';
 import {
   getTodayDateRangeInUtc,
-  getFifteenMinutesFromNowInUtc,
-} from './timezone.helper';
+  getMinutesFromNowInUtc,
+} from 'src/helpers/date-converters';
 import { calculateDistance } from './distance.helper';
 import { Coordinates } from '../types/unlock-door-params.interface';
 import { addMinutes } from 'date-fns';
 import { toZonedTime, fromZonedTime } from 'date-fns-tz';
+import { UNLOCK_WINDOW_MINUTES_BEFORE_START } from './door-access.constants';
 
 /**
  * Helper class for validating door unlock requests.
  * Encapsulates all validation logic to keep the main service clean and testable.
  */
 export class UnlockDoorValidator {
+
   constructor(
     private readonly prismaService: PrismaService,
     private readonly loggerService: LoggerService,
@@ -209,12 +211,12 @@ export class UnlockDoorValidator {
    * @param studioId - The studio ID (for logging context)
    * @returns Error response if door ID is invalid, null if valid
    */
-  validateDoorId(
+  async validateDoorId(
     doorId: string | undefined,
     studio: StudioWithDoorAccess,
     userId: string,
     studioId: string,
-  ): UnlockDoorResponseWithHttpStatus | null {
+  ): Promise<UnlockDoorResponseWithHttpStatus | null> {
     if (doorId && !studio.verkadaDoorIds.includes(doorId)) {
       this.loggerService.error(
         this.logger,
@@ -233,9 +235,28 @@ export class UnlockDoorValidator {
         },
       );
 
+      // Find the upcoming class's studio name
+      const nowUtc = new Date();
+      const upcomingBooking = await this.prismaService.booking.findFirst({
+        where: {
+          user_id: userId,
+          deleted_at: null,
+          date: {
+            gte: nowUtc,
+          },
+        },
+        include: {
+          studio: true,
+        },
+        orderBy: {
+          date: 'asc',
+        },
+      });
+
+      const studioName = upcomingBooking?.studio?.name || studio.name;
       return mapStatusToResponse(
         DoorUnlockStatusResponseType.wrong_studio,
-        `Door id ${doorId} not found in studio ${studio.name}. Please contact support for assistance.`,
+        `Your upcoming class is at ${studioName}`,
       );
     }
 
@@ -244,7 +265,7 @@ export class UnlockDoorValidator {
 
   /**
    * Validates booking access control for booking-based access
-   * Checks for bookings today and validates timing windows (15 minutes before/after)
+   * Checks for bookings today and validates timing windows (X minutes before start through end of class)
    * @param userId - The user ID
    * @param studioId - The studio ID
    * @param studio - The studio object with timezone and access settings
@@ -267,9 +288,6 @@ export class UnlockDoorValidator {
 
     // Get today's date range and current time in UTC
     const { todayStartUtc, todayEndUtc, nowUtc } = getTodayDateRangeInUtc(
-      studio.timezone,
-    );
-    const fifteenMinutesFromNowUtc = getFifteenMinutesFromNowInUtc(
       studio.timezone,
     );
 
@@ -305,13 +323,12 @@ export class UnlockDoorValidator {
         },
       );
       return mapStatusToResponse(
-        DoorUnlockStatusResponseType.no_booking_today,
-        'You have no booking today. You must have a booking to unlock the door.',
+        DoorUnlockStatusResponseType.no_booking_today
       );
     }
 
     // Calculate unlock windows for each booking
-    // User can unlock: 15 minutes before start time through end of class
+    // User can unlock: X minutes before start time through end of class
     const validBookings = bookingsToday.filter((booking) => {
       const bookingStartUtc = booking.date;
       const bookingEndUtc = this.calculateBookingEndTime(
@@ -320,13 +337,16 @@ export class UnlockDoorValidator {
         studio.timezone,
       );
 
-      // Calculate 15 minutes before booking start
-      const fifteenMinutesBeforeStart = addMinutes(bookingStartUtc, -15);
+      // Calculate unlock window start time (X minutes before booking start)
+      const unlockWindowStartTime = addMinutes(
+        bookingStartUtc,
+        -UNLOCK_WINDOW_MINUTES_BEFORE_START,
+      );
 
       // Check if current time is within the unlock window
-      // Window: 15 minutes before start <= nowUtc <= end of class
+      // Window: X minutes before start <= nowUtc <= end of class
       return (
-        nowUtc >= fifteenMinutesBeforeStart && nowUtc <= bookingEndUtc
+        nowUtc >= unlockWindowStartTime && nowUtc <= bookingEndUtc
       );
     });
 
@@ -359,14 +379,23 @@ export class UnlockDoorValidator {
         );
         return mapStatusToResponse(
           DoorUnlockStatusResponseType.late_check_in,
-          'All your bookings for today have passed. You can only unlock the door within 15 minutes of your booking time or during your class.',
+          `All your bookings for today have passed. You can only unlock the door within ${UNLOCK_WINDOW_MINUTES_BEFORE_START} minutes of your booking time or during your class.`,
         );
       }
 
       // Scenario 3: Bookings exist but not within unlock window (early check-in)
+      // Check if any booking starts within the unlock window to provide better context
+      const unlockWindowFromNowUtc = getMinutesFromNowInUtc(
+        studio.timezone,
+        UNLOCK_WINDOW_MINUTES_BEFORE_START,
+      );
+      const hasBookingWithinUnlockWindow = bookingsToday.some((booking) => {
+        return booking.date <= unlockWindowFromNowUtc;
+      });
+
       this.loggerService.warn(
         this.logger,
-        `User has bookings today but not within unlock window. userId: ${userId}, studioId: ${studioId}`,
+        `User has bookings today but not within unlock window. userId: ${userId}, studioId: ${studioId}, hasBookingWithinUnlockWindow: ${hasBookingWithinUnlockWindow}`,
         {
           transactionName: 'DoorAccess - early check in',
           context: {
@@ -374,13 +403,13 @@ export class UnlockDoorValidator {
               userId,
               studioId,
               bookingsTodayCount: bookingsToday.length,
+              hasBookingWithinUnlockWindow,
             },
           },
         },
       );
       return mapStatusToResponse(
-        DoorUnlockStatusResponseType.early_check_in,
-        'You have a booking today, but it is not within the next 15 minutes. Please wait until 15 minutes before your booking time to unlock the door.',
+        DoorUnlockStatusResponseType.early_check_in
       );
     }
 
@@ -446,8 +475,7 @@ export class UnlockDoorValidator {
     
     if (distance > radius) {
       return mapStatusToResponse(
-        DoorUnlockStatusResponseType.not_at_studio,
-        'You are not within the radius of the studio. Please move closer to the studio to unlock the door.',
+        DoorUnlockStatusResponseType.not_at_studio
       );
     }
 

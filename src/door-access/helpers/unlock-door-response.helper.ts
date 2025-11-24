@@ -1,6 +1,7 @@
 import { DoorUnlockStatusResponseType } from '../types/door-unlock-status-response-type.enum';
 import { UnlockDoorResponseWithHttpStatus } from '../types/unlock-door-response.interface';
 import { HttpStatus } from '@nestjs/common';
+import { UNLOCK_WINDOW_MINUTES_BEFORE_START } from './door-access.constants';
 
 /**
  * Maps door unlock status to the native app's expected response format.
@@ -30,57 +31,55 @@ export function mapStatusToResponse(
     [DoorUnlockStatusResponseType.no_booking_today]: {
       httpStatus: HttpStatus.BAD_REQUEST,
       success: false,
-      msgTitle: 'No Booking',
-      defaultMsgDescription:
-        'You must have a booking within the next 15 minutes to unlock the door.',
+      msgTitle: 'No Booking Today',
+      defaultMsgDescription: 'We can’t find a class booking for today.',
     },
     [DoorUnlockStatusResponseType.wrong_studio]: {
       httpStatus: HttpStatus.BAD_REQUEST,
       success: false,
       msgTitle: 'Wrong Studio',
       defaultMsgDescription:
-        'This door does not belong to the specified studio. Please contact support for assistance.',
+        'You are at the wrong studio. Please check your booking and try again.',
     },
     [DoorUnlockStatusResponseType.early_check_in]: {
       httpStatus: HttpStatus.BAD_REQUEST,
       success: false,
-      msgTitle: 'Too Early',
+      msgTitle: 'Check-In Not Open Yet',
       defaultMsgDescription:
-        'You are trying to check in too early. Please wait until your booking time.',
+        `You can check in closer to your class time. Please return within ${UNLOCK_WINDOW_MINUTES_BEFORE_START} minutes of the start.`,
     },
     [DoorUnlockStatusResponseType.late_check_in]: {
       httpStatus: HttpStatus.BAD_REQUEST,
       success: false,
-      msgTitle: 'Too Late',
-      defaultMsgDescription:
-        'All your bookings for today have passed. You can only unlock the door within 15 minutes of your booking time.',
+      msgTitle: 'You’re Too Late',
+      defaultMsgDescription: `You are too late to check in. Please check-in within ${UNLOCK_WINDOW_MINUTES_BEFORE_START} minutes of the start.`,
     },
     [DoorUnlockStatusResponseType.already_checked_in]: {
       httpStatus: HttpStatus.BAD_REQUEST,
       success: false,
-      msgTitle: 'Already Checked In',
-      defaultMsgDescription: 'You have already checked in for this booking.',
+      msgTitle: 'You’re Already Checked In',
+      defaultMsgDescription: 'The door is unlocked, and you’re already checked in for today’s class.',
     },
     [DoorUnlockStatusResponseType.not_at_studio]: {
       httpStatus: HttpStatus.BAD_REQUEST,
       success: false,
-      msgTitle: 'Not at Studio',
+      msgTitle: 'Not at the Studio Yet',
       defaultMsgDescription:
-        'You must be at the studio location to unlock the door.',
+        'Check-in works when you’re at the studio entrance. Open maps for directions.',
     },
     [DoorUnlockStatusResponseType.invalid_qr]: {
       httpStatus: HttpStatus.BAD_REQUEST,
       success: false,
-      msgTitle: 'Invalid QR Code',
+      msgTitle: 'Couldn’t Unlock the Door',
       defaultMsgDescription:
-        'The QR code or door identifier is invalid. Please try again or contact support.',
+        'That code isn’t valid for this studio. Please try again using the QR by the entrance.',
     },
     [DoorUnlockStatusResponseType.network_error]: {
       httpStatus: HttpStatus.SERVICE_UNAVAILABLE,
       success: false,
-      msgTitle: 'Network Error',
+      msgTitle: 'Connection Unavailable',
       defaultMsgDescription:
-        'A network error occurred. Please check your connection and try again.',
+        'Please check your connection and try again.',
     },
     [DoorUnlockStatusResponseType.error]: {
       httpStatus: HttpStatus.BAD_REQUEST,
