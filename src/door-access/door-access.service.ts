@@ -215,6 +215,7 @@ export class DoorAccessService {
         userId: user.id,
         studioId,
         doorId,
+        coordinates,
       } as UnlockDoorParams);
 
       return mapStatusToResponse(
