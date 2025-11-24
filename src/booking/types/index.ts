@@ -34,6 +34,14 @@ export type BookingWithClassAndStudio = Prisma.BookingGetPayload<{
   };
 }>;
 
+export type BookingWithUserAndClassAndStudio = Prisma.BookingGetPayload<{
+  include: {
+    user: true;
+    class: { include: { class_type: true } };
+    studio: { include: { booking_settings: true } };
+  };
+}>;
+
 export type BookingWithUserAndStudio = Prisma.BookingGetPayload<{
   include: {
     user: {
@@ -42,5 +50,12 @@ export type BookingWithUserAndStudio = Prisma.BookingGetPayload<{
       };
     };
     studio: { include: { booking_settings: true } };
+  };
+}>;
+
+export type BookingWithUserAndStudioAndState = Prisma.BookingGetPayload<{
+  include: {
+    user: true,
+    studio: { include: { booking_settings: true, state: true } };
   };
 }>;

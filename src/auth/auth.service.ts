@@ -8,7 +8,12 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { randomUUID } from 'crypto';
-import { PriceType, Subscription, User } from '@prisma/client';
+import {
+  LegalDocumentType,
+  PriceType,
+  Subscription,
+  User,
+} from '@prisma/client';
 import * as argon2 from 'argon2';
 import * as Sentry from '@sentry/nestjs';
 import { format } from 'date-fns';
@@ -26,6 +31,7 @@ import { EmailDto } from 'src/users/dto/email.dto';
 import { SegmentEventNames } from 'src/segment/common/events';
 import { SubscriptionItemDto } from 'src/subscriptions/dto/response/subscription-response.dto';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+
 
 type Token = {
   accessToken: string;
@@ -134,6 +140,7 @@ export class AuthService {
             membership_start_date: subscription.start_date,
             country: newUser.country.name,
             membership_status: subscription.status,
+            invite_flow_type: newUser.inviter?.invite_flow_type ?? null,
           },
         );
 
@@ -151,6 +158,7 @@ export class AuthService {
               membership_start_date: subscription.start_date,
               membership_status: subscription.status,
               country: subscription.user.country.name,
+              invite_flow_type: newUser.inviter?.invite_flow_type ?? null,
             },
           );
         }
@@ -195,6 +203,15 @@ export class AuthService {
       };
 
       await this.socketlabsService.sendEmail(newUser.email, options);
+
+      if (createUserDto.accept_terms_privacy) {
+        this.usersService.acceptLegalDocument(
+          newUser.id,
+          LegalDocumentType.TERMS_CONDITIONS,
+        ).catch((error) => {
+          console.log('Error accepting legal document DB update:', error);
+        });
+      }
 
       return {
         ...token,

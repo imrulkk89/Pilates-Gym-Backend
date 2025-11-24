@@ -31,4 +31,10 @@ export class ClassController {
   async findClassTypes() {
     return this.classService.getVisibleClassTypes();
   }
+
+  @UseGuards(AccessTokenGuard)
+  @Get('/booking/:booking_id')
+  async getClassByBookingId(@Param('booking_id') booking_id: string) {
+    return this.classService.getClassByBookingId(booking_id);
+  }
 }

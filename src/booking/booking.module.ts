@@ -18,6 +18,7 @@ import { SchedulerModule } from 'src/scheduler/scheduler.module';
 import { SUBSCRIPTION_REPOSITORY_INTERFACE } from 'src/subscriptions/repository/subscription.repository.interface';
 import { SubscriptionRepository } from 'src/subscriptions/repository/subscription.repository';
 import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
+import { NotificationsModule } from 'src/notifications/notifications.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
     InvoiceModule,
     SchedulerModule,
     JwtModule,
+    NotificationsModule,
   ],
   controllers: [BookingController],
   providers: [

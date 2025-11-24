@@ -1,26 +1,22 @@
 import {
-  Injectable,
   BadGatewayException,
-  NotFoundException,
   HttpException,
   HttpStatus,
+  Injectable,
+  NotFoundException,
 } from '@nestjs/common';
-import * as fs from 'fs';
 import { ConfigService } from '@nestjs/config';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { User, ScheduledJobType, Subscription } from '@prisma/client';
-import * as bcrypt from 'bcryptjs';
-import * as batchPromises from 'batch-promises';
-import * as argon2 from 'argon2';
+import {
+  InviteFlowType,
+  LegalDocumentType,
+  ScheduledJobType,
+  Subscription,
+  User,
+} from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
-import { CreateUserDto } from './dto/create-user.dto';
-import { UpdateUserDTO } from './dto/update-user.dto';
-import { ChargebeeService } from 'src/chargebee/chargebee.service';
-import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
-import { InvoiceService } from 'src/invoice/invoice.service';
-import { KisiService } from 'src/kisi/kisi.service';
-import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
-import { AnalyticsService } from 'src/segment/analytics.service';
+import * as argon2 from 'argon2';
+import * as batchPromises from 'batch-promises';
+import * as bcrypt from 'bcryptjs';
 import {
   addDays,
   addMinutes,
@@ -30,19 +26,34 @@ import {
   startOfDay,
   subDays,
 } from 'date-fns';
-import { SchedulerService } from 'src/scheduler/scheduler.service';
-import delay from 'src/helpers/delay';
-import { emailUpdateKisiEmail } from 'src/common/constants/email';
-import { UserTokenDto } from './dto/user-token.dto';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import { HelperService } from 'src/helpers/helper.service';
-import { PauseService } from 'src/subscriptions/pause/pause.service';
+import * as fs from 'fs';
 import { BookingService } from 'src/booking/booking.service';
-import { addPeriodToDate } from 'src/subscriptions/helpers';
-import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
-import { UserWithSubscriptionCountry } from './types';
+import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { emailUpdateKisiEmail } from 'src/common/constants/email';
+import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
+import delay from 'src/helpers/delay';
+import { HelperService } from 'src/helpers/helper.service';
+import { InvoiceService } from 'src/invoice/invoice.service';
+import { KisiService } from 'src/kisi/kisi.service';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { PushToken } from 'src/push/types/push-token';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { AnalyticsService } from 'src/segment/analytics.service';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { FREE_TRIAL_DAYS } from 'src/subscriptions/constants';
+import { addPeriodToDate } from 'src/subscriptions/helpers';
+import { PauseService } from 'src/subscriptions/pause/pause.service';
+import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateUserDTO } from './dto/update-user.dto';
+import { UserTokenDto } from './dto/user-token.dto';
+import {
+  UserInfoResponsePayload,
+  UserWithBookingAndClass,
+  UserWithSubscriptionCountry,
+} from './types';
 
 @Injectable()
 export class UsersService {
@@ -281,7 +292,11 @@ export class UsersService {
       }
 
       if (createUserDto.inviter_id) {
-        await this.createInvite(createUserDto.inviter_id, user.id);
+        await this.createInvite(
+          createUserDto.inviter_id,
+          user.id,
+          createUserDto.invite_flow_type,
+        );
       }
 
       // Create invoice
@@ -510,6 +525,7 @@ export class UsersService {
           include: { chargebee: true, studio: true },
         },
         country: true,
+        inviter: { select: { invite_flow_type: true } },
       },
     });
   }
@@ -541,8 +557,78 @@ export class UsersService {
         email: email.toLowerCase(),
         deleted_at: null,
       },
-      include: { subscription: true },
+      include: {
+        subscription: true,
+        inviter: { select: { invite_flow_type: true } },
+      },
     });
+  }
+
+  async getUserAndBookingInfoByInviteCode(
+    invite_code: string,
+    bookingId?: string,
+  ): Promise<UserInfoResponsePayload> {
+    const user: UserWithBookingAndClass =
+      await this.prismaService.user.findFirst({
+        where: {
+          invite_code,
+          deleted_at: null,
+          subscription: {
+            status: {
+              not: {
+                in: [SubscriptionStatus.CANCELED],
+              },
+            },
+          },
+        },
+        select: {
+          id: true,
+          first_name: true,
+          last_name: true,
+          email: true,
+          invite_code: true,
+          Booking: bookingId
+            ? {
+                where: { id: bookingId, deleted_at: null },
+                select: {
+                  class: {
+                    select: {
+                      id: true,
+                      start_time: true,
+                      end_time: true,
+                      start_date: true,
+                    },
+                  },
+                  studio: {
+                    select: {
+                      id: true,
+                      name: true,
+                      city: true,
+                      timezone: true,
+                      state: {
+                        select: { id: true },
+                      },
+                    },
+                  },
+                },
+              }
+            : undefined,
+        },
+      });
+
+    if (!user) {
+      throw new NotFoundException('User not found or invalid invite code');
+    }
+
+    return {
+      id: user.id,
+      first_name: user.first_name,
+      last_name: user.last_name,
+      email: user.email,
+      invite_code: user.invite_code,
+      class: user.Booking?.[0]?.class ?? undefined,
+      studio: user.Booking?.[0]?.studio ?? undefined,
+    } satisfies UserInfoResponsePayload;
   }
 
   async findUserByInviteCode(inviteCode: string): Promise<User | null> {
@@ -907,6 +993,7 @@ export class UsersService {
           include: { chargebee: true, studio: true },
         },
         country: true,
+        inviter: { select: { invite_flow_type: true } },
       },
     });
 
@@ -922,12 +1009,14 @@ export class UsersService {
   private async createInvite(
     inviterId: string,
     inviteeId: string,
+    inviteFlowType: InviteFlowType,
   ): Promise<void> {
     try {
       await this.prismaService.invite.create({
         data: {
           inviter_id: inviterId,
           invitee_id: inviteeId,
+          invite_flow_type: inviteFlowType,
         },
       });
     } catch (error) {
@@ -936,5 +1025,38 @@ export class UsersService {
         .captureException(error);
       throw new HttpException(error, HttpStatus.NOT_ACCEPTABLE);
     }
+  }
+
+  @CatchWithSentry('Accept legal document error', {rethrowError: false})
+  async acceptLegalDocument(userId: string, type: LegalDocumentType) {
+
+    const userDetails = await this.prismaService.user.findUniqueOrThrow({
+      where: {
+        id: userId,
+      },
+      include: {
+        country: {
+          select: { terms_url: true }
+        }
+      },
+    });
+
+    if (!userDetails?.country) {
+      throw new HttpException('Country not found', HttpStatus.NOT_FOUND);
+    }
+
+    let details = '';
+    if(type === LegalDocumentType.TERMS_CONDITIONS) {
+      details = userDetails.country.terms_url;
+    } 
+
+    await this.prismaService.documentAcceptance.create({
+      data: {
+        user_id: userId,
+        type,
+        accepted_at: new Date(),
+        details,
+      },
+    });
   }
 }
