@@ -12,7 +12,7 @@ import {
 } from 'src/helpers/date-converters';
 import { calculateDistance } from './distance.helper';
 import { Coordinates } from '../types/unlock-door-params.interface';
-import { addMinutes } from 'date-fns';
+import { addMinutes, subMinutes } from 'date-fns';
 import { toZonedTime, fromZonedTime } from 'date-fns-tz';
 import { UNLOCK_WINDOW_MINUTES_BEFORE_START, UNLOCK_STUDIO_RADIUS } from './door-access.constants';
 
@@ -338,9 +338,9 @@ export class UnlockDoorValidator {
       );
 
       // Calculate unlock window start time (X minutes before booking start)
-      const unlockWindowStartTime = addMinutes(
+      const unlockWindowStartTime = subMinutes(
         bookingStartUtc,
-        -UNLOCK_WINDOW_MINUTES_BEFORE_START,
+        UNLOCK_WINDOW_MINUTES_BEFORE_START,
       );
 
       // Check if current time is within the unlock window
