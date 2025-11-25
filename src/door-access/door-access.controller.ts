@@ -39,12 +39,11 @@ export class DoorAccessController {
   @UseGuards(AccessTokenGuard)
   @Post('door-open')
   async unlockDoor(
-    @Query('studio_id') studioIdQueryParam: string,
     @Req() req: Request,
     @Body() body: { door_id: string; studio_id: string; coordinates?: Coordinates },
     @Res() res: Response,
   ): Promise<void> {
-    const studioId = body.studio_id || studioIdQueryParam;
+    const studioId = body.studio_id;
     const doorId = body.door_id;
     const userId: string = req.user?.['sub'];
     const coordinates = body.coordinates;
