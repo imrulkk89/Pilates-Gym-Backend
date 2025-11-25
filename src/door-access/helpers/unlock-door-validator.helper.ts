@@ -350,40 +350,8 @@ export class UnlockDoorValidator {
       );
     });
 
-    // Scenario 2: All bookings are in the past (late check-in)
+    // Scenario 2: Bookings exist but not within unlock window (early check-in or late check-in)
     if (validBookings.length === 0) {
-      // Check if all bookings have ended
-      const allBookingsEnded = bookingsToday.every((booking) => {
-        const bookingEndUtc = this.calculateBookingEndTime(
-          booking.date,
-          booking.class.end_time,
-          studio.timezone,
-        );
-        return nowUtc > bookingEndUtc;
-      });
-
-      if (allBookingsEnded) {
-        this.loggerService.warn(
-          this.logger,
-          `All bookings for today have ended. userId: ${userId}, studioId: ${studioId}, bookingsTodayCount: ${bookingsToday.length}`,
-          {
-            transactionName: 'DoorAccess - late check in',
-            context: {
-              unlock: {
-                userId,
-                studioId,
-                bookingsTodayCount: bookingsToday.length,
-              },
-            },
-          },
-        );
-        return mapStatusToResponse(
-          DoorUnlockStatusResponseType.late_check_in,
-          `All your bookings for today have passed. You can only unlock the door within ${UNLOCK_WINDOW_MINUTES_BEFORE_START} minutes of your booking time or during your class.`,
-        );
-      }
-
-      // Scenario 3: Bookings exist but not within unlock window (early check-in)
       // Check if any booking starts within the unlock window to provide better context
       const unlockWindowFromNowUtc = getMinutesFromNowInUtc(
         studio.timezone,
