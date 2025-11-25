@@ -1,7 +1,6 @@
 import {
   Controller,
   Post,
-  Query,
   Req,
   UseGuards,
   Logger,
@@ -45,7 +44,7 @@ export class DoorAccessController {
   ): Promise<void> {
     const studioId = body.studio_id;
     const doorId = body.door_id;
-    const userId: string = req.user?.['sub'];
+    const userId: string = req.user['sub'];
     const coordinates = body.coordinates;
 
     this.loggerService.log(this.logger, 'door-open request received', {
