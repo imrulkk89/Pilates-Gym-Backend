@@ -225,7 +225,8 @@ export class DoorAccessService {
 
       return mapStatusToResponse(
         DoorUnlockStatusResponseType.opened,
-        'You can get in now',
+        'The door is unlocked. Enjoy your session, have a great class!',
+        `Welcome ${user.first_name}`,
       );
     } catch (error: any) {
       this.loggerService.exception(this.logger, error, {

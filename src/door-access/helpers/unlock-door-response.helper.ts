@@ -12,6 +12,7 @@ import { UNLOCK_WINDOW_MINUTES_BEFORE_START } from './door-access.constants';
 export function mapStatusToResponse(
   status: DoorUnlockStatusResponseType,
   message?: string,
+  title?: string
 ): UnlockDoorResponseWithHttpStatus {
   const statusMap: Record<
     DoorUnlockStatusResponseType,
@@ -26,7 +27,7 @@ export function mapStatusToResponse(
       httpStatus: HttpStatus.OK,
       success: true,
       msgTitle: 'Door Opened',
-      defaultMsgDescription: 'You can get in now',
+      defaultMsgDescription: 'The door is unlocked. Enjoy your session, have a great class!',
     },
     [DoorUnlockStatusResponseType.no_booking_today]: {
       httpStatus: HttpStatus.BAD_REQUEST,
@@ -95,7 +96,7 @@ export function mapStatusToResponse(
     status,
     httpStatus: statusInfo.httpStatus,
     success: statusInfo.success,
-    msgTitle: statusInfo.msgTitle,
+    msgTitle: title || statusInfo.msgTitle,
     msgDescription: message || statusInfo.defaultMsgDescription,
   };
 }
