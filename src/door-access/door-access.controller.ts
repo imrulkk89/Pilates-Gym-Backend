@@ -15,6 +15,15 @@ import { LoggerService } from 'src/common/lib/logger.service';
 import { UnlockDoorValidator } from './helpers/unlock-door-validator.helper';
 import { PrismaService } from 'src/prisma/prisma.service';
 
+/**
+ * Request body DTO for door unlock endpoint.
+ */
+interface UnlockDoorRequestDto {
+  door_id: string;
+  studio_id: string;
+  coordinates: Coordinates;
+};
+
 @Controller()
 export class DoorAccessController {
   private readonly logger = new Logger(DoorAccessController.name);
@@ -30,7 +39,6 @@ export class DoorAccessController {
    *
    * Deeplink format: app.prontopilates.com/door-open?studio_id={studio_id}
    *
-   * @param studioId - Studio ID from query parameter
    * @param req - Express request with authenticated user
    * @param res - Express response object
    * @returns UnlockDoorResponse with status and message (httpStatus is set on response, not in payload)
@@ -39,12 +47,13 @@ export class DoorAccessController {
   @Post('door-open')
   async unlockDoor(
     @Req() req: Request,
-    @Body() body: { door_id: string; studio_id: string; coordinates?: Coordinates },
+    @Body() body: UnlockDoorRequestDto,
     @Res() res: Response,
   ): Promise<void> {
+    const userId: string = req.user['sub'];
+
     const studioId = body.studio_id;
     const doorId = body.door_id;
-    const userId: string = req.user['sub'];
     const coordinates = body.coordinates;
 
     this.loggerService.log(this.logger, 'door-open request received', {
