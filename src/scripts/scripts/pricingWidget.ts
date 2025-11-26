@@ -1,5 +1,12 @@
-(async ({ scriptSrc, redirectUrl }) => {
+(async ({ scriptSrc, redirectUrl, regionId }) => {
   if (!scriptSrc) return;
+
+  if (!regionId) {
+    console.error(
+      '[Pronto Pricing Widget] Missing required data-region-id attribute on script tag',
+    );
+    return;
+  }
 
   const baseUrl = new URL(scriptSrc).origin;
 
@@ -44,7 +51,7 @@
 
     // Add studio_id and state_id
     if (studio?.id)
-      href += `&studio_id=${studio.id}&state_id=${studio.state_id}`;
+      href += `&region_id=${studio.country_id}&studio_id=${studio.id}&state_id=${studio.state_id}`;
 
     const landing_url = localStorage.getItem('first_page');
     if (landing_url) href += `&landing_url=${landing_url}`;
@@ -288,13 +295,14 @@
 
   // Main function
   const run = async () => {
-    let allPlans = await fetch(`${baseUrl}/chargebee/plan-list`).then((res) =>
-      res.json(),
-    );
+    let allPlans = await fetch(
+      `${baseUrl}/chargebee/plan-list/regions/${regionId}`,
+    ).then((res) => res.json());
 
     const allStudios = await fetch(`${baseUrl}/studio`).then((res) =>
       res.json(),
     );
+
     // Find Studio
     const studio = allStudios.find(
       (studio: any) =>
@@ -385,4 +393,5 @@
 })({
   scriptSrc: document.currentScript?.getAttribute('src'),
   redirectUrl: document.currentScript?.dataset.redirectUrl,
+  regionId: document.currentScript?.dataset.regionId,
 });

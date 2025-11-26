@@ -29,7 +29,10 @@ import { getIdentifyMetrics } from 'src/segment/common/metrics';
 import { UserWithSubscriptionCountry } from 'src/users/types';
 import { EmailDto } from 'src/users/dto/email.dto';
 import { SegmentEventNames } from 'src/segment/common/events';
-import { SubscriptionItemDto } from 'src/subscriptions/dto/response/subscription-response.dto';
+import {
+  SubscriptionItemDto,
+  SubscriptionResponseDto,
+} from 'src/subscriptions/dto/response/subscription-response.dto';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 
@@ -278,7 +281,7 @@ export class AuthService {
 
     const token: Token = await this.getTokens(user.id, user.email);
     await this.updateRefreshToken(user.id, token.refreshToken);
-    const subscription: Subscription =
+    const subscription: SubscriptionResponseDto =
       await this.subscriptionService.findByUserId(user.id);
 
     // Identify user on login

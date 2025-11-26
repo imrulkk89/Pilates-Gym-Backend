@@ -23,7 +23,7 @@ export class FutureSubscriptionDatabaseUpdateHandler extends BaseChainHandler<Up
     super();
   }
 
-  @CatchWithSentry('Update - Future Plan error')
+  @CatchWithSentry('Update - Future Plan error', { rethrowError: true })
   async execute(context: UpgradeContext): Promise<UpgradeContext> {
     // Update database with the new subscription details
     const { userSubscription, subscriptionUpgradeInfo, chargebeeSubscription } =

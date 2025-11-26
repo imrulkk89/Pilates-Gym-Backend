@@ -32,6 +32,7 @@ import { BookingService } from 'src/booking/booking.service';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { emailUpdateKisiEmail } from 'src/common/constants/email';
 import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
+import { DoorAccessService } from 'src/door-access/door-access.service';
 import delay from 'src/helpers/delay';
 import { HelperService } from 'src/helpers/helper.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
@@ -64,6 +65,7 @@ export class UsersService {
     private readonly bookingService: BookingService,
     private readonly pauseService: PauseService,
     private readonly kisiService: KisiService,
+    private readonly doorAccessService: DoorAccessService,
     private readonly invoiceService: InvoiceService,
     private readonly schedulerService: SchedulerService,
     private readonly configService: ConfigService,
@@ -189,7 +191,11 @@ export class UsersService {
           billing_address: createUserDto.billing_address,
         },
         include: {
-          country: true,
+          country: {
+            include: {
+              door_access_provider: true,
+            },
+          },
         },
       });
 
@@ -266,6 +272,7 @@ export class UsersService {
           creditStartDate,
           creditEndDate,
           { ...createUserDto, id: user.id },
+          invoice,
         );
 
       // Create subscription items records
@@ -353,6 +360,31 @@ export class UsersService {
           .captureException(error);
       }
 
+      // Provision user in door access system after signup + subscription
+      // The DoorAccessService automatically resolves the correct provider based on the user's country
+      try {
+        const isUserDoorAccessProvisioned =
+          await this.doorAccessService.provisionUser(user);
+
+        if (!isUserDoorAccessProvisioned) {
+          // No provider configured for this country, or provider doesn't handle this user
+          // This is not necessarily an error - some countries may not have door access providers
+          console.log(
+            `No door access provider configured for user id - ${user.id} - in country - ${user.country?.name}`,
+          );
+        }
+      } catch (error) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Signup - Door Access error');
+          Sentry.captureException(error);
+        });
+        // Log error but don't fail signup - door access is important but not critical for account creation
+        console.error(
+          `Failed to provision door access for user id - ${user.id}:`,
+          error,
+        );
+      }
+
       return await this.findUserById(user.id);
     } catch (error) {
       console.log(error);
@@ -361,6 +393,10 @@ export class UsersService {
     }
   }
 
+  /**
+   * @deprecated Pending removal. Keep only for backfill/migration scripts.
+   * Prefer a dedicated one-off script or Prisma seeder instead.
+   */
   async syncChargebee(): Promise<any> {
     const myConsole = new console.Console(fs.createWriteStream('./output.txt'));
 
@@ -587,6 +623,7 @@ export class UsersService {
           last_name: true,
           email: true,
           invite_code: true,
+          country_id: true,
           Booking: bookingId
             ? {
                 where: { id: bookingId, deleted_at: null },
@@ -628,6 +665,7 @@ export class UsersService {
       invite_code: user.invite_code,
       class: user.Booking?.[0]?.class ?? undefined,
       studio: user.Booking?.[0]?.studio ?? undefined,
+      country_id: user.country_id,
     } satisfies UserInfoResponsePayload;
   }
 

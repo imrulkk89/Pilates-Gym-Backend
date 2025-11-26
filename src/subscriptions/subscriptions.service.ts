@@ -16,6 +16,7 @@ import {
   SubscriptionItem,
   PriceType,
   ScheduledJobType,
+  Prisma,
 } from '@prisma/client';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { ChargebeePlanPrice } from 'src/chargebee/types';
@@ -44,6 +45,7 @@ import {
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from './repository/subscription.repository.interface';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { DoorAccessService } from 'src/door-access/door-access.service';
 
 @Injectable()
 export class SubscriptionsService {
@@ -56,6 +58,7 @@ export class SubscriptionsService {
     private readonly configService: ConfigService,
     private readonly socketLabsService: SocketlabsService,
     private readonly schedulerService: SchedulerService,
+    private readonly doorAccessService: DoorAccessService,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {}
@@ -71,6 +74,7 @@ export class SubscriptionsService {
     creditStartDate: Date,
     creditEndDate: Date,
     userData: Partial<CreateUserDto>,
+    chargebeeInvoice: any,
   ): Promise<Subscription> {
     try {
       const couponEndDate: Date | null =
@@ -78,6 +82,37 @@ export class SubscriptionsService {
           userData?.coupon,
           startDate,
         );
+
+      // All line-items have the same tax rate, so we can use the first one
+      let taxRate = chargebeeInvoice?.line_items?.[0]?.tax_rate ?? null;
+      let subTotal = chargebeeInvoice?.sub_total ?? null;
+      let total = chargebeeInvoice?.total ?? null;
+
+      // Convert to Prisma.Decimal if not null - keep 0 as a valid value
+      taxRate =
+        taxRate !== null && taxRate !== undefined
+          ? new Prisma.Decimal(taxRate)
+          : null;
+
+      // To get Tax for future members, we need to use the estimates API
+      // as future/trial members don't have invoices on signup
+      if (!chargebeeInvoice?.id) {
+        const estimate =
+          await this.chargebeeService.getSubscriptionEstimate(chargebeeId);
+
+        if (estimate) {
+          const invoiceEstimate = estimate?.invoice_estimate;
+
+          taxRate = invoiceEstimate?.line_items?.[0]?.tax_rate ?? null;
+          // Convert to Prisma.Decimal if not null - keep 0 as a valid value
+          taxRate =
+            taxRate !== null && taxRate !== undefined
+              ? new Prisma.Decimal(taxRate)
+              : null;
+          subTotal = invoiceEstimate?.sub_total ?? null;
+          total = invoiceEstimate?.total ?? null;
+        }
+      }
 
       const subscription = await this.prismaService.subscription.create({
         data: {
@@ -94,6 +129,9 @@ export class SubscriptionsService {
           credit_end_date: creditEndDate,
           next_billing_date: nextBillingDate,
           billing_period: billingPeriod,
+          tax_rate: taxRate,
+          sub_total: subTotal,
+          total,
           coupon:
             userData?.coupon && userData.coupon.length ? userData.coupon : null,
           coupon_applied_at: userData?.coupon ? startDate : null,
@@ -241,6 +279,10 @@ export class SubscriptionsService {
 
     const billDetails = getNextBillingAmount(result);
     result = { ...result, bill_details: billDetails };
+
+    // normalize and coerce DB Decimal|null|undefined -> number|null
+    const tr = result?.tax_rate;
+    result.tax_rate = tr === null || tr === undefined ? null : Number(tr);
 
     return plainToInstance(SubscriptionResponseDto, result, {
       excludeExtraneousValues: true,
@@ -486,7 +528,7 @@ export class SubscriptionsService {
   async update(
     userId: string,
     subscriptionData: UpdateSubscriptionDto,
-  ): Promise<Subscription> {
+  ): Promise<SubscriptionResponseDto> {
     // Find original subscription to compare
     const originalsubscription =
       await this.subscriptionRepository.getSubscriptionByUserId(userId, {
@@ -657,7 +699,7 @@ export class SubscriptionsService {
         },
       });
 
-      userSubscription = this.findByUserId(userId);
+      userSubscription = await this.findByUserId(userId);
 
       // Update Kisi access groups to all-access
       try {
@@ -1185,7 +1227,7 @@ export class SubscriptionsService {
           subscription_items: {
             where: { removed_at: null },
           },
-          user: { include: { country: true } },
+          user: { include: { country: { include: { door_access_provider: true } } } },
         },
       });
 
@@ -1315,6 +1357,18 @@ export class SubscriptionsService {
           )
         : null;
 
+      // All line-items have the same tax rate, so we can use the first one
+      // All reactivations lead to active, paid subscriptions - no need to get tax rate from estimates API
+      let taxRate = invoice?.line_items?.[0]?.tax_rate ?? null;
+      const subTotal = invoice?.sub_total ?? null;
+      const total = invoice?.total ?? null;
+
+      // Convert to Prisma.Decimal if not null - keep 0 as a valid value
+      taxRate =
+        taxRate !== null && taxRate !== undefined
+          ? new Prisma.Decimal(taxRate)
+          : null;
+
       userSubscription = await this.prismaService.subscription.update({
         where: { user_id: userId },
         data: {
@@ -1335,6 +1389,9 @@ export class SubscriptionsService {
           coupon: subscription.coupon ?? null,
           coupon_applied_at: couponStartDate,
           coupon_expire_at: couponEndDate,
+          tax_rate: taxRate,
+          sub_total: subTotal,
+          total: total,
           subscription_items: {
             create: {
               price_id: newPlanPrice.price_id,
@@ -1354,7 +1411,7 @@ export class SubscriptionsService {
         },
         include: {
           studio: true,
-          user: { include: { country: true } },
+          user: { include: { country: { include: { door_access_provider: true } } } },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: { price: { include: { chargebee: true } } },
@@ -1419,6 +1476,16 @@ export class SubscriptionsService {
         );
       } catch (error) {
         Sentry.captureException(error);
+      }
+
+      // Re-instate door access
+      try {
+        await this.doorAccessService.provisionUser(userSubscription.user);
+      } catch (error) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Reactivate Subscription - Door Access error');
+          Sentry.captureException(error);
+        });
       }
 
       try {

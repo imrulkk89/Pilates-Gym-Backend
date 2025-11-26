@@ -13,7 +13,7 @@ export class AllAccessHandler extends BaseChainHandler<UpgradeContext> {
     super();
   }
 
-  @CatchWithSentry('Upgrade - Set All-Access error')
+  @CatchWithSentry('Upgrade - Set All-Access error', { rethrowError: true })
   async execute(context: UpgradeContext): Promise<UpgradeContext> {
     const { userSubscription, subscriptionUpgradeInfo } = context;
 

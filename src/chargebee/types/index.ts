@@ -1,7 +1,8 @@
+import { Prisma } from '@prisma/client';
 import {
-  Subscription,
-  Customer,
   Card,
+  Customer,
+  Subscription,
 } from 'chargebee-typescript/lib/resources';
 
 export type SubscriptionListItem = {
@@ -45,3 +46,47 @@ export type ChargebeeSubscriptionUpdateOptions = {
   forceTermReset?: boolean;
   endTrial?: boolean;
 };
+
+export type ChargebeeInfoWithItemDetails = Prisma.ChargebeeInfoGetPayload<{
+  include: {
+    item_details: true;
+  };
+}>;
+
+export type ChargebeeItemWithChargebee = Prisma.ChargebeeItemGetPayload<{
+  include: {
+    chargebee: true;
+  };
+}>;
+
+export type PlanSetPriceWithDetails = Prisma.PlanSetPriceGetPayload<{
+  include: {
+    price: {
+      include: {
+        chargebee: true;
+      };
+    };
+  };
+}>;
+
+export type ShopItem = {
+  order: number;
+  id: string;
+  name: string;
+  item_id: string;
+  price_id: string;
+  total_class: number | null;
+  class_price: number | null;
+  price: number;
+  tax: number;
+  period_unit: 'month' | 'year' | null;
+  meta_data: Prisma.JsonValue;
+}
+
+export enum PRICE_ID {
+  NO_SHOW_FEE = 'No-Show-Fee',
+  SINGLE_CLASS = 'Single-Class',
+  LATE_CANCELLATION_FEE = 'Late-Cancellation-Fee', 
+}
+
+export * from './chargebee-estimate.types';

@@ -12,6 +12,14 @@ export type UserWithCountry = Prisma.UserGetPayload<{
   };
 }>;
 
+export type UserWithDoorAccessProvider = Prisma.UserGetPayload<{
+  include: {
+    country: {
+      include: { door_access_provider: true };
+    };
+  };
+}>;
+
 export type UserWithSubscriptionCountry = Prisma.UserGetPayload<{
   include: {
     country: true;
@@ -32,6 +40,7 @@ export type UserWithBookingAndClass = {
       state: { id: string };
     };
   }[];
+  country_id: string;
 };
 
 export type UserInfoResponsePayload = {
@@ -44,4 +53,5 @@ export type UserInfoResponsePayload = {
   studio?: Pick<HomeStudio, 'id' | 'name' | 'city' | 'timezone'> & {
     state: { id: string };
   };
+  country_id: string;
 };

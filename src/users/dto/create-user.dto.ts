@@ -21,6 +21,11 @@ export class BillingAddressDto {
   @IsOptional()
   @IsString()
   @Trim()
+  full_name?: string;
+
+  @IsOptional()
+  @IsString()
+  @Trim()
   first_name?: string;
 
   @IsOptional()
@@ -30,22 +35,32 @@ export class BillingAddressDto {
 
   @IsOptional()
   @IsString()
+  @Trim()
   line1?: string;
 
   @IsOptional()
   @IsString()
+  @Trim()
+  line2?: string;
+
+  @IsOptional()
+  @IsString()
+  @Trim()
   city?: string;
 
   @IsOptional()
   @IsString()
+  @Trim()
   state?: string;
 
   @IsOptional()
   @IsString()
+  @Trim()
   zip?: string;
 
   @IsOptional()
   @IsString()
+  @Trim()
   country?: string;
 }
 

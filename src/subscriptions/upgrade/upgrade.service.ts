@@ -160,7 +160,7 @@ export class UpgradeService {
     return context;
   }
 
-  @CatchWithSentry('Plan Upgrade Error: Upgrade Monthly Plan')
+  @CatchWithSentry('Plan Upgrade Error: Upgrade Monthly Plan', { rethrowError: true })
   async upgradeMonthlySubscription(
     userId: string,
     subscriptionData: UpgradeSubscriptionDto,
@@ -171,7 +171,7 @@ export class UpgradeService {
     return strategy.upgrade(context);
   }
 
-  @CatchWithSentry('Plan Upgrade Error: Upgrade Annual Plan')
+  @CatchWithSentry('Plan Upgrade Error: Upgrade Annual Plan', { rethrowError: true })
   async upgradeAnnualSubscription(
     userId: string,
     subscriptionData: UpgradeSubscriptionDto,
@@ -254,9 +254,7 @@ export class UpgradeService {
     }
   }
 
-  @CatchWithSentry('Plan Upgrade Error: Cancel Scheduled Changes', {
-    rethrowError: false,
-  })
+  @CatchWithSentry('Plan Upgrade Error: Cancel Scheduled Changes')
   private async scheduledCancelAnalyticsTracker(
     userSubscription: SubscriptionResponseDto,
   ): Promise<void> {
@@ -287,7 +285,7 @@ export class UpgradeService {
 
     const properties: any = {
       all_access: allAccess,
-      country: 'Australia',
+      country: userSubscription.user.country.name,
       membership_start_date: userSubscription.start_date,
       new_plan: scheduledPlan?.new_price_id,
       old_plan: scheduledPlan?.old_price_id,

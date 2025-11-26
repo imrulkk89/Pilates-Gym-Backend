@@ -1,34 +1,39 @@
-import { Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
 import { ChargeBee } from 'chargebee-typescript';
-import { Subscription } from 'chargebee-typescript/lib/resources';
+import {
+  Estimate as ChargebeeEstimate,
+  Subscription as ChargebeeSubscription,
+} from 'chargebee-typescript/lib/resources';
 import { Result } from 'chargebee-typescript/lib/result';
 import { ConfigService } from '@nestjs/config';
 import * as Sentry from '@sentry/nestjs';
-import {
-  BillingAddressDto,
-  CreateUserDto,
-} from 'src/users/dto/create-user.dto';
-import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
-import chargebeeSync from 'helpers/chargebee-sync';
-import delay from 'src/helpers/delay';
-import {
-  ChargebeePlanPrice,
-  ChargebeeRequestOptions,
-  ChargebeeSubscriptionUpdateOptions,
-  SubscriptionList,
-} from './types';
-import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
-import { ChargebeeException } from 'src/common/decorators/chargebee-exception.decorator';
 import { isSameSecond } from 'date-fns';
+import chargebeeSync from 'helpers/chargebee-sync';
+import { ChargebeeException } from 'src/common/decorators/chargebee-exception.decorator';
 import {
   fromTimestampInSeconds,
   getAdjustedNbd,
   toTimestampInSeconds,
 } from 'src/helpers/date-converters';
+import delay from 'src/helpers/delay';
 import { PlanSetPriceWithPrice } from 'src/subscriptions/types/subscription';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import {
+  BillingAddressDto,
+  CreateUserDto,
+} from 'src/users/dto/create-user.dto';
+import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
+import { mapToChargebeeParams } from './helpers/chargebee-estimate-mapper.helper';
+import {
+  ChargebeePlanPrice,
+  ChargebeeRequestOptions,
+  ChargebeeSubscriptionUpdateOptions,
+  CreateItemsEstimateInput,
+  ShopItem,
+  SubscriptionList,
+} from './types';
 
 @Injectable()
 export class ChargebeeService {
@@ -64,7 +69,9 @@ export class ChargebeeService {
     return await this.chargebee.subscription.list(options).request();
   }
 
-  async getSubscriptionForCustomer(customerId: string): Promise<Subscription> {
+  async getSubscriptionForCustomer(
+    customerId: string,
+  ): Promise<ChargebeeSubscription> {
     const subscription = await this.chargebee.subscription
       .subscriptions_for_customer(customerId)
       .request();
@@ -147,8 +154,36 @@ export class ChargebeeService {
     }
 
     // Otherwise, create customer
-    const billingAddress =
+
+    // Tax inclusive regions do not collect billing address
+    // Only country is supplied in this case, for Chargebee to identify the region
+    const billingDetails =
       createCustomerDto.billing_address as BillingAddressDto;
+
+    const billingAddress: BillingAddressDto = {
+      country: billingDetails.country,
+    };
+
+    // If we collect the zip, it means we collect the entire billing address
+    if (billingDetails.zip) {
+      const billingNameParts = (billingDetails.full_name ?? '').split(' ');
+
+      billingAddress.first_name =
+        billingNameParts.length === 1
+          ? billingNameParts[0]
+          : billingNameParts.slice(0, -1).join(' ');
+
+      if (billingNameParts.length > 1) {
+        billingAddress.last_name =
+          billingNameParts[billingNameParts.length - 1];
+      }
+
+      billingAddress.line1 = billingDetails.line1 ?? '';
+      billingAddress.line2 = billingDetails.line2 ?? '';
+      billingAddress.city = billingDetails.city ?? '';
+      billingAddress.state = billingDetails.state ?? '';
+      billingAddress.zip = billingDetails.zip ?? '';
+    }
 
     const result = await this.chargebee.customer
       .create({
@@ -225,7 +260,7 @@ export class ChargebeeService {
     // If exists, return customer
     if (existingSubscriptionList?.list?.length > 0) {
       // Loop through existing subs looking for active one
-      let activeSubscription: null | Subscription = null;
+      let activeSubscription: null | ChargebeeSubscription = null;
       let index = 0;
 
       while (
@@ -352,6 +387,31 @@ export class ChargebeeService {
   `;
   }
 
+  async findAllPlansByRegionId(regionId: string): Promise<any[]> {
+    try {
+      const region = await this.prismaService.country.findUniqueOrThrow({
+        where: { id: regionId },
+      });
+
+      const prices = await this.prismaService.chargebeeItem.findMany({
+        where: { currency: region.currency, is_default: true },
+        include: { chargebee: true },
+      });
+
+      return prices.map((price) => ({
+        ...price,
+        ...price.chargebee, // ChargebeeInfo data
+      }));
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('Plans: findAllPlansByRegionId')
+        .captureException(error);
+
+      // Alert the FE and prevent charges
+      throw error;
+    }
+  }
+
   async findAllPlansByStudioId(studioId: string): Promise<any[]> {
     try {
       const studio = await this.prismaService.homeStudio.findUnique({
@@ -378,27 +438,45 @@ export class ChargebeeService {
     }
   }
 
-  async findAllShopItems(): Promise<any[]> {
+  async findAllShopItems(userId: string): Promise<ShopItem[]> {
     return await this.prismaService.$queryRaw`
-    SELECT
-      CI.order,
-      CT.id,
-      CI.name, 
-      CI.item_id, 
-      CT.price_id,       
-      CI.total_class, 
-      CI.class_price,
-	    CT.price,
-	    CT.tax,
-      CT.period_unit,
-      CI.meta_data
-    FROM public."ChargebeeInfo" AS CI
-    INNER JOIN public."ChargebeeItem" AS CT ON 
-      CI.item_id = CT.item 
-      AND CT.is_default = true 
-      AND CI.status = 'active' 
-      AND (CI.item_id = 'Pronto-Grip-Socks')
-    ORDER BY CI.order ASC;
+    SELECT DISTINCT ON (CT.price_id)
+        CI.order,
+        CI.id AS id,
+        CI.name,
+        CI.item_id,
+        CT.price_id,
+        CI.total_class,
+        CI.class_price,
+        CT.price,
+        CT.tax,
+        CT.period_unit,
+        CI.meta_data
+    FROM
+        public."User" AS U
+    JOIN LATERAL (
+        SELECT S.studio_id
+        FROM public."Subscription" AS S 
+        WHERE S.user_id = U.id AND S.status != 'canceled'
+        ORDER BY CASE WHEN S.status='active' THEN 0 ELSE 1 END, S.created_at DESC
+        LIMIT 1
+    ) AS S ON TRUE
+    JOIN
+        public."HomeStudio" AS HS ON HS.id = S.studio_id
+    JOIN
+        public."PlanSet" AS PS ON PS.id = HS.plan_set_id
+    JOIN
+        public."PlanSetPrice" AS PSP ON PSP.plan_set_id = PS.id
+    JOIN
+        public."ChargebeeItem" AS CT ON CT.id = PSP.price_id
+    JOIN
+        public."ChargebeeInfo" AS CI ON CI.item_id = CT.item
+    WHERE
+        CT.item = 'Pronto-Grip-Socks'
+        AND U.id = ${userId}
+        AND CI.status = 'active'
+    ORDER BY
+        CT.price_id, CI.order ASC;
   `;
   }
 
@@ -785,50 +863,24 @@ export class ChargebeeService {
     };
   }
 
-  async createLateFeeCharge(customerId: string) {
-    const planSetPrice = await this.getPlanSetPrice(
-      customerId,
-      'Late-Cancellation-Fee-AUD',
-    );
-
-    const result = await this.chargebee.invoice
-      .create_for_charge_items_and_charges({
-        customer_id: customerId,
-        item_prices: [this.getItemPriceIdFromPlanSet(planSetPrice)],
-        auto_collection: 'on',
-      })
-      .request();
-
-    return result;
-  }
-
-  async chargeForSingleClassPurchase(customerId: string) {
-    const planSetPrice = await this.getPlanSetPrice(
-      customerId,
-      'Single-Class-AUD',
-    );
-
-    const result = await this.chargebee.invoice
-      .create_for_charge_items_and_charges({
-        customer_id: customerId,
-        item_prices: [this.getItemPriceIdFromPlanSet(planSetPrice)],
-        auto_collection: 'on',
-      })
-      .request();
-
-    return result;
-  }
-
-  async chargeForShopPurchase(
+  @ChargebeeException()
+  async createCharge(
     customerId: string,
-    priceId: string = 'Pronto-Grip-Socks-AUD',
+    priceId: string,
+    autoCollection = 'on',
   ) {
     const planSetPrice = await this.getPlanSetPrice(customerId, priceId);
+    if (!planSetPrice) {
+      throw new HttpException(
+        `Plan set price not configured for ${priceId}`,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
     const result = await this.chargebee.invoice
       .create_for_charge_items_and_charges({
         customer_id: customerId,
         item_prices: [this.getItemPriceIdFromPlanSet(planSetPrice)],
-        auto_collection: 'on',
+        auto_collection: autoCollection,
       })
       .request();
 
@@ -842,23 +894,6 @@ export class ChargebeeService {
         credit_note: {
           reason_code: 'Other',
         },
-      })
-      .request();
-
-    return result;
-  }
-
-  async createNoShowCharge(customerId: string) {
-    const planSetPrice = await this.getPlanSetPrice(
-      customerId,
-      'No-Show-Fee-AUD',
-    );
-
-    const result: Result = await this.chargebee.invoice
-      .create_for_charge_items_and_charges({
-        customer_id: customerId,
-        item_prices: [this.getItemPriceIdFromPlanSet(planSetPrice)],
-        auto_collection: 'on',
       })
       .request();
 
@@ -929,5 +964,31 @@ export class ChargebeeService {
     return await this.chargebee.subscription
       .remove_scheduled_changes(subscriptionId)
       .request();
+  }
+
+  /**
+   * Preview creating a new subscription (PC 2.0: items)
+   * Returns prices, taxes, next billing date, etc. without creating anything.
+   */
+  async estimateCreateSubscriptionForItems(input: CreateItemsEstimateInput) {
+    // subscription_items, coupon_ids, billing_address, currency_code, etc.
+    const params = mapToChargebeeParams(input);
+
+    const { estimate } = await this.chargebee.estimate
+      .create_sub_item_estimate(params as any) // no customerId here
+      .request();
+
+    return estimate;
+  }
+
+  @ChargebeeException()
+  async getSubscriptionEstimate(
+    subscriptionId: string,
+  ): Promise<ChargebeeEstimate> {
+    const { estimate } = await this.chargebee.estimate
+      .renewal_estimate(subscriptionId)
+      .request();
+
+    return estimate;
   }
 }
