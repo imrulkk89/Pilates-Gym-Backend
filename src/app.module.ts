@@ -16,7 +16,9 @@ import { CreditHistoryModule } from './credit-history/credit-history.module';
 import { FeatureFlagModule } from './feature-flag/feature-flag.module';
 import { HelperModule } from './helpers/helper.module';
 import { InvoiceModule } from './invoice/invoice.module';
+import { CommonModule } from './common/common.module';
 import { KisiModule } from './kisi/kisi.module';
+import { DoorAccessModule } from './door-access/door-access.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { CountryModule } from './country/country.module';
@@ -33,10 +35,12 @@ import { SurveyModule } from './survey/survey.module';
 import { SyncModule } from './sync/sync.module';
 import { UsersModule } from './users/users.module';
 import { WebhookModule } from './webhook/webhook.module';
+import { TermsPrivacyModule } from './terms-privacy/terms-privacy.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    CommonModule,
     ScheduleModule.forRoot(),
     BullModule.forRootAsync({
       imports: [ConfigModule],
@@ -68,6 +72,7 @@ import { WebhookModule } from './webhook/webhook.module';
     CreditHistoryModule,
     ScriptsModule,
     KisiModule,
+    DoorAccessModule,
     ActivityModule,
     ShopModule,
     SchedulerModule,
@@ -79,6 +84,7 @@ import { WebhookModule } from './webhook/webhook.module';
     CountryModule,
     ChargebeeEstimateModule,
     FeatureFlagModule,
+    TermsPrivacyModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -1,31 +1,22 @@
 import {
-  Injectable,
   BadGatewayException,
-  NotFoundException,
   HttpException,
   HttpStatus,
+  Injectable,
+  NotFoundException,
 } from '@nestjs/common';
-import * as fs from 'fs';
 import { ConfigService } from '@nestjs/config';
-import { PrismaService } from 'src/prisma/prisma.service';
 import {
-  User,
+  InviteFlowType,
+  LegalDocumentType,
   ScheduledJobType,
   Subscription,
-  InviteFlowType,
+  User,
 } from '@prisma/client';
-import * as bcrypt from 'bcryptjs';
-import * as batchPromises from 'batch-promises';
-import * as argon2 from 'argon2';
 import * as Sentry from '@sentry/nestjs';
-import { CreateUserDto } from './dto/create-user.dto';
-import { UpdateUserDTO } from './dto/update-user.dto';
-import { ChargebeeService } from 'src/chargebee/chargebee.service';
-import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
-import { InvoiceService } from 'src/invoice/invoice.service';
-import { KisiService } from 'src/kisi/kisi.service';
-import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
-import { AnalyticsService } from 'src/segment/analytics.service';
+import * as argon2 from 'argon2';
+import * as batchPromises from 'batch-promises';
+import * as bcrypt from 'bcryptjs';
 import {
   addDays,
   addMinutes,
@@ -35,23 +26,35 @@ import {
   startOfDay,
   subDays,
 } from 'date-fns';
-import { SchedulerService } from 'src/scheduler/scheduler.service';
-import delay from 'src/helpers/delay';
-import { emailUpdateKisiEmail } from 'src/common/constants/email';
-import { UserTokenDto } from './dto/user-token.dto';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import { HelperService } from 'src/helpers/helper.service';
-import { PauseService } from 'src/subscriptions/pause/pause.service';
+import * as fs from 'fs';
 import { BookingService } from 'src/booking/booking.service';
+import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { emailUpdateKisiEmail } from 'src/common/constants/email';
+import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
+import { DoorAccessService } from 'src/door-access/door-access.service';
+import delay from 'src/helpers/delay';
+import { HelperService } from 'src/helpers/helper.service';
+import { InvoiceService } from 'src/invoice/invoice.service';
+import { KisiService } from 'src/kisi/kisi.service';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { PushToken } from 'src/push/types/push-token';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { AnalyticsService } from 'src/segment/analytics.service';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { FREE_TRIAL_DAYS } from 'src/subscriptions/constants';
 import { addPeriodToDate } from 'src/subscriptions/helpers';
+import { PauseService } from 'src/subscriptions/pause/pause.service';
+import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateUserDTO } from './dto/update-user.dto';
+import { UserTokenDto } from './dto/user-token.dto';
 import {
   UserInfoResponsePayload,
   UserWithBookingAndClass,
   UserWithSubscriptionCountry,
 } from './types';
-import { PushToken } from 'src/push/types/push-token';
-import { FREE_TRIAL_DAYS } from 'src/subscriptions/constants';
 
 @Injectable()
 export class UsersService {
@@ -62,6 +65,7 @@ export class UsersService {
     private readonly bookingService: BookingService,
     private readonly pauseService: PauseService,
     private readonly kisiService: KisiService,
+    private readonly doorAccessService: DoorAccessService,
     private readonly invoiceService: InvoiceService,
     private readonly schedulerService: SchedulerService,
     private readonly configService: ConfigService,
@@ -187,7 +191,11 @@ export class UsersService {
           billing_address: createUserDto.billing_address,
         },
         include: {
-          country: true,
+          country: {
+            include: {
+              door_access_provider: true,
+            },
+          },
         },
       });
 
@@ -350,6 +358,31 @@ export class UsersService {
         Sentry.getCurrentScope()
           .setTransactionName('Signup - Kisi error')
           .captureException(error);
+      }
+
+      // Provision user in door access system after signup + subscription
+      // The DoorAccessService automatically resolves the correct provider based on the user's country
+      try {
+        const isUserDoorAccessProvisioned =
+          await this.doorAccessService.provisionUser(user);
+
+        if (!isUserDoorAccessProvisioned) {
+          // No provider configured for this country, or provider doesn't handle this user
+          // This is not necessarily an error - some countries may not have door access providers
+          console.log(
+            `No door access provider configured for user id - ${user.id} - in country - ${user.country?.name}`,
+          );
+        }
+      } catch (error) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Signup - Door Access error');
+          Sentry.captureException(error);
+        });
+        // Log error but don't fail signup - door access is important but not critical for account creation
+        console.error(
+          `Failed to provision door access for user id - ${user.id}:`,
+          error,
+        );
       }
 
       return await this.findUserById(user.id);
@@ -1030,5 +1063,38 @@ export class UsersService {
         .captureException(error);
       throw new HttpException(error, HttpStatus.NOT_ACCEPTABLE);
     }
+  }
+
+  @CatchWithSentry('Accept legal document error', {rethrowError: false})
+  async acceptLegalDocument(userId: string, type: LegalDocumentType) {
+
+    const userDetails = await this.prismaService.user.findUniqueOrThrow({
+      where: {
+        id: userId,
+      },
+      include: {
+        country: {
+          select: { terms_url: true }
+        }
+      },
+    });
+
+    if (!userDetails?.country) {
+      throw new HttpException('Country not found', HttpStatus.NOT_FOUND);
+    }
+
+    let details = '';
+    if(type === LegalDocumentType.TERMS_CONDITIONS) {
+      details = userDetails.country.terms_url;
+    } 
+
+    await this.prismaService.documentAcceptance.create({
+      data: {
+        user_id: userId,
+        type,
+        accepted_at: new Date(),
+        details,
+      },
+    });
   }
 }
