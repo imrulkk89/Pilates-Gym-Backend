@@ -1,8 +1,9 @@
 import { UserWithDoorAccessProvider } from 'src/users/types';
+import { UnlockDoorParams } from '../types/unlock-door-params.interface';
 
 /**
  * Minimal contract for door access providers.
- * All providers must implement these two core operations.
+ * All providers must implement these core operations.
  */
 export interface DoorAccessProvider {
   /**
@@ -22,4 +23,12 @@ export interface DoorAccessProvider {
    * @throws Error if revocation fails
    */
   revokeUser(user: UserWithDoorAccessProvider): Promise<boolean>;
+
+  /**
+   * Unlocks a door for a user.
+   * @param params - Unlock door parameters containing userId and studioId
+   * @returns Promise resolving to the result from the door access provider API
+   * @throws Error if unlock fails
+   */
+  unlockDoor(params: UnlockDoorParams): Promise<any>;
 }

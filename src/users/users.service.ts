@@ -363,12 +363,15 @@ export class UsersService {
       // Provision user in door access system after signup + subscription
       // The DoorAccessService automatically resolves the correct provider based on the user's country
       try {
-        const isUserDoorAccessProvisioned = await this.doorAccessService.provisionUser(user);
+        const isUserDoorAccessProvisioned =
+          await this.doorAccessService.provisionUser(user);
 
         if (!isUserDoorAccessProvisioned) {
           // No provider configured for this country, or provider doesn't handle this user
           // This is not necessarily an error - some countries may not have door access providers
-          console.log(`No door access provider configured for user id - ${user.id} - in country - ${user.country?.name}`);
+          console.log(
+            `No door access provider configured for user id - ${user.id} - in country - ${user.country?.name}`,
+          );
         }
       } catch (error) {
         Sentry.withScope((scope) => {
@@ -376,7 +379,10 @@ export class UsersService {
           Sentry.captureException(error);
         });
         // Log error but don't fail signup - door access is important but not critical for account creation
-        console.error(`Failed to provision door access for user id - ${user.id}:`, error);
+        console.error(
+          `Failed to provision door access for user id - ${user.id}:`,
+          error,
+        );
       }
 
       return await this.findUserById(user.id);

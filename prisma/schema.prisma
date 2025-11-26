@@ -66,6 +66,24 @@ model HomeStudio {
   subscriptions         Subscription[]
   bookings              Booking[]
   studioFacilities      StudioFacilities?
+  verkadaDoorIds        String[]            @default([])
+  doorAccessSettings    DoorAccessSettings?
+}
+
+enum AccessControlType {
+  BOOKING_CONTROL_ACCESS
+  MEMBERSHIP_ACCESS
+}
+
+model DoorAccessSettings {
+  id                String            @id @default(uuid())
+  studio_id         String            @unique
+  accessControlType AccessControlType @default(BOOKING_CONTROL_ACCESS)
+  created_at        DateTime          @default(now())
+  updated_at        DateTime          @updatedAt
+  studio            HomeStudio        @relation(fields: [studio_id], references: [id], onDelete: Cascade)
+
+  @@index([studio_id], map: "idx_door_access_settings_studio")
 }
 
 model PlanSet {
@@ -195,7 +213,7 @@ model User {
   email                  String          @unique
   chargebee_id           String          @unique
   kisi_id                Int?            @unique
-  verkada_id             Int?            @unique
+  verkada_id             String?         @unique
   phone                  String?
   password               String
   refresh_token          String?

@@ -2,7 +2,14 @@ import { Injectable, Logger } from '@nestjs/common';
 import { UserWithDoorAccessProvider } from 'src/users/types';
 import { DoorAccessProviderFactory } from './factory/door-access-provider.factory';
 import { DoorAccessProvider } from './interfaces/door-access-provider.interface';
-import * as Sentry from '@sentry/nestjs';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { UnlockDoorParams } from './types/unlock-door-params.interface';
+import { DoorUnlockStatusResponseType } from './types/door-unlock-status-response-type.enum';
+import { UnlockDoorResponseWithHttpStatus } from './types/unlock-door-response.interface';
+import { LoggerService } from 'src/common/lib/logger.service';
+import { mapStatusToResponse } from './helpers/unlock-door-response.helper';
+import { UnlockDoorValidator } from './helpers/unlock-door-validator.helper';
+import { mapProviderErrorToResponse } from './helpers/error-handler.helper';
 
 /**
  * Service that provides a clean, provider-agnostic interface for door access operations.
@@ -15,7 +22,11 @@ import * as Sentry from '@sentry/nestjs';
 export class DoorAccessService {
   private readonly logger = new Logger(DoorAccessService.name);
 
-  constructor(private readonly providerFactory: DoorAccessProviderFactory) {}
+  constructor(
+    private readonly providerFactory: DoorAccessProviderFactory,
+    private readonly prismaService: PrismaService,
+    private readonly loggerService: LoggerService,
+  ) {}
 
   /**
    * Provisions a user in the door access system.
@@ -68,16 +79,14 @@ export class DoorAccessService {
         return this.providerFactory.getProviderByType(doorAccessProvider.name);
       } catch (error) {
         // Provider type exists in DB but not registered in factory
-        this.logger.warn(
-          `Provider type '${doorAccessProvider.name}' found in database but not registered in factory for user id - ${user.id}`,
-        );
-        Sentry.withScope((scope) => {
-          scope.setTransactionName('DoorAccess - unregistered provider type');
-          scope.setContext('user', {
-            id: user.id,
-            country_code: user.country?.country_code,
-          });
-          Sentry.captureException(error);
+        this.loggerService.exception(this.logger, error, {
+          transactionName: 'DoorAccess - unregistered provider type',
+          context: {
+            user: {
+              id: user.id,
+              country_code: user.country?.country_code,
+            },
+          },
         });
         return null;
       }
@@ -91,21 +100,155 @@ export class DoorAccessService {
         );
       } catch (error) {
         // No provider configured for this country
-        this.logger.warn(
-          `No provider configured for country code '${user.country?.country_code}' for user id - ${user.id}`,
-        );
-        Sentry.withScope((scope) => {
-          scope.setTransactionName('DoorAccess - no provider configured');
-          scope.setContext('user', {
-            id: user.id,
-            country_code: user.country?.country_code,
-          });
-          Sentry.captureException(error);
+        this.loggerService.exception(this.logger, error, {
+          transactionName: 'DoorAccess - no provider configured',
+          context: {
+            user: {
+              id: user.id,
+              country_code: user.country?.country_code,
+            },
+          },
         });
         return null;
       }
     }
 
     return null;
+  }
+
+  /**
+   * Unlocks a door for a user at a specific studio.
+   * Handles all business logic including validations, access control checks, and provider resolution.
+   *
+   * @param params - Unlock door parameters
+   * @param params.userId - The user ID
+   * @param params.studioId - The studio ID
+   * @returns Promise resolving to UnlockDoorResponseWithHttpStatus (httpStatus is used by controller, not in JSON payload)
+   */
+  async unlockDoor(
+    params: UnlockDoorParams,
+  ): Promise<UnlockDoorResponseWithHttpStatus> {
+    const { userId, studioId, doorId, coordinates } = params;
+
+    // Initialize validation helper
+    const validator = new UnlockDoorValidator(
+      this.prismaService,
+      this.loggerService,
+      this.logger,
+    );
+
+    // Step 1: Validate user exists
+    const { user, error: userError } = await validator.validateUser(
+      userId,
+      studioId,
+    );
+    if (userError) return userError;
+
+    // Step 2: Validate studio exists with required relations
+    const { studio, error: studioError } = await validator.validateStudio(
+      studioId,
+      userId,
+    );
+    if (studioError) return studioError;
+
+    // Step 3: Validate door access is configured
+    const doorAccessError = validator.validateDoorAccessConfigured(
+      studio,
+      userId,
+      studioId,
+    );
+    if (doorAccessError) return doorAccessError;
+
+    // Step 4: Validate user coordinates are within the studio's radius
+    const coordinatesError = await validator.validateUserCoordinates(
+      coordinates,
+      studio,
+    );
+    if (coordinatesError) return coordinatesError;
+
+    // Step 5: Validate door ID belongs to studio
+    const doorIdError = await validator.validateDoorId(
+      doorId,
+      studio,
+      userId,
+      studioId,
+    );
+    if (doorIdError) return doorIdError;
+
+    // Step 6: Validate studio's access control type is MEMBERSHIP_ACCESS or BOOKING_ACCESS
+    const bookingError = await validator.validateBookingAccess(
+      userId,
+      studioId,
+      studio,
+    );
+    if (bookingError) return bookingError;
+
+    // Step 7: Get the provider instance
+    const doorAccessProvider = studio.country?.door_access_provider;
+    let provider: DoorAccessProvider;
+    try {
+      // Guard against studio not configured with a door access provider
+      if (!doorAccessProvider) {
+        throw new Error('No door access provider configured for this studio');
+      }
+
+      // Fetch provider using factory helper method
+      provider = this.providerFactory.getProviderByType(
+        doorAccessProvider.name,
+      );
+    } catch (error) {
+      this.loggerService.exception(this.logger, error, {
+        transactionName: 'DoorAccess - unregistered provider type',
+        context: {
+          unlock: {
+            userId,
+            studioId,
+            providerType: doorAccessProvider.name,
+          },
+        },
+      });
+      return mapStatusToResponse(
+        DoorUnlockStatusResponseType.error,
+        `Door access provider '${doorAccessProvider.name}' is not available`,
+      );
+    }
+
+    // Step 8: Provider-specific validations and unlock
+    // The provider will handle its own validations (e.g., Verkada checks for verkada_id)
+    try {
+      await provider.unlockDoor({
+        userId: user.id,
+        studioId,
+        doorId,
+        coordinates,
+      } as UnlockDoorParams);
+
+      return mapStatusToResponse(
+        DoorUnlockStatusResponseType.opened,
+        'The door is unlocked. Enjoy your session, have a great class!',
+        `Welcome ${user.first_name}`,
+      );
+    } catch (error: any) {
+      this.loggerService.exception(this.logger, error, {
+        transactionName: 'DoorAccess - unlockDoor error',
+        context: {
+          unlock: {
+            userId,
+            studioId,
+            providerType: doorAccessProvider.name,
+          },
+        },
+      });
+
+      // Map provider error to appropriate response
+      const errorResponse = mapProviderErrorToResponse(error);
+      return (
+        errorResponse ||
+        mapStatusToResponse(
+          DoorUnlockStatusResponseType.error,
+          error?.message || 'Failed to unlock door',
+        )
+      );
+    }
   }
 }
