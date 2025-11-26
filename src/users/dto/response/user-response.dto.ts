@@ -5,6 +5,32 @@ class BillingAddressDto {
   @Expose() country: string;
 }
 
+// Define the DTO for regional URLs in country
+class RegionalUrlsDto {
+  @Expose() support_email: string;
+}
+
+// Define the DTO for the nested country
+class CountryDto {
+  @Expose() id: string;
+  @Expose() name: string;
+  @Expose() country_code: string;
+  @Expose() currency: string;
+  @Expose() require_billing_address: boolean;
+  @Expose() language: string;
+  @Expose() date_format: string;
+  @Expose() time_format: string;
+
+  @Type(() => RegionalUrlsDto)
+  @Expose()
+  regional_urls: RegionalUrlsDto;
+
+  @Expose() created_at: Date;
+  @Expose() updated_at: Date;
+  @Expose() terms_url: string | null;
+  @Expose() privacy_url: string | null;
+}
+
 // Define the DTO for the nested subscription
 class SubscriptionDto {
   @Expose() id: string;
@@ -74,6 +100,10 @@ export class UserResponseDto {
   @Type(() => SubscriptionDto)
   @Expose()
   subscription: SubscriptionDto;
+
+  @Type(() => CountryDto)
+  @Expose()
+  country: CountryDto;
 
   @Exclude()
   password: string;

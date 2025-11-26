@@ -9,15 +9,15 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { Request } from 'express';
-import { UsersService } from './users.service';
-import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
-import { UpdateUserDTO } from './dto/update-user.dto';
 import { User } from '@prisma/client';
-import { UserResponseDto } from './dto/response/user-response.dto';
 import { plainToInstance } from 'class-transformer';
+import { Request } from 'express';
+import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
+import { UserResponseDto } from './dto/response/user-response.dto';
+import { UpdateUserDTO } from './dto/update-user.dto';
 import { UserTokenDto } from './dto/user-token.dto';
 import { UserInfoResponsePayload } from './types';
+import { UsersService } from './users.service';
 
 @Controller('users')
 export class UsersController {
@@ -64,9 +64,13 @@ export class UsersController {
     @Body() body: UpdateUserDTO,
   ): Promise<UserResponseDto> {
     const userId: string = req.user['sub'];
-    body.birth_date = new Date(body.birth_date);
+    const { accept_terms_privacy, ...updateData } = body; // removing accept_terms_privacy as it's only needed during signup
+    
+    if(updateData.birth_date){
+      updateData.birth_date = new Date(updateData.birth_date);
+    }
 
-    const result: User = await this.usersService.update(userId, body);
+    const result: User = await this.usersService.update(userId, updateData);
     return plainToInstance(UserResponseDto, result, {
       excludeExtraneousValues: true,
     });
