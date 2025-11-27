@@ -9,20 +9,20 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { BookingModule } from './booking/booking.module';
+import { ChargebeeEstimateModule } from './chargebee-estimate/chargebee-estimate.module';
 import { ChargebeeModule } from './chargebee/chargebee.module';
 import { ClassModule } from './class/class.module';
+import { CommonModule } from './common/common.module';
+import { CountryModule } from './country/country.module';
 import { CouponModule } from './coupon/coupon.module';
 import { CreditHistoryModule } from './credit-history/credit-history.module';
+import { DoorAccessModule } from './door-access/door-access.module';
 import { FeatureFlagModule } from './feature-flag/feature-flag.module';
 import { HelperModule } from './helpers/helper.module';
 import { InvoiceModule } from './invoice/invoice.module';
-import { CommonModule } from './common/common.module';
 import { KisiModule } from './kisi/kisi.module';
-import { DoorAccessModule } from './door-access/door-access.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PrismaModule } from './prisma/prisma.module';
-import { CountryModule } from './country/country.module';
-import { ChargebeeEstimateModule } from './chargebee-estimate/chargebee-estimate.module';
 import { PushModule } from './push/push.module';
 import { SchedulerModule } from './scheduler/scheduler.module';
 import { ScriptsModule } from './scripts/scripts.module';
@@ -35,7 +35,6 @@ import { SurveyModule } from './survey/survey.module';
 import { SyncModule } from './sync/sync.module';
 import { UsersModule } from './users/users.module';
 import { WebhookModule } from './webhook/webhook.module';
-import { TermsPrivacyModule } from './terms-privacy/terms-privacy.module';
 
 @Module({
   imports: [
@@ -84,7 +83,6 @@ import { TermsPrivacyModule } from './terms-privacy/terms-privacy.module';
     CountryModule,
     ChargebeeEstimateModule,
     FeatureFlagModule,
-    TermsPrivacyModule,
   ],
   controllers: [AppController],
   providers: [AppService],
