@@ -25,12 +25,6 @@ import { PRICE_ID } from 'src/chargebee/types';
 import {
   bookingCancelDueToAccountDeletionEmail,
   bookingCancelDueToDowngradeEmail,
-  bookingCancelEmail,
-  bookingSuccessEmail,
-  noCreditsEmail,
-  watilistPromotionEmail,
-  watilistSuccessEmail,
-  classInvitationAcceptedEmail,
 } from 'src/common/constants/email';
 import { CreditHistoryService } from 'src/credit-history/credit-history.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
@@ -47,7 +41,6 @@ import {
   BookingDetails,
   BookingWithUserAndStudioAndState,
   WaitlistInfo,
-  BookingWithUserAndClassAndStudio,
 } from './types';
 import { WaitlistService } from './waitlist.service';
 import { NotificationsService } from 'src/notifications/notifications.service';
@@ -176,6 +169,7 @@ export class BookingService {
         subscription: {
           include: { chargebee: true },
         },
+        country: true,
       },
     });
 
@@ -300,14 +294,7 @@ export class BookingService {
       }
 
       // Send no credits email
-      const options = {
-        ...noCreditsEmail,
-        mergeData: {
-          member_first_name: userInfo.first_name,
-        },
-      };
-
-      await this.socketLabsService.sendEmail(userInfo.email, options);
+      await this.socketLabsService.sendNoCreditsEmail(userInfo);
     }
 
     // Create activity for booking
@@ -361,8 +348,6 @@ export class BookingService {
         .captureException(error);
     }
 
-    // Send email
-    let options = {};
     const formattedDate = `${format(zonedTime, 'iiii do MMMM')} at ${format(zonedTime, 'p')}`;
     const studioAddress = [
       booking.studio.address_1,
@@ -375,33 +360,23 @@ export class BookingService {
 
     if (booking.is_waitlist) {
       // Send waitlist confirm email
-      options = {
-        ...watilistSuccessEmail,
-        mergeData: {
-          member_first_name: userInfo.first_name,
-          event_name: `${booking.class.class_type.name} Class`,
-          event_start: formattedDate,
-          studio_name: booking.studio.name,
-          studio_address: studioAddress,
-        },
-      };
+      await this.socketLabsService.sendWaitlistJoinedEmail(userInfo, {
+        event_name: `${booking.class.class_type.name} Class`,
+        event_start: formattedDate,
+        studio_name: booking.studio.name,
+        studio_address: studioAddress,
+        cta_link: `${this.configService.get('CLIENT_URL')}/my-classes?bookingId=${booking.id}`,
+      });
     } else {
       // Send booking confirm email
-      options = {
-        ...bookingSuccessEmail,
-        subject: `${booking.class.class_type.name} Class Confirmed!`,
-        mergeData: {
-          member_first_name: userInfo.first_name,
-          cta_link: `${this.configService.get('CLIENT_URL')}/my-classes?bookingId=${booking.id}`,
-          event_name: `${booking.class.class_type.name} Class`,
-          event_start: formattedDate,
-          studio_name: booking.studio.name,
-          studio_address: studioAddress,
-        },
-      };
+      await this.socketLabsService.sendBookingSuccessEmail(userInfo, {
+        event_name: `${booking.class.class_type.name} Class`,
+        event_start: formattedDate,
+        studio_name: booking.studio.name,
+        studio_address: studioAddress,
+        cta_link: `${this.configService.get('CLIENT_URL')}/my-classes?bookingId=${booking.id}`,
+      });
     }
-
-    await this.socketLabsService.sendEmail(userInfo.email, options);
 
     // Send notification to inviter
     if (createBookingDto.inviter_booking_id) {
@@ -599,19 +574,10 @@ export class BookingService {
         removedBooking.studio.timezone,
       );
 
-      const options = {
-        ...bookingCancelEmail,
-        mergeData: {
-          member_first_name: removedBooking.user.first_name,
-          studio: removedBooking.studio.name,
-          date_time: format(removedBookingZonedDate, 'p do iiii'),
-        },
-      };
-
-      await this.socketLabsService.sendEmail(
-        removedBooking.user.email,
-        options,
-      );
+      await this.socketLabsService.sendBookingCancelEmail(removedBooking.user, {
+        studio_name: removedBooking.studio.name,
+        date_time: format(removedBookingZonedDate, 'p do iiii'),
+      });
 
       return removedBooking;
     } catch (error) {
@@ -945,7 +911,7 @@ export class BookingService {
                 credit_history_id: creditTransaction.id,
               },
               include: {
-                studio: { include: { booking_settings: true } },
+                studio: { include: { booking_settings: true, state: true } },
                 user: {
                   include: { subscription: { include: { chargebee: true } } },
                 },
@@ -997,18 +963,24 @@ export class BookingService {
               promotedBooking.studio.timezone,
             );
 
-            const options = {
-              ...watilistPromotionEmail,
-              mergeData: {
-                member_first_name: promotedBooking.user.first_name,
+            const studioAddress = [
+              promotedBooking.studio.address_1,
+              promotedBooking.studio.city,
+              promotedBooking.studio.state?.name,
+              promotedBooking.studio.postal_code,
+            ]
+              .filter(Boolean)
+              .join(', ');
+
+            await this.socketLabsService.sendWaitlistPromotionEmail(
+              promotedBooking.user,
+              {
                 event_name: `${promotedBooking.class.class_type.name} Class`,
                 event_start: `${format(promotedBookingZonedDate, 'do iiii')} at ${format(promotedBookingZonedDate, 'p')}`,
+                studio_name: promotedBooking.studio.name,
+                studio_address: studioAddress,
+                cta_link: `${this.configService.get('CLIENT_URL')}/my-classes?bookingId=${promotedBooking.id}`,
               },
-            };
-
-            await this.socketLabsService.sendEmail(
-              promotedBooking.user.email,
-              options,
             );
           }
         }
@@ -1253,8 +1225,8 @@ export class BookingService {
     zonedTime: Date,
   ) {
     // Guard sending accepted email for joining waitlist
-    if(inviteeBooking.is_waitlist) return;
-    
+    if (inviteeBooking.is_waitlist) return;
+
     // Notification
     try {
       await this.notificationsService.create({
@@ -1274,42 +1246,25 @@ export class BookingService {
     }
 
     // Email
-    try {
-      const options = {
-        ...classInvitationAcceptedEmail,
-        subject: `${inviteeBooking.user.first_name} accepted your invite to a Pronto class`,
-        mergeData: {
-          member_first_name: inviterBooking.user.first_name,
-          invitee_first_name: inviteeBooking.user.first_name,
-          class_time: format(zonedTime, 'p'),
-          class_date: format(zonedTime, 'MMM do yyyy'),
-          studio_name: inviterBooking.studio.name,
-          studio_address: [
-            inviterBooking.studio.address_1,
-            inviterBooking.studio.city,
-            inviterBooking.studio.state?.name,
-            inviterBooking.studio.postal_code,
-          ]
-            .filter(Boolean)
-            .join(', '),
-          cta_link: `${this.configService.get('CLIENT_URL')}/my-classes?bookingId=${inviterBooking.id}`,
-        },
-      };
-
-      await this.socketLabsService.sendEmail(
-        inviterBooking.user.email,
-        options,
-      );
-    } catch (error) {
-      Sentry.withScope((scope) => {
-        scope.setTransactionName('Send invite accepted email error');
-        scope.setExtras({
-          inviterBookingId: inviterBooking.id,
-          inviteeBookingId: inviteeBooking.id,
-        });
-        Sentry.captureException(error);
-      });
-    }
+    await this.socketLabsService.sendClassInvitationAcceptedEmail(
+      inviterBooking.user,
+      {
+        member_first_name: inviterBooking.user.first_name,
+        invitee_first_name: inviteeBooking.user.first_name,
+        class_time: format(zonedTime, 'p'),
+        class_date: format(zonedTime, 'MMM do yyyy'),
+        studio_name: inviterBooking.studio.name,
+        studio_address: [
+          inviterBooking.studio.address_1,
+          inviterBooking.studio.city,
+          inviterBooking.studio.state?.name,
+          inviterBooking.studio.postal_code,
+        ]
+          .filter(Boolean)
+          .join(', '),
+        cta_link: `${this.configService.get('CLIENT_URL')}/my-classes?bookingId=${inviterBooking.id}`,
+      },
+    );
   }
 
   private async createClassInvite(

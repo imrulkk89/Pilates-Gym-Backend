@@ -24,7 +24,6 @@ import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
-import { resetPasswordEmail, welcomeEmail } from 'src/common/constants/email';
 import { getIdentifyMetrics } from 'src/segment/common/metrics';
 import { UserWithSubscriptionCountry } from 'src/users/types';
 import { EmailDto } from 'src/users/dto/email.dto';
@@ -197,15 +196,9 @@ export class AuthService {
           .captureException(error);
       }
 
-      const options: any = {
-        ...welcomeEmail,
-        mergeData: {
-          studio: subscription.studio.name,
-          member_first_name: newUser.first_name,
-        },
-      };
-
-      await this.socketlabsService.sendEmail(newUser.email, options);
+      await this.socketlabsService.sendWelcomeEmail(newUser, {
+        studio_name: subscription.studio.name,
+      });
 
       if (createUserDto.accept_terms_privacy) {
         this.usersService.acceptLegalDocument(
@@ -412,11 +405,8 @@ export class AuthService {
     );
 
     // Send email with unhashed jwt in link query string
-    await this.socketlabsService.sendEmail(user.email, {
-      ...resetPasswordEmail,
-      mergeData: {
-        reset_link: `${this.configService.get<string>('CLIENT_URL')}/reset-password?token=${jwt}`,
-      },
+    await this.socketlabsService.sendPasswordResetEmail(user, {
+      reset_link: `${this.configService.get<string>('CLIENT_URL')}/reset-password?token=${jwt}`,
     });
 
     // Save JWT to reset_token field

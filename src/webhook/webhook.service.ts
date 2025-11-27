@@ -36,10 +36,6 @@ import {
   isSameMinute,
 } from 'date-fns';
 import {
-  referralCreditsGivenEmail,
-  paymentFailedEmail,
-} from 'src/common/constants/email';
-import {
   getCreditEndDate,
   getCreditStartDate,
   getNextBillingAmount,
@@ -549,7 +545,8 @@ export class WebhookService {
             )
               ? 'early'
               : 'organic',
-            invite_flow_type: subscription.user?.inviter?.invite_flow_type ?? null,
+            invite_flow_type:
+              subscription.user?.inviter?.invite_flow_type ?? null,
           },
         );
 
@@ -569,7 +566,8 @@ export class WebhookService {
             membership_status: subscription.status,
             from_trial_subscription: true,
             country: subscription.user.country.name,
-            invite_flow_type: subscription.user?.inviter?.invite_flow_type ?? null,
+            invite_flow_type:
+              subscription.user?.inviter?.invite_flow_type ?? null,
           },
         );
 
@@ -608,7 +606,7 @@ export class WebhookService {
         },
         include: {
           studio: true,
-          user: { include: { country: { include: { door_access_provider: true } }, inviter: true, } },
+          user: { include: { country: { include: { door_access_provider: true } }, inviter: true } },
           chargebee: true,
         },
       });
@@ -675,7 +673,8 @@ export class WebhookService {
             country: subscription.user.country.name,
             is_free_trial:
               initialSubscription.status === SubscriptionStatus.IN_TRIAL,
-            invite_flow_type: subscription.user?.inviter?.invite_flow_type ?? null,
+            invite_flow_type:
+              subscription.user?.inviter?.invite_flow_type ?? null,
           },
         );
 
@@ -699,7 +698,8 @@ export class WebhookService {
               membership_start_date: subscription.start_date,
               country: subscription.user.country.name,
               is_free_trial: true,
-              invite_flow_type: subscription.user?.inviter?.invite_flow_type ?? null,
+              invite_flow_type:
+                subscription.user?.inviter?.invite_flow_type ?? null,
             },
           );
         }
@@ -780,18 +780,9 @@ export class WebhookService {
         }
 
         // Send payment failed email
-        const options = {
-          ...paymentFailedEmail,
-          mergeData: {
-            member_first_name: subscription.user.first_name,
-            cta_link: `${this.configService.get('CLIENT_URL')}/payments`,
-          },
-        };
-
-        await this.socketlabsService.sendEmail(
-          subscription.user.email,
-          options,
-        );
+        await this.socketlabsService.sendPaymentFailedEmail(subscription.user, {
+          cta_link: `${this.configService.get('CLIENT_URL')}/payments`,
+        });
       }
 
       // Save Invoice
@@ -1404,7 +1395,8 @@ export class WebhookService {
               membership_status: updatedSubscription.status,
               from_future_subscription: true,
               country: updatedSubscription.user.country.name,
-              invite_flow_type: updatedSubscription.user?.inviter?.invite_flow_type ?? null,
+              invite_flow_type:
+                updatedSubscription.user?.inviter?.invite_flow_type ?? null,
             },
           );
 
@@ -1447,14 +1439,10 @@ export class WebhookService {
     });
 
     try {
-      await this.socketlabsService.sendEmail(referrer.email, {
-        ...referralCreditsGivenEmail,
-        mergeData: {
-          member_first_name: referrer.first_name,
-          invitee_full_name: `${user.first_name} ${user.last_name}`,
-          invitee_first_name: user.first_name,
-          cta_link: `${this.configService.get('CLIENT_URL')}/credits`,
-        },
+      await this.socketlabsService.sendReferralCreditsGivenEmail(referrer, {
+        invitee_full_name: `${user.first_name} ${user.last_name}`,
+        invitee_first_name: user.first_name,
+        cta_link: `${this.configService.get('CLIENT_URL')}/credits`,
       });
     } catch (emailError) {
       Sentry.getCurrentScope()

@@ -38,7 +38,6 @@ import { SubscriptionStatus } from './types/subscriptionStatus';
 import { PlanSetPriceWithInfo } from './types/subscription';
 import { getNextBillingAmount } from './helpers';
 import { fromTimestampInSeconds } from 'src/helpers/date-converters';
-import { scheduledChangePlanEmail } from 'src/common/constants/email';
 import { planLabelMapper } from './constants';
 import {
   SubscriptionRepositoryInterface,
@@ -145,7 +144,12 @@ export class SubscriptionsService {
         },
         include: {
           studio: { include: { capacity_settings: true } },
-          user: { include: { country: true, inviter: { select: { invite_flow_type: true } } } },
+          user: {
+            include: {
+              country: true,
+              inviter: { select: { invite_flow_type: true } },
+            },
+          },
           chargebee: true,
           coupon_details: true,
         },
@@ -363,7 +367,12 @@ export class SubscriptionsService {
               capacity_settings: true,
             },
           },
-          user: { include: { country: true, inviter: { select: { invite_flow_type: true } }, } },
+          user: {
+            include: {
+              country: true,
+              inviter: { select: { invite_flow_type: true } },
+            },
+          },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: { price: { include: { chargebee: true } } },
@@ -426,7 +435,8 @@ export class SubscriptionsService {
               membership_start_date: updatedSubscription.start_date,
               country: updatedSubscription.user.country?.name,
               is_free_trial: true,
-              invite_flow_type: updatedSubscription.user?.inviter?.invite_flow_type ?? null,
+              invite_flow_type:
+                updatedSubscription.user?.inviter?.invite_flow_type ?? null,
             },
           );
         }
@@ -1190,18 +1200,15 @@ export class SubscriptionsService {
         const switchPlanPeriod =
           switchPlan.period_unit === 'month' ? 'Monthly' : 'Annual';
 
-        const options = {
-          ...scheduledChangePlanEmail,
-          mergeData: {
-            member_first_name: userSubscription.user.first_name,
+        await this.socketLabsService.sendScheduledPlanChangeEmail(
+          userSubscription.user,
+          {
             new_plan_start_date: format(zonedPlanStartDate, 'dd LLL yyyy'),
             new_plan: planLabelMapper[switchPlan.name],
             plan_period: switchPlanPeriod,
             cta_link: `${this.configService.get('CLIENT_URL')}/manage-membership`,
           },
-        };
-
-        await this.socketLabsService.sendEmail(userSubscription.email, options);
+        );
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Scheduled plan change email - SocketLabs error')
