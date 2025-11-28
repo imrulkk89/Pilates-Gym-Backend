@@ -773,15 +773,9 @@ export class UsersService {
 
       // Send email about new Kisi account
       try {
-        const options = {
-          ...emailUpdateKisiEmail,
-          mergeData: {
-            member_first_name: updatedUser.first_name,
-            new_email_address: updatedUser.email,
-          },
-        };
-
-        await this.socketLabsService.sendEmail(updatedUser.email, options);
+        await this.socketLabsService.sendEmailUpdateKisiEmail(updatedUser, {
+          new_email_address: updatedUser.email,
+        });
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Update user email - SocketLabs error')

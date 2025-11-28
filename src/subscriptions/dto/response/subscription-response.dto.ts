@@ -84,6 +84,8 @@ class CountryDto {
   @Expose() require_billing_address: boolean;
   @Expose() time_format: string;
   @Expose() regional_urls: Record<string, string> | null;
+  @Expose() terms_url: string | null;
+  @Expose() privacy_url: string | null;
 }
 
 class UserDto {

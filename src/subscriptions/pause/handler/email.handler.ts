@@ -4,12 +4,16 @@ import { format, isAfter, isSameDay } from 'date-fns';
 import { PauseContext } from './context/pause-context';
 import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
-import { pauseEmailTemplateMapping } from '../../helpers/index';
+import {
+  pauseEmailTemplateMapping,
+  PauseAction,
+} from 'src/subscriptions/helpers';
 import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
 import { ConfigService } from '@nestjs/config';
 import { toZonedTime } from 'date-fns-tz';
 import { HelperService } from 'src/helpers/helper.service';
 import { PauseSubscriptionDto } from 'src/subscriptions/dto/pause-subscription.dto';
+import { SocketLabsMethod } from 'src/socketlabs/types';
 
 @Injectable()
 export class EmailHandler extends BaseChainHandler<PauseContext> {
@@ -31,22 +35,19 @@ export class EmailHandler extends BaseChainHandler<PauseContext> {
       pauseInfo,
     );
 
-    const template = pauseEmailTemplateMapping[pauseAction];
+    const emailOptions = this.getEmailOptions(
+      subscriptionDetails,
+      pauseInfo,
+      pauseAction,
+    );
+
+    const emailFunction = pauseEmailTemplateMapping[pauseAction as PauseAction];
 
     try {
-      const options = {
-        ...template,
-        mergeData: {
-          ...this.getEmailOptions(subscriptionDetails, pauseInfo, pauseAction),
-        },
-      };
-
-      // We use the mergeData here to avoid having to zone/format dates again
-      if (pauseAction === 'scheduled') {
-        options.subject = options.mergeData.subject;
-      }
-
-      await this.socketLabsService.sendEmail(user.email, options);
+      await (this.socketLabsService[emailFunction] as SocketLabsMethod)(
+        user,
+        emailOptions,
+      );
     } catch (error) {
       console.log(error);
       Sentry.getCurrentScope()
@@ -80,7 +81,7 @@ export class EmailHandler extends BaseChainHandler<PauseContext> {
     subscriptionDetails: SubscriptionDetails,
     pauseInfo?: PauseSubscriptionDto,
     action?: string,
-  ) {
+  ): Record<string, string> {
     const timezone = subscriptionDetails.studio.timezone;
 
     const zonedPauseDate = toZonedTime(
@@ -94,7 +95,6 @@ export class EmailHandler extends BaseChainHandler<PauseContext> {
 
     if (action === 'start') {
       return {
-        member_first_name: subscriptionDetails.user.first_name,
         pause_start_date: format(zonedPauseDate, 'dd-MMM-yyyy'),
         pause_resume_date: format(zonedResumeDate, 'dd-MMM-yyyy'),
         cta_link: `${this.configService.get('CLIENT_URL')}/manage-membership`,
@@ -103,14 +103,12 @@ export class EmailHandler extends BaseChainHandler<PauseContext> {
 
     if (action === 'end') {
       return {
-        member_first_name: subscriptionDetails.user.first_name,
         cta_link: `${this.configService.get('CLIENT_URL')}/book`,
       };
     }
 
     if (action === 'end_scheduled') {
       return {
-        member_first_name: subscriptionDetails.user.first_name,
         pause_start_date: format(zonedPauseDate, 'dd-MMM-yyyy'),
         pause_resume_date: format(zonedResumeDate, 'dd-MMM-yyyy'),
         cta_link: `${this.configService.get('CLIENT_URL')}/membership`,
@@ -119,7 +117,6 @@ export class EmailHandler extends BaseChainHandler<PauseContext> {
 
     return {
       subject: `Your membership will pause on ${format(zonedPauseDate, 'dd-MMM-yyyy')}`,
-      member_first_name: subscriptionDetails.user.first_name,
       pause_start_date: format(zonedPauseDate, 'dd-MMM-yyyy'),
       pause_resume_date: format(zonedResumeDate, 'dd-MMM-yyyy'),
       cta_link: `${this.configService.get('CLIENT_URL')}/manage-membership`,

@@ -14,16 +14,10 @@ import {
   SubscriptionResponseDto,
   BillDetailsDto,
 } from '../dto/response/subscription-response.dto';
-import {
-  pauseEndedEmail,
-  pauseScheduledEmail,
-  pauseStartEmail,
-  scheduledPauseEndedEmail,
-  paymentOutstandingEmail,
-} from 'src/common/constants/email';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { SubscriptionStatus } from '../types/subscriptionStatus';
 import { FREE_TRIAL_DAYS } from '../constants';
+import { SocketlabsService } from '../../socketlabs/socketlabs.service';
 
 export const addPeriodToDate = (
   date: Date,
@@ -356,12 +350,22 @@ export const getNextBillingAmount = (
   };
 };
 
-export const pauseEmailTemplateMapping = {
-  start: pauseStartEmail,
-  end: pauseEndedEmail,
-  scheduled: pauseScheduledEmail,
-  end_scheduled: scheduledPauseEndedEmail,
-  payment_outstanding: paymentOutstandingEmail,
+export type PauseAction =
+  | 'start'
+  | 'end'
+  | 'scheduled'
+  | 'end_scheduled'
+  | 'payment_outstanding';
+
+export const pauseEmailTemplateMapping: Record<
+  PauseAction,
+  keyof SocketlabsService
+> = {
+  start: 'sendPauseStartEmail',
+  end: 'sendPauseEndedEmail',
+  scheduled: 'sendPauseScheduledEmail',
+  end_scheduled: 'sendScheduledPauseEndedEmail',
+  payment_outstanding: 'sendPaymentOutstandingEmail',
 };
 
 export const getCreditStartDate = (startDate: Date, timezone: string): Date => {
