@@ -10,19 +10,11 @@ import {
 import { Request, Response } from 'express';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { DoorAccessService } from './door-access.service';
-import { UnlockDoorParams, Coordinates } from './types/unlock-door-params.interface';
+import { UnlockDoorParams } from './types/unlock-door-params.interface';
 import { LoggerService } from 'src/common/lib/logger.service';
 import { UnlockDoorValidator } from './helpers/unlock-door-validator.helper';
 import { PrismaService } from 'src/prisma/prisma.service';
-
-/**
- * Request body DTO for door unlock endpoint.
- */
-interface UnlockDoorRequestDto {
-  door_id: string;
-  studio_id: string;
-  coordinates: Coordinates;
-};
+import { UnlockDoorRequestDto } from './dto/unlock-door-request.dto';
 
 @Controller()
 export class DoorAccessController {
