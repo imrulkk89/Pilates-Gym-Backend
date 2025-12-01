@@ -159,14 +159,7 @@ export class DoorAccessService {
     );
     if (doorAccessError) return doorAccessError;
 
-    // Step 4: Validate user coordinates are within the studio's radius
-    const coordinatesError = await validator.validateUserCoordinates(
-      coordinates,
-      studio,
-    );
-    if (coordinatesError) return coordinatesError;
-
-    // Step 5: Validate door ID belongs to studio
+    // Step 4: Validate door ID belongs to studio
     const doorIdError = await validator.validateDoorId(
       doorId,
       studio,
@@ -174,6 +167,13 @@ export class DoorAccessService {
       studioId,
     );
     if (doorIdError) return doorIdError;
+
+    // Step 5: Validate user coordinates are within the studio's radius
+    const coordinatesError = await validator.validateUserCoordinates(
+      coordinates,
+      studio,
+    );
+    if (coordinatesError) return coordinatesError;
 
     // Step 6: Validate studio's access control type is MEMBERSHIP_ACCESS or BOOKING_ACCESS
     const bookingError = await validator.validateBookingAccess(
