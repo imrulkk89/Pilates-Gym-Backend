@@ -31,7 +31,6 @@ export class ChargebeeEstimateController {
         billingAddress: dto.billingAddress || null,
         startDate: dto.startDate,
         trialEndEpoch: dto.trialEnd,
-        invoiceNow: true,
         currencyCode: dto.currencyCode,
       });
 

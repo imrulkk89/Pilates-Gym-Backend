@@ -18,9 +18,6 @@ export function mapToChargebeeParams(
     ...(input.shippingAddress ? { shipping_address: input.shippingAddress } : {}),
     ...(input.discounts?.length ? { discounts: input.discounts } : {}),
     ...(input.alignmentMode ? { billing_alignment_mode: input.alignmentMode } : {}),
-    ...(typeof input.invoiceNow === 'boolean'
-      ? { billing_override: { invoice_immediately: input.invoiceNow } }
-      : {}),
     ...(input.currencyCode ? { currency_code: input.currencyCode } : {}),
     ...(input.customer ? { customer: input.customer } : {}),
     ...(input.startDate ? { start_date: toTimestampInSeconds(input.startDate) } : {}),
