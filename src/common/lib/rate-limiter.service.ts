@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import Bottleneck from 'bottleneck';
 import { LoggerService } from './logger.service';
 
@@ -93,15 +93,147 @@ export class RateLimiterService {
     }
 
     // Create new limiter with configuration
+    // Set maxQueue to 0 to prevent queuing - jobs will be dropped if reservoir is empty
     const limiter = new Bottleneck({
       reservoir: config.maxRequests,
       reservoirRefreshAmount: config.maxRequests,
       reservoirRefreshInterval: config.windowMs,
       maxConcurrent: config.maxConcurrent || 10,
+      maxQueue: 0, // Don't queue jobs - drop them immediately if reservoir is empty
+      rejectOnDrop: true, // Reject with error when job is dropped
     });
 
     this.limiters.set(serviceName, { limiter, config });
     return limiter;
+  }
+
+  /**
+   * Schedule a job with immediate rejection if rate limit is exceeded
+   * Checks the reservoir before scheduling and throws immediately if empty
+   * @param serviceName - The service name to look up the config
+   * @param limiter - The Bottleneck limiter instance
+   * @param job - The job function to execute
+   * @returns Promise that resolves to the job result or rejects immediately if rate limit exceeded
+   */
+  async scheduleWithImmediateReject<T>(
+    serviceName: string,
+    limiter: Bottleneck,
+    job: () => Promise<T>,
+  ): Promise<T> {
+    // Check current reservoir before scheduling
+    const currentReservoir = await limiter.currentReservoir();
+    
+    if (currentReservoir <= 0) {
+      // Get windowMs from cached config
+      const cached = this.limiters.get(serviceName);
+      const windowMs = cached?.config?.windowMs || 60 * 1000; // Default to 1 minute if not found
+      
+      // Calculate wait time in minutes
+      const waitMinutes = (windowMs / (60 * 1000)).toFixed(1);
+      const waitTimeText = 
+        parseFloat(waitMinutes) < 1 
+          ? `${(windowMs / 1000).toFixed(0)} seconds`
+          : `${waitMinutes} ${parseFloat(waitMinutes) === 1 ? 'minute' : 'minutes'}`;
+      
+      const error = new Error(
+        `Rate limit exceeded. Please wait ${waitTimeText} before retrying.`,
+      ) as any;
+      error.status = 429;
+      error.statusCode = 429;
+      throw error;
+    }
+
+    try {
+      // Schedule the job - it will be executed if reservoir has capacity
+      // With maxQueue: 0 and rejectOnDrop: true, this will reject immediately if dropped
+      return await limiter.schedule(job);
+    } catch (error: any) {
+      // If job was dropped due to rate limit, throw a proper 429 error
+      if (error.message?.includes('dropped') || error.message?.includes('queue')) {
+        const rateLimitError = new Error(
+          `Rate limit exceeded. Request was dropped due to rate limiting.`,
+        ) as any;
+        rateLimitError.status = 429;
+        rateLimitError.statusCode = 429;
+        throw rateLimitError;
+      }
+      // Re-throw other errors
+      throw error;
+    }
+  }
+
+  /**
+   * Handles rate limit errors (429) consistently for both API and client-side rate limiting
+   * @param serviceName - The service name (e.g., 'verkada', 'kisi')
+   * @param error - The rate limit error
+   * @param endpoint - The API endpoint
+   * @param method - The HTTP method
+   * @param url - The full URL
+   * @param isClientSide - Whether this is a client-side rate limit (true) or API rate limit (false)
+   * @param retryAfterSeconds - Optional retry-after value from API response
+   * @param responseData - Optional response data from API
+   * @param logger - The service logger instance
+   */
+  handleRateLimitError(
+    serviceName: string,
+    error: any,
+    endpoint: string,
+    method: string,
+    url: string,
+    isClientSide: boolean = false,
+    retryAfterSeconds?: number | null,
+    responseData?: any,
+    logger?: Logger,
+  ): never {
+    const errorSource = isClientSide ? 'Client-Side' : 'API';
+    const transactionName = isClientSide
+      ? `${serviceName} - Rate Limit Error (429) - Client Side`
+      : `${serviceName} - Rate Limit Error (429)`;
+
+    const rateLimitError = new Error(
+      `${serviceName} ${errorSource} Rate Limit Exceeded (429). Endpoint: ${method} ${endpoint}${retryAfterSeconds ? `, Retry-After: ${retryAfterSeconds}` : ''}`,
+    );
+
+    const serviceLogger = logger || this.logger;
+    this.loggerService.exception(serviceLogger, rateLimitError, {
+      transactionName,
+      context: {
+        serviceName,
+        endpoint,
+        method,
+        url,
+        retryAfterSeconds,
+        responseData,
+        statusCode: 429,
+        message: isClientSide
+          ? `Client-side rate limit exceeded. Rate limiter prevented request to avoid hitting ${serviceName} API limit.`
+          : `${serviceName} API rate limit exceeded. Consider requesting a higher limit from ${serviceName}.`,
+        rateLimitMessage: error?.message,
+      },
+    });
+
+    // TODO: When 429 errors occur, email the team/dev to contact the API provider for a higher rate limit
+    // If this error appears in Sentry, it indicates we need to request an increase from the API provider.
+
+    // Use HttpException to preserve status code
+    const fullError = new HttpException(
+      {
+        message: `${serviceName} ${errorSource} Rate Limit Exceeded. ${method} ${endpoint}${isClientSide ? ` - ${error?.message}` : ' returned 429'}`,
+        error: 'Too Many Requests',
+        statusCode: HttpStatus.TOO_MANY_REQUESTS,
+        original: error,
+        ...(responseData && { responseData }),
+      },
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
+
+    // Preserve original error for logging
+    (fullError as any).original = error;
+    if (!isClientSide && error?.response?.data) {
+      (fullError as any).data = error.response.data;
+    }
+
+    throw fullError;
   }
 }
 
