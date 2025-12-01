@@ -1,6 +1,8 @@
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import Bottleneck from 'bottleneck';
 import { LoggerService } from './logger.service';
+import { notifyDeveloperEmail } from '../constants/email';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 
 export interface RateLimiterConfig {
   /**
@@ -47,7 +49,10 @@ export class RateLimiterService {
   private readonly logger = new Logger(RateLimiterService.name);
   private limiters: Map<string, LimiterCacheEntry> = new Map();
 
-  constructor(private readonly loggerService: LoggerService) {}
+  constructor(
+    private readonly loggerService: LoggerService,
+    private readonly socketlabsService: SocketlabsService,
+  ) {}
 
   /**
    * Compare two rate limiter configs for equality
@@ -174,7 +179,7 @@ export class RateLimiterService {
    * @param responseData - Optional response data from API
    * @param logger - The service logger instance
    */
-  handleRateLimitError(
+  async handleRateLimitError(
     serviceName: string,
     error: any,
     endpoint: string,
@@ -184,7 +189,7 @@ export class RateLimiterService {
     retryAfterSeconds?: number | null,
     responseData?: any,
     logger?: Logger,
-  ): never {
+  ): Promise<void> {
     const errorSource = isClientSide ? 'Client-Side' : 'API';
     const transactionName = isClientSide
       ? `${serviceName} - Rate Limit Error (429) - Client Side`
@@ -212,8 +217,37 @@ export class RateLimiterService {
       },
     });
 
-    // TODO: When 429 errors occur, email the team/dev to contact the API provider for a higher rate limit
+    // Notify developers when 429 errors occur - email the team/dev to contact the API provider for a higher rate limit
     // If this error appears in Sentry, it indicates we need to request an increase from the API provider.
+    try {
+      await this.socketlabsService.notifyDeveloperEmail('patrick.omalley@prontopilates.com', {
+        subject: `${serviceName} Rate Limit Exceeded (429) - Action Required`,
+        mergeData: {
+          serviceName,
+          errorSource,
+          errorMessage: error?.message || 'Rate limit exceeded',
+          endpoint,
+          method,
+          url,
+          retryAfterSeconds: retryAfterSeconds || 'not provided',
+          responseData: responseData ? JSON.stringify(responseData) : 'none',
+          message: isClientSide
+            ? `Client-side rate limit exceeded for ${serviceName}. The rate limiter prevented a request to avoid hitting the API limit.`
+            : `${serviceName} API returned 429 rate limit error. Consider requesting a higher limit from ${serviceName}.`,
+          timestamp: new Date().toISOString(),
+        },
+        templateId: notifyDeveloperEmail.templateId.US, // Use US template as default
+      });
+    } catch (emailError) {
+      // Log email failure but don't throw - we still want to throw the rate limit error
+      this.loggerService.exception(this.logger, emailError as Error, {
+        transactionName: 'RateLimiter - Developer Email Notification Failed',
+        context: {
+          serviceName,
+          originalError: error?.message,
+        },
+      });
+    }
 
     // Use HttpException to preserve status code
     const fullError = new HttpException(

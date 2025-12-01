@@ -24,6 +24,7 @@ import {
   cancelScheduledChangeEmail,
   instantChangePlanEmail,
   classInvitationAcceptedEmail,
+  notifyDeveloperEmail,
 } from 'src/common/constants/email';
 import { UserWithCountry } from 'src/users/types';
 import { getCommonMergeFields } from './constants/country-merge-fields';
@@ -63,6 +64,80 @@ export class SocketlabsService {
     console.log(`SocketLabs ${transactionName} - ERROR:`, error);
 
     return;
+  }
+
+  /**
+   * Sends a notification email to developers/team about system errors or important events
+   * @param recipientEmail - Email address to send notification to
+   * @param options - Email options including subject, mergeData, user for country-specific fields, etc.
+   * @returns Promise that resolves when email is sent
+   */
+  async notifyDeveloperEmail(
+    recipientEmail: string,
+    options: {
+      subject?: string;
+      mergeData?: Record<string, any>;
+      templateId?: number;
+      fromEmail?: string;
+      fromName?: string;
+      bcc?: string | null;
+      user?: User | UserWithCountry; // Optional user for country-specific fields
+    } = {
+      subject: 'System Error Notification',
+      mergeData: {},
+      templateId: 118, // Default template ID for developer notifications
+      fromEmail: 'team@notifications.prontopilates.com',
+      fromName: 'Pronto Pilates Team',
+    },
+  ) {
+    try {
+      const {
+        subject,
+        mergeData,
+        templateId: providedTemplateId,
+        fromEmail,
+        fromName,
+        bcc,
+        user,
+      } = options;
+
+      // Get country-specific fields if user is provided
+      let countrySpecificFields: {
+        commonMergeFields?: Record<string, any>;
+        replyTo?: string;
+        templateId?: number;
+      } = {};
+
+      if (user) {
+        try {
+          const { commonMergeFields, replyTo, templateId } =
+            await this.getCountrySpecificFields(user, notifyDeveloperEmail);
+          countrySpecificFields = {
+            commonMergeFields,
+            replyTo,
+            templateId,
+          };
+        } catch (error) {
+          // If country-specific fields fail, log but continue with defaults
+          this.handleError(error, 'SocketLabs: Notify Developer Email - Country Fields');
+        }
+      }
+
+      return await this.sendEmail(recipientEmail, {
+        subject,
+        templateId: countrySpecificFields.templateId || providedTemplateId || 118,
+        mergeData: {
+          ...countrySpecificFields.commonMergeFields,
+          ...mergeData,
+        },
+        fromEmail,
+        fromName,
+        replyTo: countrySpecificFields.replyTo,
+        bcc,
+      });
+    } catch (error) {
+      return this.handleError(error, 'SocketLabs: Notify Developer Email');
+    }
   }
 
   async sendEmail(
@@ -711,6 +786,8 @@ export class SocketlabsService {
       );
     }
   }
+
+  
 
   async sendNoCreditsEmail(user: UserWithCountry) {
     try {
