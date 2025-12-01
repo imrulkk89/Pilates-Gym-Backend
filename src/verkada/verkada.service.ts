@@ -3,12 +3,14 @@ import { ConfigService } from '@nestjs/config';
 import { HttpService } from '@nestjs/axios';
 import { catchError, firstValueFrom, of } from 'rxjs';
 import { AxiosError } from 'axios';
+import Bottleneck from 'bottleneck';
 import { VERKADA_ENDPOINTS } from './constants/endpoints';
 import { UserWithDoorAccessProvider } from 'src/users/types';
 import { DoorAccessProviderType } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { UnlockDoorParams } from 'src/door-access/types/unlock-door-params.interface';
 import { LoggerService } from 'src/common/lib/logger.service';
+import { RateLimiterService } from 'src/common/lib/rate-limiter.service';
 
 export interface CreateVerkadaMemberPayload {
   external_id: string;
@@ -27,13 +29,21 @@ export class VerkadaService {
   private tokenExpiresAt: number | null = null;
   private readonly TOKEN_VALIDITY_MS = 30 * 60 * 1000; // 30 minutes in milliseconds
   private tokenRefreshPromise: Promise<string> | null = null;
+  private readonly rateLimiter: Bottleneck;
 
   constructor(
     configService: ConfigService,
     private readonly prismaService: PrismaService,
     private readonly httpService: HttpService,
     private readonly loggerService: LoggerService,
+    private readonly rateLimiterService: RateLimiterService,
   ) {
+    // Rate limiter: 300 requests per minute (Verkada's limit)
+    this.rateLimiter = this.rateLimiterService.getLimiter('verkada', {
+      maxRequests: 300,
+      windowMs: 60 * 1000, // 1 minute
+      maxConcurrent: 10,
+    });
     this.apiKey = configService.get<string>('VERKADA_API_KEY');
     if (!this.apiKey) {
       throw new Error('VERKADA_API_KEY is not configured');
@@ -368,32 +378,79 @@ export class VerkadaService {
       this.logger.debug(`[Verkada] Making ${method} request to ${url}`);
       const requestStartTime = Date.now();
 
-      const result = await firstValueFrom(
-        this.httpService.request(options).pipe(
-          catchError((error: AxiosError) => {
-            const status = error.response?.status;
+      // Wrap the request with rate limiter
+      const makeRequest = async () => {
+        return await firstValueFrom(
+          this.httpService.request(options).pipe(
+            catchError((error: AxiosError) => {
+              const status = error.response?.status;
 
-            // Only allow silent handling of 404/400 for GET requests (user not found is expected)
-            // For mutating operations (PUT/POST/DELETE/PATCH), these indicate real errors
-            const isGetRequest = method.toUpperCase() === 'GET';
+              // Handle 429 Rate Limit errors with logging
+              if (status === 429) {
+                const retryAfterHeader =
+                  error.response?.headers?.['retry-after'];
+                const retryAfterSeconds = retryAfterHeader
+                  ? parseInt(retryAfterHeader, 10)
+                  : null;
 
-            if ((status === 404 || status === 400) && isGetRequest) {
-              // Return null for 404/400 errors on GET requests to allow callers to handle gracefully
-              return of({ data: null, status });
-            }
+                // Log the rate limit error with detailed context
+                const rateLimitError = new Error(
+                  `Verkada API Rate Limit Exceeded (429). Endpoint: ${method} ${endpoint}, Retry-After: ${retryAfterSeconds || 'not provided'}`,
+                );
 
-            // For mutating operations or other errors, throw and report to Sentry
-            const fullError: any = new Error(
-              `Request to Verkada Failed. ${method} ${endpoint} returned ${status}`,
-            );
+                this.loggerService.exception(this.logger, rateLimitError, {
+                  transactionName: 'Verkada - Rate Limit Error (429)',
+                  context: {
+                    endpoint,
+                    method,
+                    url,
+                    retryAfterSeconds,
+                    responseData: error.response?.data,
+                    statusCode: 429,
+                    message:
+                      'Verkada API rate limit exceeded. Consider requesting a higher limit from Verkada.',
+                  },
+                });
 
-            fullError.original = error;
-            fullError.data = error.response?.data;
-            fullError.status = status;
-            throw fullError;
-          }),
-        ),
-      );
+                // TODO: When 429 errors occur, email the team/dev to contact Verkada for a higher rate limit
+                // The current limit is 300 requests per minute. If this error appears in Sentry,
+                // it indicates we need to request an increase from Verkada.
+
+                // Fail immediately - rate limiter should prevent most 429s
+                const fullError: any = new Error(
+                  `Verkada API Rate Limit Exceeded. ${method} ${endpoint} returned 429`,
+                );
+                fullError.original = error;
+                fullError.data = error.response?.data;
+                fullError.status = 429;
+                throw fullError;
+              }
+
+              // Only allow silent handling of 404/400 for GET requests (user not found is expected)
+              // For mutating operations (PUT/POST/DELETE/PATCH), these indicate real errors
+              const isGetRequest = method.toUpperCase() === 'GET';
+
+              if ((status === 404 || status === 400) && isGetRequest) {
+                // Return null for 404/400 errors on GET requests to allow callers to handle gracefully
+                return of({ data: null, status });
+              }
+
+              // For mutating operations or other errors, throw and report to Sentry
+              const fullError: any = new Error(
+                `Request to Verkada Failed. ${method} ${endpoint} returned ${status}`,
+              );
+
+              fullError.original = error;
+              fullError.data = error.response?.data;
+              fullError.status = status;
+              throw fullError;
+            }),
+          ),
+        );
+      };
+
+      // Apply rate limiting to the request
+      const result = await this.rateLimiter.schedule(() => makeRequest());
 
       this.logger.debug(
         `[Verkada] Request completed in ${Date.now() - requestStartTime}ms`,
