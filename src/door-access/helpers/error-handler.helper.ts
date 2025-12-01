@@ -1,3 +1,4 @@
+import { HttpException, HttpStatus } from '@nestjs/common';
 import { DoorUnlockStatusResponseType } from '../types/door-unlock-status-response-type.enum';
 import { UnlockDoorResponseWithHttpStatus } from '../types/unlock-door-response.interface';
 import { mapStatusToResponse } from './unlock-door-response.helper';
@@ -27,7 +28,7 @@ export function isNetworkError(error: any): boolean {
 
 /**
  * Maps a provider error to an appropriate door unlock response.
- * Handles network errors, provisioning errors, and generic errors.
+ * Handles HttpException with preserved status codes, network errors, provisioning errors, and generic errors.
  *
  * @param error - The error object from the provider
  * @returns UnlockDoorResponseWithHttpStatus or null if error doesn't match known patterns
@@ -36,6 +37,40 @@ export function mapProviderErrorToResponse(
   error: any,
 ): UnlockDoorResponseWithHttpStatus | null {
   if (!error) return null;
+
+  // Check if error is an HttpException - preserve its status code
+  if (error instanceof HttpException) {
+    const status = error.getStatus();
+    const response = error.getResponse();
+    const message = typeof response === 'string' 
+      ? response 
+      : (response as any)?.message || error.message;
+
+    // For rate limit errors (429), preserve the status
+    if (status === HttpStatus.TOO_MANY_REQUESTS) {
+      return {
+        status: DoorUnlockStatusResponseType.error,
+        httpStatus: HttpStatus.TOO_MANY_REQUESTS,
+        success: false,
+        msgTitle: 'Rate Limit Exceeded',
+        msgDescription: message || 'Too many requests. Please wait before trying again.',
+      };
+    }
+
+    // For other HttpExceptions, map to appropriate response but preserve status if it's a known error type
+    // Otherwise fall through to other checks
+  }
+
+  // Check for rate limit errors by status code (non-HttpException)
+  if (error?.status === 429 || error?.statusCode === 429) {
+    return {
+      status: DoorUnlockStatusResponseType.error,
+      httpStatus: HttpStatus.TOO_MANY_REQUESTS,
+      success: false,
+      msgTitle: 'Rate Limit Exceeded',
+      msgDescription: error?.message || 'Too many requests. Please wait before trying again.',
+    };
+  }
 
   // Check for provisioning errors
   if (error?.message?.includes('not been provisioned')) {
