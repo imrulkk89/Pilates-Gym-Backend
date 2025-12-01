@@ -448,7 +448,7 @@ export class VerkadaService {
         );
       } catch (rateLimitError: any) {
         // Handle rate limiter 429 errors (client-side rate limiting)
-        if (rateLimitError?.status === 429 || rateLimitError?.statusCode === 429) {
+        if (rateLimitError?.status === 429) {
           // Use shared rate limit error handler
           this.rateLimiterService.handleRateLimitError(
             'verkada',
