@@ -86,11 +86,11 @@ export class SocketlabsService {
   ) {
     try {
       const {
-        subject = 'System Error Notification',
+        subject = notifyDeveloperEmail.subject,
         mergeData = {},
-        templateId: providedTemplateId = 118, // Default template ID for developer notifications
-        fromEmail = 'team@notifications.prontopilates.com',
-        fromName = 'Pronto Pilates Team',
+        templateId: providedTemplateId = notifyDeveloperEmail.templateId.US, // Default template ID for developer notifications
+        fromEmail = notifyDeveloperEmail.fromEmail,
+        fromName = notifyDeveloperEmail.fromName,
         bcc = notifyDeveloperEmail.bcc,
         user,
       } = options || {};
@@ -117,11 +117,14 @@ export class SocketlabsService {
         }
       }
 
+      // Normalize commonMergeFields to an object to prevent TypeError when spreading
+      const commonMergeFields = countrySpecificFields.commonMergeFields || {};
+
       return await this.sendEmail(recipientEmail, {
         subject,
-        templateId: countrySpecificFields.templateId || providedTemplateId || 118,
+        templateId: countrySpecificFields.templateId || providedTemplateId,
         mergeData: {
-          ...countrySpecificFields.commonMergeFields,
+          ...commonMergeFields,
           ...mergeData,
         },
         fromEmail,
