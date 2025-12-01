@@ -74,7 +74,7 @@ export class SocketlabsService {
    */
   async notifyDeveloperEmail(
     recipientEmail: string,
-    options: {
+    options?: {
       subject?: string;
       mergeData?: Record<string, any>;
       templateId?: number;
@@ -82,24 +82,18 @@ export class SocketlabsService {
       fromName?: string;
       bcc?: string | null;
       user?: User | UserWithCountry; // Optional user for country-specific fields
-    } = {
-      subject: 'System Error Notification',
-      mergeData: {},
-      templateId: 118, // Default template ID for developer notifications
-      fromEmail: 'team@notifications.prontopilates.com',
-      fromName: 'Pronto Pilates Team',
     },
   ) {
     try {
       const {
-        subject,
-        mergeData,
-        templateId: providedTemplateId,
-        fromEmail,
-        fromName,
-        bcc,
+        subject = 'System Error Notification',
+        mergeData = {},
+        templateId: providedTemplateId = 118, // Default template ID for developer notifications
+        fromEmail = 'team@notifications.prontopilates.com',
+        fromName = 'Pronto Pilates Team',
+        bcc = notifyDeveloperEmail.bcc,
         user,
-      } = options;
+      } = options || {};
 
       // Get country-specific fields if user is provided
       let countrySpecificFields: {
