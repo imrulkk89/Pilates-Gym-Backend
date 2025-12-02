@@ -13,7 +13,7 @@ import { EstimateCreateDto } from './dto/estimate-create.dto';
 export class ChargebeeEstimateController {
   constructor(private readonly chargebee: ChargebeeService) {}
 
-  @Post('sales-tax')
+  @Post('all-cost')
   async estimateCreate(@Body() dto: EstimateCreateDto) {
     try {
       const estimate = await this.chargebee.estimateCreateSubscriptionForItems({
@@ -27,11 +27,10 @@ export class ChargebeeEstimateController {
           }),
         ),
         coupons: dto.couponIds,
-        shippingAddress: dto.shippingAddress,
-        billingAddress: dto.billingAddress,
+        shippingAddress: dto.shippingAddress || null,
+        billingAddress: dto.billingAddress || null,
         startDate: dto.startDate,
         trialEndEpoch: dto.trialEnd,
-        invoiceNow: true,
         currencyCode: dto.currencyCode,
       });
 

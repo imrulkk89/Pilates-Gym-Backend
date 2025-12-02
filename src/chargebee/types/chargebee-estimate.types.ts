@@ -134,7 +134,6 @@ type CreateItemsEstimateCommon = {
   itemTiers?: ItemTier[];
   subscriptionRoot?: SubscriptionRoot;
   contractTerm?: ContractTerm;
-  invoiceNow?: boolean;
   alignmentMode?: BillingAlignmentMode;
   currencyCode?: string; // recommended for guest flow
 };
