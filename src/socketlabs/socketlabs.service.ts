@@ -1,23 +1,28 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Country, User } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
-import { SocketLabsClient, MergeData, EmailAddress } from '@socketlabs/email';
+import { EmailAddress, MergeData, SocketLabsClient } from '@socketlabs/email';
 import { format, toZonedTime } from 'date-fns-tz';
 import { BookingWithUserAndStudio } from 'src/booking/types';
 import {
-  bookingSuccessEmail,
   bookingCancelEmail,
-  watilistPromotionEmail,
+  bookingSuccessEmail,
+  cancelScheduledChangeEmail,
+  classInvitationAcceptedEmail,
   emailUpdateKisiEmail,
+  instantChangePlanEmail,
   noCreditsEmail,
   pauseEndedEmail,
   pauseScheduledEmail,
   pauseStartEmail,
+  paymentFailedEmail,
   paymentOutstandingEmail,
   referralCreditsGivenEmail,
   resetPasswordEmail,
   scheduledChangePlanEmail,
   scheduledPauseEndedEmail,
+  watilistPromotionEmail,
   watilistSuccessEmail,
   welcomeEmail,
   paymentFailedEmail,
@@ -26,13 +31,12 @@ import {
   classInvitationAcceptedEmail,
   notifyDeveloperEmail,
 } from 'src/common/constants/email';
+import { countryReplyEmailMetrics } from 'src/country/helpers';
+import { RegionalUrls } from 'src/country/types';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { UserWithCountry } from 'src/users/types';
 import { getCommonMergeFields } from './constants/country-merge-fields';
-import { countryReplyEmailMetrics } from 'src/country/helpers';
-import { Country, User } from '@prisma/client';
-import { PrismaService } from 'src/prisma/prisma.service';
 import { SocketlabsEmailTemplate } from './types';
-import { RegionalUrls } from 'src/country/types';
 
 @Injectable()
 export class SocketlabsService {
@@ -708,6 +712,10 @@ export class SocketlabsService {
     emailTemplate: SocketlabsEmailTemplate,
   ) {
     try {
+      if (!removedBookings?.length) {
+        return;
+      }
+
       const { commonMergeFields, replyTo, templateId } =
         await this.getCountrySpecificFields(
           removedBookings[0].user,

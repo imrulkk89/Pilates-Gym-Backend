@@ -1,7 +1,6 @@
 import { Type } from 'class-transformer';
 import {
   IsArray,
-  IsNotEmpty,
   IsDate,
   IsInt,
   IsOptional,
@@ -18,7 +17,7 @@ export class EstimateCreateDto {
   @ValidateNested({ each: true })
   subscriptionItems: SubscriptionItemDto[];
 
-  @IsNotEmpty()
+  @IsOptional()
   @Type(() => AddressDto)
   @ValidateNested()
   shippingAddress: AddressDto;
