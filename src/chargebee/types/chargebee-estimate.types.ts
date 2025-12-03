@@ -1,3 +1,5 @@
+import { _estimate } from 'chargebee-typescript/lib/resources/estimate';
+
 /** Values Chargebee actually accepts */
 export enum BillingAlignmentMode {
   Immediate = 'immediate',
@@ -142,3 +144,19 @@ type CreateItemsEstimateCommon = {
 export type CreateItemsEstimateInput =
   | (CreateItemsEstimateCommon & { customerId: string; customer?: never })
   | (CreateItemsEstimateCommon & { customer?: GuestCustomer; customerId?: never });
+
+/** Type alias for create_invoice_for_items estimate params */
+export type CreateInvoiceForItemsParams = _estimate.create_invoice_for_items_params;
+
+/** Input for invoice estimate - app-friendly format */
+export type CreateInvoiceEstimateInput = {
+  customerId: string;
+  subscriptionId?: string;
+  items: Array<{ id: ItemPriceId; qty?: number; unitPrice?: number; dateFrom?: number; dateTo?: number }>;
+  shippingAddress?: Address;
+  currencyCode?: string;
+  invoiceNote?: string;
+  invoiceDate?: number; // epoch seconds
+  couponIds?: CouponId[];
+  discounts?: Discount[];
+};

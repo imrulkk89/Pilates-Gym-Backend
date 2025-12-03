@@ -1,5 +1,10 @@
 import { toTimestampInSeconds } from "src/helpers/date-converters";
-import { CreateItemsEstimateInput, CreateSubItemEstimateParams } from "../types";
+import {
+  CreateInvoiceEstimateInput,
+  CreateInvoiceForItemsParams,
+  CreateItemsEstimateInput,
+  CreateSubItemEstimateParams,
+} from "../types";
 
 export function mapToChargebeeParams(
   input: CreateItemsEstimateInput
@@ -21,6 +26,34 @@ export function mapToChargebeeParams(
     ...(input.currencyCode ? { currency_code: input.currencyCode } : {}),
     ...(input.customer ? { customer: input.customer } : {}),
     ...(input.startDate ? { start_date: toTimestampInSeconds(input.startDate) } : {}),
+  };
+
+  return params;
+}
+
+export function chargebeeInvoiceEstimateParams(
+  input: CreateInvoiceEstimateInput
+): CreateInvoiceForItemsParams {
+  const item_prices = input.items.map(it => ({
+    item_price_id: it.id,
+    ...(it.qty != null && { quantity: it.qty }),
+    ...(it.unitPrice != null && { unit_price: it.unitPrice }),
+    ...(it.dateFrom != null && { date_from: it.dateFrom }),
+    ...(it.dateTo != null && { date_to: it.dateTo }),
+  }));
+
+  const params: CreateInvoiceForItemsParams = {
+    invoice: {
+      customer_id: input.customerId,
+      ...(input.subscriptionId && { subscription_id: input.subscriptionId }),
+    },
+    item_prices,
+    ...(input.shippingAddress ? { shipping_address: input.shippingAddress } : {}),
+    ...(input.currencyCode ? { currency_code: input.currencyCode } : {}),
+    ...(input.invoiceNote ? { invoice_note: input.invoiceNote } : {}),
+    ...(input.invoiceDate ? { invoice_date: input.invoiceDate } : {}),
+    ...(input.couponIds?.length ? { coupon_ids: input.couponIds } : {}),
+    ...(input.discounts?.length ? { discounts: input.discounts as any } : {}),
   };
 
   return params;
