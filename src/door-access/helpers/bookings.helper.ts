@@ -157,11 +157,36 @@ export class BookingsHelper {
   ): Date {
     // Validate inputs
     if (!endTimeString || typeof endTimeString !== 'string') {
-      throw new Error(`Invalid end_time format: ${endTimeString}`);
+      throw new Error(`Invalid endTimeString: "${endTimeString}"`);
     }
 
     // Parse the end time string (format: "HH:mm")
-    const [hours, minutes] = endTimeString.split(':').map(Number);
+    const trimmed = endTimeString.trim();
+    const parts = trimmed.split(':');
+    
+    // Assert there are exactly two parts
+    if (parts.length !== 2) {
+      throw new Error(`Invalid endTimeString: "${endTimeString}" - expected format "HH:mm"`);
+    }
+
+    // Convert both parts to numbers
+    const hours = Number(parts[0]);
+    const minutes = Number(parts[1]);
+
+    // Validate they are not NaN
+    if (isNaN(hours) || isNaN(minutes)) {
+      throw new Error(`Invalid endTimeString: "${endTimeString}" - hours and minutes must be numbers`);
+    }
+
+    // Validate hours is between 0 and 23
+    if (hours < 0 || hours > 23 || !Number.isInteger(hours)) {
+      throw new Error(`Invalid endTimeString: "${endTimeString}" - hours must be an integer between 0 and 23`);
+    }
+
+    // Validate minutes is between 0 and 59
+    if (minutes < 0 || minutes > 59 || !Number.isInteger(minutes)) {
+      throw new Error(`Invalid endTimeString: "${endTimeString}" - minutes must be an integer between 0 and 59`);
+    }
 
     // Convert booking start time to studio timezone to get the date
     const bookingStartZoned = toZonedTime(bookingStartUtc, timezone);
