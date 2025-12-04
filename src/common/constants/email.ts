@@ -231,8 +231,8 @@ export const notifyDeveloperEmail = {
   subject: 'System Error Notification',
   templateId: {
     AU: 118,
-    US: 118,
-    NZ: 118,
+    US: 119,
+    NZ: 120,
   },  
   fromEmail: 'team@notifications.prontopilates.com',
   fromName: 'Pronto Pilates Team',
