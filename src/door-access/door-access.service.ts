@@ -321,12 +321,29 @@ export class DoorAccessService {
       : `${providerName.toUpperCase()}_DOOR_ACCESS_FAILURE`;
     const status = isSuccess ? 'success' : 'failed';
 
+    // Map provider name to ActivityType enum for ActivityTypes lookup
+    let activityTypeEnum: ActivityType;
+    if (providerName === DoorAccessProviderType.KISI) {
+      activityTypeEnum = isSuccess
+        ? ActivityType.LOCK_UNLOCK_SUCCESS
+        : ActivityType.LOCK_UNLOCK_FAILURE;
+    } else if (providerName === DoorAccessProviderType.VERKADA) {
+      activityTypeEnum = isSuccess
+        ? ActivityType.VERKADA_DOOR_ACCESS_SUCCESS
+        : ActivityType.VERKADA_DOOR_ACCESS_FAILURE;
+    } else {
+      // Default to generic lock unlock for unknown providers
+      activityTypeEnum = isSuccess
+        ? ActivityType.LOCK_UNLOCK_SUCCESS
+        : ActivityType.LOCK_UNLOCK_FAILURE;
+    }
+
     // Create activity record
     const activity: any = {
       user_id: user.id,
       type: activityType,
       status: status,
-      event_name: ActivityTypes[activityType],
+      event_name: ActivityTypes[activityTypeEnum],
       created_at: now,
       event_id: `${providerName}-${userId}-${doorId}-${now.getTime()}`,
       event_data: {
