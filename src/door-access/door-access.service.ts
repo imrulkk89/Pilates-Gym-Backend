@@ -464,19 +464,37 @@ export class DoorAccessService {
 
     // For successful unlocks: update booking to attended if check-in is valid
     if (isSuccess && shouldCheckInClass && bookingActivity && bookingActivity.type === ActivityType.BOOKING_CREATED) {
-      await this.activityService.update(bookingActivity.id, {
-        ...activity,
-        event_name: ActivityTypes[ActivityType.BOOKING_ATTENDED],
-        type: ActivityType.BOOKING_ATTENDED,
-        booking_id: bookingId,
-      });
+      // Perform attendance check, activity update, and credit grant atomically within a transaction
+      // to prevent race conditions with concurrent workers
+      await this.prismaService.$transaction(async (tx) => {
+        // Check if user has attended any class BEFORE updating the activity
+        // This check must happen within the transaction to avoid race conditions
+        const attendedBookingsCount = await tx.activity.count({
+          where: { user_id: user.id, type: ActivityType.BOOKING_ATTENDED },
+        });
+        const classAttendedBefore = attendedBookingsCount > 0;
 
-      // Provide non expiry credits to the referrer if invited user attended class for the first time
-      const classAttendedBefore =
-        await this.activityService.hasUserAttendedAnyClass(user.id);
-      if (user.inviter && !classAttendedBefore) {
-        await this.giveCreditsToReferrer(user);
-      }
+        // Update activity to BOOKING_ATTENDED
+        await tx.activity.update({
+          where: { id: bookingActivity.id },
+          data: {
+            ...activity,
+            event_name: ActivityTypes[ActivityType.BOOKING_ATTENDED],
+            type: ActivityType.BOOKING_ATTENDED,
+            booking_id: bookingId,
+          },
+        });
+
+        // Provide non expiry credits to the referrer if invited user attended class for the first time
+        if (user.inviter?.inviter_id && !classAttendedBefore) {
+          await tx.user.update({
+            where: { id: user.inviter.inviter_id },
+            data: {
+              non_expiring_credits: { increment: 3 },
+            },
+          });
+        }
+      });
 
       // Track Segment event for successful check-in
       await this.trackUnlockSegmentEvent(
