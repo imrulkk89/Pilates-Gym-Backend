@@ -16,7 +16,6 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import { BookingService } from 'src/booking/booking.service';
 import { DoorAccessCommonMetrics } from 'src/segment/common/metrics';
 import { DoorAccessProviderType } from '@prisma/client';
-import * as Sentry from '@sentry/nestjs';
 import { BookingsHelper } from './helpers/bookings.helper';
 import { mapProviderToActivityType } from './helpers/activity-type-mapper.helper';
 
@@ -581,9 +580,9 @@ export class DoorAccessService {
         properties,
       );
     } catch (error) {
-      Sentry.getCurrentScope()
-        .setTransactionName('DoorAccess - Segment error')
-        .captureException(error);
+      this.loggerService.exception(this.logger, error, {
+        transactionName: 'DoorAccess - Segment error',
+      });
     }
   }
 
