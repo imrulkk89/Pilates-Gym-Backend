@@ -43,13 +43,13 @@ export class VerkadaService {
     // Can be overridden via environment variables for testing or if limits change
     this.rateLimiter = this.rateLimiterService.getLimiter('verkada', {
       maxRequests:
-        parseInt(configService.get('VERKADA_RATE_LIMIT_MAX_REQUESTS'), 10) ||
+        parseInt(configService.get('VERKADA_RATE_LIMIT_MAX_REQUESTS'), 10) ??
         VERKADA_RATE_LIMITS.MAX_REQUESTS,
       windowMs:
-        parseInt(configService.get('VERKADA_RATE_LIMIT_WINDOW_MS'), 10) ||
+        parseInt(configService.get('VERKADA_RATE_LIMIT_WINDOW_MS'), 10) ??
         VERKADA_RATE_LIMITS.WINDOW_MS,
       maxConcurrent:
-        parseInt(configService.get('VERKADA_RATE_LIMIT_MAX_CONCURRENT'), 10) ||
+        parseInt(configService.get('VERKADA_RATE_LIMIT_MAX_CONCURRENT'), 10) ??
         VERKADA_RATE_LIMITS.MAX_CONCURRENT,
     });
     this.apiKey = configService.get<string>('VERKADA_API_KEY');

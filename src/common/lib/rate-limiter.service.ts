@@ -175,6 +175,10 @@ export class RateLimiterService {
    * @param method - The HTTP method
    * @param url - The full URL
    * @param isClientSide - Whether this is a client-side rate limit (true) or API rate limit (false)
+   *   - Client-side (true): The app's rate limiter (Bottleneck) proactively blocked the request 
+   *     before sending it to the external API to avoid hitting the API's rate limit.
+   *   - API (false): The external API returned a 429 error after receiving the request, 
+   *     indicating the API's rate limit was exceeded.
    * @param retryAfterSeconds - Optional retry-after value from API response
    * @param responseData - Optional response data from API
    * @param logger - The service logger instance
@@ -220,7 +224,7 @@ export class RateLimiterService {
     // Notify developers when 429 errors occur - email the team/dev to contact the API provider for a higher rate limit
     // If this error appears in Sentry, it indicates we need to request an increase from the API provider.
     try {
-      await this.socketlabsService.notifyDeveloperEmail('patrick.omalley@prontopilates.com', {
+      await this.socketlabsService.notifyDeveloperEmail('developer@prontopilates.com', {
         subject: `${serviceName} Rate Limit Exceeded (429) - Action Required`,
         mergeData: {
           serviceName,
