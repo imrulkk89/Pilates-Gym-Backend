@@ -148,7 +148,7 @@ export const DoorAccessCommonMetrics = async (email: string, providerName: strin
       plan_cadence: user.subscription.billing_period,
       all_access: !!user.subscription.all_access,
       renewal_date: user.subscription.next_billing_date,
-      door_access_provider_name: providerName,
+      provider: providerName,
     },
   };
 };

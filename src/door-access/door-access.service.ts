@@ -486,6 +486,7 @@ export class DoorAccessService {
         providerName,
         now,
         isSuccess,
+        eventLabel,
       );
 
       return;
@@ -507,6 +508,7 @@ export class DoorAccessService {
       providerName,
       now,
       isSuccess,
+      eventLabel,
     );
   }
 
@@ -534,23 +536,31 @@ export class DoorAccessService {
     providerName: string,
     now: Date,
     isSuccess: boolean = true,
+    eventLabel: string | null = null,
   ): Promise<void> {
     try {
       const { metrics } = await DoorAccessCommonMetrics(user.email, providerName);
       const eventName = isSuccess ? 'DOOR_UNLOCK' : 'DOOR_UNLOCK_FAILED';
       const unlockStatus = isSuccess ? 'success' : 'failed';
 
+      const properties: any = {
+        ...metrics,
+        entry_time: now,
+        unlock_status: unlockStatus,
+        studio: studio.name,
+        studio_id: studio.id,
+        door_id: doorId,
+      };
+
+      // Only include failure_reason for failure scenarios when eventLabel is provided
+      if (!isSuccess && eventLabel) {
+        properties.failure_reason = eventLabel;
+      }
+
       await this.analyticsService.track(
         eventName,
         { userId: user.id },
-        {
-          ...metrics,
-          entry_time: now,
-          unlock_status: unlockStatus,
-          studio: studio.name,
-          studio_id: studio.id,
-          door_id: doorId,
-        },
+        properties,
       );
     } catch (error) {
       Sentry.getCurrentScope()
