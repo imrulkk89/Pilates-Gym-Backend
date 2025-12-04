@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { LoggerService } from 'src/common/lib/logger.service';
+import { BookingService } from 'src/booking/booking.service';
 import { StudioWithDoorAccess } from '../types/studio-with-door-access.interface';
 import { DoorUnlockStatusResponseType } from '../types/door-unlock-status-response-type.enum';
 import { UnlockDoorResponseWithHttpStatus } from '../types/unlock-door-response.interface';
@@ -12,7 +13,7 @@ import {
 } from 'src/helpers/date-converters';
 import { calculateDistance } from './distance.helper';
 import { Coordinates } from '../types/unlock-door-params.interface';
-import { addMinutes, subMinutes } from 'date-fns';
+import { subMinutes } from 'date-fns';
 import { toZonedTime, fromZonedTime } from 'date-fns-tz';
 import { UNLOCK_WINDOW_MINUTES_BEFORE_START, UNLOCK_STUDIO_RADIUS } from './door-access.constants';
 
@@ -26,6 +27,7 @@ export class UnlockDoorValidator {
     private readonly prismaService: PrismaService,
     private readonly loggerService: LoggerService,
     private readonly logger: Logger,
+    private readonly bookingService: BookingService,
   ) {}
 
   /**
@@ -291,21 +293,14 @@ export class UnlockDoorValidator {
       studio.timezone,
     );
 
-    // Fetch bookings for today
-    const bookingsToday = await this.prismaService.booking.findMany({
-      where: {
-        user_id: userId,
-        studio_id: studioId,
-        deleted_at: null,
-        date: {
-          gte: todayStartUtc,
-          lte: todayEndUtc,
-        },
-      },
-      include: {
-        class: true,
-      },
-    });
+    // Fetch bookings for today using BookingService
+    const bookingsToday = await this.bookingService.findBookingsByDate(
+      userId,
+      todayStartUtc,
+      todayEndUtc,
+      { timezone: studio.timezone },
+      studioId,
+    );
 
     // Scenario 1: No bookings today
     if (bookingsToday.length === 0) {

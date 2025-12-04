@@ -14,6 +14,7 @@ import { UnlockDoorParams } from './types/unlock-door-params.interface';
 import { LoggerService } from 'src/common/lib/logger.service';
 import { UnlockDoorValidator } from './helpers/unlock-door-validator.helper';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { BookingService } from 'src/booking/booking.service';
 import { UnlockDoorRequestDto } from './dto/unlock-door-request.dto';
 
 @Controller()
@@ -24,6 +25,7 @@ export class DoorAccessController {
     private readonly doorAccessService: DoorAccessService,
     private readonly loggerService: LoggerService,
     private readonly prismaService: PrismaService,
+    private readonly bookingService: BookingService,
   ) {}
 
   /**
@@ -63,6 +65,7 @@ export class DoorAccessController {
       this.prismaService,
       this.loggerService,
       this.logger,
+      this.bookingService,
     );
 
     // Validate required parameters
