@@ -144,10 +144,10 @@ export const DoorAccessCommonMetrics = async (email: string, providerName: strin
     metrics: {
       member_email: user.email,
       member_name: `${user.first_name} ${user.last_name}`,
-      plan: user.subscription.chargebee.name,
-      plan_cadence: user.subscription.billing_period,
-      all_access: !!user.subscription.all_access,
-      renewal_date: user.subscription.next_billing_date,
+      plan: user.subscription?.chargebee?.name,
+      plan_cadence: user.subscription?.billing_period,
+      all_access: !!user.subscription?.all_access,
+      renewal_date: user.subscription?.next_billing_date,
       provider: providerName,
     },
   };
