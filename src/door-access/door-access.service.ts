@@ -10,6 +10,14 @@ import { LoggerService } from 'src/common/lib/logger.service';
 import { mapStatusToResponse } from './helpers/unlock-door-response.helper';
 import { UnlockDoorValidator } from './helpers/unlock-door-validator.helper';
 import { mapProviderErrorToResponse } from './helpers/error-handler.helper';
+import { ActivityService } from 'src/activity/activity.service';
+import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
+import { AnalyticsService } from 'src/segment/analytics.service';
+import { BookingService } from 'src/booking/booking.service';
+import { DoorAccessCommonMetrics } from 'src/segment/common/metrics';
+import { DoorAccessProviderType } from '@prisma/client';
+import * as Sentry from '@sentry/nestjs';
+import { BookingsHelper } from './helpers/bookings.helper';
 
 /**
  * Service that provides a clean, provider-agnostic interface for door access operations.
@@ -26,6 +34,9 @@ export class DoorAccessService {
     private readonly providerFactory: DoorAccessProviderFactory,
     private readonly prismaService: PrismaService,
     private readonly loggerService: LoggerService,
+    private readonly activityService: ActivityService,
+    private readonly analyticsService: AnalyticsService,
+    private readonly bookingService: BookingService,
   ) {}
 
   /**
@@ -135,6 +146,7 @@ export class DoorAccessService {
       this.prismaService,
       this.loggerService,
       this.logger,
+      this.bookingService,
     );
 
     // Step 1: Validate user exists
@@ -216,12 +228,29 @@ export class DoorAccessService {
     // Step 8: Provider-specific validations and unlock
     // The provider will handle its own validations (e.g., Verkada checks for verkada_id)
     try {
+      // Door unlock operation
       await provider.unlockDoor({
         userId: user.id,
         studioId,
         doorId,
         coordinates,
       } as UnlockDoorParams);
+
+      // Follow up operations after successful door unlock
+      // Track successful check-in in activity
+      try {
+        await this.trackCheckInEventInActivityAndSegment({
+          userId: user.id,
+          studioId,
+          doorId,
+          coordinates,
+        } as UnlockDoorParams, studio, doorAccessProvider.name);
+      } catch (activityTrackingError) {
+        // No need to throw error if activity tracking fails
+        this.loggerService.exception(this.logger, activityTrackingError, {
+          transactionName: 'DoorAccess - activityTrackingError error',
+        });
+      }
 
       return mapStatusToResponse(
         DoorUnlockStatusResponseType.opened,
@@ -251,4 +280,173 @@ export class DoorAccessService {
       );
     }
   }
+
+  /**
+   * Tracks activity and segment events for door unlock (success or failure)
+   * Currently only supports Verkada - Kisi is handled via webhook
+   */
+  private async trackCheckInEventInActivityAndSegment(
+    params: UnlockDoorParams,
+    studio: any,
+    providerName: string,
+    isSuccess: boolean = true,
+  ): Promise<void> {
+    // Skip tracking for Kisi - it's handled via webhook
+    if (providerName === DoorAccessProviderType.KISI) {
+      return;
+    }
+
+    const { userId, studioId, doorId } = params;
+    const now = new Date();
+
+    // Fetch user with inviter for referral credits (only needed for success)
+    const user = await this.prismaService.user.findUnique({
+      where: { id: userId },
+      include: {
+        inviter: isSuccess ? true : undefined,
+      },
+    });
+
+    if (!user) {
+      throw new Error(`User not found: ${userId}`);
+    }
+
+    // Capture access control type for event_data only for Verkada
+    const accessControlType = providerName === DoorAccessProviderType.VERKADA ?
+      studio.doorAccessSettings?.accessControlType : null;
+
+    // Determine activity type and status based on success/failure
+    const activityType = isSuccess
+      ? `${providerName.toUpperCase()}_DOOR_ACCESS_SUCCESS`
+      : `${providerName.toUpperCase()}_DOOR_ACCESS_FAILURE`;
+    const status = isSuccess ? 'success' : 'failed';
+
+    // Create activity record
+    const activity: any = {
+      user_id: user.id,
+      type: activityType,
+      status: status,
+      event_name: ActivityTypes[activityType],
+      created_at: now,
+      event_id: `${providerName}-${userId}-${doorId}-${now.getTime()}`,
+      event_data: {
+        door_id: doorId,
+        studio_id: studioId,
+        studio: studio.name,
+        provider: providerName,
+        accessControlType: accessControlType,
+      },
+    };
+
+    // Always process bookings for both success and failure (matching Kisi pattern)
+    const bookingsHelper = new BookingsHelper(this.bookingService);
+
+    const {
+      bookingId,
+      bookingActivity,
+      shouldCheckInClass,
+    } = await bookingsHelper.findBookingForUnlock(
+      user.id,
+      studioId,
+      studio,
+      now,
+    );
+
+    // For successful unlocks: update booking to attended if check-in is valid
+    if (isSuccess && shouldCheckInClass && bookingActivity && bookingActivity.type === ActivityType.BOOKING_CREATED) {
+      await this.activityService.update(bookingActivity.id, {
+        ...activity,
+        event_name: ActivityTypes[ActivityType.BOOKING_ATTENDED],
+        type: ActivityType.BOOKING_ATTENDED,
+        booking_id: bookingId,
+      });
+
+      // Provide non expiry credits to the referrer if invited user attended class for the first time
+      const classAttendedBefore =
+        await this.activityService.hasUserAttendedAnyClass(user.id);
+      if (user.inviter && !classAttendedBefore) {
+        await this.giveCreditsToReferrer(user);
+      }
+
+      // Track Segment event for successful check-in
+      await this.trackUnlockSegmentEvent(
+        user,
+        studio,
+        doorId,
+        providerName,
+        now,
+        isSuccess,
+      );
+
+      return;
+    }
+
+    // For both success and failure: attach booking_id if found (but don't mark as attended for failures)
+    if (bookingId) {
+      activity.booking_id = bookingId;
+    }
+
+    // Create new activity
+    await this.activityService.create(activity);
+
+    // Track Segment event
+    await this.trackUnlockSegmentEvent(
+      user,
+      studio,
+      doorId,
+      providerName,
+      now,
+      isSuccess,
+    );
+  }
+
+  /**
+   * Provides non-expiring credits to the referrer when an invited user attends their first class
+   */
+  private async giveCreditsToReferrer(user: any): Promise<void> {
+    if (!user.inviter?.inviter_id) return;
+
+    await this.prismaService.user.update({
+      where: { id: user.inviter.inviter_id },
+      data: {
+        non_expiring_credits: { increment: 3 },
+      },
+    });
+  }
+
+  /**
+   * Tracks Segment event for door unlock (success or failure)
+   */
+  private async trackUnlockSegmentEvent(
+    user: any,
+    studio: any,
+    doorId: string,
+    providerName: string,
+    now: Date,
+    isSuccess: boolean = true,
+  ): Promise<void> {
+    try {
+      const { metrics } = await DoorAccessCommonMetrics(user.email, providerName);
+      const eventName = isSuccess ? 'DOOR_UNLOCK' : 'DOOR_UNLOCK_FAILED';
+      const unlockStatus = isSuccess ? 'success' : 'failed';
+
+      await this.analyticsService.track(
+        eventName,
+        { userId: user.id },
+        {
+          ...metrics,
+          entry_time: now,
+          unlock_status: unlockStatus,
+          studio: studio.name,
+          studio_id: studio.id,
+          door_id: doorId,
+        },
+      );
+    } catch (error) {
+      Sentry.getCurrentScope()
+        .setTransactionName('DoorAccess - Segment error')
+        .captureException(error);
+    }
+  }
+
 }
