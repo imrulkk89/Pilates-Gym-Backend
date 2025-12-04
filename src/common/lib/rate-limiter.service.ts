@@ -220,7 +220,7 @@ export class RateLimiterService {
     // Notify developers when 429 errors occur - email the team/dev to contact the API provider for a higher rate limit
     // If this error appears in Sentry, it indicates we need to request an increase from the API provider.
     try {
-      await this.socketlabsService.notifyDeveloperEmail('patrick.omalley@prontopilates.com', {
+      await this.socketlabsService.notifyDeveloperEmail('developer@prontopilates.com', {
         subject: `${serviceName} Rate Limit Exceeded (429) - Action Required`,
         mergeData: {
           serviceName,
