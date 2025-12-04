@@ -787,9 +787,6 @@ export class SocketlabsService {
       );
     }
   }
-
-  
-
   async sendNoCreditsEmail(user: UserWithCountry) {
     try {
       const { commonMergeFields, replyTo, templateId, country } =
