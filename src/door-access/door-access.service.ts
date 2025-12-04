@@ -11,13 +11,14 @@ import { mapStatusToResponse } from './helpers/unlock-door-response.helper';
 import { UnlockDoorValidator } from './helpers/unlock-door-validator.helper';
 import { mapProviderErrorToResponse } from './helpers/error-handler.helper';
 import { ActivityService } from 'src/activity/activity.service';
-import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
+import { ActivityEventNames, ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { BookingService } from 'src/booking/booking.service';
 import { DoorAccessCommonMetrics } from 'src/segment/common/metrics';
 import { DoorAccessProviderType } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import { BookingsHelper } from './helpers/bookings.helper';
+import { mapProviderToActivityType } from './helpers/activity-type-mapper.helper';
 
 /**
  * Service that provides a clean, provider-agnostic interface for door access operations.
@@ -178,14 +179,32 @@ export class DoorAccessService {
       userId,
       studioId,
     );
-    if (doorIdError) return doorIdError;
+    if (doorIdError) {
+      await this.trackValidationErrorActivity(
+        doorIdError,
+        DoorUnlockStatusResponseType.wrong_studio,
+        { userId, studioId, doorId, coordinates } as UnlockDoorParams,
+        studio,
+        'DoorAccess - wrong studio activity tracking error',
+      );
+      return doorIdError;
+    }
 
     // Step 5: Validate user coordinates are within the studio's radius
     const coordinatesError = await validator.validateUserCoordinates(
       coordinates,
       studio,
     );
-    if (coordinatesError) return coordinatesError;
+    if (coordinatesError) {
+      await this.trackValidationErrorActivity(
+        coordinatesError,
+        DoorUnlockStatusResponseType.not_at_studio,
+        { userId, studioId, doorId, coordinates } as UnlockDoorParams,
+        studio,
+        'DoorAccess - not at studio activity tracking error',
+      );
+      return coordinatesError;
+    }
 
     // Step 6: Validate studio's access control type is MEMBERSHIP_ACCESS or BOOKING_ACCESS
     const bookingError = await validator.validateBookingAccess(
@@ -193,7 +212,21 @@ export class DoorAccessService {
       studioId,
       studio,
     );
-    if (bookingError) return bookingError;
+    if (bookingError) {
+      if (
+        bookingError.status === DoorUnlockStatusResponseType.early_check_in ||
+        bookingError.status === DoorUnlockStatusResponseType.no_booking_today
+      ) {
+        await this.trackValidationErrorActivity(
+          bookingError,
+          bookingError.status, // Pass the actual status since we check multiple
+          { userId, studioId, doorId, coordinates } as UnlockDoorParams,
+          studio,
+          'DoorAccess - early check-in activity tracking error',
+        );
+      }
+      return bookingError;
+    }
 
     // Step 7: Get the provider instance
     const doorAccessProvider = studio.country?.door_access_provider;
@@ -282,6 +315,90 @@ export class DoorAccessService {
   }
 
   /**
+   * Tracks activity for door unlock validation errors
+   * @param error - The validation error response
+   * @param errorStatus - The status to check for (or pass the actual error.status for multiple status checks)
+   * @param params - Unlock door parameters
+   * @param studio - Studio object
+   * @param transactionName - Name for logging
+   */
+  private async trackValidationErrorActivity(
+    error: UnlockDoorResponseWithHttpStatus | null,
+    errorStatus: DoorUnlockStatusResponseType,
+    params: UnlockDoorParams,
+    studio: any,
+    transactionName: string,
+  ): Promise<void> {
+    if (!error || error.status !== errorStatus) {
+      return;
+    }
+
+    try {
+      const providerName = studio.country?.door_access_provider?.name;
+      if (providerName) {
+        await this.trackCheckInEventInActivityAndSegment(
+          params,
+          studio,
+          providerName,
+          false, // isSuccess = false for validation errors
+          ActivityEventNames?.[errorStatus],
+        );
+      }
+    } catch (activityTrackingError) {
+      // No need to throw error if activity tracking fails
+      this.loggerService.exception(this.logger, activityTrackingError, {
+        transactionName,
+      });
+    }
+  }
+
+  /**
+   * Builds an activity object for door unlock events
+   * @param user - User object
+   * @param activityTypeEnum - ActivityType enum value
+   * @param status - Activity status ('success' or 'failed')
+   * @param providerName - Door access provider name
+   * @param params - Unlock door parameters
+   * @param studio - Studio object
+   * @param accessControlType - Access control type (for Verkada)
+   * @param eventLabel - Event label for event_data
+   * @param now - Current timestamp
+   * @returns Activity object
+   */
+  private buildActivityObject(
+    user: any,
+    activityTypeEnum: ActivityType,
+    status: string,
+    providerName: string,
+    params: UnlockDoorParams,
+    studio: any,
+    accessControlType: string | null,
+    eventLabel: string | null,
+    now: Date,
+  ): any {
+    const { userId, studioId, doorId } = params;
+    return {
+      user_id: user.id,
+      // type: ActivityType enum value (e.g., 'verkada.lock.unlock.success', 'lock.unlock.failed')
+      type: activityTypeEnum,
+      status: status,
+      // event_name: Human-readable event name (e.g., 'Verkada Unlock Successful', 'Kisi Unlock Failed')
+      event_name: ActivityTypes[activityTypeEnum],
+      created_at: now,
+      // event_id: Unique identifier (e.g., 'VERKADA-user123-door456-1234567890123')
+      event_id: `${providerName}-${userId}-${doorId}-${now.getTime()}`,
+      event_data: {
+        door_id: doorId,
+        studio_id: studioId,
+        studio: studio.name,
+        provider: providerName,
+        accessControlType: accessControlType,
+        event_label: eventLabel,
+      },
+    };
+  }
+
+  /**
    * Tracks activity and segment events for door unlock (success or failure)
    * Currently only supports Verkada - Kisi is handled via webhook
    */
@@ -290,6 +407,7 @@ export class DoorAccessService {
     studio: any,
     providerName: string,
     isSuccess: boolean = true,
+    eventLabel: string | null = null,
   ): Promise<void> {
     // Skip tracking for Kisi - it's handled via webhook
     if (providerName === DoorAccessProviderType.KISI) {
@@ -298,7 +416,6 @@ export class DoorAccessService {
 
     const { userId, studioId, doorId } = params;
     const now = new Date();
-
     // Fetch user with inviter for referral credits (only needed for success)
     const user = await this.prismaService.user.findUnique({
       where: { id: userId },
@@ -315,45 +432,23 @@ export class DoorAccessService {
     const accessControlType = providerName === DoorAccessProviderType.VERKADA ?
       studio.doorAccessSettings?.accessControlType : null;
 
-    // Determine activity type and status based on success/failure
-    const activityType = isSuccess
-      ? `${providerName.toUpperCase()}_DOOR_ACCESS_SUCCESS`
-      : `${providerName.toUpperCase()}_DOOR_ACCESS_FAILURE`;
     const status = isSuccess ? 'success' : 'failed';
 
     // Map provider name to ActivityType enum for ActivityTypes lookup
-    let activityTypeEnum: ActivityType;
-    if (providerName === DoorAccessProviderType.KISI) {
-      activityTypeEnum = isSuccess
-        ? ActivityType.LOCK_UNLOCK_SUCCESS
-        : ActivityType.LOCK_UNLOCK_FAILURE;
-    } else if (providerName === DoorAccessProviderType.VERKADA) {
-      activityTypeEnum = isSuccess
-        ? ActivityType.VERKADA_DOOR_ACCESS_SUCCESS
-        : ActivityType.VERKADA_DOOR_ACCESS_FAILURE;
-    } else {
-      // Default to generic lock unlock for unknown providers
-      activityTypeEnum = isSuccess
-        ? ActivityType.LOCK_UNLOCK_SUCCESS
-        : ActivityType.LOCK_UNLOCK_FAILURE;
-    }
+    const activityTypeEnum = mapProviderToActivityType(providerName, isSuccess);
 
     // Create activity record
-    const activity: any = {
-      user_id: user.id,
-      type: activityType,
-      status: status,
-      event_name: ActivityTypes[activityTypeEnum],
-      created_at: now,
-      event_id: `${providerName}-${userId}-${doorId}-${now.getTime()}`,
-      event_data: {
-        door_id: doorId,
-        studio_id: studioId,
-        studio: studio.name,
-        provider: providerName,
-        accessControlType: accessControlType,
-      },
-    };
+    const activity = this.buildActivityObject(
+      user,
+      activityTypeEnum,
+      status,
+      providerName,
+      params,
+      studio,
+      accessControlType,
+      eventLabel,
+      now,
+    );
 
     // Always process bookings for both success and failure (matching Kisi pattern)
     const bookingsHelper = new BookingsHelper(this.bookingService);
@@ -364,9 +459,7 @@ export class DoorAccessService {
       shouldCheckInClass,
     } = await bookingsHelper.findBookingForUnlock(
       user.id,
-      studioId,
       studio,
-      now,
     );
 
     // For successful unlocks: update booking to attended if check-in is valid

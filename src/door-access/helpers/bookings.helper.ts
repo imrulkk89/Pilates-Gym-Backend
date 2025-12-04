@@ -1,7 +1,9 @@
 import { BookingService } from 'src/booking/booking.service';
 import { ActivityType } from 'src/activity/types/activityTypes';
-import { subMinutes, isBefore, addMinutes } from 'date-fns';
-import { getTimeDifference } from 'src/helpers/get-time-difference';
+import { subMinutes } from 'date-fns';
+import { toZonedTime, fromZonedTime } from 'date-fns-tz';
+import { UNLOCK_WINDOW_MINUTES_BEFORE_START } from './door-access.constants';
+import { getTodayDateRangeInUtc } from 'src/helpers/date-converters';
 
 /**
  * Helper class for handling booking-related operations during door unlock.
@@ -17,92 +19,159 @@ export class BookingsHelper {
    * Returns booking data and check-in status without performing any updates.
    *
    * @param userId - The user ID
-   * @param studioId - The studio ID
-   * @param studio - Studio object with timezone
-   * @param now - Current timestamp
+   * @param studio - Studio object with timezone and id
    * @returns Object with booking data and check-in information
    */
   async findBookingForUnlock(
     userId: string,
-    studioId: string,
     studio: any,
-    now: Date,
   ): Promise<{
     bookingId: string | null;
     booking: any | null;
     bookingActivity: any | null;
     shouldCheckInClass: boolean;
   }> {
-    let bookingId: string | null = null;
-
-    // For all providers: Try to find bookings and check if it's a class check-in
-    // Find bookings for the day, filtered by studio
-    const bookingsForDay = await this.bookingService.findBookingsByDate(
-      userId,
-      now,
-      now,
-      { timezone: studio.timezone },
-      studioId,
+    // Get today's date range and current time in UTC
+    const { todayStartUtc, todayEndUtc, nowUtc } = getTodayDateRangeInUtc(
+      studio.timezone,
     );
 
-    if (bookingsForDay.length > 0) {
-      // Find the closest booking to the unlock time
-      // Sort by date descending to get the latest booking first
-      const sortedBookings = bookingsForDay.sort(
-        (a, b) => b.date.getTime() - a.date.getTime(),
-      );
+    // Use provided now or use nowUtc from date range
+    const currentTime = nowUtc;
 
-      // Find the booking closest to the unlock time
-      let closestBooking = sortedBookings[0];
-      let minTimeDiff = Math.abs(closestBooking.date.getTime() - now.getTime());
+    // Fetch bookings for today using BookingService
+    const bookingsToday = await this.bookingService.findBookingsByDate(
+      userId,
+      todayStartUtc,
+      todayEndUtc,
+      { timezone: studio.timezone },
+      studio.id,
+    );
 
-      for (const booking of sortedBookings) {
-        const timeDiff = Math.abs(booking.date.getTime() - now.getTime());
-        if (timeDiff < minTimeDiff) {
-          minTimeDiff = timeDiff;
-          closestBooking = booking;
-        }
+    if (bookingsToday.length === 0) {
+      return {
+        bookingId: null,
+        booking: null,
+        bookingActivity: null,
+        shouldCheckInClass: false,
+      };
+    }
+
+    // Calculate unlock windows for each booking
+    // User can unlock: X minutes before start time through end of class
+    const validBookings = bookingsToday.filter((booking) => {
+      // Validate required fields exist
+      if (!booking?.date || !booking?.class?.end_time) {
+        // Skip bookings with missing data - log but don't fail
+        return false;
       }
 
-      bookingId = closestBooking.id;
+      const bookingStartUtc = booking.date;
+      
+      // Validate bookingStartUtc is a valid Date
+      if (!(bookingStartUtc instanceof Date) || isNaN(bookingStartUtc.getTime())) {
+        return false;
+      }
 
-      // Check if booking is within the class time window
-      // (start_time - 30mins) < now < end_time
-      const bookingEndTime = addMinutes(
-        closestBooking.date,
-        getTimeDifference(
-          closestBooking.class.start_time,
-          closestBooking.class.end_time,
-        ),
+      // Calculate booking end time - handle errors gracefully
+      let bookingEndUtc: Date;
+      try {
+        bookingEndUtc = this.calculateBookingEndTime(
+          bookingStartUtc,
+          booking.class.end_time,
+          studio.timezone,
+        );
+        
+        // Validate calculated end time is valid
+        if (!(bookingEndUtc instanceof Date) || isNaN(bookingEndUtc.getTime())) {
+          return false;
+        }
+      } catch (error) {
+        // If calculation fails (e.g., invalid end_time format), skip this booking
+        // This ensures we don't miss other valid bookings
+        return false;
+      }
+
+      // Calculate unlock window start time (X minutes before booking start)
+      const unlockWindowStartTime = subMinutes(
+        bookingStartUtc,
+        UNLOCK_WINDOW_MINUTES_BEFORE_START,
       );
 
-      const shouldCheckInClass =
-        isBefore(subMinutes(closestBooking.date, 30), now) &&
-        isBefore(now, bookingEndTime);
+      // Check if current time is within the unlock window
+      // Window: X minutes before start <= currentTime <= end of class
+      return (
+        currentTime >= unlockWindowStartTime && currentTime <= bookingEndUtc
+      );
+    });
 
-      if (shouldCheckInClass) {
-        // Find booking activity to check if it needs to be updated
-        const bookingActivity = closestBooking.activity.find(
-          (item) =>
-            item.type === ActivityType.BOOKING_CREATED ||
-            item.type === ActivityType.BOOKING_ATTENDED,
-        );
+    // If no valid bookings within unlock window, return no check-in
+    if (validBookings.length === 0) {
+      return {
+        bookingId: null,
+        booking: null,
+        bookingActivity: null,
+        shouldCheckInClass: false,
+      };
+    }
 
-        return {
-          bookingId,
-          booking: closestBooking,
-          bookingActivity,
-          shouldCheckInClass: true,
-        };
+    // Find the closest booking to the unlock time from valid bookings
+    let closestBooking = validBookings[0];
+    let minTimeDiff = Math.abs(closestBooking.date.getTime() - currentTime.getTime());
+
+    for (const booking of validBookings) {
+      const timeDiff = Math.abs(booking.date.getTime() - currentTime.getTime());
+      if (timeDiff < minTimeDiff) {
+        minTimeDiff = timeDiff;
+        closestBooking = booking;
       }
     }
 
+    // Find booking activity to check if it needs to be updated
+    const bookingActivity = closestBooking.activity?.find(
+      (item) =>
+        item.type === ActivityType.BOOKING_CREATED ||
+        item.type === ActivityType.BOOKING_ATTENDED,
+    );
+
     return {
-      bookingId,
-      booking: null,
-      bookingActivity: null,
-      shouldCheckInClass: false,
+      bookingId: closestBooking.id,
+      booking: closestBooking,
+      bookingActivity,
+      shouldCheckInClass: true,
     };
+  }
+
+  /**
+   * Calculates the booking end time in UTC from booking start time and class end time.
+   * @param bookingStartUtc - Booking start time in UTC
+   * @param endTimeString - Class end time as string (e.g., "10:00") in studio timezone
+   * @param timezone - Studio timezone (e.g., 'America/New_York')
+   * @returns Booking end time in UTC
+   * @throws Error if endTimeString is invalid or cannot be parsed
+   */
+  private calculateBookingEndTime(
+    bookingStartUtc: Date,
+    endTimeString: string,
+    timezone: string,
+  ): Date {
+    // Validate inputs
+    if (!endTimeString || typeof endTimeString !== 'string') {
+      throw new Error(`Invalid end_time format: ${endTimeString}`);
+    }
+
+    // Parse the end time string (format: "HH:mm")
+    const [hours, minutes] = endTimeString.split(':').map(Number);
+
+    // Convert booking start time to studio timezone to get the date
+    const bookingStartZoned = toZonedTime(bookingStartUtc, timezone);
+
+    // Create end time in studio timezone with the same date as booking start
+    const bookingEndZoned = new Date(bookingStartZoned);
+    bookingEndZoned.setHours(hours, minutes, 0, 0);
+
+    // Convert back to UTC
+    return fromZonedTime(bookingEndZoned, timezone);
   }
 }
 
