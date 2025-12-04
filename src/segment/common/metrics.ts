@@ -126,6 +126,34 @@ export const getIdentifyMetrics = async (
   return traits;
 };
 
+export const DoorAccessCommonMetrics = async (email: string, providerName: string) => {
+  if (!email)
+    throw new Error(`${providerName}: No email specified to get Segment metrics`);
+
+  const prismaService = new PrismaService();
+
+  const user = await prismaService.user.findUnique({
+    where: { email },
+    include: {
+      subscription: { include: { chargebee: true } },
+    },
+  });
+
+  return {
+    user,
+    metrics: {
+      member_email: user.email,
+      member_name: `${user.first_name} ${user.last_name}`,
+      plan: user.subscription.chargebee.name,
+      plan_cadence: user.subscription.billing_period,
+      all_access: !!user.subscription.all_access,
+      renewal_date: user.subscription.next_billing_date,
+      door_access_provider_name: providerName,
+    },
+  };
+};
+
+// TODO: Deprecate this once KISI is moved inside door acccess provider factory
 export const kisiCommonMetrics = async (email: string) => {
   if (!email)
     throw new Error('Kisi: No email specified to get Segment metrics');
