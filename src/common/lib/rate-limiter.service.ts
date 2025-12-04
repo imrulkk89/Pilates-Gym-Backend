@@ -175,6 +175,10 @@ export class RateLimiterService {
    * @param method - The HTTP method
    * @param url - The full URL
    * @param isClientSide - Whether this is a client-side rate limit (true) or API rate limit (false)
+   *   - Client-side (true): The app's rate limiter (Bottleneck) proactively blocked the request 
+   *     before sending it to the external API to avoid hitting the API's rate limit.
+   *   - API (false): The external API returned a 429 error after receiving the request, 
+   *     indicating the API's rate limit was exceeded.
    * @param retryAfterSeconds - Optional retry-after value from API response
    * @param responseData - Optional response data from API
    * @param logger - The service logger instance
