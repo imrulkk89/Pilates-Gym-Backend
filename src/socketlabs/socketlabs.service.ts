@@ -25,10 +25,6 @@ import {
   watilistPromotionEmail,
   watilistSuccessEmail,
   welcomeEmail,
-  paymentFailedEmail,
-  cancelScheduledChangeEmail,
-  instantChangePlanEmail,
-  classInvitationAcceptedEmail,
   notifyDeveloperEmail,
 } from 'src/common/constants/email';
 import { countryReplyEmailMetrics } from 'src/country/helpers';
