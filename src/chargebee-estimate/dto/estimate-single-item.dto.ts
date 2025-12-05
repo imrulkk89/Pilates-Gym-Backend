@@ -40,8 +40,11 @@ export class EstimateSingleItemDto {
   item: EstimateItemDto;
 
   @IsOptional()
+  @ValidateNested()
+  @Type(() => AddressDto)
   shippingAddress?: AddressDto;
 
   @IsOptional()
+  @IsString()
   currencyCode?: string;
 }
