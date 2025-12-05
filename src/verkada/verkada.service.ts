@@ -410,7 +410,7 @@ export class VerkadaService {
                       endpoint,
                       method,
                       url,
-                      isClientSide: false,
+                      isInternal: false,
                       retryAfterSeconds,
                       responseData: error.response?.data,
                       logger: this.logger,
@@ -453,8 +453,8 @@ export class VerkadaService {
           () => makeRequest(),
         );
       } catch (rateLimitError: any) {
-        // Handle rate limiter 429 errors (client-side rate limiting)
-        if (rateLimitError?.status === 429) {
+        // Handle rate limiter 429 errors (internal rate limiting)
+        if (rateLimitError?.statusCode === 429) {
           // Use shared rate limit error handler
           await this.rateLimiterService.handleRateLimitError(
             'verkada',
@@ -463,7 +463,7 @@ export class VerkadaService {
               endpoint,
               method,
               url,
-              isClientSide: true,
+              isInternal: true,
               logger: this.logger,
             },
           );
