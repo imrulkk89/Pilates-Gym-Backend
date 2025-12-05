@@ -38,37 +38,29 @@ export function mapProviderErrorToResponse(
 ): UnlockDoorResponseWithHttpStatus | null {
   if (!error) return null;
 
-  // Check if error is an HttpException - preserve its status code
-  if (error instanceof HttpException) {
-    const status = error.getStatus();
-    const response = error.getResponse();
-    const message = typeof response === 'string' 
-      ? response 
-      : (response as any)?.message || error.message;
+  // Check for rate limit errors (429) - handle both HttpException and other error types
+  const status = error instanceof HttpException
+    ? error.getStatus()
+    : error?.status || error?.statusCode;
 
-    // For rate limit errors (429), preserve the status
-    if (status === HttpStatus.TOO_MANY_REQUESTS) {
-      return {
-        status: DoorUnlockStatusResponseType.error,
-        httpStatus: HttpStatus.TOO_MANY_REQUESTS,
-        success: false,
-        msgTitle: 'Rate Limit Exceeded',
-        msgDescription: message || 'Too many requests. Please wait before trying again.',
-      };
+  if (status === HttpStatus.TOO_MANY_REQUESTS || status === 429) {
+    // Extract message based on error type
+    let message: string;
+    if (error instanceof HttpException) {
+      const response = error.getResponse();
+      message = typeof response === 'string'
+        ? response
+        : (response as any)?.message || error.message;
+    } else {
+      message = error?.message || 'Too many requests. Please wait before trying again.';
     }
 
-    // For other HttpExceptions, map to appropriate response but preserve status if it's a known error type
-    // Otherwise fall through to other checks
-  }
-
-  // Check for rate limit errors by status code (non-HttpException)
-  if (error?.status === 429 || error?.statusCode === 429) {
     return {
       status: DoorUnlockStatusResponseType.error,
       httpStatus: HttpStatus.TOO_MANY_REQUESTS,
       success: false,
       msgTitle: 'Rate Limit Exceeded',
-      msgDescription: error?.message || 'Too many requests. Please wait before trying again.',
+      msgDescription: message,
     };
   }
 

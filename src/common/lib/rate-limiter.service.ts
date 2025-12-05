@@ -20,6 +20,42 @@ export interface RateLimiterConfig {
   maxConcurrent?: number;
 }
 
+export interface HandleRateLimitErrorOptions {
+  /**
+   * The API endpoint
+   */
+  endpoint: string;
+  /**
+   * The HTTP method
+   */
+  method: string;
+  /**
+   * The full URL
+   */
+  url: string;
+  /**
+   * Whether this is a client-side rate limit (true) or API rate limit (false)
+   * - Client-side (true): The app's rate limiter (Bottleneck) proactively blocked the request 
+   *   before sending it to the external API to avoid hitting the API's rate limit.
+   * - API (false): The external API returned a 429 error after receiving the request, 
+   *   indicating the API's rate limit was exceeded.
+   * @default false
+   */
+  isClientSide?: boolean;
+  /**
+   * Optional retry-after value from API response
+   */
+  retryAfterSeconds?: number | null;
+  /**
+   * Optional response data from API
+   */
+  responseData?: any;
+  /**
+   * Optional service logger instance
+   */
+  logger?: Logger;
+}
+
 interface LimiterCacheEntry {
   limiter: Bottleneck;
   config: RateLimiterConfig;
@@ -171,29 +207,23 @@ export class RateLimiterService {
    * Handles rate limit errors (429) consistently for both API and client-side rate limiting
    * @param serviceName - The service name (e.g., 'verkada', 'kisi')
    * @param error - The rate limit error
-   * @param endpoint - The API endpoint
-   * @param method - The HTTP method
-   * @param url - The full URL
-   * @param isClientSide - Whether this is a client-side rate limit (true) or API rate limit (false)
-   *   - Client-side (true): The app's rate limiter (Bottleneck) proactively blocked the request 
-   *     before sending it to the external API to avoid hitting the API's rate limit.
-   *   - API (false): The external API returned a 429 error after receiving the request, 
-   *     indicating the API's rate limit was exceeded.
-   * @param retryAfterSeconds - Optional retry-after value from API response
-   * @param responseData - Optional response data from API
-   * @param logger - The service logger instance
+   * @param options - Options containing endpoint, method, url, and optional parameters
    */
   async handleRateLimitError(
     serviceName: string,
     error: any,
-    endpoint: string,
-    method: string,
-    url: string,
-    isClientSide: boolean = false,
-    retryAfterSeconds?: number | null,
-    responseData?: any,
-    logger?: Logger,
+    options: HandleRateLimitErrorOptions,
   ): Promise<void> {
+    const {
+      endpoint,
+      method,
+      url,
+      isClientSide = false,
+      retryAfterSeconds,
+      responseData,
+      logger,
+    } = options;
+
     const errorSource = isClientSide ? 'Client-Side' : 'API';
     const transactionName = isClientSide
       ? `${serviceName} - Rate Limit Error (429) - Client Side`

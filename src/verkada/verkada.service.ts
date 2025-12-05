@@ -405,13 +405,15 @@ export class VerkadaService {
                 this.rateLimiterService.handleRateLimitError(
                   'verkada',
                   error,
-                  endpoint,
-                  method,
-                  url,
-                  false, // API-side rate limit
-                  retryAfterSeconds,
-                  error.response?.data,
-                  this.logger,
+                  {
+                    endpoint,
+                    method,
+                    url,
+                    isClientSide: false,
+                    retryAfterSeconds,
+                    responseData: error.response?.data,
+                    logger: this.logger,
+                  },
                 );
               }
 
@@ -453,13 +455,13 @@ export class VerkadaService {
           this.rateLimiterService.handleRateLimitError(
             'verkada',
             rateLimitError,
-            endpoint,
-            method,
-            url,
-            true, // Client-side rate limit
-            undefined,
-            undefined,
-            this.logger,
+            {
+              endpoint,
+              method,
+              url,
+              isClientSide: true,
+              logger: this.logger,
+            },
           );
         }
         // Re-throw other errors
