@@ -1120,16 +1120,16 @@ export class SubscriptionsService {
     );
 
     if (chargebeeResult && chargebeeResult.has_scheduled_changes) {
-      const switchPlan = chargebeeInfo.find(
-        (item) =>
-          item.item_id === subscriptionData.switch_item &&
-          item.period_unit === userSubscription.billing_period,
+      const switchPlan = prices.find(
+        (price) =>
+          price.price.item === subscriptionData.switch_item &&
+          price.price.period_unit === userSubscription.billing_period,
       );
 
       const newPrice = await this.prismaService.planSetPrice.findFirst({
         where: {
           plan_set_id: userSubscription.studio.plan_set_id,
-          price: { price_id: switchPlan.price_id },
+          price: { price_id: switchPlan.price.price_id },
         },
         include: { price: true },
       });
@@ -1172,7 +1172,7 @@ export class SubscriptionsService {
           { userId },
           {
             old_plan: oldPriceId,
-            new_plan: switchPlan.price_id,
+            new_plan: switchPlan.price.price_id,
             studio_id: userSubscription.studio_id,
             studio: userSubscription.studio.name,
             plan: userSubscription.chargebee.name,
@@ -1198,13 +1198,13 @@ export class SubscriptionsService {
         );
 
         const switchPlanPeriod =
-          switchPlan.period_unit === 'month' ? 'Monthly' : 'Annual';
+          switchPlan.price.period_unit === 'month' ? 'Monthly' : 'Annual';
 
         await this.socketLabsService.sendScheduledPlanChangeEmail(
           userSubscription.user,
           {
             new_plan_start_date: format(zonedPlanStartDate, 'dd LLL yyyy'),
-            new_plan: planLabelMapper[switchPlan.name],
+            new_plan: planLabelMapper[switchPlan.price.chargebee.name],
             plan_period: switchPlanPeriod,
             cta_link: `${this.configService.get('CLIENT_URL')}/manage-membership`,
           },
@@ -1234,7 +1234,9 @@ export class SubscriptionsService {
           subscription_items: {
             where: { removed_at: null },
           },
-          user: { include: { country: { include: { door_access_provider: true } } } },
+          user: {
+            include: { country: { include: { door_access_provider: true } } },
+          },
         },
       });
 
@@ -1418,7 +1420,9 @@ export class SubscriptionsService {
         },
         include: {
           studio: true,
-          user: { include: { country: { include: { door_access_provider: true } } } },
+          user: {
+            include: { country: { include: { door_access_provider: true } } },
+          },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: { price: { include: { chargebee: true } } },
@@ -1490,7 +1494,9 @@ export class SubscriptionsService {
         await this.doorAccessService.provisionUser(userSubscription.user);
       } catch (error) {
         Sentry.withScope((scope) => {
-          scope.setTransactionName('Reactivate Subscription - Door Access error');
+          scope.setTransactionName(
+            'Reactivate Subscription - Door Access error',
+          );
           Sentry.captureException(error);
         });
       }
