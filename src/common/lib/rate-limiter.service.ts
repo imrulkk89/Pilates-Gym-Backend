@@ -20,6 +20,42 @@ export interface RateLimiterConfig {
   maxConcurrent?: number;
 }
 
+export interface HandleRateLimitErrorOptions {
+  /**
+   * The API endpoint
+   */
+  endpoint: string;
+  /**
+   * The HTTP method
+   */
+  method: string;
+  /**
+   * The full URL
+   */
+  url: string;
+  /**
+   * Whether this is an internal rate limit (true) or API rate limit (false)
+   * - Internal (true): The app's internal rate limiter (Bottleneck) proactively blocked the request 
+   *   before sending it to the external API to avoid hitting the API's rate limit.
+   * - API (false): The external API returned a 429 error after receiving the request, 
+   *   indicating the API's rate limit was exceeded.
+   * @default false
+   */
+  isInternal?: boolean;
+  /**
+   * Optional retry-after value from API response
+   */
+  retryAfterSeconds?: number | null;
+  /**
+   * Optional response data from API
+   */
+  responseData?: any;
+  /**
+   * Optional service logger instance
+   */
+  logger?: Logger;
+}
+
 interface LimiterCacheEntry {
   limiter: Bottleneck;
   config: RateLimiterConfig;
@@ -168,35 +204,29 @@ export class RateLimiterService {
   }
 
   /**
-   * Handles rate limit errors (429) consistently for both API and client-side rate limiting
+   * Handles rate limit errors (429) consistently for both API and internal rate limiting
    * @param serviceName - The service name (e.g., 'verkada', 'kisi')
    * @param error - The rate limit error
-   * @param endpoint - The API endpoint
-   * @param method - The HTTP method
-   * @param url - The full URL
-   * @param isClientSide - Whether this is a client-side rate limit (true) or API rate limit (false)
-   *   - Client-side (true): The app's rate limiter (Bottleneck) proactively blocked the request 
-   *     before sending it to the external API to avoid hitting the API's rate limit.
-   *   - API (false): The external API returned a 429 error after receiving the request, 
-   *     indicating the API's rate limit was exceeded.
-   * @param retryAfterSeconds - Optional retry-after value from API response
-   * @param responseData - Optional response data from API
-   * @param logger - The service logger instance
+   * @param options - Options containing endpoint, method, url, and optional parameters
    */
   async handleRateLimitError(
     serviceName: string,
     error: any,
-    endpoint: string,
-    method: string,
-    url: string,
-    isClientSide: boolean = false,
-    retryAfterSeconds?: number | null,
-    responseData?: any,
-    logger?: Logger,
+    options: HandleRateLimitErrorOptions,
   ): Promise<void> {
-    const errorSource = isClientSide ? 'Client-Side' : 'API';
-    const transactionName = isClientSide
-      ? `${serviceName} - Rate Limit Error (429) - Client Side`
+    const {
+      endpoint,
+      method,
+      url,
+      isInternal = false,
+      retryAfterSeconds,
+      responseData,
+      logger,
+    } = options;
+
+    const errorSource = isInternal ? 'Internal' : 'API';
+    const transactionName = isInternal
+      ? `${serviceName} - Rate Limit Error (429) - Internal`
       : `${serviceName} - Rate Limit Error (429)`;
 
     const rateLimitError = new Error(
@@ -214,8 +244,8 @@ export class RateLimiterService {
         retryAfterSeconds,
         responseData,
         statusCode: 429,
-        message: isClientSide
-          ? `Client-side rate limit exceeded. Rate limiter prevented request to avoid hitting ${serviceName} API limit.`
+        message: isInternal
+          ? `Internal rate limit exceeded. Rate limiter prevented request to avoid hitting ${serviceName} API limit.`
           : `${serviceName} API rate limit exceeded. Consider requesting a higher limit from ${serviceName}.`,
         rateLimitMessage: error?.message,
       },
@@ -235,8 +265,8 @@ export class RateLimiterService {
           url,
           retryAfterSeconds: retryAfterSeconds || 'not provided',
           responseData: responseData ? JSON.stringify(responseData) : 'none',
-          message: isClientSide
-            ? `Client-side rate limit exceeded for ${serviceName}. The rate limiter prevented a request to avoid hitting the API limit.`
+          message: isInternal
+            ? `Internal rate limit exceeded for ${serviceName}. The rate limiter prevented a request to avoid hitting the API limit.`
             : `${serviceName} API returned 429 rate limit error. Consider requesting a higher limit from ${serviceName}.`,
           timestamp: new Date().toISOString(),
         },
@@ -256,7 +286,7 @@ export class RateLimiterService {
     // Use HttpException to preserve status code
     const fullError = new HttpException(
       {
-        message: `${serviceName} ${errorSource} Rate Limit Exceeded. ${method} ${endpoint}${isClientSide ? ` - ${error?.message}` : ' returned 429'}`,
+        message: `${serviceName} ${errorSource} Rate Limit Exceeded. ${method} ${endpoint}${isInternal ? ` - ${error?.message}` : ' returned 429'}`,
         error: 'Too Many Requests',
         statusCode: HttpStatus.TOO_MANY_REQUESTS,
         original: error,
@@ -267,7 +297,7 @@ export class RateLimiterService {
 
     // Preserve original error for logging
     (fullError as any).original = error;
-    if (!isClientSide && error?.response?.data) {
+    if (!isInternal && error?.response?.data) {
       (fullError as any).data = error.response.data;
     }
 

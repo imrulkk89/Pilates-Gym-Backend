@@ -32,7 +32,7 @@ import { RegionalUrls } from 'src/country/types';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { UserWithCountry } from 'src/users/types';
 import { getCommonMergeFields } from './constants/country-merge-fields';
-import { SocketlabsEmailTemplate } from './types';
+import { CountrySpecificFields, SocketlabsEmailTemplate } from './types';
 
 @Injectable()
 export class SocketlabsService {
@@ -96,11 +96,7 @@ export class SocketlabsService {
       } = options || {};
 
       // Get country-specific fields if user is provided
-      let countrySpecificFields: {
-        commonMergeFields?: Record<string, any>;
-        replyTo?: string;
-        templateId?: number;
-      } = {};
+      let countrySpecificFields: CountrySpecificFields = {};
 
       if (user) {
         try {

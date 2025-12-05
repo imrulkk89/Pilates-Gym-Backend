@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HttpService } from '@nestjs/axios';
-import { catchError, firstValueFrom, of } from 'rxjs';
+import { catchError, firstValueFrom, from, of, switchMap, throwError } from 'rxjs';
 import { AxiosError } from 'axios';
 import Bottleneck from 'bottleneck';
 import { VERKADA_ENDPOINTS } from './constants/endpoints';
@@ -400,7 +400,7 @@ export class VerkadaService {
           this.httpService.request(options).pipe(
             catchError((error: AxiosError) => {
               const status = error.response?.status;
-
+            
               // Handle 429 Rate Limit errors with logging
               if (status === 429) {
                 const retryAfterHeader =
@@ -408,39 +408,45 @@ export class VerkadaService {
                 const retryAfterSeconds = retryAfterHeader
                   ? parseInt(retryAfterHeader, 10)
                   : null;
-
-                // Use shared rate limit error handler
-                this.rateLimiterService.handleRateLimitError(
-                  'verkada',
-                  error,
-                  endpoint,
-                  method,
-                  url,
-                  false, // API-side rate limit
-                  retryAfterSeconds,
-                  error.response?.data,
-                  this.logger,
+            
+                // Use shared rate limit error handler - convert async call to Observable
+                return from(
+                  this.rateLimiterService.handleRateLimitError(
+                    'verkada',
+                    error,
+                    {
+                      endpoint,
+                      method,
+                      url,
+                      isInternal: false,
+                      retryAfterSeconds,
+                      responseData: error.response?.data,
+                      logger: this.logger,
+                    },
+                  )
+                ).pipe(
+                  switchMap(() => throwError(() => error)), // This won't execute since handleRateLimitError throws
                 );
               }
-
+            
               // Only allow silent handling of 404/400 for GET requests (user not found is expected)
               // For mutating operations (PUT/POST/DELETE/PATCH), these indicate real errors
               const isGetRequest = method.toUpperCase() === 'GET';
-
+            
               if ((status === 404 || status === 400) && isGetRequest) {
                 // Return null for 404/400 errors on GET requests to allow callers to handle gracefully
                 return of({ data: null, status });
               }
-
+            
               // For mutating operations or other errors, throw and report to Sentry
               const fullError: any = new Error(
                 `Request to Verkada Failed. ${method} ${endpoint} returned ${status}`,
               );
-
+            
               fullError.original = error;
               fullError.data = error.response?.data;
               fullError.status = status;
-              throw fullError;
+              return throwError(() => fullError);
             }),
           ),
         );
@@ -455,19 +461,19 @@ export class VerkadaService {
           () => makeRequest(),
         );
       } catch (rateLimitError: any) {
-        // Handle rate limiter 429 errors (client-side rate limiting)
-        if (rateLimitError?.status === 429) {
+        // Handle rate limiter 429 errors (internal rate limiting)
+        if (rateLimitError?.statusCode === 429) {
           // Use shared rate limit error handler
-          this.rateLimiterService.handleRateLimitError(
+          await this.rateLimiterService.handleRateLimitError(
             'verkada',
             rateLimitError,
-            endpoint,
-            method,
-            url,
-            true, // Client-side rate limit
-            undefined,
-            undefined,
-            this.logger,
+            {
+              endpoint,
+              method,
+              url,
+              isInternal: true,
+              logger: this.logger,
+            },
           );
         }
         // Re-throw other errors
