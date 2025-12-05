@@ -8,7 +8,7 @@ export class AddressDto {
   @IsOptional() @IsString() phone?: string;
   @IsOptional() @IsString() company?: string;
 
-  @IsNotEmpty()
+  @IsOptional()
   @IsString()
   state: string;
 

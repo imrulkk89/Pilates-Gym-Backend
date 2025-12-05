@@ -40,6 +40,11 @@ export type UserWithBookingAndClass = {
       state: { id: string };
     };
   }[];
+  subscription?: {
+    studio: Pick<HomeStudio, 'id' | 'name' | 'city' | 'timezone'> & {
+      state: { id: string };
+    };
+  };
   country_id: string;
 };
 
