@@ -152,7 +152,7 @@ export type CreateInvoiceForItemsParams = _estimate.create_invoice_for_items_par
 export type CreateInvoiceEstimateInput = {
   customerId: string;
   subscriptionId?: string;
-  items: Array<{ id: ItemPriceId; qty?: number; unitPrice?: number; dateFrom?: number; dateTo?: number }>;
+  item: { id: ItemPriceId; unitPrice?: number; dateFrom?: Date; dateTo?: Date };
   shippingAddress?: Address;
   currencyCode?: string;
   invoiceNote?: string;

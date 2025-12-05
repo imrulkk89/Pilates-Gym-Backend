@@ -1,17 +1,43 @@
+import { Type } from 'class-transformer';
 import {
-    IsNotEmpty,
-    IsOptional,
-    IsString
+  IsDate,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  ValidateNested
 } from 'class-validator';
 import { AddressDto } from './address.dto';
 
+export class EstimateItemDto {
+  @IsNotEmpty()
+  @IsString()
+  id: string;
+
+  @IsOptional()
+  @IsNumber()
+  unitPrice?: number;
+
+  @IsOptional()
+  @IsDate()
+  @Type(() => Date)
+  dateFrom?: Date;
+
+  @IsOptional()
+  @IsDate()
+  @Type(() => Date)
+  dateTo?: Date;
+}
 
 export class EstimateSingleItemDto {
+  @IsNotEmpty()
   @IsString()
   customerId: string;
 
   @IsNotEmpty()
-  items: Array<{ id: string; qty?: number; unitPrice?: number }>;
+  @ValidateNested()
+  @Type(() => EstimateItemDto)
+  item: EstimateItemDto;
 
   @IsOptional()
   shippingAddress?: AddressDto;

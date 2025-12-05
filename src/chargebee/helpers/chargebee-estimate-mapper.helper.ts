@@ -34,13 +34,14 @@ export function mapToChargebeeParams(
 export function chargebeeInvoiceEstimateParams(
   input: CreateInvoiceEstimateInput
 ): CreateInvoiceForItemsParams {
-  const item_prices = input.items.map(it => ({
-    item_price_id: it.id,
-    ...(it.qty != null && { quantity: it.qty }),
-    ...(it.unitPrice != null && { unit_price: it.unitPrice }),
-    ...(it.dateFrom != null && { date_from: it.dateFrom }),
-    ...(it.dateTo != null && { date_to: it.dateTo }),
-  }));
+  const item_prices = [
+    {
+      item_price_id: input.item.id,
+      ...(input.item.unitPrice != null && { unit_price: input.item.unitPrice }),
+      ...(input.item.dateFrom != null && { date_from: toTimestampInSeconds(input.item.dateFrom) }),
+      ...(input.item.dateTo != null && { date_to: toTimestampInSeconds(input.item.dateTo) }),
+    },
+  ];
 
   const params: CreateInvoiceForItemsParams = {
     invoice: {

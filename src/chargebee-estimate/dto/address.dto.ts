@@ -10,11 +10,11 @@ export class AddressDto {
 
   @IsOptional()
   @IsString()
-  state: string;
+  state?: string;
 
   @IsOptional()
   @IsString()
-  zip: string;
+  zip?: string;
 
   @IsNotEmpty()
   @IsString()
