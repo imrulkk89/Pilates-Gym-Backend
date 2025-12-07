@@ -12,6 +12,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { UnlockDoorParams } from 'src/door-access/types/unlock-door-params.interface';
 import { LoggerService } from 'src/common/lib/logger.service';
 import { RateLimiterService } from 'src/common/lib/rate-limiter.service';
+import { parseConfigInt } from 'src/helpers/config-parser';
 
 export interface CreateVerkadaMemberPayload {
   external_id: string;
@@ -41,16 +42,23 @@ export class VerkadaService {
   ) {
     // Rate limiter: 300 requests per minute (Verkada's limit)
     // Can be overridden via environment variables for testing or if limits change
+    const maxRequests = parseConfigInt(
+      configService.get<string>('VERKADA_RATE_LIMIT_MAX_REQUESTS'),
+      VERKADA_RATE_LIMITS.MAX_REQUESTS,
+    );
+    const windowMs = parseConfigInt(
+      configService.get<string>('VERKADA_RATE_LIMIT_WINDOW_MS'),
+      VERKADA_RATE_LIMITS.WINDOW_MS,
+    );
+    const maxConcurrent = parseConfigInt(
+      configService.get<string>('VERKADA_RATE_LIMIT_MAX_CONCURRENT'),
+      VERKADA_RATE_LIMITS.MAX_CONCURRENT,
+    );
+
     this.rateLimiter = this.rateLimiterService.getLimiter('verkada', {
-      maxRequests:
-        parseInt(configService.get('VERKADA_RATE_LIMIT_MAX_REQUESTS'), 10) ||
-        VERKADA_RATE_LIMITS.MAX_REQUESTS,
-      windowMs:
-        parseInt(configService.get('VERKADA_RATE_LIMIT_WINDOW_MS'), 10) ||
-        VERKADA_RATE_LIMITS.WINDOW_MS,
-      maxConcurrent:
-        parseInt(configService.get('VERKADA_RATE_LIMIT_MAX_CONCURRENT'), 10) ||
-        VERKADA_RATE_LIMITS.MAX_CONCURRENT,
+      maxRequests,
+      windowMs,
+      maxConcurrent,
     });
     this.apiKey = configService.get<string>('VERKADA_API_KEY');
     if (!this.apiKey) {
