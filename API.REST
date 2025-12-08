@@ -1,0 +1,71 @@
+@hostname = http://localhost
+@port = 3000
+@host = {{hostname}}:{{port}}
+@contentType = application/json
+
+###
+GET {{host}}/
+
+###
+POST {{host}}/estimate/sales-tax
+Content-Type: {{contentType}}
+
+{
+    "subscriptionItems": [
+        {
+            "item_price_id": "Off-Peak-Plan-AUD-Monthly",
+            "quantity": 1
+        }
+    ],
+    "couponIds": ["NEWYORK50"],
+    "shippingAddress": {
+        "line1": "123 Main St",
+        "line2": "",
+        "city": "Cottesloe",
+        "state": "Western Australia",
+        "state_code": "WA",
+        "zip": "6011",
+        "country": "AU"
+    },
+    "startDate": "2025-11-19",
+    "invoiceNow": true,
+    "currencyCode": "AUD"
+}
+
+
+### 
+POST {{host}}/estimate/single-charge
+Content-Type: {{contentType}}
+
+{
+    "customerId": "BTcK07V4TzM76n2P",
+    "item": { "id": "Pronto-Grip-Socks-AUD" },
+    "currencyCode": "AUD",
+    "shippingAddress": {
+        "line1": "123 Main St",
+        "city": "Cottesloe",
+        "state": "Western Australia",
+        "zip": "6011",
+        "country": "AU"
+    }
+}
+
+### 
+POST {{host}}/estimate/single-charge
+Content-Type: {{contentType}}
+
+{
+    "customerId": "BTcK07V4TzM76n2P",
+    "item": {
+        "id": "Pronto-Grip-Socks-AUD"
+    },
+    "currencyCode": "AUD",
+    "shippingAddress": {
+        "line1": "",
+        "line2": "",
+        "city": "Applecross",
+        "state": "",
+        "zip": "",
+        "country": "AU"
+    }
+}

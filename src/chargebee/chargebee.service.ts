@@ -1,14 +1,12 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
+import { ConfigService } from '@nestjs/config';
+import * as Sentry from '@sentry/nestjs';
 import { ChargeBee } from 'chargebee-typescript';
 import {
   Estimate as ChargebeeEstimate,
   Subscription as ChargebeeSubscription,
 } from 'chargebee-typescript/lib/resources';
 import { Result } from 'chargebee-typescript/lib/result';
-import { ConfigService } from '@nestjs/config';
-import * as Sentry from '@sentry/nestjs';
 import { isSameSecond } from 'date-fns';
 import chargebeeSync from 'helpers/chargebee-sync';
 import { ChargebeeException } from 'src/common/decorators/chargebee-exception.decorator';
@@ -18,6 +16,7 @@ import {
   toTimestampInSeconds,
 } from 'src/helpers/date-converters';
 import delay from 'src/helpers/delay';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { PlanSetPriceWithPrice } from 'src/subscriptions/types/subscription';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import {
@@ -25,11 +24,13 @@ import {
   CreateUserDto,
 } from 'src/users/dto/create-user.dto';
 import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
-import { mapToChargebeeParams } from './helpers/chargebee-estimate-mapper.helper';
+import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
+import { chargebeeInvoiceEstimateParams, mapToChargebeeParams } from './helpers/chargebee-estimate-mapper.helper';
 import {
   ChargebeePlanPrice,
   ChargebeeRequestOptions,
   ChargebeeSubscriptionUpdateOptions,
+  CreateInvoiceEstimateInput,
   CreateItemsEstimateInput,
   ShopItem,
   SubscriptionList,
@@ -987,6 +988,17 @@ export class ChargebeeService {
   ): Promise<ChargebeeEstimate> {
     const { estimate } = await this.chargebee.estimate
       .renewal_estimate(subscriptionId)
+      .request();
+
+    return estimate;
+  }
+
+  @ChargebeeException()
+  async getSingleItemEstimate(input: CreateInvoiceEstimateInput) {
+    const params = chargebeeInvoiceEstimateParams(input);
+
+    const { estimate } = await this.chargebee.estimate
+      .create_invoice_for_items(params as any)
       .request();
 
     return estimate;

@@ -1,14 +1,18 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HttpService } from '@nestjs/axios';
-import { catchError, firstValueFrom, of } from 'rxjs';
+import { catchError, firstValueFrom, from, of, switchMap, throwError } from 'rxjs';
 import { AxiosError } from 'axios';
+import Bottleneck from 'bottleneck';
 import { VERKADA_ENDPOINTS } from './constants/endpoints';
+import { VERKADA_RATE_LIMITS } from './constants/rate-limits';
 import { UserWithDoorAccessProvider } from 'src/users/types';
 import { DoorAccessProviderType } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { UnlockDoorParams } from 'src/door-access/types/unlock-door-params.interface';
 import { LoggerService } from 'src/common/lib/logger.service';
+import { RateLimiterService } from 'src/common/lib/rate-limiter.service';
+import { parseConfigInt } from 'src/helpers/config-parser';
 
 export interface CreateVerkadaMemberPayload {
   external_id: string;
@@ -27,13 +31,35 @@ export class VerkadaService {
   private tokenExpiresAt: number | null = null;
   private readonly TOKEN_VALIDITY_MS = 30 * 60 * 1000; // 30 minutes in milliseconds
   private tokenRefreshPromise: Promise<string> | null = null;
+  private readonly rateLimiter: Bottleneck;
 
   constructor(
     configService: ConfigService,
     private readonly prismaService: PrismaService,
     private readonly httpService: HttpService,
     private readonly loggerService: LoggerService,
+    private readonly rateLimiterService: RateLimiterService,
   ) {
+    // Rate limiter: 300 requests per minute (Verkada's limit)
+    // Can be overridden via environment variables for testing or if limits change
+    const maxRequests = parseConfigInt(
+      configService.get<string>('VERKADA_RATE_LIMIT_MAX_REQUESTS'),
+      VERKADA_RATE_LIMITS.MAX_REQUESTS,
+    );
+    const windowMs = parseConfigInt(
+      configService.get<string>('VERKADA_RATE_LIMIT_WINDOW_MS'),
+      VERKADA_RATE_LIMITS.WINDOW_MS,
+    );
+    const maxConcurrent = parseConfigInt(
+      configService.get<string>('VERKADA_RATE_LIMIT_MAX_CONCURRENT'),
+      VERKADA_RATE_LIMITS.MAX_CONCURRENT,
+    );
+
+    this.rateLimiter = this.rateLimiterService.getLimiter('verkada', {
+      maxRequests,
+      windowMs,
+      maxConcurrent,
+    });
     this.apiKey = configService.get<string>('VERKADA_API_KEY');
     if (!this.apiKey) {
       throw new Error('VERKADA_API_KEY is not configured');
@@ -368,32 +394,91 @@ export class VerkadaService {
       this.logger.debug(`[Verkada] Making ${method} request to ${url}`);
       const requestStartTime = Date.now();
 
-      const result = await firstValueFrom(
-        this.httpService.request(options).pipe(
-          catchError((error: AxiosError) => {
-            const status = error.response?.status;
+      // Wrap the request with rate limiter
+      const makeRequest = async () => {
+        return await firstValueFrom(
+          this.httpService.request(options).pipe(
+            catchError((error: AxiosError) => {
+              const status = error.response?.status;
+            
+              // Handle 429 Rate Limit errors with logging
+              if (status === 429) {
+                const retryAfterHeader =
+                  error.response?.headers?.['retry-after'];
+                const retryAfterSeconds = retryAfterHeader
+                  ? parseInt(retryAfterHeader, 10)
+                  : null;
+            
+                // Use shared rate limit error handler - convert async call to Observable
+                return from(
+                  this.rateLimiterService.handleRateLimitError(
+                    'verkada',
+                    error,
+                    {
+                      endpoint,
+                      method,
+                      url,
+                      isInternal: false,
+                      retryAfterSeconds,
+                      responseData: error.response?.data,
+                      logger: this.logger,
+                    },
+                  )
+                ).pipe(
+                  switchMap(() => throwError(() => error)), // This won't execute since handleRateLimitError throws
+                );
+              }
+            
+              // Only allow silent handling of 404/400 for GET requests (user not found is expected)
+              // For mutating operations (PUT/POST/DELETE/PATCH), these indicate real errors
+              const isGetRequest = method.toUpperCase() === 'GET';
+            
+              if ((status === 404 || status === 400) && isGetRequest) {
+                // Return null for 404/400 errors on GET requests to allow callers to handle gracefully
+                return of({ data: null, status });
+              }
+            
+              // For mutating operations or other errors, throw and report to Sentry
+              const fullError: any = new Error(
+                `Request to Verkada Failed. ${method} ${endpoint} returned ${status}`,
+              );
+            
+              fullError.original = error;
+              fullError.data = error.response?.data;
+              fullError.status = status;
+              return throwError(() => fullError);
+            }),
+          ),
+        );
+      };
 
-            // Only allow silent handling of 404/400 for GET requests (user not found is expected)
-            // For mutating operations (PUT/POST/DELETE/PATCH), these indicate real errors
-            const isGetRequest = method.toUpperCase() === 'GET';
-
-            if ((status === 404 || status === 400) && isGetRequest) {
-              // Return null for 404/400 errors on GET requests to allow callers to handle gracefully
-              return of({ data: null, status });
-            }
-
-            // For mutating operations or other errors, throw and report to Sentry
-            const fullError: any = new Error(
-              `Request to Verkada Failed. ${method} ${endpoint} returned ${status}`,
-            );
-
-            fullError.original = error;
-            fullError.data = error.response?.data;
-            fullError.status = status;
-            throw fullError;
-          }),
-        ),
-      );
+      // Apply rate limiting to the request with immediate rejection if limit exceeded
+      let result: any;
+      try {
+        result = await this.rateLimiterService.scheduleWithImmediateReject(
+          'verkada',
+          this.rateLimiter,
+          () => makeRequest(),
+        );
+      } catch (rateLimitError: any) {
+        // Handle rate limiter 429 errors (internal rate limiting)
+        if (rateLimitError?.statusCode === 429) {
+          // Use shared rate limit error handler
+          await this.rateLimiterService.handleRateLimitError(
+            'verkada',
+            rateLimitError,
+            {
+              endpoint,
+              method,
+              url,
+              isInternal: true,
+              logger: this.logger,
+            },
+          );
+        }
+        // Re-throw other errors
+        throw rateLimitError;
+      }
 
       this.logger.debug(
         `[Verkada] Request completed in ${Date.now() - requestStartTime}ms`,
@@ -477,13 +562,17 @@ export class VerkadaService {
             const fullError: any = new Error('Failed to get Verkada token.');
 
             // Log detailed error for debugging
-            console.error('Verkada token request error:', {
-              url: options.url,
-              method: options.method,
-              status: error.response?.status,
-              statusText: error.response?.statusText,
-              responseData: error.response?.data,
-              hasApiKey: !!this.apiKey,
+            this.loggerService.exception(this.logger, error, {
+              transactionName: 'Verkada Token Request error',
+              context: {
+                url: options.url,
+                method: options.method,
+                status: error.response?.status,
+                statusText: error.response?.statusText,
+                responseData: error.response?.data,
+                hasApiKey: !!this.apiKey,
+                message: 'Failed to get Verkada authentication token',
+              },
             });
 
             fullError.original = error;
@@ -507,7 +596,6 @@ export class VerkadaService {
       );
       return token;
     } catch (error) {
-      console.error('Error fetching Verkada token:', error);
       this.loggerService.exception(this.logger, error, {
         transactionName: 'Verkada Token Request error',
       });

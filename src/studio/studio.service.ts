@@ -113,6 +113,7 @@ export class StudioService {
       include: {
         capacity_settings: true,
         state: true,
+        country: true,
         plan_set: {
           include: {
             plan_set_prices: {

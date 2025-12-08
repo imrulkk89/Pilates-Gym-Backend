@@ -13,6 +13,7 @@ import {
   emailUpdateKisiEmail,
   instantChangePlanEmail,
   noCreditsEmail,
+  notifyDeveloperEmail,
   pauseEndedEmail,
   pauseScheduledEmail,
   pauseStartEmail,
@@ -31,7 +32,7 @@ import { RegionalUrls } from 'src/country/types';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { UserWithCountry } from 'src/users/types';
 import { getCommonMergeFields } from './constants/country-merge-fields';
-import { SocketlabsEmailTemplate } from './types';
+import { CountrySpecificFields, SocketlabsEmailTemplate } from './types';
 
 @Injectable()
 export class SocketlabsService {
@@ -63,6 +64,73 @@ export class SocketlabsService {
     console.log(`SocketLabs ${transactionName} - ERROR:`, error);
 
     return;
+  }
+
+  /**
+   * Sends a notification email to developers/team about system errors or important events
+   * @param recipientEmail - Email address to send notification to
+   * @param options - Email options including subject, mergeData, user for country-specific fields, etc.
+   * @returns Promise that resolves when email is sent
+   */
+  async notifyDeveloperEmail(
+    recipientEmail: string,
+    options?: {
+      subject?: string;
+      mergeData?: Record<string, any>;
+      templateId?: number;
+      fromEmail?: string;
+      fromName?: string;
+      bcc?: string | null;
+      user?: User | UserWithCountry; // Optional user for country-specific fields
+    },
+  ) {
+    try {
+      const {
+        subject = notifyDeveloperEmail.subject,
+        mergeData = {},
+        templateId: providedTemplateId = notifyDeveloperEmail.templateId.US, // Default template ID for developer notifications
+        fromEmail = notifyDeveloperEmail.fromEmail,
+        fromName = notifyDeveloperEmail.fromName,
+        bcc = notifyDeveloperEmail.bcc,
+        user,
+      } = options || {};
+
+      // Get country-specific fields if user is provided
+      let countrySpecificFields: CountrySpecificFields = {};
+
+      if (user) {
+        try {
+          const { commonMergeFields, replyTo, templateId } =
+            await this.getCountrySpecificFields(user, notifyDeveloperEmail);
+          countrySpecificFields = {
+            commonMergeFields,
+            replyTo,
+            templateId,
+          };
+        } catch (error) {
+          // If country-specific fields fail, log but continue with defaults
+          this.handleError(error, 'SocketLabs: Notify Developer Email - Country Fields');
+        }
+      }
+
+      // Normalize commonMergeFields to an object to prevent TypeError when spreading
+      const commonMergeFields = countrySpecificFields.commonMergeFields || {};
+
+      return await this.sendEmail(recipientEmail, {
+        subject,
+        templateId: countrySpecificFields.templateId || providedTemplateId,
+        mergeData: {
+          ...commonMergeFields,
+          ...mergeData,
+        },
+        fromEmail,
+        fromName,
+        replyTo: countrySpecificFields.replyTo,
+        bcc,
+      });
+    } catch (error) {
+      return this.handleError(error, 'SocketLabs: Notify Developer Email');
+    }
   }
 
   async sendEmail(
@@ -715,7 +783,6 @@ export class SocketlabsService {
       );
     }
   }
-
   async sendNoCreditsEmail(user: UserWithCountry) {
     try {
       const { commonMergeFields, replyTo, templateId, country } =

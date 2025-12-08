@@ -66,12 +66,12 @@ class StudioDto {
 }
 
 class BillingAddressDto {
-  @Expose() country: string;
-  @Expose() state: string;
-  @Expose() city: string;
-  @Expose() zip: string;
-  @Expose() line1: string;
-  @Expose() line2: string;
+  @Expose() country?: string;
+  @Expose() state?: string;
+  @Expose() city?: string;
+  @Expose() zip?: string;
+  @Expose() line1?: string;
+  @Expose() line2?: string;
 }
 
 class CountryDto {

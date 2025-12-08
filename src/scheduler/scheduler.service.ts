@@ -12,6 +12,7 @@ import { ConfigService } from '@nestjs/config';
 @Injectable()
 export class SchedulerService implements OnModuleInit {
   private isDev: boolean;
+  private runCrons: boolean;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -21,10 +22,22 @@ export class SchedulerService implements OnModuleInit {
     @InjectQueue('crons') private cronQueue: Queue,
   ) {
     this.isDev = configService.get<string>('CURRENT_ENV') === 'development';
+    const runCronsEnv = configService.get<string>('RUN_CRONS');
+
+    this.runCrons =
+      runCronsEnv !== undefined && runCronsEnv.toLowerCase() === 'true';
   }
 
   //this function will be triggered when application starts
   async onModuleInit() {
+    // We only want to run crons in our primary region's server (currently AU)
+    // While crons will still be queued in other regions at the moment they are scheduled,
+    // this ensures that they are only re-queued in the primary region on server restart
+    if (!this.runCrons) {
+      console.log('Crons are disabled. Skipping cron restoration/scheduling.');
+      return;
+    }
+
     const jobs = await this.prisma.scheduledJob.findMany({
       where: { is_active: true },
     });

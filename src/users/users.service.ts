@@ -30,7 +30,6 @@ import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import * as fs from 'fs';
 import { BookingService } from 'src/booking/booking.service';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
-import { emailUpdateKisiEmail } from 'src/common/constants/email';
 import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { DoorAccessService } from 'src/door-access/door-access.service';
 import delay from 'src/helpers/delay';
@@ -624,6 +623,23 @@ export class UsersService {
           email: true,
           invite_code: true,
           country_id: true,
+          subscription: {
+            select: {
+              studio: {
+                select: {
+                  id: true,
+                  name: true,
+                  city: true,
+                  timezone: true,
+                  state: {
+                    select: {
+                      id: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
           Booking: bookingId
             ? {
                 where: { id: bookingId, deleted_at: null },
@@ -657,6 +673,10 @@ export class UsersService {
       throw new NotFoundException('User not found or invalid invite code');
     }
 
+    const studio = user.Booking?.[0]?.studio
+      ? user.Booking?.[0]?.studio
+      : user.subscription?.studio;
+
     return {
       id: user.id,
       first_name: user.first_name,
@@ -664,7 +684,7 @@ export class UsersService {
       email: user.email,
       invite_code: user.invite_code,
       class: user.Booking?.[0]?.class ?? undefined,
-      studio: user.Booking?.[0]?.studio ?? undefined,
+      studio: studio ?? undefined,
       country_id: user.country_id,
     } satisfies UserInfoResponsePayload;
   }
@@ -1059,17 +1079,16 @@ export class UsersService {
     }
   }
 
-  @CatchWithSentry('Accept legal document error', {rethrowError: false})
+  @CatchWithSentry('Accept legal document error', { rethrowError: false })
   async acceptLegalDocument(userId: string, type: LegalDocumentType) {
-
     const userDetails = await this.prismaService.user.findUniqueOrThrow({
       where: {
         id: userId,
       },
       include: {
         country: {
-          select: { terms_url: true }
-        }
+          select: { terms_url: true },
+        },
       },
     });
 
@@ -1078,9 +1097,9 @@ export class UsersService {
     }
 
     let details = '';
-    if(type === LegalDocumentType.TERMS_CONDITIONS) {
+    if (type === LegalDocumentType.TERMS_CONDITIONS) {
       details = userDetails.country.terms_url;
-    } 
+    }
 
     await this.prismaService.documentAcceptance.create({
       data: {

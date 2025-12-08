@@ -8,6 +8,7 @@ import {
 import * as Sentry from '@sentry/nestjs';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { EstimateCreateDto } from './dto/estimate-create.dto';
+import { EstimateSingleItemDto } from './dto/estimate-single-item.dto';
 
 @Controller('estimate')
 export class ChargebeeEstimateController {
@@ -50,6 +51,30 @@ export class ChargebeeEstimateController {
       }
       throw new HttpException(
         `Failed to estimate. Reference ID: ${eventId ?? 'unknown'}`,
+        HttpStatus.BAD_GATEWAY,
+      );
+    }
+  }
+
+  @Post('single-charge')
+  async singleChargeEstimate(@Body() dto: EstimateSingleItemDto) {
+    try {
+      const estimate = await this.chargebee.getSingleItemEstimate(dto);
+      return estimate;
+    } catch (err: any) {
+      let eventId: string | undefined;
+
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Chargebee Single Charge Estimate');
+        scope.setExtra('dto', dto);
+        eventId = Sentry.captureException(err);
+      });
+
+      if (err instanceof HttpException) {
+        throw err;
+      }
+      throw new HttpException(
+        `Failed to estimate single charge. Reference ID: ${eventId ?? 'unknown'}`,
         HttpStatus.BAD_GATEWAY,
       );
     }

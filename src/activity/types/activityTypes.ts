@@ -1,15 +1,39 @@
+import { UNLOCK_WINDOW_MINUTES_BEFORE_START } from "src/door-access/helpers/door-access.constants";
+import { DoorUnlockStatusResponseType } from "src/door-access/types/door-unlock-status-response-type.enum";
+
 export enum ActivityType {
   LOCK_UNLOCK_SUCCESS = 'lock.unlock.success',
   LOCK_UNLOCK_FAILURE = 'lock.unlock.failed',
   BOOKING_CREATED = 'booking.created',
   BOOKING_ATTENDED = 'booking.attended',
   BOOKING_CANCELLED = 'booking.cancelled',
+  VERKADA_DOOR_ACCESS_SUCCESS = 'verkada.lock.unlock.success',
+  VERKADA_DOOR_ACCESS_FAILURE = 'verkada.lock.unlock.failed',
 }
 
 export const ActivityTypes = {
   [ActivityType.LOCK_UNLOCK_SUCCESS]: 'Kisi Unlock Successful',
   [ActivityType.LOCK_UNLOCK_FAILURE]: 'Kisi Unlock Failed',
+  [ActivityType.VERKADA_DOOR_ACCESS_SUCCESS]: 'Verkada Unlock Successful',
+  [ActivityType.VERKADA_DOOR_ACCESS_FAILURE]: 'Verkada Unlock Failed',
   [ActivityType.BOOKING_CREATED]: 'Booked',
   [ActivityType.BOOKING_ATTENDED]: 'Booked & Attended',
   [ActivityType.BOOKING_CANCELLED]: 'Booking Cancelled',
+};
+
+/**
+ * Event labels for activity tracking `event_data.event_label` field. 
+ * @example
+ * {
+ *   event_data: {
+ *     event_label: 'Outside 15min Window'
+ *   }
+ * }
+ * Used in Admin UI for member activity tab.
+ */
+export const ActivityEventNames = {
+  [DoorUnlockStatusResponseType.early_check_in]: `Outside ${UNLOCK_WINDOW_MINUTES_BEFORE_START}min Window`,
+  [DoorUnlockStatusResponseType.wrong_studio]: 'Wrong Studio',
+  [DoorUnlockStatusResponseType.no_booking_today]: 'No Booking Today',
+  [DoorUnlockStatusResponseType.not_at_studio]: 'Outside geo radius',
 };
