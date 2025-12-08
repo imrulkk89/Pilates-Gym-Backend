@@ -9,7 +9,7 @@ export const getCommonMergeFields = (country: Country) => {
   return {
     contact_link: regionalUrls.contact_url,
     faq_link: regionalUrls.faq_url,
-    terms_link: country.terms_url, // TODO: Change this to regional_urls when available
+    terms_link: regionalUrls.terms_url,
     cms_link: regionalUrls.cms_url,
   };
 };

@@ -54,6 +54,7 @@ import {
   UserWithBookingAndClass,
   UserWithSubscriptionCountry,
 } from './types';
+import { RegionalUrls } from 'src/country/types';
 
 @Injectable()
 export class UsersService {
@@ -1087,7 +1088,7 @@ export class UsersService {
       },
       include: {
         country: {
-          select: { terms_url: true },
+          select: { regional_urls: true },
         },
       },
     });
@@ -1096,9 +1097,11 @@ export class UsersService {
       throw new HttpException('Country not found', HttpStatus.NOT_FOUND);
     }
 
+    const regionalUrls = userDetails.country.regional_urls as RegionalUrls;
+
     let details = '';
     if (type === LegalDocumentType.TERMS_CONDITIONS) {
-      details = userDetails.country.terms_url;
+      details = regionalUrls.terms_url ?? '';
     }
 
     await this.prismaService.documentAcceptance.create({

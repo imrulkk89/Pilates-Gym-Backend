@@ -109,7 +109,10 @@ export class SocketlabsService {
           };
         } catch (error) {
           // If country-specific fields fail, log but continue with defaults
-          this.handleError(error, 'SocketLabs: Notify Developer Email - Country Fields');
+          this.handleError(
+            error,
+            'SocketLabs: Notify Developer Email - Country Fields',
+          );
         }
       }
 
@@ -242,7 +245,7 @@ export class SocketlabsService {
 
       const regionalUrls = country.regional_urls as RegionalUrls;
       const support_link =
-        regionalUrls.support_url ??
+        regionalUrls.help_center_url ??
         'https://pronto-help.freshdesk.com/support/solutions';
 
       return await this.sendEmail(user.email, {
@@ -452,7 +455,7 @@ export class SocketlabsService {
 
       const regionalUrls = country.regional_urls as RegionalUrls;
       const support_link =
-        regionalUrls.support_url ??
+        regionalUrls.help_center_url ??
         'https://pronto-help.freshdesk.com/support/solutions';
 
       return await this.sendEmail(user.email, {
@@ -794,7 +797,7 @@ export class SocketlabsService {
         ...noCreditsEmail,
         mergeData: {
           member_first_name: user.first_name,
-          cms_pricing_link: regionalUrls.cms_pricing_url,
+          cms_pricing_link: regionalUrls.pricing_url,
           ...commonMergeFields,
         },
         replyTo,
