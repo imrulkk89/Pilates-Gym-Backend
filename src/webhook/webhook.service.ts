@@ -251,7 +251,9 @@ export class WebhookService {
         },
         include: {
           studio: true,
-          user: { include: { country: true } },
+          user: { include: { country: {
+            include: { door_access_provider: true },
+          } } },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: { price: { include: { chargebee: true } } },
@@ -296,13 +298,17 @@ export class WebhookService {
           }
 
           try {
-            await this.kisiService.updateRoles(subscription.user.kisi_id, {
+            const doorAccessProvider = subscription.user.country?.door_access_provider;
+            // Only update Kisi roles if Kisi is the door access provider
+            if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
+              await this.kisiService.updateRoles(subscription.user.kisi_id, {
               allAccess: false,
-              group_id: parseInt(subscription.studio.kisi_group_id),
-            });
+                group_id: parseInt(subscription.studio.kisi_group_id),
+              });
+            }
           } catch (error) {
             Sentry.getCurrentScope()
-              .setTransactionName('Chargebee Webhook - Kisi error')
+              .setTransactionName('Chargebee Webhook - Kisi update roles error')
               .captureException(error);
           }
         }
