@@ -10,6 +10,7 @@ import { DoorAccessProviderType } from '@prisma/client';
 
 type PrevContext = {
   userId: string;
+  doorAccessProviderType?: string;
 };
 
 @Injectable()
@@ -46,14 +47,19 @@ export class RevokeDoorAccessHandler extends RollbackChainHandler<
   cloneContext(context: PauseContext): PrevContext {
     return {
       userId: context.subscriptionDetails.user_id,
+      doorAccessProviderType: context.subscriptionDetails.user.country?.door_access_provider?.name,
     };
   }
 
   async rollback(context: PrevContext): Promise<void> {
-    const { userId } = context;
-    const memberKisiId: number =
-      await this.pauseRepository.getMemberKisiId(userId);
-    await this.kisiService.updateUserAccess(memberKisiId, true);
+    const { userId, doorAccessProviderType } = context;
+    
+    // Only restore access if Kisi was the provider
+    if (doorAccessProviderType === DoorAccessProviderType.KISI) {
+      const memberKisiId: number =
+        await this.pauseRepository.getMemberKisiId(userId);
+      await this.kisiService.updateUserAccess(memberKisiId, true);
+    }
   }
 
   protected isPaused(cbSubscription: ChargebeeSubscription): boolean {

@@ -32,7 +32,10 @@ export class AllowDoorAccessHandler extends RollbackChainHandler<
     );
 
     if (this.isActive(chargebeeSubscription)) {
-      await this.kisiService.updateUserAccess(memberKisiId, true);
+      const doorAccessProvider = subscriptionDetails.user.country?.door_access_provider;
+      if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
+        await this.kisiService.updateUserAccess(memberKisiId, true);
+      }
     }
 
     return context;

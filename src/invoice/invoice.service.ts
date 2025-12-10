@@ -1,5 +1,5 @@
 import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
-import { Invoice, User } from '@prisma/client';
+import { Invoice, User, DoorAccessProviderType } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -123,6 +123,7 @@ export class InvoiceService {
       include: {
         user: {
           include: {
+            country: { include: { door_access_provider: true } },
             subscription: {
               include: { studio: true },
             },
@@ -215,10 +216,13 @@ export class InvoiceService {
       });
 
       try {
-        await this.kisiService.updateUserAccess(
-          updatedInvoice.user.kisi_id,
-          true,
-        );
+        const doorAccessProvider = updatedInvoice.user.country?.door_access_provider;
+        if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
+          await this.kisiService.updateUserAccess(
+            updatedInvoice.user.kisi_id,
+            true,
+          );
+        }
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Retry Payment - Kisi error')

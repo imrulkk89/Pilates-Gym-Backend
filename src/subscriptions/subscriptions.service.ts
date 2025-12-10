@@ -17,6 +17,7 @@ import {
   PriceType,
   ScheduledJobType,
   Prisma,
+  DoorAccessProviderType,
 } from '@prisma/client';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { ChargebeePlanPrice } from 'src/chargebee/types';
@@ -1479,12 +1480,15 @@ export class SubscriptionsService {
         }
       }
 
-      // Re-instate Kisi access
+      // Re-instate Kisi access (only if Kisi is the door access provider)
       try {
-        await this.kisiService.updateUserAccess(
-          userSubscription.user.kisi_id,
-          true,
-        );
+        const doorAccessProvider = userSubscription.user.country?.door_access_provider;
+        if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
+          await this.kisiService.updateUserAccess(
+            userSubscription.user.kisi_id,
+            true,
+          );
+        }
       } catch (error) {
         Sentry.captureException(error);
       }

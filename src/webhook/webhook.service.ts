@@ -860,7 +860,11 @@ export class WebhookService {
           subscriptionData?.id ?? '',
           {
             include: {
-              user: true,
+              user: {
+                include: {
+                  country: { include: { door_access_provider: true } },
+                },
+              },
               scheduled_changes: true,
               chargebee: { include: { item_details: true } },
             },
@@ -868,12 +872,15 @@ export class WebhookService {
         );
 
       if (subscription) {
-        // Update Kisi access
+        // Update Kisi access (only if Kisi is the door access provider)
         try {
-          await this.kisiService.updateUserAccess(
-            subscription.user.kisi_id,
-            true,
-          );
+          const doorAccessProvider = subscription.user.country?.door_access_provider;
+          if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
+            await this.kisiService.updateUserAccess(
+              subscription.user.kisi_id,
+              true,
+            );
+          }
         } catch (error) {
           Sentry.getCurrentScope()
             .setTransactionName('Chargebee Webhook - Kisi error')
@@ -1344,7 +1351,12 @@ export class WebhookService {
           },
           {
             include: {
-              user: { include: { country: true, inviter: true } },
+              user: {
+                include: {
+                  country: { include: { door_access_provider: true } },
+                  inviter: true,
+                },
+              },
               studio: true,
               subscription_items: {
                 include: { price: { include: { chargebee: true } } },
@@ -1382,8 +1394,11 @@ export class WebhookService {
         }
       }
 
-      // Grant Kisi access
-      await this.kisiService.updateUserAccess(subscription.user.kisi_id, true);
+      // Grant Kisi access (only if Kisi is the door access provider)
+      const doorAccessProvider = updatedSubscription.user.country?.door_access_provider;
+      if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
+        await this.kisiService.updateUserAccess(subscription.user.kisi_id, true);
+      }
 
       // Make Segment call
       if (!isTrial) {
