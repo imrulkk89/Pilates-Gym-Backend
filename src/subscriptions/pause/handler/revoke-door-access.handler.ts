@@ -6,6 +6,7 @@ import { KisiService } from 'src/kisi/kisi.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
 import { PauseType } from 'src/subscriptions/types/pauseType';
+import { DoorAccessProviderType } from '@prisma/client';
 
 type PrevContext = {
   userId: string;
@@ -32,8 +33,12 @@ export class RevokeDoorAccessHandler extends RollbackChainHandler<
       subscriptionDetails.user_id,
     );
 
-    if (this.isPaused(chargebeeSubscription))
-      await this.kisiService.updateUserAccess(memberKisiId, false);
+    if (this.isPaused(chargebeeSubscription)) {
+      const doorAccessProvider = subscriptionDetails.user.country?.door_access_provider;
+      if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
+        await this.kisiService.updateUserAccess(memberKisiId, false);
+      }
+    }
 
     return context;
   }

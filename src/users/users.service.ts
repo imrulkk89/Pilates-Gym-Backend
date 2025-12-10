@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  DoorAccessProviderType,
   InviteFlowType,
   LegalDocumentType,
   ScheduledJobType,
@@ -349,11 +350,15 @@ export class UsersService {
         }
 
         // Re-instate Kisi access, in case user is signing up again
+        // Only re-instate if Kisi is the door access provider for the user's country
         // Disable Kisi access if a future member (re-instated on membership start)
-        await this.kisiService.updateUserAccess(
-          kisiMember.id,
-          newSubscription.status !== SubscriptionStatus.FUTURE,
-        );
+        const doorAccessProvider = user.country?.door_access_provider;
+        if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
+          await this.kisiService.updateUserAccess(
+            kisiMember.id,
+            newSubscription.status !== SubscriptionStatus.FUTURE,
+          );
+        }
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Signup - Kisi error')
@@ -560,7 +565,7 @@ export class UsersService {
         subscription: {
           include: { chargebee: true, studio: true },
         },
-        country: true,
+        country: { include: { door_access_provider: true } },
         inviter: { select: { invite_flow_type: true } },
       },
     });
@@ -772,7 +777,10 @@ export class UsersService {
         );
 
         // Revoke access on old Kisi account
-        await this.kisiService.updateUserAccess(originalUser.kisi_id, false);
+        const doorAccessProvider = originalUser.country?.door_access_provider;
+        if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
+          await this.kisiService.updateUserAccess(originalUser.kisi_id, false);
+        }
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Update user email - Kisi error')
@@ -960,7 +968,10 @@ export class UsersService {
   async removeUser(userId: string): Promise<UserWithSubscriptionCountry> {
     const user = await this.prismaService.user.findUnique({
       where: { id: userId },
-      include: { subscription: true },
+      include: {
+        subscription: true,
+        country: { include: { door_access_provider: true } },
+      },
     });
 
     const deleteCount = await this.prismaService.user.count({
@@ -1001,9 +1012,12 @@ export class UsersService {
 
       newKisiId = kisiMember.id;
 
-      // Revoke access both Kisi accounts
-      await this.kisiService.updateUserAccess(user.kisi_id, false);
-      await this.kisiService.updateUserAccess(newKisiId, false);
+      // Revoke access both Kisi accounts (only if Kisi is the door access provider)
+      const doorAccessProvider = user.country?.door_access_provider;
+      if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
+        await this.kisiService.updateUserAccess(user.kisi_id, false);
+        await this.kisiService.updateUserAccess(newKisiId, false);
+      }
     } catch (error) {
       Sentry.getCurrentScope()
         .setTransactionName('Soft-delete user - Kisi error')
@@ -1045,7 +1059,7 @@ export class UsersService {
         subscription: {
           include: { chargebee: true, studio: true },
         },
-        country: true,
+        country: { include: { door_access_provider: true } },
         inviter: { select: { invite_flow_type: true } },
       },
     });

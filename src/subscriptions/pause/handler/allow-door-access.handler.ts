@@ -5,9 +5,11 @@ import { PauseContext } from './context/pause-context';
 import { PauseRepository } from '../repository/pause.repository';
 import { KisiService } from 'src/kisi/kisi.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { DoorAccessProviderType } from '@prisma/client';
 
 type PrevContext = {
   userId: string;
+  doorAccessProviderType?: string;
 };
 
 @Injectable()
@@ -30,7 +32,10 @@ export class AllowDoorAccessHandler extends RollbackChainHandler<
     );
 
     if (this.isActive(chargebeeSubscription)) {
-      await this.kisiService.updateUserAccess(memberKisiId, true);
+      const doorAccessProvider = subscriptionDetails.user.country?.door_access_provider;
+      if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
+        await this.kisiService.updateUserAccess(memberKisiId, true);
+      }
     }
 
     return context;
@@ -39,15 +44,19 @@ export class AllowDoorAccessHandler extends RollbackChainHandler<
   cloneContext(context: PauseContext): PrevContext {
     return {
       userId: context.subscriptionDetails.user_id,
+      doorAccessProviderType: context.subscriptionDetails.user.country?.door_access_provider?.name,
     };
   }
 
   async rollback(context: PrevContext): Promise<void> {
-    const { userId } = context;
-    const memberKisiId: number =
-      await this.pauseRepository.getMemberKisiId(userId);
-
-    await this.kisiService.updateUserAccess(memberKisiId, false);
+    const { userId, doorAccessProviderType } = context;
+    
+    // Only revoke if Kisi was the provider (matching the conditional grant in execute)
+    if (doorAccessProviderType === DoorAccessProviderType.KISI) {
+      const memberKisiId: number =
+        await this.pauseRepository.getMemberKisiId(userId);
+      await this.kisiService.updateUserAccess(memberKisiId, false);
+    }
   }
 
   protected isActive(cbSubscription: ChargebeeSubscription): boolean {
