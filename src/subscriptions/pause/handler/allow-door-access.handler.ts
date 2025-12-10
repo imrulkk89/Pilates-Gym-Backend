@@ -32,10 +32,7 @@ export class AllowDoorAccessHandler extends RollbackChainHandler<
     );
 
     if (this.isActive(chargebeeSubscription)) {
-      const doorAccessProvider = subscriptionDetails.user.country?.door_access_provider;
-      if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
-        await this.kisiService.updateUserAccess(memberKisiId, true);
-      }
+      await this.kisiService.updateUserAccess(memberKisiId, true);
     }
 
     return context;
@@ -51,7 +48,7 @@ export class AllowDoorAccessHandler extends RollbackChainHandler<
   async rollback(context: PrevContext): Promise<void> {
     const { userId, doorAccessProviderType } = context;
     
-    // Only revoke if Kisi was the provider (matching the conditional grant in execute)
+    // Only revoke if Kisi was the provider
     if (doorAccessProviderType === DoorAccessProviderType.KISI) {
       const memberKisiId: number =
         await this.pauseRepository.getMemberKisiId(userId);
