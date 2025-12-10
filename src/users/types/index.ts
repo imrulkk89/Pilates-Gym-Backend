@@ -8,7 +8,7 @@ export type UserWithSubscription = Prisma.UserGetPayload<{
 
 export type UserWithCountry = Prisma.UserGetPayload<{
   include: {
-    country: true;
+    country: { include: { door_access_provider: true } };
   };
 }>;
 

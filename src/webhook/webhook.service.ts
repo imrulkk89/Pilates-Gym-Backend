@@ -64,7 +64,7 @@ import { UpgradeService } from 'src/subscriptions/upgrade/upgrade.service';
 import { SegmentEventNames } from 'src/segment/common/events';
 import { KisiWebhookEvent } from './types/kisi';
 import { DoorAccessService } from 'src/door-access/door-access.service';
-import { DoorAccessProviderType } from '@prisma/client';
+import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
 
 @Injectable()
 export class WebhookService {
@@ -269,7 +269,6 @@ export class WebhookService {
         },
       });
 
-      // Update Kisi access groups on remove Roaming
       if (!isRoaming) {
         const removeRoamingChange = subscription.scheduled_changes.find(
           (change: ScheduledSubscriptionChange) =>
@@ -297,15 +296,14 @@ export class WebhookService {
             });
           }
 
+          // Update Kisi access groups on remove Roaming (only if Kisi is the door access provider)
           try {
-            const doorAccessProvider = subscription.user.country?.door_access_provider;
-            // Only update Kisi roles if Kisi is the door access provider
-            if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
+            await withRegionalKisiGuard(subscription.user, async () => {
               await this.kisiService.updateRoles(subscription.user.kisi_id, {
-              allAccess: false,
+                allAccess: false,
                 group_id: parseInt(subscription.studio.kisi_group_id),
               });
-            }
+            });
           } catch (error) {
             Sentry.getCurrentScope()
               .setTransactionName('Chargebee Webhook - Kisi update roles error')
@@ -640,18 +638,17 @@ export class WebhookService {
       const isRoaming = !!subscription?.all_access;
 
       // Remove Kisi access (only if Kisi is the door access provider)
-      const doorAccessProvider = subscription.user.country?.door_access_provider;
-      if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
-        try {
+      try {
+        await withRegionalKisiGuard(subscription.user, async () => {
           await this.kisiService.updateUserAccess(
             subscription.user.kisi_id,
             false,
           );
-        } catch (error) {
-          Sentry.getCurrentScope()
-            .setTransactionName('Chargebee Webhook - Kisi error')
-            .captureException(error);
-        }
+        });
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Chargebee Webhook - Kisi error')
+          .captureException(error);
       }
 
       // Revoke door access (handles all providers including Verkada)
@@ -757,13 +754,12 @@ export class WebhookService {
       if (subscription) {
         // Update Kisi access
         try {
-          const doorAccessProvider = subscription.user.country?.door_access_provider;
-          if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
+          await withRegionalKisiGuard(subscription.user, async () => {
             await this.kisiService.updateUserAccess(
               subscription.user.kisi_id,
               false,
             );
-          }
+          });
         } catch (error) {
           Sentry.getCurrentScope()
             .setTransactionName('Chargebee Webhook - Kisi error')
@@ -880,13 +876,12 @@ export class WebhookService {
       if (subscription) {
         // Update Kisi access (only if Kisi is the door access provider)
         try {
-          const doorAccessProvider = subscription.user.country?.door_access_provider;
-          if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
+          await withRegionalKisiGuard(subscription.user, async () => {
             await this.kisiService.updateUserAccess(
               subscription.user.kisi_id,
               true,
             );
-          }
+          });
         } catch (error) {
           Sentry.getCurrentScope()
             .setTransactionName('Chargebee Webhook - Kisi error')
@@ -1401,20 +1396,19 @@ export class WebhookService {
       }
 
       // Grant Kisi access (only if Kisi is the door access provider)
-      const doorAccessProvider = updatedSubscription.user.country?.door_access_provider;
-      if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
-        try {
+      try {
+        await withRegionalKisiGuard(updatedSubscription.user, async () => {
           await this.kisiService.updateUserAccess(subscription.user.kisi_id, true);
-        } catch (error) {
-          Sentry.getCurrentScope()
-            .setTransactionName('Chargebee Webhook - Kisi error')
-            .setContext('kisi_grant_access', {
-              subscription_id: updatedSubscription.id,
-              user_id: updatedSubscription.user.id,
-              action: 'grant_access',
-            })
-            .captureException(error);
-        }
+        });
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Chargebee Webhook - Kisi error')
+          .setContext('kisi_grant_access', {
+            subscription_id: updatedSubscription.id,
+            user_id: updatedSubscription.user.id,
+            action: 'grant_access',
+          })
+          .captureException(error);
       }
 
       // Make Segment call

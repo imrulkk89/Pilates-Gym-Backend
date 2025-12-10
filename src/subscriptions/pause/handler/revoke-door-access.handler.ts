@@ -6,11 +6,12 @@ import { KisiService } from 'src/kisi/kisi.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
 import { PauseType } from 'src/subscriptions/types/pauseType';
-import { DoorAccessProviderType } from '@prisma/client';
+import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
+import { UserWithCountry } from 'src/users/types';
 
 type PrevContext = {
   userId: string;
-  doorAccessProviderType?: DoorAccessProviderType;
+  userWithDoorAccessProvider?: UserWithCountry;
 };
 
 @Injectable()
@@ -30,14 +31,13 @@ export class RevokeDoorAccessHandler extends RollbackChainHandler<
 
     if (pauseInfo.pause_type === PauseType.SCHEDULED) return context;
 
-    const memberKisiId: number = await this.pauseRepository.getMemberKisiId(
-      subscriptionDetails.user_id,
-    );
-
-    const doorAccessProvider = subscriptionDetails.user.country?.door_access_provider;
-
-    if (this.isPaused(chargebeeSubscription) && doorAccessProvider?.name === DoorAccessProviderType.KISI) {
-      await this.kisiService.updateUserAccess(memberKisiId, false);
+    if (this.isPaused(chargebeeSubscription)) {
+      await withRegionalKisiGuard(subscriptionDetails.user, async () => {
+        const memberKisiId: number = await this.pauseRepository.getMemberKisiId(
+          subscriptionDetails.user_id,
+        );
+        await this.kisiService.updateUserAccess(memberKisiId, false);
+      });
     }
 
     return context;
@@ -46,19 +46,19 @@ export class RevokeDoorAccessHandler extends RollbackChainHandler<
   cloneContext(context: PauseContext): PrevContext {
     return {
       userId: context.subscriptionDetails.user_id,
-      doorAccessProviderType: context.subscriptionDetails.user.country?.door_access_provider?.name,
+      userWithDoorAccessProvider: context.subscriptionDetails.user,
     };
   }
 
   async rollback(context: PrevContext): Promise<void> {
-    const { userId, doorAccessProviderType } = context;
+    const { userId, userWithDoorAccessProvider } = context;
     
     // Only restore access if Kisi was the provider
-    if (doorAccessProviderType === DoorAccessProviderType.KISI) {
+    await withRegionalKisiGuard(userWithDoorAccessProvider, async () => {
       const memberKisiId: number =
         await this.pauseRepository.getMemberKisiId(userId);
       await this.kisiService.updateUserAccess(memberKisiId, true);
-    }
+    });
   }
 
   protected isPaused(cbSubscription: ChargebeeSubscription): boolean {
