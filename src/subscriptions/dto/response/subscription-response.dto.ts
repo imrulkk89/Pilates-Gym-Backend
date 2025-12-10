@@ -1,4 +1,5 @@
 import { PauseType, PriceType } from '@prisma/client';
+import { JsonObject } from '@prisma/client/runtime/library';
 import { Exclude, Expose, Type } from 'class-transformer';
 
 class BookingSettingsDto {
@@ -27,6 +28,16 @@ class CapacitySettingsDto {
   @Expose() created_at: Date;
   @Expose() updated_at: Date;
   @Expose() wait_list_strategy: string;
+}
+
+class StateDto {
+  @Expose() id: string;
+  @Expose() name: string;
+  @Expose() postal: string;
+  @Expose() coordinates: JsonObject;
+  @Expose() country_id: string;
+  @Expose() created_at: Date;
+  @Expose() updated_at: Date;
 }
 
 class StudioDto {
@@ -63,6 +74,10 @@ class StudioDto {
   @Type(() => CapacitySettingsDto)
   @Expose()
   capacity_settings: CapacitySettingsDto;
+
+  @Type(() => StateDto)
+  @Expose()
+  state: StateDto;
 }
 
 class BillingAddressDto {
