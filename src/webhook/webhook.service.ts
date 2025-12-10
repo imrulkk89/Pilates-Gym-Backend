@@ -1397,7 +1397,18 @@ export class WebhookService {
       // Grant Kisi access (only if Kisi is the door access provider)
       const doorAccessProvider = updatedSubscription.user.country?.door_access_provider;
       if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
-        await this.kisiService.updateUserAccess(subscription.user.kisi_id, true);
+        try {
+          await this.kisiService.updateUserAccess(subscription.user.kisi_id, true);
+        } catch (error) {
+          Sentry.getCurrentScope()
+            .setTransactionName('Chargebee Webhook - Kisi error')
+            .setContext('kisi_grant_access', {
+              subscription_id: updatedSubscription.id,
+              user_id: updatedSubscription.user.id,
+              action: 'grant_access',
+            })
+            .captureException(error);
+        }
       }
 
       // Make Segment call
