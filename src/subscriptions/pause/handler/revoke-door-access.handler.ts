@@ -10,7 +10,7 @@ import { DoorAccessProviderType } from '@prisma/client';
 
 type PrevContext = {
   userId: string;
-  doorAccessProviderType?: string;
+  doorAccessProviderType?: DoorAccessProviderType;
 };
 
 @Injectable()
