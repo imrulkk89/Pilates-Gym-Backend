@@ -34,11 +34,10 @@ export class RevokeDoorAccessHandler extends RollbackChainHandler<
       subscriptionDetails.user_id,
     );
 
-    if (this.isPaused(chargebeeSubscription)) {
-      const doorAccessProvider = subscriptionDetails.user.country?.door_access_provider;
-      if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
-        await this.kisiService.updateUserAccess(memberKisiId, false);
-      }
+    const doorAccessProvider = subscriptionDetails.user.country?.door_access_provider;
+
+    if (this.isPaused(chargebeeSubscription) && doorAccessProvider?.name === DoorAccessProviderType.KISI) {
+      await this.kisiService.updateUserAccess(memberKisiId, false);
     }
 
     return context;

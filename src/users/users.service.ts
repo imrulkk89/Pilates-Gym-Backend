@@ -759,32 +759,33 @@ export class UsersService {
     // Update chargebee email
     // Send user email about Kisi update
     if (updateUserDto.email && originalUser.email !== updateUserDto.email) {
-      try {
-        const kisiMember = await this.kisiService.findOrCreateMember(
-          updateUserDto.email,
-          `${updateUserDto.first_name} ${updateUserDto.last_name}`,
-        );
+      // Only perform Kisi operations if Kisi is the door access provider
+      const doorAccessProvider = originalUser.country?.door_access_provider;
+      if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
+        try {
+          const kisiMember = await this.kisiService.findOrCreateMember(
+            updateUserDto.email,
+            `${updateUserDto.first_name} ${updateUserDto.last_name}`,
+          );
 
-        await this.prismaService.user.update({
-          where: { id: userId },
-          data: { kisi_id: kisiMember.id },
-        });
+          await this.prismaService.user.update({
+            where: { id: userId },
+            data: { kisi_id: kisiMember.id },
+          });
 
-        // Assign roles
-        await this.kisiService.duplicateAccessRoles(
-          originalUser.kisi_id,
-          kisiMember.id,
-        );
+          // Assign roles
+          await this.kisiService.duplicateAccessRoles(
+            originalUser.kisi_id,
+            kisiMember.id,
+          );
 
-        // Revoke access on old Kisi account
-        const doorAccessProvider = originalUser.country?.door_access_provider;
-        if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
+          // Revoke access on old Kisi account
           await this.kisiService.updateUserAccess(originalUser.kisi_id, false);
+        } catch (error) {
+          Sentry.getCurrentScope()
+            .setTransactionName('Update user email - Kisi error')
+            .captureException(error);
         }
-      } catch (error) {
-        Sentry.getCurrentScope()
-          .setTransactionName('Update user email - Kisi error')
-          .captureException(error);
       }
 
       // Update chargebee email
@@ -1003,25 +1004,25 @@ export class UsersService {
       email: newUserEmail,
     });
 
-    // Change Kisi email + suspend kisi access
-    try {
-      const kisiMember = await this.kisiService.findOrCreateMember(
-        newUserEmail,
-        `${user.first_name} ${user.last_name}`,
-      );
+    // Change Kisi email + suspend kisi access (only if Kisi is the door access provider)
+    const doorAccessProvider = user.country?.door_access_provider;
+    if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
+      try {
+        const kisiMember = await this.kisiService.findOrCreateMember(
+          newUserEmail,
+          `${user.first_name} ${user.last_name}`,
+        );
 
-      newKisiId = kisiMember.id;
+        newKisiId = kisiMember.id;
 
-      // Revoke access both Kisi accounts (only if Kisi is the door access provider)
-      const doorAccessProvider = user.country?.door_access_provider;
-      if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
+        // Revoke access both Kisi accounts
         await this.kisiService.updateUserAccess(user.kisi_id, false);
         await this.kisiService.updateUserAccess(newKisiId, false);
+      } catch (error) {
+        Sentry.getCurrentScope()
+          .setTransactionName('Soft-delete user - Kisi error')
+          .captureException(error);
       }
-    } catch (error) {
-      Sentry.getCurrentScope()
-        .setTransactionName('Soft-delete user - Kisi error')
-        .captureException(error);
     }
 
     const deletedAt = new Date();
