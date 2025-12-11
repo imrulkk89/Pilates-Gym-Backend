@@ -169,7 +169,11 @@ export class BookingService {
         subscription: {
           include: { chargebee: true },
         },
-        country: true,
+        country: {
+          include: {
+            door_access_provider: true,
+          },
+        },
       },
     });
 

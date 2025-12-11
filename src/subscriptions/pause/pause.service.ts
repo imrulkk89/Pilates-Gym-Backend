@@ -93,7 +93,7 @@ export class PauseService {
       await this.subscriptionRepository.getSubscriptionByUserId(userId, {
         include: {
           studio: true,
-          user: { include: { country: true } },
+          user: { include: { country: { include: { door_access_provider: true } } } },
           chargebee: { include: { item_details: true } },
           coupon_details: true,
         },

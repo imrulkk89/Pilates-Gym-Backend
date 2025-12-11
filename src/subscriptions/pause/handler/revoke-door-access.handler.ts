@@ -6,9 +6,12 @@ import { KisiService } from 'src/kisi/kisi.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { RollbackChainHandler } from 'src/common/lib/chain/rollback-chain.handler';
 import { PauseType } from 'src/subscriptions/types/pauseType';
+import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
+import { UserWithCountry } from 'src/users/types';
 
 type PrevContext = {
   userId: string;
+  userWithDoorAccessProvider?: UserWithCountry;
 };
 
 @Injectable()
@@ -28,12 +31,14 @@ export class RevokeDoorAccessHandler extends RollbackChainHandler<
 
     if (pauseInfo.pause_type === PauseType.SCHEDULED) return context;
 
-    const memberKisiId: number = await this.pauseRepository.getMemberKisiId(
-      subscriptionDetails.user_id,
-    );
-
-    if (this.isPaused(chargebeeSubscription))
-      await this.kisiService.updateUserAccess(memberKisiId, false);
+    if (this.isPaused(chargebeeSubscription)) {
+      await withRegionalKisiGuard(subscriptionDetails.user, async () => {
+        const memberKisiId: number = await this.pauseRepository.getMemberKisiId(
+          subscriptionDetails.user_id,
+        );
+        await this.kisiService.updateUserAccess(memberKisiId, false);
+      });
+    }
 
     return context;
   }
@@ -41,14 +46,19 @@ export class RevokeDoorAccessHandler extends RollbackChainHandler<
   cloneContext(context: PauseContext): PrevContext {
     return {
       userId: context.subscriptionDetails.user_id,
+      userWithDoorAccessProvider: context.subscriptionDetails.user,
     };
   }
 
   async rollback(context: PrevContext): Promise<void> {
-    const { userId } = context;
-    const memberKisiId: number =
-      await this.pauseRepository.getMemberKisiId(userId);
-    await this.kisiService.updateUserAccess(memberKisiId, true);
+    const { userId, userWithDoorAccessProvider } = context;
+    
+    // Only restore access if Kisi was the provider
+    await withRegionalKisiGuard(userWithDoorAccessProvider, async () => {
+      const memberKisiId: number =
+        await this.pauseRepository.getMemberKisiId(userId);
+      await this.kisiService.updateUserAccess(memberKisiId, true);
+    });
   }
 
   protected isPaused(cbSubscription: ChargebeeSubscription): boolean {

@@ -17,6 +17,7 @@ import {
   PriceType,
   ScheduledJobType,
   Prisma,
+  DoorAccessProviderType,
 } from '@prisma/client';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { ChargebeePlanPrice } from 'src/chargebee/types';
@@ -45,6 +46,7 @@ import {
 } from './repository/subscription.repository.interface';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { DoorAccessService } from 'src/door-access/door-access.service';
+import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
 
 @Injectable()
 export class SubscriptionsService {
@@ -260,7 +262,9 @@ export class SubscriptionsService {
               capacity_settings: true,
             },
           },
-          user: { include: { country: true } },
+          user: { include: { country: {
+            include: { door_access_provider: true }
+          } } },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: {
@@ -554,7 +558,9 @@ export class SubscriptionsService {
       data: updateData,
       include: {
         studio: true,
-        user: { include: { country: true } },
+        user: { include: { country: {
+          include: { door_access_provider: true }
+        } } },
         chargebee: { include: { item_details: true } },
       },
     });
@@ -605,9 +611,11 @@ export class SubscriptionsService {
       // Update Kisi Group access on studio change (for non-all-access members)
       if (!isRoaming) {
         try {
-          await this.kisiService.updateRoles(updatedSubscription.user.kisi_id, {
-            allAccess: false,
-            group_id: parseInt(updatedSubscription.studio.kisi_group_id),
+          await withRegionalKisiGuard(updatedSubscription.user, async () => {
+            await this.kisiService.updateRoles(updatedSubscription.user.kisi_id, {
+              allAccess: false,
+              group_id: parseInt(updatedSubscription.studio.kisi_group_id),
+            });
           });
         } catch (error) {
           Sentry.getCurrentScope()
@@ -713,8 +721,10 @@ export class SubscriptionsService {
 
       // Update Kisi access groups to all-access
       try {
-        await this.kisiService.updateRoles(userSubscription.user.kisi_id, {
-          allAccess: true,
+        await withRegionalKisiGuard(userSubscription.user, async () => {
+          await this.kisiService.updateRoles(userSubscription.user.kisi_id, {
+            allAccess: true,
+          });
         });
       } catch (error) {
         Sentry.getCurrentScope()
@@ -1479,12 +1489,14 @@ export class SubscriptionsService {
         }
       }
 
-      // Re-instate Kisi access
+      // Re-instate Kisi access (only if Kisi is the door access provider)
       try {
-        await this.kisiService.updateUserAccess(
-          userSubscription.user.kisi_id,
-          true,
-        );
+        await withRegionalKisiGuard(userSubscription.user, async () => {
+          await this.kisiService.updateUserAccess(
+            userSubscription.user.kisi_id,
+            true,
+          );
+        });
       } catch (error) {
         Sentry.captureException(error);
       }
