@@ -63,7 +63,7 @@ export function mapStatusToResponse(
         'Check-in works when you’re at the studio entrance. Open maps for directions.',
     },
     [DoorUnlockStatusResponseType.invalid_qr]: {
-      httpStatus: HttpStatus.BAD_REQUEST,
+      httpStatus: HttpStatus.OK,
       success: false,
       msgTitle: 'Couldn’t Unlock the Door',
       defaultMsgDescription:
