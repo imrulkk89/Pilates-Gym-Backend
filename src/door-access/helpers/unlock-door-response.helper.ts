@@ -30,39 +30,33 @@ export function mapStatusToResponse(
       defaultMsgDescription: 'The door is unlocked. Enjoy your session, have a great class!',
     },
     [DoorUnlockStatusResponseType.no_booking_today]: {
-      httpStatus: HttpStatus.BAD_REQUEST,
+      httpStatus: HttpStatus.OK,
       success: false,
       msgTitle: 'No Booking Today',
       defaultMsgDescription: 'We can’t find a class booking for today.',
     },
     [DoorUnlockStatusResponseType.wrong_studio]: {
-      httpStatus: HttpStatus.BAD_REQUEST,
+      httpStatus: HttpStatus.OK,
       success: false,
       msgTitle: 'Wrong Studio',
       defaultMsgDescription:
         'You are at the wrong studio. Please check your booking and try again.',
     },
     [DoorUnlockStatusResponseType.early_check_in]: {
-      httpStatus: HttpStatus.BAD_REQUEST,
+      httpStatus: HttpStatus.OK,
       success: false,
       msgTitle: 'Check-In Not Open Yet',
       defaultMsgDescription:
         `You can check in closer to your class time. Please return within ${UNLOCK_WINDOW_MINUTES_BEFORE_START} minutes of the start.`,
     },
-    [DoorUnlockStatusResponseType.late_check_in]: {
-      httpStatus: HttpStatus.BAD_REQUEST,
-      success: false,
-      msgTitle: 'You’re Too Late',
-      defaultMsgDescription: `You are too late to check in. Please check-in within ${UNLOCK_WINDOW_MINUTES_BEFORE_START} minutes of the start.`,
-    },
     [DoorUnlockStatusResponseType.already_checked_in]: {
-      httpStatus: HttpStatus.BAD_REQUEST,
+      httpStatus: HttpStatus.OK,
       success: false,
       msgTitle: 'You’re Already Checked In',
       defaultMsgDescription: 'The door is unlocked, and you’re already checked in for today’s class.',
     },
     [DoorUnlockStatusResponseType.not_at_studio]: {
-      httpStatus: HttpStatus.BAD_REQUEST,
+      httpStatus: HttpStatus.OK,
       success: false,
       msgTitle: 'Not at the Studio Yet',
       defaultMsgDescription:
