@@ -1401,14 +1401,15 @@ export class WebhookService {
           await this.kisiService.updateUserAccess(subscription.user.kisi_id, true);
         });
       } catch (error) {
-        Sentry.getCurrentScope()
-          .setTransactionName('Chargebee Webhook - Kisi error')
-          .setContext('kisi_grant_access', {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Chargebee Webhook - Kisi error');
+          scope.setContext('kisi_grant_access', {
             subscription_id: updatedSubscription.id,
             user_id: updatedSubscription.user.id,
             action: 'grant_access',
-          })
-          .captureException(error);
+          });
+          Sentry.captureException(error);
+        });
       }
 
       // Make Segment call
