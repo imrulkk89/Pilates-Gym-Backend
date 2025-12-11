@@ -163,7 +163,44 @@ export class DoorAccessService {
     );
     if (studioError) return studioError;
 
-    // Step 3: Validate door access is configured
+    // Step 3: Validate user coordinates are within the studio's radius
+    const coordinatesError = await validator.validateUserCoordinates(
+      coordinates,
+      studio,
+    );
+    if (coordinatesError) {
+      await this.trackValidationErrorActivity(
+        coordinatesError,
+        DoorUnlockStatusResponseType.not_at_studio,
+        { userId, studioId, doorId, coordinates } as UnlockDoorParams,
+        studio,
+        'DoorAccess - not at studio activity tracking error',
+      );
+      return coordinatesError;
+    }
+
+    // Step 4: Validate No Booking Today scenario
+    const noBookingError = await validator.validateNoBookingToday(
+      userId,
+      studioId,
+      studio,
+    );
+    if (noBookingError) {
+      if (
+        noBookingError.status === DoorUnlockStatusResponseType.no_booking_today
+      ) {
+        await this.trackValidationErrorActivity(
+          noBookingError,
+          noBookingError.status,
+          { userId, studioId, doorId, coordinates } as UnlockDoorParams,
+          studio,
+          'DoorAccess - no booking today activity tracking error',
+        );
+      }
+      return noBookingError;
+    }
+
+    // Step 5: Validate door access is configured
     const doorAccessError = validator.validateDoorAccessConfigured(
       studio,
       userId,
@@ -171,7 +208,7 @@ export class DoorAccessService {
     );
     if (doorAccessError) return doorAccessError;
 
-    // Step 4: Validate door ID belongs to studio
+    // Step 6: Validate wrong studio
     const doorIdError = await validator.validateDoorId(
       doorId,
       studio,
@@ -189,45 +226,28 @@ export class DoorAccessService {
       return doorIdError;
     }
 
-    // Step 5: Validate user coordinates are within the studio's radius
-    const coordinatesError = await validator.validateUserCoordinates(
-      coordinates,
-      studio,
-    );
-    if (coordinatesError) {
-      await this.trackValidationErrorActivity(
-        coordinatesError,
-        DoorUnlockStatusResponseType.not_at_studio,
-        { userId, studioId, doorId, coordinates } as UnlockDoorParams,
-        studio,
-        'DoorAccess - not at studio activity tracking error',
-      );
-      return coordinatesError;
-    }
-
-    // Step 6: Validate studio's access control type is MEMBERSHIP_ACCESS or BOOKING_ACCESS
-    const bookingError = await validator.validateBookingAccess(
+    // Step 7: Validate studio's access control type is MEMBERSHIP_ACCESS or BOOKING_ACCESS
+    const earlyCheckInError = await validator.validateEarlyCheckIn(
       userId,
       studioId,
       studio,
     );
-    if (bookingError) {
+    if (earlyCheckInError) {
       if (
-        bookingError.status === DoorUnlockStatusResponseType.early_check_in ||
-        bookingError.status === DoorUnlockStatusResponseType.no_booking_today
+        earlyCheckInError.status === DoorUnlockStatusResponseType.early_check_in
       ) {
         await this.trackValidationErrorActivity(
-          bookingError,
-          bookingError.status, // Pass the actual status since we check multiple
+          earlyCheckInError,
+          earlyCheckInError.status,
           { userId, studioId, doorId, coordinates } as UnlockDoorParams,
           studio,
           'DoorAccess - early check-in activity tracking error',
         );
       }
-      return bookingError;
+      return earlyCheckInError;
     }
 
-    // Step 7: Get the provider instance
+    // Step 8: Get the provider instance
     const doorAccessProvider = studio.country?.door_access_provider;
     let provider: DoorAccessProvider;
     try {
@@ -257,7 +277,7 @@ export class DoorAccessService {
       );
     }
 
-    // Step 8: Provider-specific validations and unlock
+    // Step 9: Provider-specific validations and unlock
     // The provider will handle its own validations (e.g., Verkada checks for verkada_id)
     try {
       // Door unlock operation

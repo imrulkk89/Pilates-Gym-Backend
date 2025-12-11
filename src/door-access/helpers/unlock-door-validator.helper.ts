@@ -265,6 +265,70 @@ export class UnlockDoorValidator {
   }
 
   /**
+   * Checks if booking validation should be skipped based on access control type
+   * @param studio - The studio object with door access settings
+   * @returns true if booking validation should be skipped (membership access), false otherwise
+   */
+  private shouldSkipBookingValidation(
+    studio: StudioWithDoorAccess,
+  ): boolean {
+    const doorAccessSettings = studio.doorAccessSettings;
+    const accessControlType =
+      doorAccessSettings?.accessControlType ||
+      AccessControlType.BOOKING_CONTROL_ACCESS;
+
+    // If membership access, no booking validation needed
+    return accessControlType !== AccessControlType.BOOKING_CONTROL_ACCESS;
+  }
+
+  async validateNoBookingToday(
+    userId: string,
+    studioId: string,
+    studio: StudioWithDoorAccess,
+  ): Promise<UnlockDoorResponseWithHttpStatus | null> {
+    // If membership access, no booking validation needed
+    if (this.shouldSkipBookingValidation(studio)) {
+      return null;
+    }
+
+    // Get today's date range to check if there are any bookings today
+    // (needed to distinguish between no bookings vs bookings outside window)
+    const { todayStartUtc, todayEndUtc } = getTodayDateRangeInUtc(
+      studio.timezone,
+    );
+    const bookingsToday = await this.bookingService.findBookingsByDate(
+      userId,
+      todayStartUtc,
+      todayEndUtc,
+      { timezone: studio.timezone },
+      studioId,
+    );
+
+    // Scenario - No bookings today check
+    if (bookingsToday.length === 0) {
+      this.loggerService.warn(
+        this.logger,
+        `No bookings found for today. userId: ${userId}, studioId: ${studioId}. User ID: ${userId}.`,
+        {
+          transactionName: 'DoorAccess - no booking today',
+          context: {
+            unlock: {
+              userId,
+              studioId,
+            },
+          },
+        },
+      );
+      return mapStatusToResponse(
+        DoorUnlockStatusResponseType.no_booking_today
+      );
+    }
+
+    // Validation passed - user has bookings today check
+    return null;
+  }
+
+  /**
    * Validates booking access control for booking-based access
    * Checks for bookings today and validates timing windows (X minutes before start through end of class)
    * @param userId - The user ID
@@ -272,18 +336,13 @@ export class UnlockDoorValidator {
    * @param studio - The studio object with timezone and access settings
    * @returns Error response if validation fails, null if valid
    */
-  async validateBookingAccess(
+  async validateEarlyCheckIn(
     userId: string,
     studioId: string,
     studio: StudioWithDoorAccess,
   ): Promise<UnlockDoorResponseWithHttpStatus | null> {
-    const doorAccessSettings = studio.doorAccessSettings;
-    const accessControlType =
-      doorAccessSettings?.accessControlType ||
-      AccessControlType.BOOKING_CONTROL_ACCESS;
-
     // If membership access, no booking validation needed
-    if (accessControlType !== AccessControlType.BOOKING_CONTROL_ACCESS) {
+    if (this.shouldSkipBookingValidation(studio)) {
       return null;
     }
 
@@ -309,27 +368,7 @@ export class UnlockDoorValidator {
       studioId,
     );
 
-    // Scenario 1: No bookings today
-    if (bookingsToday.length === 0) {
-      this.loggerService.warn(
-        this.logger,
-        `No bookings found for today. userId: ${userId}, studioId: ${studioId}. User ID: ${userId}.`,
-        {
-          transactionName: 'DoorAccess - no booking today',
-          context: {
-            unlock: {
-              userId,
-              studioId,
-            },
-          },
-        },
-      );
-      return mapStatusToResponse(
-        DoorUnlockStatusResponseType.no_booking_today
-      );
-    }
-
-    // Scenario 2: Bookings exist but not within unlock window (early check-in or late check-in)
+    // Scenario - Early check-in check
     if (!shouldCheckInClass) {
       // Check if any booking starts within the unlock window to provide better context
       const unlockWindowFromNowUtc = getMinutesFromNowInUtc(
