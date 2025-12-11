@@ -281,6 +281,13 @@ export class UnlockDoorValidator {
     return accessControlType !== AccessControlType.BOOKING_CONTROL_ACCESS;
   }
 
+  /**
+   * Validates that the user has bookings today for booking-based access
+   * @param userId - The user ID
+   * @param studioId - The studio ID
+   * @param studio - The studio object with timezone and access settings
+   * @returns Error response if no bookings found today, null if valid
+   */
   async validateNoBookingToday(
     userId: string,
     studioId: string,
