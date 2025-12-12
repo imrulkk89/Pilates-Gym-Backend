@@ -506,30 +506,20 @@ export class UnlockDoorValidator {
     }
 
     // Use BookingsHelper to find and validate bookings
+    // Pass bookingsToday to avoid redundant DB query
     const bookingsHelper = new BookingsHelper(this.bookingService);
     const {
       shouldCheckInClass,
     } = await bookingsHelper.findBookingForUnlock(
       userId,
       studio,
+      bookingsToday, // Pass pre-fetched bookings to avoid redundant DB query
     );
 
-    // Use provided bookings or fetch if not provided
-    let bookingsAtStudio = bookingsToday?.filter(
+    // Filter bookings by studio for error message context
+    const bookingsAtStudio = bookingsToday?.filter(
       (booking) => booking.studio_id === studioId,
-    );
-    if (!bookingsAtStudio) {
-      const { todayStartUtc, todayEndUtc } = getTodayDateRangeInUtc(
-        studio.timezone,
-      );
-      bookingsAtStudio = await this.bookingService.findBookingsByDate(
-        userId,
-        todayStartUtc,
-        todayEndUtc,
-        { timezone: studio.timezone },
-        studioId,
-      );
-    }
+    ) || [];
 
     // Scenario - Early check-in check
     if (!shouldCheckInClass) {
