@@ -25,7 +25,10 @@ import {
 } from 'src/users/dto/create-user.dto';
 import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
 import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
-import { chargebeeInvoiceEstimateParams, mapToChargebeeParams } from './helpers/chargebee-estimate-mapper.helper';
+import {
+  chargebeeInvoiceEstimateParams,
+  mapToChargebeeParams,
+} from './helpers/chargebee-estimate-mapper.helper';
 import {
   ChargebeePlanPrice,
   ChargebeeRequestOptions,
@@ -35,6 +38,7 @@ import {
   ShopItem,
   SubscriptionList,
 } from './types';
+import { HomeStudioWithCountry } from 'src/studio/types';
 
 @Injectable()
 export class ChargebeeService {
@@ -225,7 +229,7 @@ export class ChargebeeService {
     couponIds: string[],
     startDate: Date = new Date(),
     trialEndDate: number = 0,
-    { homeStudio = null }: { homeStudio?: string } = {},
+    { homeStudio = null }: { homeStudio?: HomeStudioWithCountry } = {},
   ): Promise<any> {
     const result = await this.chargebee.subscription
       .create_with_items(chargebee_customer_id, {
@@ -233,9 +237,16 @@ export class ChargebeeService {
         start_date: startDate.getTime() / 1000, // timestamp(UTC) in seconds
         trial_end: trialEndDate,
         coupon_ids: couponIds,
+        shipping_address: {
+          line1: homeStudio?.address_1,
+          city: homeStudio?.city,
+          state: homeStudio?.state.name,
+          zip: homeStudio?.postal_code,
+          country: homeStudio?.country.country_code,
+        },
       })
       .param({
-        cf_home_studio: homeStudio,
+        cf_home_studio: homeStudio?.name,
       })
       .request();
 
@@ -248,7 +259,7 @@ export class ChargebeeService {
     couponIds: string[],
     startDate: Date = new Date(),
     trialEndDate: number = 0,
-    { homeStudio = null }: { homeStudio?: string } = {},
+    { homeStudio = null }: { homeStudio?: HomeStudioWithCountry } = {},
   ): Promise<any> {
     // Search for subscription by customer ID
     const existingSubscriptionList: SubscriptionList =
@@ -279,8 +290,13 @@ export class ChargebeeService {
       }
 
       if (activeSubscription) {
-        // Update HomeStudio - in case user changed studio between signup attempts
-        await this.updateHomeStudioField(homeStudio, {
+        // Update HomeStudio and shipping address
+        // In case user changed studio between signup attempts
+        await this.updateHomeStudioField(homeStudio?.name, {
+          subscriptionId: activeSubscription.id,
+        });
+
+        await this.updateShippingAddress(homeStudio, {
           subscriptionId: activeSubscription.id,
         });
 
@@ -307,6 +323,23 @@ export class ChargebeeService {
     );
 
     return result;
+  }
+
+  async updateShippingAddress(
+    homeStudio: HomeStudioWithCountry,
+    { subscriptionId }: { subscriptionId: string },
+  ): Promise<void> {
+    await this.chargebee.subscription
+      .update_for_items(subscriptionId, {
+        shipping_address: {
+          line1: homeStudio.address_1,
+          city: homeStudio.city,
+          state: homeStudio.state.name,
+          zip: homeStudio.postal_code,
+          country: homeStudio.country.country_code,
+        },
+      })
+      .request();
   }
 
   async findAll(): Promise<ChargebeePlanPrice[]> {

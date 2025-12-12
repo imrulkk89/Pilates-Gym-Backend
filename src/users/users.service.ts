@@ -7,7 +7,6 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
-  DoorAccessProviderType,
   InviteFlowType,
   LegalDocumentType,
   ScheduledJobType,
@@ -84,7 +83,7 @@ export class UsersService {
 
       const studio = await this.prismaService.homeStudio.findUnique({
         where: { id: createUserDto.studio_id },
-        include: { capacity_settings: true },
+        include: { capacity_settings: true, country: true, state: true },
       });
 
       if (
@@ -146,7 +145,7 @@ export class UsersService {
           couponIds,
           subStartDate,
           freeTrialEndDate,
-          { homeStudio: studio.name },
+          { homeStudio: studio },
         );
 
       const chargebeeInfo = await this.chargebeeService.findAll();
@@ -798,7 +797,10 @@ export class UsersService {
             );
 
             // Revoke access on old Kisi account
-            await this.kisiService.updateUserAccess(originalUser.kisi_id, false);
+            await this.kisiService.updateUserAccess(
+              originalUser.kisi_id,
+              false,
+            );
           }
         });
       } catch (error) {
