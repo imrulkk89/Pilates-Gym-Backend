@@ -267,35 +267,56 @@ export class UnlockDoorValidator {
         },
       });
 
-      if (userSubscription) {
-        const hasAllAccess = !!userSubscription.all_access;
-        const homeStudioId = userSubscription.studio_id;
-
-        // If user doesn't have All-Access and requested studio is not their Home Studio
-        if (!hasAllAccess && homeStudioId !== studioId) {
-          const homeStudioName = userSubscription.studio?.name || 'your home studio';
-
-          this.loggerService.warn(
-            this.logger,
-            `User without All-Access trying to unlock door at non-home studio. userId: ${userId}, requestedStudioId: ${studioId}, homeStudioId: ${homeStudioId}`,
-            {
-              transactionName: 'DoorAccess - wrong studio (member access)',
-              context: {
-                unlock: {
-                  userId,
-                  requestedStudioId: studioId,
-                  homeStudioId,
-                  hasAllAccess,
-                },
+      // If user has no subscription, deny access
+      if (!userSubscription) {
+        this.loggerService.warn(
+          this.logger,
+          `User without subscription trying to unlock door at member access studio. userId: ${userId}, requestedStudioId: ${studioId}`,
+          {
+            transactionName: 'DoorAccess - no subscription (member access)',
+            context: {
+              unlock: {
+                userId,
+                requestedStudioId: studioId,
               },
             },
-          );
+          },
+        );
 
-          return mapStatusToResponse(
-            DoorUnlockStatusResponseType.wrong_studio,
-            `You are at the wrong location. Your home studio is ${homeStudioName}.`,
-          );
-        }
+        return mapStatusToResponse(
+          DoorUnlockStatusResponseType.error,
+          'You do not have an active membership. Please contact support for assistance.',
+        );
+      }
+
+      // User has subscription - check All-Access and Home Studio
+      const hasAllAccess = !!userSubscription.all_access;
+      const homeStudioId = userSubscription.studio_id;
+
+      // If user doesn't have All-Access and requested studio is not their Home Studio
+      if (!hasAllAccess && homeStudioId !== studioId) {
+        const homeStudioName = userSubscription.studio?.name || 'your home studio';
+
+        this.loggerService.warn(
+          this.logger,
+          `User without All-Access trying to unlock door at non-home studio. userId: ${userId}, requestedStudioId: ${studioId}, homeStudioId: ${homeStudioId}`,
+          {
+            transactionName: 'DoorAccess - wrong studio (member access)',
+            context: {
+              unlock: {
+                userId,
+                requestedStudioId: studioId,
+                homeStudioId,
+                hasAllAccess,
+              },
+            },
+          },
+        );
+
+        return mapStatusToResponse(
+          DoorUnlockStatusResponseType.wrong_studio,
+          `You are at the wrong location. Your home studio is ${homeStudioName}.`,
+        );
       }
 
       // User has All-Access or is at their Home Studio - validation passed
@@ -421,7 +442,7 @@ export class UnlockDoorValidator {
   ): boolean {
     // If membership access, no booking validation needed
     return (
-      studio.doorAccessSettings?.accessControlType ||
+      studio.doorAccessSettings?.accessControlType ??
       AccessControlType.BOOKING_CONTROL_ACCESS
     ) !== AccessControlType.BOOKING_CONTROL_ACCESS;
   }
