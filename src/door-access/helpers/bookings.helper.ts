@@ -20,11 +20,13 @@ export class BookingsHelper {
    *
    * @param userId - The user ID
    * @param studio - Studio object with timezone and id
+   * @param existingBookings - Optional array of bookings already fetched (to avoid redundant DB calls)
    * @returns Object with booking data and check-in information
    */
   async findBookingForUnlock(
     userId: string,
     studio: any,
+    existingBookings?: any[],
   ): Promise<{
     bookingId: string | null;
     booking: any | null;
@@ -39,14 +41,22 @@ export class BookingsHelper {
     // Use provided now or use nowUtc from date range
     const currentTime = nowUtc;
 
-    // Fetch bookings for today using BookingService
-    const bookingsToday = await this.bookingService.findBookingsByDate(
-      userId,
-      todayStartUtc,
-      todayEndUtc,
-      { timezone: studio.timezone },
-      studio.id,
-    );
+    // Use provided bookings or fetch if not provided
+    let bookingsToday = existingBookings;
+    if (!bookingsToday) {
+      bookingsToday = await this.bookingService.findBookingsByDate(
+        userId,
+        todayStartUtc,
+        todayEndUtc,
+        { timezone: studio.timezone },
+        studio.id,
+      );
+    } else {
+      // Filter bookings by studio if using existing bookings (they might include all studios)
+      bookingsToday = bookingsToday.filter(
+        (booking) => booking.studio_id === studio.id,
+      );
+    }
 
     if (bookingsToday.length === 0) {
       return {

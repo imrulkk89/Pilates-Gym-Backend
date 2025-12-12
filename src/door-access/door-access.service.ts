@@ -149,10 +149,11 @@ export class DoorAccessService {
       this.bookingService,
     );
 
-    // Step 1: Validate user exists
+    // Step 1: Validate user exists (include inviter for referral credits on successful unlock)
     const { user, error: userError } = await validator.validateUser(
       userId,
       studioId,
+      true, // Include inviter for referral credits
     );
     if (userError) return userError;
 
@@ -163,7 +164,16 @@ export class DoorAccessService {
     );
     if (studioError) return studioError;
 
-    // Step 3: Validate user coordinates are within the studio's radius
+    // Step 3: Validate door access is configured and doorId (if provided) belongs to studio
+    const doorAccessError = validator.validateDoorAccessConfigured(
+      studio,
+      userId,
+      studioId,
+      doorId,
+    );
+    if (doorAccessError) return doorAccessError;
+
+    // Step 4: Validate user coordinates are within the studio's radius
     const coordinatesError = await validator.validateUserCoordinates(
       coordinates,
       studio,
@@ -179,12 +189,9 @@ export class DoorAccessService {
       return coordinatesError;
     }
 
-    // Step 4: Validate No Booking Today scenario
-    const noBookingError = await validator.validateNoBookingToday(
-      userId,
-      studioId,
-      studio,
-    );
+    // Step 5: Validate No Booking Today scenario
+    const { error: noBookingError, bookings: bookingsToday } =
+      await validator.validateNoBookingToday(userId, studioId, studio);
     if (noBookingError) {
       if (
         noBookingError.status === DoorUnlockStatusResponseType.no_booking_today
@@ -200,37 +207,32 @@ export class DoorAccessService {
       return noBookingError;
     }
 
-    // Step 5: Validate door access is configured
-    const doorAccessError = validator.validateDoorAccessConfigured(
-      studio,
+    // Step 6: Validate wrong studio - check if booking's studio matches requested studio
+    // Pass bookingsToday to avoid redundant DB calls
+    const wrongStudioError = await validator.validateWrongStudio(
       userId,
       studioId,
-    );
-    if (doorAccessError) return doorAccessError;
-
-    // Step 6: Validate wrong studio
-    const doorIdError = await validator.validateDoorId(
-      doorId,
       studio,
-      userId,
-      studioId,
+      bookingsToday,
     );
-    if (doorIdError) {
+    if (wrongStudioError) {
       await this.trackValidationErrorActivity(
-        doorIdError,
+        wrongStudioError,
         DoorUnlockStatusResponseType.wrong_studio,
         { userId, studioId, doorId, coordinates } as UnlockDoorParams,
         studio,
         'DoorAccess - wrong studio activity tracking error',
       );
-      return doorIdError;
+      return wrongStudioError;
     }
 
     // Step 7: Validate studio's access control type is MEMBERSHIP_ACCESS or BOOKING_ACCESS
+    // Pass bookingsToday to avoid redundant DB calls
     const earlyCheckInError = await validator.validateEarlyCheckIn(
       userId,
       studioId,
       studio,
+      bookingsToday,
     );
     if (earlyCheckInError) {
       if (
@@ -290,13 +292,23 @@ export class DoorAccessService {
 
       // Follow up operations after successful door unlock
       // Track successful check-in in activity
+      // Pass user and bookingsToday to avoid redundant DB calls
       try {
-        await this.trackCheckInEventInActivityAndSegment({
-          userId: user.id,
-          studioId,
-          doorId,
-          coordinates,
-        } as UnlockDoorParams, studio, doorAccessProvider.name);
+        await this.trackCheckInEventInActivityAndSegment(
+          {
+            userId: user.id,
+            studioId,
+            doorId,
+            coordinates,
+          } as UnlockDoorParams,
+          {
+            studio,
+            providerName: doorAccessProvider.name,
+            isSuccess: true,
+            user, // Pass user to avoid redundant fetch
+            bookingsToday, // Pass bookings to avoid redundant fetch
+          },
+        );
       } catch (activityTrackingError) {
         // No need to throw error if activity tracking fails
         this.loggerService.exception(this.logger, activityTrackingError, {
@@ -355,13 +367,12 @@ export class DoorAccessService {
     try {
       const providerName = studio.country?.door_access_provider?.name;
       if (providerName) {
-        await this.trackCheckInEventInActivityAndSegment(
-          params,
+        await this.trackCheckInEventInActivityAndSegment(params, {
           studio,
           providerName,
-          false, // isSuccess = false for validation errors
-          ActivityEventNames?.[errorStatus],
-        );
+          isSuccess: false, // Validation errors
+          eventLabel: ActivityEventNames?.[errorStatus],
+        });
       }
     } catch (activityTrackingError) {
       // No need to throw error if activity tracking fails
@@ -423,11 +434,23 @@ export class DoorAccessService {
    */
   private async trackCheckInEventInActivityAndSegment(
     params: UnlockDoorParams,
-    studio: any,
-    providerName: string,
-    isSuccess: boolean = true,
-    eventLabel: string | null = null,
+    options: {
+      studio: any;
+      providerName: string;
+      isSuccess?: boolean;
+      eventLabel?: string | null;
+      user?: any; // Optional user object to avoid redundant fetch
+      bookingsToday?: any[]; // Optional bookings array to avoid redundant fetch
+    },
   ): Promise<void> {
+    const {
+      studio,
+      providerName,
+      isSuccess = true,
+      eventLabel = null,
+      user,
+      bookingsToday,
+    } = options;
     // Skip tracking for Kisi - it's handled via webhook
     if (providerName === DoorAccessProviderType.KISI) {
       return;
@@ -435,16 +458,20 @@ export class DoorAccessService {
 
     const { userId, studioId, doorId } = params;
     const now = new Date();
-    // Fetch user with inviter for referral credits (only needed for success)
-    const user = await this.prismaService.user.findUnique({
-      where: { id: userId },
-      include: {
-        inviter: isSuccess ? true : undefined,
-      },
-    });
 
-    if (!user) {
-      throw new Error(`User not found: ${userId}`);
+    // Use provided user or fetch if not provided
+    let userData = user;
+    if (!userData) {
+      userData = await this.prismaService.user.findUnique({
+        where: { id: userId },
+        include: {
+          inviter: isSuccess ? true : undefined,
+        },
+      });
+
+      if (!userData) {
+        throw new Error(`User not found: ${userId}`);
+      }
     }
 
     // Capture access control type for event_data only for Verkada
@@ -458,7 +485,7 @@ export class DoorAccessService {
 
     // Create activity record
     const activity = this.buildActivityObject(
-      user,
+      userData,
       activityTypeEnum,
       status,
       providerName,
@@ -470,6 +497,7 @@ export class DoorAccessService {
     );
 
     // Always process bookings for both success and failure (matching Kisi pattern)
+    // Use provided bookings or fetch if not provided
     const bookingsHelper = new BookingsHelper(this.bookingService);
 
     const {
@@ -477,8 +505,9 @@ export class DoorAccessService {
       bookingActivity,
       shouldCheckInClass,
     } = await bookingsHelper.findBookingForUnlock(
-      user.id,
+      userData.id,
       studio,
+      bookingsToday, // Pass bookings to avoid redundant fetch
     );
 
     // For successful unlocks: update booking to attended if check-in is valid
@@ -489,7 +518,7 @@ export class DoorAccessService {
         // Check if user has attended any class BEFORE updating the activity
         // This check must happen within the transaction to avoid race conditions
         const attendedBookingsCount = await tx.activity.count({
-          where: { user_id: user.id, type: ActivityType.BOOKING_ATTENDED },
+          where: { user_id: userData.id, type: ActivityType.BOOKING_ATTENDED },
         });
         const classAttendedBefore = attendedBookingsCount > 0;
 
@@ -505,9 +534,9 @@ export class DoorAccessService {
         });
 
         // Provide non expiry credits to the referrer if invited user attended class for the first time
-        if (user.inviter?.inviter_id && !classAttendedBefore) {
+        if (userData.inviter?.inviter_id && !classAttendedBefore) {
           await tx.user.update({
-            where: { id: user.inviter.inviter_id },
+            where: { id: userData.inviter.inviter_id },
             data: {
               non_expiring_credits: { increment: 3 },
             },
@@ -517,11 +546,10 @@ export class DoorAccessService {
 
       // Track Segment event for successful check-in
       await this.trackUnlockSegmentEvent(
-        user,
+        userData,
         studio,
         doorId,
         providerName,
-        now,
         isSuccess,
         eventLabel,
       );
@@ -539,28 +567,13 @@ export class DoorAccessService {
 
     // Track Segment event
     await this.trackUnlockSegmentEvent(
-      user,
+      userData,
       studio,
       doorId,
       providerName,
-      now,
       isSuccess,
       eventLabel,
     );
-  }
-
-  /**
-   * Provides non-expiring credits to the referrer when an invited user attends their first class
-   */
-  private async giveCreditsToReferrer(user: any): Promise<void> {
-    if (!user.inviter?.inviter_id) return;
-
-    await this.prismaService.user.update({
-      where: { id: user.inviter.inviter_id },
-      data: {
-        non_expiring_credits: { increment: 3 },
-      },
-    });
   }
 
   /**
@@ -571,11 +584,11 @@ export class DoorAccessService {
     studio: any,
     doorId: string,
     providerName: string,
-    now: Date,
     isSuccess: boolean = true,
     eventLabel: string | null = null,
   ): Promise<void> {
     try {
+      const now = new Date();
       const { metrics } = await DoorAccessCommonMetrics(user.email, providerName);
       const eventName = isSuccess ? 'DOOR_UNLOCK' : 'DOOR_UNLOCK_FAILED';
       const unlockStatus = isSuccess ? 'success' : 'failed';
