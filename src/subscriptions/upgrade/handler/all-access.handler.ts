@@ -6,6 +6,7 @@ import { SubscriptionResponseDto } from 'src/subscriptions/dto/response/subscrip
 import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { UpgradeSubscriptionDto } from 'src/subscriptions/dto/upgrade-subscription.dto';
 import { PlanUpdateType } from 'src/subscriptions/types/subscription';
+import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
 
 @Injectable()
 export class AllAccessHandler extends BaseChainHandler<UpgradeContext> {
@@ -31,14 +32,16 @@ export class AllAccessHandler extends BaseChainHandler<UpgradeContext> {
     // Early return if no access change is needed
     if (!hasAccessChanged) return context;
 
-    if (isAllAccessAllowed) {
-      await this.kisiService.updateRoles(memberKisiId, { allAccess: true });
-    } else {
-      await this.kisiService.updateRoles(memberKisiId, {
-        allAccess: false,
-        group_id: parseInt(userSubscription.studio.kisi_group_id),
-      });
-    }
+    await withRegionalKisiGuard(userSubscription.user, async () => {
+      if (isAllAccessAllowed) {
+        await this.kisiService.updateRoles(memberKisiId, { allAccess: true });
+      } else {
+        await this.kisiService.updateRoles(memberKisiId, {
+          allAccess: false,
+          group_id: parseInt(userSubscription.studio.kisi_group_id),
+        });
+      }
+    });
 
     return context;
   }

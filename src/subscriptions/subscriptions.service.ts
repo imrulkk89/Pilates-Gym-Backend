@@ -17,6 +17,7 @@ import {
   PriceType,
   ScheduledJobType,
   Prisma,
+  DoorAccessProviderType,
 } from '@prisma/client';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { ChargebeePlanPrice } from 'src/chargebee/types';
@@ -45,6 +46,7 @@ import {
 } from './repository/subscription.repository.interface';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { DoorAccessService } from 'src/door-access/door-access.service';
+import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
 
 @Injectable()
 export class SubscriptionsService {
@@ -260,7 +262,9 @@ export class SubscriptionsService {
               capacity_settings: true,
             },
           },
-          user: { include: { country: true } },
+          user: { include: { country: {
+            include: { door_access_provider: true }
+          } } },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: {
@@ -554,7 +558,9 @@ export class SubscriptionsService {
       data: updateData,
       include: {
         studio: true,
-        user: { include: { country: true } },
+        user: { include: { country: {
+          include: { door_access_provider: true }
+        } } },
         chargebee: { include: { item_details: true } },
       },
     });
@@ -605,9 +611,11 @@ export class SubscriptionsService {
       // Update Kisi Group access on studio change (for non-all-access members)
       if (!isRoaming) {
         try {
-          await this.kisiService.updateRoles(updatedSubscription.user.kisi_id, {
-            allAccess: false,
-            group_id: parseInt(updatedSubscription.studio.kisi_group_id),
+          await withRegionalKisiGuard(updatedSubscription.user, async () => {
+            await this.kisiService.updateRoles(updatedSubscription.user.kisi_id, {
+              allAccess: false,
+              group_id: parseInt(updatedSubscription.studio.kisi_group_id),
+            });
           });
         } catch (error) {
           Sentry.getCurrentScope()
@@ -713,8 +721,10 @@ export class SubscriptionsService {
 
       // Update Kisi access groups to all-access
       try {
-        await this.kisiService.updateRoles(userSubscription.user.kisi_id, {
-          allAccess: true,
+        await withRegionalKisiGuard(userSubscription.user, async () => {
+          await this.kisiService.updateRoles(userSubscription.user.kisi_id, {
+            allAccess: true,
+          });
         });
       } catch (error) {
         Sentry.getCurrentScope()
@@ -1120,16 +1130,16 @@ export class SubscriptionsService {
     );
 
     if (chargebeeResult && chargebeeResult.has_scheduled_changes) {
-      const switchPlan = chargebeeInfo.find(
-        (item) =>
-          item.item_id === subscriptionData.switch_item &&
-          item.period_unit === userSubscription.billing_period,
+      const switchPlan = prices.find(
+        (price) =>
+          price.price.item === subscriptionData.switch_item &&
+          price.price.period_unit === userSubscription.billing_period,
       );
 
       const newPrice = await this.prismaService.planSetPrice.findFirst({
         where: {
           plan_set_id: userSubscription.studio.plan_set_id,
-          price: { price_id: switchPlan.price_id },
+          price: { price_id: switchPlan.price.price_id },
         },
         include: { price: true },
       });
@@ -1172,7 +1182,7 @@ export class SubscriptionsService {
           { userId },
           {
             old_plan: oldPriceId,
-            new_plan: switchPlan.price_id,
+            new_plan: switchPlan.price.price_id,
             studio_id: userSubscription.studio_id,
             studio: userSubscription.studio.name,
             plan: userSubscription.chargebee.name,
@@ -1198,13 +1208,13 @@ export class SubscriptionsService {
         );
 
         const switchPlanPeriod =
-          switchPlan.period_unit === 'month' ? 'Monthly' : 'Annual';
+          switchPlan.price.period_unit === 'month' ? 'Monthly' : 'Annual';
 
         await this.socketLabsService.sendScheduledPlanChangeEmail(
           userSubscription.user,
           {
             new_plan_start_date: format(zonedPlanStartDate, 'dd LLL yyyy'),
-            new_plan: planLabelMapper[switchPlan.name],
+            new_plan: planLabelMapper[switchPlan.price.chargebee.name],
             plan_period: switchPlanPeriod,
             cta_link: `${this.configService.get('CLIENT_URL')}/manage-membership`,
           },
@@ -1234,7 +1244,9 @@ export class SubscriptionsService {
           subscription_items: {
             where: { removed_at: null },
           },
-          user: { include: { country: { include: { door_access_provider: true } } } },
+          user: {
+            include: { country: { include: { door_access_provider: true } } },
+          },
         },
       });
 
@@ -1418,7 +1430,9 @@ export class SubscriptionsService {
         },
         include: {
           studio: true,
-          user: { include: { country: { include: { door_access_provider: true } } } },
+          user: {
+            include: { country: { include: { door_access_provider: true } } },
+          },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: { price: { include: { chargebee: true } } },
@@ -1475,12 +1489,14 @@ export class SubscriptionsService {
         }
       }
 
-      // Re-instate Kisi access
+      // Re-instate Kisi access (only if Kisi is the door access provider)
       try {
-        await this.kisiService.updateUserAccess(
-          userSubscription.user.kisi_id,
-          true,
-        );
+        await withRegionalKisiGuard(userSubscription.user, async () => {
+          await this.kisiService.updateUserAccess(
+            userSubscription.user.kisi_id,
+            true,
+          );
+        });
       } catch (error) {
         Sentry.captureException(error);
       }
@@ -1490,7 +1506,9 @@ export class SubscriptionsService {
         await this.doorAccessService.provisionUser(userSubscription.user);
       } catch (error) {
         Sentry.withScope((scope) => {
-          scope.setTransactionName('Reactivate Subscription - Door Access error');
+          scope.setTransactionName(
+            'Reactivate Subscription - Door Access error',
+          );
           Sentry.captureException(error);
         });
       }

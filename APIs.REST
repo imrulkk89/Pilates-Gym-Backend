@@ -1,0 +1,40 @@
+@hostname = localhost
+@port = 3000
+@host = {{hostname}}:{{port}}
+@contentType = application/json
+
+
+###
+
+@name = hello
+
+# GET http://{{host}}/authors/{{name}} HTTP/1.1
+
+###
+
+POST http://{{host}}/estimate/all-cost HTTP/1.1
+Content-Type: {{contentType}}
+
+{
+    "subscriptionItems": [
+        {
+            "item_price_id": "Casual-Plan-AUD-Yearly",
+            "quantity": 1
+        }
+    ],
+    "couponIds": [
+        "NEWYORK50"
+    ],
+    "startDate": "2025-12-11",
+    "currencyCode": "AUD",
+    "studioId": null,
+    "isBillingAddressRequired": false,
+    "shippingAddress": {
+        "line1": "",
+        "line2": "",
+        "city": "",
+        "state": "",
+        "zip": "",
+        "country": "AU"
+    }
+}

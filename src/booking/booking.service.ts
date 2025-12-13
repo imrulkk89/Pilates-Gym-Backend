@@ -169,7 +169,11 @@ export class BookingService {
         subscription: {
           include: { chargebee: true },
         },
-        country: true,
+        country: {
+          include: {
+            door_access_provider: true,
+          },
+        },
       },
     });
 
@@ -523,6 +527,7 @@ export class BookingService {
       timezone,
       includeFullEndDay,
     }: { timezone?: string; includeFullEndDay?: boolean } = {},
+    studioId?: string,
   ) {
     try {
       const { dayStart, dayEnd } =
@@ -541,6 +546,10 @@ export class BookingService {
 
       if (dayEnd) {
         whereCondition.date.lt = dayEnd;
+      }
+
+      if (studioId) {
+        whereCondition.studio_id = studioId;
       }
 
       return await this.prismaService.booking.findMany({

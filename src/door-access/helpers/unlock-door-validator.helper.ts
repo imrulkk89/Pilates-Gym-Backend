@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { LoggerService } from 'src/common/lib/logger.service';
+import { BookingService } from 'src/booking/booking.service';
 import { StudioWithDoorAccess } from '../types/studio-with-door-access.interface';
 import { DoorUnlockStatusResponseType } from '../types/door-unlock-status-response-type.enum';
 import { UnlockDoorResponseWithHttpStatus } from '../types/unlock-door-response.interface';
@@ -12,9 +13,8 @@ import {
 } from 'src/helpers/date-converters';
 import { calculateDistance } from './distance.helper';
 import { Coordinates } from '../types/unlock-door-params.interface';
-import { addMinutes, subMinutes } from 'date-fns';
-import { toZonedTime, fromZonedTime } from 'date-fns-tz';
-import { UNLOCK_WINDOW_MINUTES_BEFORE_START, UNLOCK_STUDIO_RADIUS } from './door-access.constants';
+import { UNLOCK_STUDIO_RADIUS, UNLOCK_WINDOW_MINUTES_BEFORE_START } from './door-access.constants';
+import { BookingsHelper } from './bookings.helper';
 
 /**
  * Helper class for validating door unlock requests.
@@ -26,6 +26,7 @@ export class UnlockDoorValidator {
     private readonly prismaService: PrismaService,
     private readonly loggerService: LoggerService,
     private readonly logger: Logger,
+    private readonly bookingService: BookingService,
   ) {}
 
   /**
@@ -286,26 +287,27 @@ export class UnlockDoorValidator {
       return null;
     }
 
-    // Get today's date range and current time in UTC
-    const { todayStartUtc, todayEndUtc, nowUtc } = getTodayDateRangeInUtc(
-      studio.timezone,
+    // Use BookingsHelper to find and validate bookings
+    const bookingsHelper = new BookingsHelper(this.bookingService);
+    const {
+      shouldCheckInClass,
+    } = await bookingsHelper.findBookingForUnlock(
+      userId,
+      studio,
     );
 
-    // Fetch bookings for today
-    const bookingsToday = await this.prismaService.booking.findMany({
-      where: {
-        user_id: userId,
-        studio_id: studioId,
-        deleted_at: null,
-        date: {
-          gte: todayStartUtc,
-          lte: todayEndUtc,
-        },
-      },
-      include: {
-        class: true,
-      },
-    });
+    // Get today's date range to check if there are any bookings today
+    // (needed to distinguish between no bookings vs bookings outside window)
+    const { todayStartUtc, todayEndUtc } = getTodayDateRangeInUtc(
+      studio.timezone,
+    );
+    const bookingsToday = await this.bookingService.findBookingsByDate(
+      userId,
+      todayStartUtc,
+      todayEndUtc,
+      { timezone: studio.timezone },
+      studioId,
+    );
 
     // Scenario 1: No bookings today
     if (bookingsToday.length === 0) {
@@ -327,31 +329,8 @@ export class UnlockDoorValidator {
       );
     }
 
-    // Calculate unlock windows for each booking
-    // User can unlock: X minutes before start time through end of class
-    const validBookings = bookingsToday.filter((booking) => {
-      const bookingStartUtc = booking.date;
-      const bookingEndUtc = this.calculateBookingEndTime(
-        bookingStartUtc,
-        booking.class.end_time,
-        studio.timezone,
-      );
-
-      // Calculate unlock window start time (X minutes before booking start)
-      const unlockWindowStartTime = subMinutes(
-        bookingStartUtc,
-        UNLOCK_WINDOW_MINUTES_BEFORE_START,
-      );
-
-      // Check if current time is within the unlock window
-      // Window: X minutes before start <= nowUtc <= end of class
-      return (
-        nowUtc >= unlockWindowStartTime && nowUtc <= bookingEndUtc
-      );
-    });
-
     // Scenario 2: Bookings exist but not within unlock window (early check-in or late check-in)
-    if (validBookings.length === 0) {
+    if (!shouldCheckInClass) {
       // Check if any booking starts within the unlock window to provide better context
       const unlockWindowFromNowUtc = getMinutesFromNowInUtc(
         studio.timezone,
@@ -385,31 +364,6 @@ export class UnlockDoorValidator {
     return null;
   }
 
-  /**
-   * Calculates the booking end time in UTC from booking start time and class end time.
-   * @param bookingStartUtc - Booking start time in UTC
-   * @param endTimeString - Class end time as string (e.g., "10:00") in studio timezone
-   * @param timezone - Studio timezone (e.g., 'America/New_York')
-   * @returns Booking end time in UTC
-   */
-  private calculateBookingEndTime(
-    bookingStartUtc: Date,
-    endTimeString: string,
-    timezone: string,
-  ): Date {
-    // Parse the end time string (format: "HH:mm")
-    const [hours, minutes] = endTimeString.split(':').map(Number);
-
-    // Convert booking start time to studio timezone to get the date
-    const bookingStartZoned = toZonedTime(bookingStartUtc, timezone);
-
-    // Create end time in studio timezone with the same date as booking start
-    const bookingEndZoned = new Date(bookingStartZoned);
-    bookingEndZoned.setHours(hours, minutes, 0, 0);
-
-    // Convert back to UTC
-    return fromZonedTime(bookingEndZoned, timezone);
-  }
 
   /**
    * Validates that user coordinates are within the studio's radius

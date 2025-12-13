@@ -8,7 +8,7 @@ export type UserWithSubscription = Prisma.UserGetPayload<{
 
 export type UserWithCountry = Prisma.UserGetPayload<{
   include: {
-    country: true;
+    country: { include: { door_access_provider: true } };
   };
 }>;
 
@@ -22,7 +22,7 @@ export type UserWithDoorAccessProvider = Prisma.UserGetPayload<{
 
 export type UserWithSubscriptionCountry = Prisma.UserGetPayload<{
   include: {
-    country: true;
+    country: { include: { door_access_provider: true } };
     inviter: { select: { invite_flow_type: true } };
     subscription: { include: { chargebee: true; studio: true } };
   };
@@ -40,6 +40,11 @@ export type UserWithBookingAndClass = {
       state: { id: string };
     };
   }[];
+  subscription?: {
+    studio: Pick<HomeStudio, 'id' | 'name' | 'city' | 'timezone'> & {
+      state: { id: string };
+    };
+  };
   country_id: string;
 };
 

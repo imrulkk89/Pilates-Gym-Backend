@@ -30,7 +30,6 @@ import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import * as fs from 'fs';
 import { BookingService } from 'src/booking/booking.service';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
-import { emailUpdateKisiEmail } from 'src/common/constants/email';
 import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { DoorAccessService } from 'src/door-access/door-access.service';
 import delay from 'src/helpers/delay';
@@ -55,6 +54,8 @@ import {
   UserWithBookingAndClass,
   UserWithSubscriptionCountry,
 } from './types';
+import { RegionalUrls } from 'src/country/types';
+import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
 
 @Injectable()
 export class UsersService {
@@ -82,7 +83,7 @@ export class UsersService {
 
       const studio = await this.prismaService.homeStudio.findUnique({
         where: { id: createUserDto.studio_id },
-        include: { capacity_settings: true },
+        include: { capacity_settings: true, country: true, state: true },
       });
 
       if (
@@ -144,7 +145,7 @@ export class UsersService {
           couponIds,
           subStartDate,
           freeTrialEndDate,
-          { homeStudio: studio.name },
+          { homeStudio: studio },
         );
 
       const chargebeeInfo = await this.chargebeeService.findAll();
@@ -319,41 +320,46 @@ export class UsersService {
       }
 
       // Create Kisi Member account after user + subscription are created
+      // Only create if Kisi is the door access provider for the user's country
       try {
-        const kisiMember = await this.kisiService.findOrCreateMember(
-          createUserDto.email.toLowerCase(),
-          `${createUserDto.first_name} ${createUserDto.last_name}`,
-        );
+        await withRegionalKisiGuard(user, async () => {
+          // Find or create Kisi member
+          const kisiMember = await this.kisiService.findOrCreateMember(
+            createUserDto.email.toLowerCase(),
+            `${createUserDto.first_name} ${createUserDto.last_name}`,
+          );
 
-        await this.prismaService.user.update({
-          where: { id: user.id },
-          data: {
-            kisi_id: kisiMember.id,
-          },
+          // Update user with Kisi ID
+          await this.prismaService.user.update({
+            where: { id: user.id },
+            data: {
+              kisi_id: kisiMember.id,
+            },
+          });
+
+          // Assign Kisi Roles after user + subscription are created
+          if (isRoaming) {
+            await this.kisiService.updateRoles(kisiMember.id, {
+              allAccess: true,
+            });
+          } else {
+            const studio = await this.prismaService.homeStudio.findUnique({
+              where: { id: createUserDto.studio_id },
+            });
+
+            await this.kisiService.updateRoles(kisiMember.id, {
+              allAccess: false,
+              group_id: parseInt(studio.kisi_group_id),
+            });
+          }
+
+          // Re-instate Kisi access, in case user is signing up again
+          // Disable Kisi access if a future member (re-instated on membership start)
+          await this.kisiService.updateUserAccess(
+            kisiMember.id,
+            newSubscription.status !== SubscriptionStatus.FUTURE,
+          );
         });
-
-        // Assign Kisi Roles after user + subscription are created
-        if (isRoaming) {
-          await this.kisiService.updateRoles(kisiMember.id, {
-            allAccess: true,
-          });
-        } else {
-          const studio = await this.prismaService.homeStudio.findUnique({
-            where: { id: createUserDto.studio_id },
-          });
-
-          await this.kisiService.updateRoles(kisiMember.id, {
-            allAccess: false,
-            group_id: parseInt(studio.kisi_group_id),
-          });
-        }
-
-        // Re-instate Kisi access, in case user is signing up again
-        // Disable Kisi access if a future member (re-instated on membership start)
-        await this.kisiService.updateUserAccess(
-          kisiMember.id,
-          newSubscription.status !== SubscriptionStatus.FUTURE,
-        );
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Signup - Kisi error')
@@ -506,30 +512,44 @@ export class UsersService {
             name += ` ${chargebeeUser.customer.last_name}`;
           }
 
-          try {
-            const kisiMember = await this.kisiService.findOrCreateMember(
-              chargebeeUser.customer.email.toLowerCase(),
-              name,
-            );
-
-            await this.prismaService.user.update({
-              where: { id: createdUser.id },
-              data: {
-                kisi_id: kisiMember.id,
+          // Fetch user with country info for Kisi guard
+          const userWithCountry = await this.prismaService.user.findUnique({
+            where: { id: createdUser.id },
+            include: {
+              country: {
+                include: { door_access_provider: true },
               },
+            },
+          });
+
+          try {
+            await withRegionalKisiGuard(userWithCountry, async () => {
+              // Find or create Kisi member
+              const kisiMember = await this.kisiService.findOrCreateMember(
+                chargebeeUser.customer.email.toLowerCase(),
+                name,
+              );
+
+              // Update user with Kisi ID
+              await this.prismaService.user.update({
+                where: { id: createdUser.id },
+                data: {
+                  kisi_id: kisiMember.id,
+                },
+              });
+
+              // Assign Kisi Roles after user + subscription are created
+              const kisiOptions: any = {};
+
+              if (isRoaming) {
+                kisiOptions.allAccess = true;
+              } else {
+                kisiOptions.allAccess = false;
+                kisiOptions.group_id = parseInt(studio.kisi_group_id);
+              }
+
+              await this.kisiService.updateRoles(kisiMember.id, kisiOptions);
             });
-
-            // Assign Kisi Roles after user + subscription are created
-            const kisiOptions: any = {};
-
-            if (isRoaming) {
-              kisiOptions.allAccess = true;
-            } else {
-              kisiOptions.allAccess = true;
-              kisiOptions.group_id = parseInt(studio.kisi_group_id);
-            }
-
-            await this.kisiService.updateRoles(kisiMember.id, kisiOptions);
           } catch (error) {
             Sentry.captureException(error);
           }
@@ -560,7 +580,7 @@ export class UsersService {
         subscription: {
           include: { chargebee: true, studio: true },
         },
-        country: true,
+        country: { include: { door_access_provider: true } },
         inviter: { select: { invite_flow_type: true } },
       },
     });
@@ -583,6 +603,7 @@ export class UsersService {
         email: true,
         first_name: true,
         last_name: true,
+        country: { include: { door_access_provider: true } },
       },
     });
   }
@@ -624,6 +645,23 @@ export class UsersService {
           email: true,
           invite_code: true,
           country_id: true,
+          subscription: {
+            select: {
+              studio: {
+                select: {
+                  id: true,
+                  name: true,
+                  city: true,
+                  timezone: true,
+                  state: {
+                    select: {
+                      id: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
           Booking: bookingId
             ? {
                 where: { id: bookingId, deleted_at: null },
@@ -657,6 +695,10 @@ export class UsersService {
       throw new NotFoundException('User not found or invalid invite code');
     }
 
+    const studio = user.Booking?.[0]?.studio
+      ? user.Booking?.[0]?.studio
+      : user.subscription?.studio;
+
     return {
       id: user.id,
       first_name: user.first_name,
@@ -664,7 +706,7 @@ export class UsersService {
       email: user.email,
       invite_code: user.invite_code,
       class: user.Booking?.[0]?.class ?? undefined,
-      studio: user.Booking?.[0]?.studio ?? undefined,
+      studio: studio ?? undefined,
       country_id: user.country_id,
     } satisfies UserInfoResponsePayload;
   }
@@ -734,24 +776,33 @@ export class UsersService {
     // Send user email about Kisi update
     if (updateUserDto.email && originalUser.email !== updateUserDto.email) {
       try {
-        const kisiMember = await this.kisiService.findOrCreateMember(
-          updateUserDto.email,
-          `${updateUserDto.first_name} ${updateUserDto.last_name}`,
-        );
+        await withRegionalKisiGuard(originalUser, async () => {
+          // Find or create new Kisi member
+          const kisiMember = await this.kisiService.findOrCreateMember(
+            updateUserDto.email,
+            `${updateUserDto.first_name} ${updateUserDto.last_name}`,
+          );
 
-        await this.prismaService.user.update({
-          where: { id: userId },
-          data: { kisi_id: kisiMember.id },
+          if (kisiMember) {
+            // Update user with new Kisi ID
+            await this.prismaService.user.update({
+              where: { id: userId },
+              data: { kisi_id: kisiMember.id },
+            });
+
+            // Assign roles from old account to new account
+            await this.kisiService.duplicateAccessRoles(
+              originalUser.kisi_id,
+              kisiMember.id,
+            );
+
+            // Revoke access on old Kisi account
+            await this.kisiService.updateUserAccess(
+              originalUser.kisi_id,
+              false,
+            );
+          }
         });
-
-        // Assign roles
-        await this.kisiService.duplicateAccessRoles(
-          originalUser.kisi_id,
-          kisiMember.id,
-        );
-
-        // Revoke access on old Kisi account
-        await this.kisiService.updateUserAccess(originalUser.kisi_id, false);
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Update user email - Kisi error')
@@ -939,7 +990,10 @@ export class UsersService {
   async removeUser(userId: string): Promise<UserWithSubscriptionCountry> {
     const user = await this.prismaService.user.findUnique({
       where: { id: userId },
-      include: { subscription: true },
+      include: {
+        subscription: true,
+        country: { include: { door_access_provider: true } },
+      },
     });
 
     const deleteCount = await this.prismaService.user.count({
@@ -971,18 +1025,23 @@ export class UsersService {
       email: newUserEmail,
     });
 
-    // Change Kisi email + suspend kisi access
+    // Change Kisi email + suspend kisi access (only if Kisi is the door access provider)
     try {
-      const kisiMember = await this.kisiService.findOrCreateMember(
-        newUserEmail,
-        `${user.first_name} ${user.last_name}`,
-      );
+      await withRegionalKisiGuard(user, async () => {
+        // Find or create new Kisi member
+        const kisiMember = await this.kisiService.findOrCreateMember(
+          newUserEmail,
+          `${user.first_name} ${user.last_name}`,
+        );
 
-      newKisiId = kisiMember.id;
+        if (kisiMember) {
+          newKisiId = kisiMember.id;
 
-      // Revoke access both Kisi accounts
-      await this.kisiService.updateUserAccess(user.kisi_id, false);
-      await this.kisiService.updateUserAccess(newKisiId, false);
+          // Revoke access on both Kisi accounts
+          await this.kisiService.updateUserAccess(user.kisi_id, false);
+          await this.kisiService.updateUserAccess(newKisiId, false);
+        }
+      });
     } catch (error) {
       Sentry.getCurrentScope()
         .setTransactionName('Soft-delete user - Kisi error')
@@ -1024,7 +1083,7 @@ export class UsersService {
         subscription: {
           include: { chargebee: true, studio: true },
         },
-        country: true,
+        country: { include: { door_access_provider: true } },
         inviter: { select: { invite_flow_type: true } },
       },
     });
@@ -1059,17 +1118,16 @@ export class UsersService {
     }
   }
 
-  @CatchWithSentry('Accept legal document error', {rethrowError: false})
+  @CatchWithSentry('Accept legal document error', { rethrowError: false })
   async acceptLegalDocument(userId: string, type: LegalDocumentType) {
-
     const userDetails = await this.prismaService.user.findUniqueOrThrow({
       where: {
         id: userId,
       },
       include: {
         country: {
-          select: { terms_url: true }
-        }
+          select: { regional_urls: true },
+        },
       },
     });
 
@@ -1077,10 +1135,12 @@ export class UsersService {
       throw new HttpException('Country not found', HttpStatus.NOT_FOUND);
     }
 
+    const regionalUrls = userDetails.country.regional_urls as RegionalUrls;
+
     let details = '';
-    if(type === LegalDocumentType.TERMS_CONDITIONS) {
-      details = userDetails.country.terms_url;
-    } 
+    if (type === LegalDocumentType.TERMS_CONDITIONS) {
+      details = regionalUrls.terms_url ?? '';
+    }
 
     await this.prismaService.documentAcceptance.create({
       data: {

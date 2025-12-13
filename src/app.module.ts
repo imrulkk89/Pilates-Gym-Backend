@@ -35,7 +35,6 @@ import { SurveyModule } from './survey/survey.module';
 import { SyncModule } from './sync/sync.module';
 import { UsersModule } from './users/users.module';
 import { WebhookModule } from './webhook/webhook.module';
-import { TermsPrivacyModule } from './terms-privacy/terms-privacy.module';
 
 @Module({
   imports: [
@@ -84,7 +83,6 @@ import { TermsPrivacyModule } from './terms-privacy/terms-privacy.module';
     CountryModule,
     ChargebeeEstimateModule,
     FeatureFlagModule,
-    TermsPrivacyModule,
   ],
   controllers: [AppController],
   providers: [AppService],

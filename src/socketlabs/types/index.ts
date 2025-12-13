@@ -17,3 +17,9 @@ export type SocketLabsMethod = (
   user: User | UserWithCountry,
   args?: Record<string, any>,
 ) => Promise<any>;
+
+export interface CountrySpecificFields {
+  commonMergeFields?: Record<string, any>;
+  replyTo?: string;
+  templateId?: number;
+}

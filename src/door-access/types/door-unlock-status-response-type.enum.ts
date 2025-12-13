@@ -11,8 +11,6 @@ export enum DoorUnlockStatusResponseType {
   wrong_studio = 'wrong_studio',
   /** User is trying to check in too early */
   early_check_in = 'early_check_in',
-  /** User is trying to check in after all bookings have passed */
-  late_check_in = 'late_check_in',
   /** User has already checked in */
   already_checked_in = 'already_checked_in',
   /** User is not at the studio location */
