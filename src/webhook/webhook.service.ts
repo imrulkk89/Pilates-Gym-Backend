@@ -611,7 +611,12 @@ export class WebhookService {
         },
         include: {
           studio: true,
-          user: { include: { country: { include: { door_access_provider: true } }, inviter: true } },
+          user: {
+            include: {
+              country: { include: { door_access_provider: true } },
+              inviter: true,
+            },
+          },
           chargebee: true,
         },
       });
@@ -660,7 +665,10 @@ export class WebhookService {
           Sentry.captureException(error);
         });
         // Log error but don't fail webhook processing
-        console.error(`Failed to revoke door access for user ${user.id}:`, error);
+        console.error(
+          `Failed to revoke door access for user ${user.id}:`,
+          error,
+        );
       }
 
       // Make Segment call

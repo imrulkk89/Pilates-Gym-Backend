@@ -35,6 +35,7 @@ import { SurveyModule } from './survey/survey.module';
 import { SyncModule } from './sync/sync.module';
 import { UsersModule } from './users/users.module';
 import { WebhookModule } from './webhook/webhook.module';
+import { PublicModule } from './public/public.module';
 
 @Module({
   imports: [
@@ -83,6 +84,7 @@ import { WebhookModule } from './webhook/webhook.module';
     CountryModule,
     ChargebeeEstimateModule,
     FeatureFlagModule,
+    PublicModule,
   ],
   controllers: [AppController],
   providers: [AppService],
