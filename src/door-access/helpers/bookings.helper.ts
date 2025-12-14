@@ -15,6 +15,74 @@ export class BookingsHelper {
   ) {}
 
   /**
+   * Checks if current time is within the unlock window for any booking at the specified studio.
+   * Filters bookings by studio.id, finds the most recent booking, and checks if nowUtc is within unlock window.
+   *
+   * @param studio - Studio object with timezone and id
+   * @param bookingsAtStudioToday - Array of bookings today for the specified studio
+   * @returns true if current time is within unlock window for any booking at this studio, false otherwise
+   */
+  async isWithinUnlockWindow(
+    studio: any,
+    bookingsAtStudioToday: any[],
+  ): Promise<boolean> {
+
+    if (bookingsAtStudioToday.length === 0) {
+      return false;
+    }
+
+    // Get current time in UTC
+    const { nowUtc } = getTodayDateRangeInUtc(studio.timezone);
+    const currentTime = nowUtc;
+
+    // Find bookings within unlock window
+    const validBookings = bookingsAtStudioToday.filter((booking) => {
+      // Validate required fields exist
+      if (!booking?.date || !booking?.class?.end_time) {
+        return false;
+      }
+
+      const bookingStartUtc = booking.date;
+
+      // Validate bookingStartUtc is a valid Date
+      if (!(bookingStartUtc instanceof Date) || isNaN(bookingStartUtc.getTime())) {
+        return false;
+      }
+
+      // Calculate booking end time - handle errors gracefully
+      let bookingEndUtc: Date;
+      try {
+        bookingEndUtc = this.calculateBookingEndTime(
+          bookingStartUtc,
+          booking.class.end_time,
+          studio.timezone,
+        );
+
+        // Validate calculated end time is valid
+        if (!(bookingEndUtc instanceof Date) || isNaN(bookingEndUtc.getTime())) {
+          return false;
+        }
+      } catch (error) {
+        return false;
+      }
+
+      // Calculate unlock window start time (X minutes before booking start)
+      const unlockWindowStartTime = subMinutes(
+        bookingStartUtc,
+        UNLOCK_WINDOW_MINUTES_BEFORE_START,
+      );
+
+      // Check if current time is within the unlock window
+      // Window: X minutes before start <= currentTime <= end of class
+      return (
+        currentTime >= unlockWindowStartTime && currentTime <= bookingEndUtc
+      );
+    });
+
+    return validBookings.length > 0;
+  }
+
+  /**
    * Finds and validates bookings for a door unlock event.
    * Returns booking data and check-in status without performing any updates.
    *
@@ -26,7 +94,7 @@ export class BookingsHelper {
   async findBookingForUnlock(
     userId: string,
     studio: any,
-    existingBookings?: any[],
+    bookingsToday: any[],
   ): Promise<{
     bookingId: string | null;
     booking: any | null;
@@ -34,29 +102,12 @@ export class BookingsHelper {
     shouldCheckInClass: boolean;
   }> {
     // Get today's date range and current time in UTC
-    const { todayStartUtc, todayEndUtc, nowUtc } = getTodayDateRangeInUtc(
+    const { nowUtc } = getTodayDateRangeInUtc(
       studio.timezone,
     );
 
     // Use provided now or use nowUtc from date range
     const currentTime = nowUtc;
-
-    // Use provided bookings or fetch if not provided
-    let bookingsToday = existingBookings;
-    if (!bookingsToday) {
-      bookingsToday = await this.bookingService.findBookingsByDate(
-        userId,
-        todayStartUtc,
-        todayEndUtc,
-        { timezone: studio.timezone },
-        studio.id,
-      );
-    } else {
-      // Filter bookings by studio if using existing bookings (they might include all studios)
-      bookingsToday = bookingsToday.filter(
-        (booking) => booking.studio_id === studio.id,
-      );
-    }
 
     if (bookingsToday.length === 0) {
       return {

@@ -12,7 +12,7 @@ import {
   getMinutesFromNowInUtc,
 } from 'src/helpers/date-converters';
 import { calculateDistance } from './distance.helper';
-import { Coordinates } from '../types/unlock-door-params.interface';
+import { Coordinates, UnlockDoorParams } from '../types/unlock-door-params.interface';
 import { UNLOCK_STUDIO_RADIUS, UNLOCK_WINDOW_MINUTES_BEFORE_START } from './door-access.constants';
 import { BookingsHelper } from './bookings.helper';
 
@@ -70,24 +70,17 @@ export class UnlockDoorValidator {
   }
 
   /**
-   * Fetches and validates that the user exists
-   * @param userId - The user ID to validate
+   * Validates that the user exists
+   * @param user - The user object to validate (null if not found)
+   * @param userId - The user ID (for logging context)
    * @param studioId - The studio ID (for logging context)
-   * @param includeInviter - Whether to include inviter relation (for referral credits)
-   * @returns Object with user if found, or error response if not found
+   * @returns Error response if user is null, null if valid
    */
-  async validateUser(
+  validateUserExists(
+    user: any | null,
     userId: string,
     studioId: string,
-    includeInviter: boolean = false,
-  ): Promise<{ user: any; error?: UnlockDoorResponseWithHttpStatus }> {
-    const user = await this.prismaService.user.findUnique({
-      where: { id: userId },
-      include: {
-        inviter: includeInviter ? true : undefined,
-      },
-    });
-
+  ): UnlockDoorResponseWithHttpStatus | null {
     if (!user) {
       this.loggerService.error(
         this.logger,
@@ -103,44 +96,27 @@ export class UnlockDoorValidator {
         },
       );
 
-      return {
-        user: null,
-        error: mapStatusToResponse(
-          DoorUnlockStatusResponseType.error,
-          'User not found',
-        ),
-      };
+      return mapStatusToResponse(
+        DoorUnlockStatusResponseType.error,
+        'User not found',
+      );
     }
 
-    return { user };
+    return null;
   }
 
   /**
-   * Fetches and validates that the studio exists with required relations
-   * @param studioId - The studio ID to validate
+   * Validates that the studio exists
+   * @param studio - The studio object to validate (null if not found)
+   * @param studioId - The studio ID (for logging context)
    * @param userId - The user ID (for logging context)
-   * @returns Object with studio if found, or error response if not found
+   * @returns Error response if studio is null, null if valid
    */
-  async validateStudio(
+  validateStudioExists(
+    studio: StudioWithDoorAccess | null,
     studioId: string,
     userId: string,
-  ): Promise<{
-    studio: StudioWithDoorAccess | null;
-    error?: UnlockDoorResponseWithHttpStatus;
-  }> {
-    const studio: StudioWithDoorAccess | null =
-      await this.prismaService.homeStudio.findUnique({
-        where: { id: studioId },
-        include: {
-          country: {
-            include: {
-              door_access_provider: true,
-            },
-          },
-          doorAccessSettings: true,
-        },
-      });
-
+  ): UnlockDoorResponseWithHttpStatus | null {
     if (!studio) {
       this.loggerService.error(
         this.logger,
@@ -156,16 +132,13 @@ export class UnlockDoorValidator {
         },
       );
 
-      return {
-        studio: null,
-        error: mapStatusToResponse(
-          DoorUnlockStatusResponseType.error,
-          'Studio not found',
-        ),
-      };
+      return mapStatusToResponse(
+        DoorUnlockStatusResponseType.error,
+        'Studio not found',
+      );
     }
 
-    return { studio };
+    return null;
   }
 
   /**
@@ -176,36 +149,26 @@ export class UnlockDoorValidator {
    * @param doorId - The door ID from the request (optional)
    * @returns Error response if not configured or doorId is invalid, null if valid
    */
-  validateDoorAccessConfigured(
+  validateQRCode(
     studio: StudioWithDoorAccess,
-    userId: string,
-    studioId: string,
-    doorId?: string,
+    params: UnlockDoorParams,
   ): UnlockDoorResponseWithHttpStatus | null {
-    // Check if door access provider is configured
-    if (!studio.country?.door_access_provider) {
-      const studioName = studio.name || 'Unknown';
-      const countryName = studio.country?.name || 'Unknown';
+    const { userId, studioId, doorId, coordinates } = params;
 
+    if (!coordinates || coordinates.latitude === null || coordinates.longitude === null) {
       this.loggerService.error(
         this.logger,
-        `Door access not configured for studio. userId: ${userId}, studioId: ${studioId}, studioName: ${studioName}, countryName: ${countryName}`,
+        `Coordinates are required for door unlock request. userId: ${userId}, studioId: ${studioId}, doorId: ${doorId}`,
         {
-          transactionName: 'DoorAccess - door access not configured',
+          transactionName: 'DoorAccess - coordinates required',
           context: {
-            unlock: {
-              userId,
-              studioId,
-              studioName,
-              countryName,
-            },
+            unlock: { userId, studioId, doorId },
           },
         },
       );
-
       return mapStatusToResponse(
-        DoorUnlockStatusResponseType.error,
-        `Door access is not configured for ${studioName} (${countryName}). Please contact support for assistance.`,
+        DoorUnlockStatusResponseType.invalid_qr,
+        'Coordinates are required',
       );
     }
 
@@ -242,133 +205,81 @@ export class UnlockDoorValidator {
    * - The user has bookings at a different studio than the one they're trying to unlock, OR
    * - The studio is in Member Access mode, user doesn't have All-Access, and requested studio is not their Home Studio
    *
-   * @param userId - The user ID
-   * @param studioId - The studio ID from the request (QR code)
+   * @param user - The user object (already fetched)
    * @param studio - The studio object with timezone and door IDs information
-   * @param bookingsToday - Optional array of bookings already fetched (to avoid redundant DB calls)
+   * @param bookingsToday - Array of bookings already fetched
    * @returns Error response if booking studio doesn't match requested studio, null if valid
    */
   async validateWrongStudio(
-    userId: string,
-    studioId: string,
+    user: any,
     studio: StudioWithDoorAccess,
-    bookingsToday?: any[],
+    bookingsToday: any[],
   ): Promise<UnlockDoorResponseWithHttpStatus | null> {
-
-    // If membership access, check if user has All-Access or if this is their Home Studio
-    if (this.shouldSkipBookingValidation(studio)) {
-      // Fetch user's subscription to check All-Access and Home Studio
-      const userSubscription = await this.prismaService.subscription.findUnique({
-        where: { user_id: userId },
-        include: {
-          studio: {
-            select: { id: true, name: true },
+    const userSubscription = user.subscription;
+    
+    // If no subscription, user cannot access any studio
+    if (!userSubscription) {
+      this.loggerService.warn(
+        this.logger,
+        `User without subscription trying to unlock door. userId: ${user.id}, requestedStudioId: ${studio.id}`,
+        {
+          transactionName: 'DoorAccess - no subscription',
+          context: {
+            unlock: {
+              userId: user.id,
+              requestedStudioId: studio.id,
+            },
           },
         },
+      );
+      return mapStatusToResponse(
+        DoorUnlockStatusResponseType.error,
+        'You do not have an active membership. Please contact support for assistance.',
+      );
+    }
+
+    // Check if user's home studio matches the requested studio
+    const homeStudioId = userSubscription.studio_id;
+    if (homeStudioId === studio.id) {
+      return null; // Validation passed - user's home studio matches the requested studio
+    }
+
+    // Check if user has all access Subscription
+    const hasAllAccess = !!userSubscription.all_access;
+    if (hasAllAccess) {
+      return null; // Validation passed - user has all access Subscription
+    }
+
+    // User is at the wrong studio - determine error message
+    // If user has bookings, use the booking studio name; otherwise use home studio name
+    let studioName: string;
+    let bookingStudioId: string | undefined;
+    
+    if (bookingsToday.length > 0) {
+      // User has bookings - fetch the studio name from their actual bookings
+      const bookingStudio = await this.prismaService.homeStudio.findUnique({
+        where: { id: bookingsToday[0].studio_id },
+        select: { name: true },
       });
-
-      // If user has no subscription, deny access
-      if (!userSubscription) {
-        this.loggerService.warn(
-          this.logger,
-          `User without subscription trying to unlock door at member access studio. userId: ${userId}, requestedStudioId: ${studioId}`,
-          {
-            transactionName: 'DoorAccess - no subscription (member access)',
-            context: {
-              unlock: {
-                userId,
-                requestedStudioId: studioId,
-              },
-            },
-          },
-        );
-
-        return mapStatusToResponse(
-          DoorUnlockStatusResponseType.error,
-          'You do not have an active membership. Please contact support for assistance.',
-        );
-      }
-
-      // User has subscription - check All-Access and Home Studio
-      const hasAllAccess = !!userSubscription.all_access;
-      const homeStudioId = userSubscription.studio_id;
-
-      // If user doesn't have All-Access and requested studio is not their Home Studio
-      if (!hasAllAccess && homeStudioId !== studioId) {
-        const homeStudioName = userSubscription.studio?.name || 'your home studio';
-
-        this.loggerService.warn(
-          this.logger,
-          `User without All-Access trying to unlock door at non-home studio. userId: ${userId}, requestedStudioId: ${studioId}, homeStudioId: ${homeStudioId}`,
-          {
-            transactionName: 'DoorAccess - wrong studio (member access)',
-            context: {
-              unlock: {
-                userId,
-                requestedStudioId: studioId,
-                homeStudioId,
-                hasAllAccess,
-              },
-            },
-          },
-        );
-
-        return mapStatusToResponse(
-          DoorUnlockStatusResponseType.wrong_studio,
-          `You are at the wrong location. Your home studio is ${homeStudioName}.`,
-        );
-      }
-
-      // User has All-Access or is at their Home Studio - validation passed
-      return null;
+      studioName = bookingStudio?.name || 'your booked studio';
+      bookingStudioId = bookingsToday[0].studio_id;
+    } else {
+      // No bookings - use home studio name from subscription
+      studioName = userSubscription.studio?.name || 'your home studio';
     }
-
-    // Use provided bookings or fetch if not provided
-    let allBookingsToday = bookingsToday;
-    if (!allBookingsToday) {
-      const { todayStartUtc, todayEndUtc } = getTodayDateRangeInUtc(
-        studio.timezone,
-      );
-      allBookingsToday = await this.bookingService.findBookingsByDate(
-        userId,
-        todayStartUtc,
-        todayEndUtc,
-        { timezone: studio.timezone },
-        // No studio filter to get all bookings
-      );
-    }
-
-    // Check if any booking's studio matches the requested studio
-    const bookingsAtRequestedStudio = allBookingsToday.filter(
-      (booking) => booking.studio_id === studioId,
-    );
-
-    // If user has bookings at the requested studio, validation passed
-    if (bookingsAtRequestedStudio.length > 0) {
-      return null;
-    }
-
-    // User has no bookings at the requested studio - they're at wrong studio
-    // Find the studio name from their actual bookings
-    const bookingStudio = allBookingsToday.length > 0
-      ? await this.prismaService.homeStudio.findUnique({
-          where: { id: allBookingsToday[0].studio_id },
-          select: { name: true },
-        })
-      : null;
-
-    const studioName = bookingStudio?.name || 'your booked studio';
 
     this.loggerService.warn(
       this.logger,
-      `User trying to unlock door at wrong studio. userId: ${userId}, requestedStudioId: ${studioId}, bookingStudioId: ${allBookingsToday[0]?.studio_id}`,
+      `User trying to unlock door at wrong studio. userId: ${user.id}, requestedStudioId: ${studio.id}, homeStudioId: ${homeStudioId}, bookingStudioId: ${bookingStudioId}`,
       {
         transactionName: 'DoorAccess - wrong studio',
         context: {
           unlock: {
-            userId,
-            requestedStudioId: studioId,
-            bookingStudioId: allBookingsToday[0]?.studio_id,
+            userId: user.id,
+            requestedStudioId: studio.id,
+            homeStudioId,
+            bookingStudioId,
+            hasAllAccess: false,
           },
         },
       },
@@ -376,76 +287,12 @@ export class UnlockDoorValidator {
 
     return mapStatusToResponse(
       DoorUnlockStatusResponseType.wrong_studio,
-      `You are at the wrong studio. Please check your booking and try again. Your upcoming class is at ${studioName}.`,
+      bookingsToday.length > 0
+        ? `You are at the wrong studio. Please check your booking and try again. Your upcoming class is at ${studioName}.`
+        : `You are at the wrong location. Your home studio is ${studioName}.`,
     );
   }
 
-  async validateDoorId(
-    doorId: string | undefined,
-    studio: StudioWithDoorAccess,
-    userId: string,
-    studioId: string,
-  ): Promise<UnlockDoorResponseWithHttpStatus | null> {
-    if (doorId && !studio.verkadaDoorIds.includes(doorId)) {
-      this.loggerService.error(
-        this.logger,
-        `Door id ${doorId} not found in studio.verkadaDoorIds for studio id - ${studioId}, studioName: ${studio.name}. User ID: ${userId}.`,
-        {
-          transactionName:
-            'DoorAccess - door id not found in studio.verkadaDoorIds',
-          context: {
-            unlock: {
-              userId,
-              studioId,
-              doorId,
-              studioName: studio.name,
-            },
-          },
-        },
-      );
-
-      // Find the upcoming class's studio name
-      const nowUtc = new Date();
-      const upcomingBooking = await this.prismaService.booking.findFirst({
-        where: {
-          user_id: userId,
-          deleted_at: null,
-          date: {
-            gte: nowUtc,
-          },
-        },
-        include: {
-          studio: true,
-        },
-        orderBy: {
-          date: 'asc',
-        },
-      });
-
-      const studioName = upcomingBooking?.studio?.name || studio.name;
-      return mapStatusToResponse(
-        DoorUnlockStatusResponseType.wrong_studio,
-        `Your upcoming class is at ${studioName}`,
-      );
-    }
-
-    return null;
-  }
-
-  /**
-   * Checks if booking validation should be skipped based on access control type
-   * @param studio - The studio object with door access settings
-   * @returns true if booking validation should be skipped (membership access), false otherwise
-   */
-  private shouldSkipBookingValidation(
-    studio: StudioWithDoorAccess,
-  ): boolean {
-    // If membership access, no booking validation needed
-    return (
-      studio.doorAccessSettings?.accessControlType ??
-      AccessControlType.BOOKING_CONTROL_ACCESS
-    ) !== AccessControlType.BOOKING_CONTROL_ACCESS;
-  }
 
   /**
    * Validates that the user has bookings today for booking-based access
@@ -454,117 +301,94 @@ export class UnlockDoorValidator {
    * @param studio - The studio object with timezone and access settings
    * @returns Object with error response if no bookings found today, or bookings array if valid
    */
-  async validateNoBookingToday(
-    userId: string,
-    studioId: string,
+  /**
+   * Validates that the user has bookings today for booking-based access
+   * @param bookingsToday - Array of bookings for today (already fetched)
+   * @param user - The user object (already fetched)
+   * @param studio - The studio object with access settings
+   * @returns Error response if no bookings found today, null if valid
+   */
+  validateNoBookingToday(
+    bookingsToday: any[],
+    user: any,
     studio: StudioWithDoorAccess,
-  ): Promise<{ error: UnlockDoorResponseWithHttpStatus | null; bookings: any[] }> {
-    // If membership access, no booking validation needed
-    if (this.shouldSkipBookingValidation(studio)) {
-      return { error: null, bookings: [] };
-    }
-
-    // Get today's date range to check if there are any bookings today
-    // (needed to distinguish between no bookings vs bookings outside window)
-    // Note: We don't filter by studioId here - we want to check all bookings
-    // The wrong studio check will be done separately in validateWrongStudio
-    const { todayStartUtc, todayEndUtc } = getTodayDateRangeInUtc(
-      studio.timezone,
-    );
-    const bookingsToday = await this.bookingService.findBookingsByDate(
-      userId,
-      todayStartUtc,
-      todayEndUtc,
-      { timezone: studio.timezone },
-      // Don't pass studioId filter - we want all bookings to check if user has any bookings today
-    );
+  ): UnlockDoorResponseWithHttpStatus | null {
 
     // Scenario - No bookings today check
     if (bookingsToday.length === 0) {
       this.loggerService.warn(
         this.logger,
-        `No bookings found for today. userId: ${userId}, studioId: ${studioId}. User ID: ${userId}.`,
+        `No bookings found for today. userId: ${user.id}, studioId: ${studio.id}. User ID: ${user.id}.`,
         {
           transactionName: 'DoorAccess - no booking today',
           context: {
             unlock: {
-              userId,
-              studioId,
+              userId: user.id,
+              studioId: studio.id,
             },
           },
         },
       );
-      return {
-        error: mapStatusToResponse(
-          DoorUnlockStatusResponseType.no_booking_today
-        ),
-        bookings: [],
-      };
+      return mapStatusToResponse(
+        DoorUnlockStatusResponseType.no_booking_today
+      );
     }
 
     // Validation passed - user has bookings today (but we'll check if it's the right studio in validateWrongStudio)
-    return { error: null, bookings: bookingsToday };
+    return null;
   }
 
   /**
    * Validates booking access control for booking-based access
    * Checks for bookings today and validates timing windows (X minutes before start through end of class)
-   * @param userId - The user ID
-   * @param studioId - The studio ID
+   * @param user - The user object (already fetched)
    * @param studio - The studio object with timezone and access settings
-   * @param bookingsToday - Optional array of bookings already fetched (to avoid redundant DB calls)
+   * @param bookingsToday - Array of bookings already fetched
    * @returns Error response if validation fails, null if valid
    */
-  async validateEarlyCheckIn(
-    userId: string,
-    studioId: string,
+  async validateBookingAccessControl(
+    user: any,
     studio: StudioWithDoorAccess,
-    bookingsToday?: any[],
+    bookingsToday: any[],
   ): Promise<UnlockDoorResponseWithHttpStatus | null> {
-    // If membership access, no booking validation needed
-    if (this.shouldSkipBookingValidation(studio)) {
-      return null;
+
+    // Technically this should never happen as we already checked for no bookings today in validateNoBookingToday
+    // Defensive checking to avoid any unexpected behavior
+    if (bookingsToday.length === 0) {
+      this.loggerService.error(this.logger, 'No bookings found for today', {
+        transactionName: 'DoorAccess - no booking today',
+        context: {
+          unlock: { userId: user.id, studioId: studio.id },
+        },
+      });
+      return mapStatusToResponse(DoorUnlockStatusResponseType.no_booking_today);
     }
 
-    // Use BookingsHelper to find and validate bookings
-    // Pass bookingsToday to avoid redundant DB query
+    // Check if current time is within unlock window for bookings at this studio
     const bookingsHelper = new BookingsHelper(this.bookingService);
-    const {
-      shouldCheckInClass,
-    } = await bookingsHelper.findBookingForUnlock(
-      userId,
-      studio,
-      bookingsToday, // Pass pre-fetched bookings to avoid redundant DB query
-    );
 
     // Filter bookings by studio for error message context
-    const bookingsAtStudio = bookingsToday?.filter(
-      (booking) => booking.studio_id === studioId,
-    ) || [];
+    const bookingsAtStudio = bookingsToday.filter(
+      (booking) => booking.studio_id === studio.id,
+    );
+
+    const isWithinUnlockWindow = await bookingsHelper.isWithinUnlockWindow(
+      studio,
+      bookingsAtStudio,
+    );
 
     // Scenario - Early check-in check
-    if (!shouldCheckInClass) {
-      // Check if any booking starts within the unlock window to provide better context
-      const unlockWindowFromNowUtc = getMinutesFromNowInUtc(
-        studio.timezone,
-        UNLOCK_WINDOW_MINUTES_BEFORE_START,
-      );
-      const hasBookingWithinUnlockWindow = bookingsAtStudio.some((booking) => {
-        return booking.date <= unlockWindowFromNowUtc;
-      });
-
+    if (!isWithinUnlockWindow) {
       this.loggerService.warn(
         this.logger,
-        `User has bookings today but not within unlock window. userId: ${userId}, studioId: ${studioId}, hasBookingWithinUnlockWindow: ${hasBookingWithinUnlockWindow}`,
+        `User has bookings today but not within unlock window. userId: ${user.id}, studioId: ${studio.id}`,
         {
           transactionName: 'DoorAccess - early check in',
           context: {
             unlock: {
-              userId,
-              studioId,
-              bookingsTodayCount: bookingsAtStudio.length,
-              hasBookingWithinUnlockWindow,
-            },
+              userId: user.id,
+              studioId: studio.id,
+              bookingsTodayCount: bookingsAtStudio.length,            },
           },
         },
       );
@@ -582,18 +406,38 @@ export class UnlockDoorValidator {
    * Validates that user coordinates are within the studio's radius
    * @param coordinates - The user coordinates to validate
    * @param studio - The studio object
-   * @param userId - The user ID
-   * @param studioId - The studio ID
+   * @param user - The user object (already fetched)
    * @returns Error response if validation fails, null if valid
    */
-  async validateUserCoordinates(
+  async validateUserNotAtStudio(
     coordinates: Coordinates,
     studio: StudioWithDoorAccess,
+    user: any,
   ): Promise<UnlockDoorResponseWithHttpStatus | null> {
+
     // Studio coordinates from lat/long fields
     if (studio.lat === null || studio.long === null) {
-      // Studio doesn't have coordinates configured, skip validation
-      return null;
+      const studioName = studio.name || 'Unknown';
+      
+      this.loggerService.error(
+        this.logger,
+        `Studio coordinates not configured for door unlock request. userId: ${user.id}, studioId: ${studio.id}, studioName: ${studioName}`,
+        {
+          transactionName: 'DoorAccess - studio coordinates not configured',
+          context: {
+            unlock: {
+              userId: user.id,
+              studioId: studio.id,
+              studioName,
+            },
+          },
+        },
+      );
+
+      return mapStatusToResponse(
+        DoorUnlockStatusResponseType.error,
+        `Studio coordinates are not configured for ${studioName}. Please contact support for assistance.`,
+      );
     }
     
     const studioCoordinates: Coordinates = {
