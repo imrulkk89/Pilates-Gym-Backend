@@ -1,6 +1,7 @@
-import { PauseType, PriceType } from '@prisma/client';
-import { JsonObject } from '@prisma/client/runtime/library';
+import { DoorAccessProviderType, PauseType, PriceType } from '@prisma/client';
+import { JsonObject, JsonValue } from '@prisma/client/runtime/library';
 import { Exclude, Expose, Type } from 'class-transformer';
+import { RegionalUrls } from 'src/country/types';
 
 class BookingSettingsDto {
   @Expose() id: string;
@@ -89,6 +90,14 @@ class BillingAddressDto {
   @Expose() line2?: string;
 }
 
+class DoorAccessProviderDto {
+  @Expose() id: string;
+  @Expose() name: DoorAccessProviderType;
+  @Expose() config: JsonValue | null;
+  @Expose() created_at: Date;
+  @Expose() updated_at: Date;
+}
+
 class CountryDto {
   @Expose() id: string;
   @Expose() name: string;
@@ -98,9 +107,11 @@ class CountryDto {
   @Expose() language: string;
   @Expose() require_billing_address: boolean;
   @Expose() time_format: string;
-  @Expose() regional_urls: Record<string, string> | null;
-  @Expose() terms_url: string | null;
-  @Expose() privacy_url: string | null;
+  @Expose() regional_urls: RegionalUrls | null;
+
+  @Type(() => DoorAccessProviderDto)
+  @Expose()
+  door_access_provider?: DoorAccessProviderDto;
 }
 
 class UserDto {

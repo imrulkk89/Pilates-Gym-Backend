@@ -64,6 +64,7 @@ import { UpgradeService } from 'src/subscriptions/upgrade/upgrade.service';
 import { SegmentEventNames } from 'src/segment/common/events';
 import { KisiWebhookEvent } from './types/kisi';
 import { DoorAccessService } from 'src/door-access/door-access.service';
+import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
 
 @Injectable()
 export class WebhookService {
@@ -250,7 +251,9 @@ export class WebhookService {
         },
         include: {
           studio: true,
-          user: { include: { country: true } },
+          user: { include: { country: {
+            include: { door_access_provider: true },
+          } } },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: { price: { include: { chargebee: true } } },
@@ -266,7 +269,6 @@ export class WebhookService {
         },
       });
 
-      // Update Kisi access groups on remove Roaming
       if (!isRoaming) {
         const removeRoamingChange = subscription.scheduled_changes.find(
           (change: ScheduledSubscriptionChange) =>
@@ -294,14 +296,17 @@ export class WebhookService {
             });
           }
 
+          // Update Kisi access groups on remove Roaming (only if Kisi is the door access provider)
           try {
-            await this.kisiService.updateRoles(subscription.user.kisi_id, {
-              allAccess: false,
-              group_id: parseInt(subscription.studio.kisi_group_id),
+            await withRegionalKisiGuard(subscription.user, async () => {
+              await this.kisiService.updateRoles(subscription.user.kisi_id, {
+                allAccess: false,
+                group_id: parseInt(subscription.studio.kisi_group_id),
+              });
             });
           } catch (error) {
             Sentry.getCurrentScope()
-              .setTransactionName('Chargebee Webhook - Kisi error')
+              .setTransactionName('Chargebee Webhook - Kisi update roles error')
               .captureException(error);
           }
         }
@@ -606,7 +611,12 @@ export class WebhookService {
         },
         include: {
           studio: true,
-          user: { include: { country: { include: { door_access_provider: true } }, inviter: true } },
+          user: {
+            include: {
+              country: { include: { door_access_provider: true } },
+              inviter: true,
+            },
+          },
           chargebee: true,
         },
       });
@@ -632,12 +642,14 @@ export class WebhookService {
 
       const isRoaming = !!subscription?.all_access;
 
-      // Remove Kisi access
+      // Remove Kisi access (only if Kisi is the door access provider)
       try {
-        await this.kisiService.updateUserAccess(
-          subscription.user.kisi_id,
-          false,
-        );
+        await withRegionalKisiGuard(subscription.user, async () => {
+          await this.kisiService.updateUserAccess(
+            subscription.user.kisi_id,
+            false,
+          );
+        });
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Chargebee Webhook - Kisi error')
@@ -653,7 +665,10 @@ export class WebhookService {
           Sentry.captureException(error);
         });
         // Log error but don't fail webhook processing
-        console.error(`Failed to revoke door access for user ${user.id}:`, error);
+        console.error(
+          `Failed to revoke door access for user ${user.id}:`,
+          error,
+        );
       }
 
       // Make Segment call
@@ -734,7 +749,9 @@ export class WebhookService {
           subscriptionData?.id,
           {
             include: {
-              user: true,
+              user: {
+                include: { country: { include: { door_access_provider: true } } },
+              },
               scheduled_changes: true,
               chargebee: { include: { item_details: true } },
             },
@@ -745,10 +762,12 @@ export class WebhookService {
       if (subscription) {
         // Update Kisi access
         try {
-          await this.kisiService.updateUserAccess(
-            subscription.user.kisi_id,
-            false,
-          );
+          await withRegionalKisiGuard(subscription.user, async () => {
+            await this.kisiService.updateUserAccess(
+              subscription.user.kisi_id,
+              false,
+            );
+          });
         } catch (error) {
           Sentry.getCurrentScope()
             .setTransactionName('Chargebee Webhook - Kisi error')
@@ -851,7 +870,11 @@ export class WebhookService {
           subscriptionData?.id ?? '',
           {
             include: {
-              user: true,
+              user: {
+                include: {
+                  country: { include: { door_access_provider: true } },
+                },
+              },
               scheduled_changes: true,
               chargebee: { include: { item_details: true } },
             },
@@ -859,12 +882,14 @@ export class WebhookService {
         );
 
       if (subscription) {
-        // Update Kisi access
+        // Update Kisi access (only if Kisi is the door access provider)
         try {
-          await this.kisiService.updateUserAccess(
-            subscription.user.kisi_id,
-            true,
-          );
+          await withRegionalKisiGuard(subscription.user, async () => {
+            await this.kisiService.updateUserAccess(
+              subscription.user.kisi_id,
+              true,
+            );
+          });
         } catch (error) {
           Sentry.getCurrentScope()
             .setTransactionName('Chargebee Webhook - Kisi error')
@@ -1335,7 +1360,12 @@ export class WebhookService {
           },
           {
             include: {
-              user: { include: { country: true, inviter: true } },
+              user: {
+                include: {
+                  country: { include: { door_access_provider: true } },
+                  inviter: true,
+                },
+              },
               studio: true,
               subscription_items: {
                 include: { price: { include: { chargebee: true } } },
@@ -1373,8 +1403,22 @@ export class WebhookService {
         }
       }
 
-      // Grant Kisi access
-      await this.kisiService.updateUserAccess(subscription.user.kisi_id, true);
+      // Grant Kisi access (only if Kisi is the door access provider)
+      try {
+        await withRegionalKisiGuard(updatedSubscription.user, async () => {
+          await this.kisiService.updateUserAccess(subscription.user.kisi_id, true);
+        });
+      } catch (error) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Chargebee Webhook - Kisi error');
+          scope.setContext('kisi_grant_access', {
+            subscription_id: updatedSubscription.id,
+            user_id: updatedSubscription.user.id,
+            action: 'grant_access',
+          });
+          Sentry.captureException(error);
+        });
+      }
 
       // Make Segment call
       if (!isTrial) {
