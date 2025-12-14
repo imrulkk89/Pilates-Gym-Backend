@@ -4,9 +4,11 @@ import {
   HttpException,
   HttpStatus,
   Post,
+  UseGuards,
 } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { EstimateCreateDto } from './dto/estimate-create.dto';
 import { EstimateSingleItemDto } from './dto/estimate-single-item.dto';
 
@@ -56,6 +58,7 @@ export class ChargebeeEstimateController {
     }
   }
 
+  @UseGuards(AccessTokenGuard)
   @Post('single-charge')
   async singleChargeEstimate(@Body() dto: EstimateSingleItemDto) {
     try {
