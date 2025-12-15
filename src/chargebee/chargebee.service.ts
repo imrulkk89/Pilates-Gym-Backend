@@ -1,7 +1,7 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as Sentry from '@sentry/nestjs';
-import { ChargeBee } from 'chargebee-typescript';
+import { ChargeBee, _customer } from 'chargebee-typescript';
 import {
   Estimate as ChargebeeEstimate,
   Subscription as ChargebeeSubscription,
@@ -43,6 +43,7 @@ import { HomeStudioWithCountry } from 'src/studio/types';
 @Injectable()
 export class ChargebeeService {
   private chargebee: ChargeBee;
+  private defaultGatewayAccountId: string;
 
   constructor(
     private readonly prismaService: PrismaService,
@@ -53,6 +54,9 @@ export class ChargebeeService {
       site: configService.get('CHARGEBEE_SITE'),
       api_key: configService.get('CHARGEBEE_API_KEY'),
     });
+    this.defaultGatewayAccountId = configService.get(
+      'CHARGEBEE_DEFAULT_GATEWAY_ID',
+    );
   }
 
   async sync(): Promise<any> {
@@ -190,19 +194,26 @@ export class ChargebeeService {
       billingAddress.zip = billingDetails.zip ?? '';
     }
 
+    const payload: _customer.create_params = {
+      first_name: createCustomerDto.first_name,
+      last_name: createCustomerDto.last_name,
+      email: createCustomerDto.email,
+      card: {
+        number: createCustomerDto.card_no,
+        expiry_month: createCustomerDto.card_exp_month,
+        expiry_year: createCustomerDto.card_exp_year,
+        cvv: createCustomerDto.card_cvv,
+      },
+      billing_address: billingAddress,
+    };
+
+    // Add payment gateway, if it exists
+    if (this.defaultGatewayAccountId) {
+      payload.card.gateway_account_id = this.defaultGatewayAccountId;
+    }
+
     const result = await this.chargebee.customer
-      .create({
-        first_name: createCustomerDto.first_name,
-        last_name: createCustomerDto.last_name,
-        email: createCustomerDto.email,
-        card: {
-          number: createCustomerDto.card_no,
-          expiry_month: createCustomerDto.card_exp_month,
-          expiry_year: createCustomerDto.card_exp_year,
-          cvv: createCustomerDto.card_cvv,
-        },
-        billing_address: billingAddress,
-      })
+      .create(payload)
       .param({
         cf_home_studio: homeStudio,
       })
