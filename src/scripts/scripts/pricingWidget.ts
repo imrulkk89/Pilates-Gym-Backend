@@ -53,6 +53,11 @@
     if (studio?.id)
       href += `&region_id=${studio.country_id}&studio_id=${studio.id}&state_id=${studio.state_id}`;
 
+    // Add default regionId, if no studio is found
+    if (!studio?.id) {
+      href += `&region_id=${regionId}`;
+    }
+
     const landing_url = localStorage.getItem('first_page');
     if (landing_url) href += `&landing_url=${landing_url}`;
 
