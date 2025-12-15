@@ -9,8 +9,9 @@ import { mapStatusToResponse } from './unlock-door-response.helper';
 import { calculateDistance } from './distance.helper';
 import { Coordinates, UnlockDoorParams } from '../types/unlock-door-params.interface';
 import { UNLOCK_STUDIO_RADIUS } from './door-access.constants';
-import { BookingsHelper } from './bookings.helper';
 import { AccessControlType } from '@prisma/client';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { BookingsHelper } from './bookings.helper';
 
 /**
  * Helper class for validating door unlock requests.
@@ -156,6 +157,36 @@ export class UnlockDoorValidator {
           },
         },
       );
+      return mapStatusToResponse(
+        DoorUnlockStatusResponseType.error,
+        'You do not have an active membership. Please contact support for assistance.',
+      );
+    }
+
+    // Defensive subscription status check for canceled/scheduled_cancel
+    const subscriptionStatus = userSubscription.status as SubscriptionStatus;
+    const invalidStatuses = [
+      SubscriptionStatus.CANCELED,
+      SubscriptionStatus.SCHEDULED_CANCEL,
+      SubscriptionStatus.PAUSED,
+      SubscriptionStatus.FUTURE,
+    ];
+    if (invalidStatuses.includes(subscriptionStatus)) {
+      this.loggerService.warn(
+        this.logger,
+        `User with canceled subscription trying to unlock door. userId: ${user.id}, requestedStudioId: ${studio.id}, subscriptionStatus: ${subscriptionStatus}`,
+        {
+          transactionName: 'DoorAccess - invalid subscription status',
+          context: {
+            unlock: {
+              userId: user.id,
+              requestedStudioId: studio.id,
+              subscriptionStatus,
+            },
+          },
+        },
+      );
+
       return mapStatusToResponse(
         DoorUnlockStatusResponseType.error,
         'You do not have an active membership. Please contact support for assistance.',
