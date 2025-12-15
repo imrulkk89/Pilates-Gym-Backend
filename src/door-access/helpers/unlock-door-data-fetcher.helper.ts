@@ -7,7 +7,7 @@ import { DoorUnlockStatusResponseType } from '../types/door-unlock-status-respon
 import { UnlockDoorResponseWithHttpStatus } from '../types/unlock-door-response.interface';
 import { mapStatusToResponse } from './unlock-door-response.helper';
 import { getTodayDateRangeInUtc } from 'src/helpers/date-converters';
-import { AccessControlType } from '@prisma/client';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 /**
  * Helper class for fetching data required for door unlock validations.
@@ -22,11 +22,12 @@ export class UnlockDoorDataFetcher {
   ) {}
 
   /**
-   * Fetches user by ID with optional inviter relation
+   * Fetches user by ID with optional inviter relation.
+   * Also validates subscription existence and status (Future/Paused/Cancelled members are rejected).
    * @param userId - The user ID to fetch
    * @param studioId - The studio ID (for logging context)
    * @param includeInviter - Whether to include inviter relation (for referral credits)
-   * @returns Object with user if found, or error response if not found
+   * @returns Object with user if found and subscription is valid, or error response if user not found, no subscription, or invalid subscription status
    */
   async fetchUser(
     userId: string,
@@ -68,6 +69,66 @@ export class UnlockDoorDataFetcher {
         error: mapStatusToResponse(
           DoorUnlockStatusResponseType.user_not_found,
           'User not found',
+        ),
+      };
+    }
+
+    // Check if user has an active subscription (Future/Paused/Cancelled members cannot access the studio)
+    // First check: Does subscription exist?
+    if (!user.subscription) {
+      this.loggerService.warn(
+        this.logger,
+        `User without subscription trying to unlock door. userId: ${userId}, studioId: ${studioId}`,
+        {
+          transactionName: 'DoorAccess - no subscription',
+          context: {
+            unlock: {
+              userId,
+              studioId,
+            },
+          },
+        },
+      );
+
+      return {
+        user: null,
+        error: mapStatusToResponse(
+          DoorUnlockStatusResponseType.error,
+          'You do not have an active membership. Please contact support for assistance.',
+        ),
+      };
+    }
+
+    // Second check: Explicitly check subscription status
+    // Users with FUTURE, PAUSED, or CANCELED status cannot access the studio
+    const subscriptionStatus = user.subscription.status as SubscriptionStatus;
+    const invalidStatuses = [
+      SubscriptionStatus.FUTURE,
+      SubscriptionStatus.PAUSED,
+      SubscriptionStatus.CANCELED,
+    ];
+
+    if (invalidStatuses.includes(subscriptionStatus)) {
+      this.loggerService.warn(
+        this.logger,
+        `User with invalid subscription status trying to unlock door. userId: ${userId}, studioId: ${studioId}, subscriptionStatus: ${subscriptionStatus}`,
+        {
+          transactionName: 'DoorAccess - invalid subscription status',
+          context: {
+            unlock: {
+              userId,
+              studioId,
+              subscriptionStatus,
+            },
+          },
+        },
+      );
+
+      return {
+        user: null,
+        error: mapStatusToResponse(
+          DoorUnlockStatusResponseType.error,
+          'Your membership is not active. Please contact support for assistance.',
         ),
       };
     }

@@ -6,14 +6,9 @@ import { StudioWithDoorAccess } from '../types/studio-with-door-access.interface
 import { DoorUnlockStatusResponseType } from '../types/door-unlock-status-response-type.enum';
 import { UnlockDoorResponseWithHttpStatus } from '../types/unlock-door-response.interface';
 import { mapStatusToResponse } from './unlock-door-response.helper';
-import { AccessControlType } from '@prisma/client';
-import {
-  getTodayDateRangeInUtc,
-  getMinutesFromNowInUtc,
-} from 'src/helpers/date-converters';
 import { calculateDistance } from './distance.helper';
 import { Coordinates, UnlockDoorParams } from '../types/unlock-door-params.interface';
-import { UNLOCK_STUDIO_RADIUS, UNLOCK_WINDOW_MINUTES_BEFORE_START } from './door-access.constants';
+import { UNLOCK_STUDIO_RADIUS } from './door-access.constants';
 import { BookingsHelper } from './bookings.helper';
 
 /**
@@ -70,83 +65,9 @@ export class UnlockDoorValidator {
   }
 
   /**
-   * Validates that the user exists
-   * @param user - The user object to validate (null if not found)
-   * @param userId - The user ID (for logging context)
-   * @param studioId - The studio ID (for logging context)
-   * @returns Error response if user is null, null if valid
-   */
-  validateUserExists(
-    user: any | null,
-    userId: string,
-    studioId: string,
-  ): UnlockDoorResponseWithHttpStatus | null {
-    if (!user) {
-      this.loggerService.error(
-        this.logger,
-        `User not found for door unlock request. userId: ${userId}, studioId: ${studioId}`,
-        {
-          transactionName: 'DoorAccess - user not found',
-          context: {
-            unlock: {
-              userId,
-              studioId,
-            },
-          },
-        },
-      );
-
-      return mapStatusToResponse(
-        DoorUnlockStatusResponseType.error,
-        'User not found',
-      );
-    }
-
-    return null;
-  }
-
-  /**
-   * Validates that the studio exists
-   * @param studio - The studio object to validate (null if not found)
-   * @param studioId - The studio ID (for logging context)
-   * @param userId - The user ID (for logging context)
-   * @returns Error response if studio is null, null if valid
-   */
-  validateStudioExists(
-    studio: StudioWithDoorAccess | null,
-    studioId: string,
-    userId: string,
-  ): UnlockDoorResponseWithHttpStatus | null {
-    if (!studio) {
-      this.loggerService.error(
-        this.logger,
-        `Studio not found for door unlock request. userId: ${userId}, studioId: ${studioId}`,
-        {
-          transactionName: 'DoorAccess - studio not found',
-          context: {
-            unlock: {
-              userId,
-              studioId,
-            },
-          },
-        },
-      );
-
-      return mapStatusToResponse(
-        DoorUnlockStatusResponseType.error,
-        'Studio not found',
-      );
-    }
-
-    return null;
-  }
-
-  /**
    * Validates that door access is configured for the studio and that the doorId (if provided) belongs to the studio
    * @param studio - The studio object
-   * @param userId - The user ID (for logging context)
-   * @param studioId - The studio ID (for logging context)
-   * @param doorId - The door ID from the request (optional)
+   * @param params - Unlock door parameters containing userId, studioId, doorId, and coordinates
    * @returns Error response if not configured or doorId is invalid, null if valid
    */
   validateQRCode(
@@ -155,7 +76,7 @@ export class UnlockDoorValidator {
   ): UnlockDoorResponseWithHttpStatus | null {
     const { userId, studioId, doorId, coordinates } = params;
 
-    if (!coordinates || coordinates.latitude === null || coordinates.longitude === null) {
+    if (!coordinates || coordinates.latitude == null || coordinates.longitude == null) {
       this.loggerService.error(
         this.logger,
         `Coordinates are required for door unlock request. userId: ${userId}, studioId: ${studioId}, doorId: ${doorId}`,
@@ -173,7 +94,7 @@ export class UnlockDoorValidator {
     }
 
     // Check if doorId (if provided) belongs to the studio
-    if (doorId && !studio.verkadaDoorIds.includes(doorId)) {
+    if (doorId && (!studio.verkadaDoorIds || !studio.verkadaDoorIds.includes(doorId))) {
       this.loggerService.error(
         this.logger,
         `Invalid QR code - door id ${doorId} not found in studio.verkadaDoorIds for studio id - ${studioId}, studioName: ${studio.name}. User ID: ${userId}.`,
@@ -215,15 +136,17 @@ export class UnlockDoorValidator {
     studio: StudioWithDoorAccess,
     bookingsToday: any[],
   ): Promise<UnlockDoorResponseWithHttpStatus | null> {
+    // Note: Subscription existence is already validated in fetchUser
+    // This method assumes user.subscription exists
     const userSubscription = user.subscription;
-    
-    // If no subscription, user cannot access any studio
+
+    // Defensive check (should never happen, but protects against edge cases)
     if (!userSubscription) {
-      this.loggerService.warn(
+      this.loggerService.error(
         this.logger,
-        `User without subscription trying to unlock door. userId: ${user.id}, requestedStudioId: ${studio.id}`,
+        `Unexpected: user.subscription is null in validateWrongStudio. userId: ${user.id}, requestedStudioId: ${studio.id}`,
         {
-          transactionName: 'DoorAccess - no subscription',
+          transactionName: 'DoorAccess - unexpected null subscription',
           context: {
             unlock: {
               userId: user.id,
@@ -293,14 +216,6 @@ export class UnlockDoorValidator {
     );
   }
 
-
-  /**
-   * Validates that the user has bookings today for booking-based access
-   * @param userId - The user ID
-   * @param studioId - The studio ID
-   * @param studio - The studio object with timezone and access settings
-   * @returns Object with error response if no bookings found today, or bookings array if valid
-   */
   /**
    * Validates that the user has bookings today for booking-based access
    * @param bookingsToday - Array of bookings for today (already fetched)
@@ -400,7 +315,6 @@ export class UnlockDoorValidator {
     // Validation passed - user has bookings within the unlock window
     return null;
   }
-
 
   /**
    * Validates that user coordinates are within the studio's radius
