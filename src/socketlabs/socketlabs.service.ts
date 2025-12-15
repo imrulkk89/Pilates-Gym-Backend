@@ -327,6 +327,8 @@ export class SocketlabsService {
       studio_name: string;
       studio_address: string;
       cta_link: string;
+      map_url: string;
+      cta_studio_details: string;
     },
   ) {
     try {
@@ -343,6 +345,8 @@ export class SocketlabsService {
           event_start: args.event_start,
           studio_name: args.studio_name,
           studio_address: args.studio_address,
+          map_url: args.map_url,
+          cta_studio_details: args.cta_studio_details,
           ...commonMergeFields,
         },
         replyTo,

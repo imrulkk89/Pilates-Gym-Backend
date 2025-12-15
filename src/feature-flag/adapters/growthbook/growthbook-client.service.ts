@@ -1,5 +1,10 @@
 import { GrowthBook } from '@growthbook/growthbook';
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 /**
@@ -19,7 +24,7 @@ export class GrowthBookClientService implements OnModuleInit, OnModuleDestroy {
     this.apiHost = this.configService.get<string>('GROWTHBOOK_API_HOST', {
       infer: true,
     })!;
-    
+
     this.clientKey = this.configService.get<string>('GROWTHBOOK_CLIENT_KEY', {
       infer: true,
     })!;

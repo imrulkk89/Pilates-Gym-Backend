@@ -379,6 +379,8 @@ export class BookingService {
         studio_name: booking.studio.name,
         studio_address: studioAddress,
         cta_link: `${this.configService.get('CLIENT_URL')}/my-classes?bookingId=${booking.id}`,
+        map_url: booking.studio.google_maps_url,
+        cta_studio_details: `${this.configService.get('CLIENT_URL')}/my-classes?bookingId=${booking.id}&openStudioDetails=true`,
       });
     }
 
