@@ -175,14 +175,22 @@ export class UnlockDoorValidator {
     // If studio is booking-control: require a booking at this studio (trumps all-access)
     if (accessControlType === AccessControlType.BOOKING_CONTROL_ACCESS) {
       if (bookingsAtRequestedStudio.length === 0) {
-        const bookingStudioId = bookingsToday[0]?.studio_id;
+        const hasAnyBooking = bookingsToday.length > 0;
+        const bookingStudioId = hasAnyBooking ? bookingsToday[0].studio_id : undefined;
+        let bookingStudioName: string | undefined;
+        if (bookingStudioId) {
+          bookingStudioName = (
+            await this.prismaService.homeStudio.findUnique({
+              where: { id: bookingStudioId },
+              select: { name: true },
+            })
+          )?.name;
+        }
+
         const studioName =
-          bookingsToday.length > 0
-            ? (await this.prismaService.homeStudio.findUnique({
-                where: { id: bookingStudioId },
-                select: { name: true },
-              }))?.name || 'your booked studio'
-            : userSubscription.studio?.name || 'your home studio';
+          bookingStudioName ||
+          userSubscription.studio?.name ||
+          'your home studio';
 
         this.loggerService.warn(
           this.logger,
@@ -203,7 +211,7 @@ export class UnlockDoorValidator {
 
         return mapStatusToResponse(
           DoorUnlockStatusResponseType.wrong_studio,
-          bookingsToday.length > 0
+          hasAnyBooking
             ? `You are at the wrong studio. Please check your booking and try again. Your upcoming class is at ${studioName}.`
             : `You are at the wrong location. Your home studio is ${studioName}.`,
         );
