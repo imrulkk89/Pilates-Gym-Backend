@@ -10,6 +10,7 @@ import { calculateDistance } from './distance.helper';
 import { Coordinates, UnlockDoorParams } from '../types/unlock-door-params.interface';
 import { UNLOCK_STUDIO_RADIUS } from './door-access.constants';
 import { BookingsHelper } from './bookings.helper';
+import { AccessControlType } from '@prisma/client';
 
 /**
  * Helper class for validating door unlock requests.
@@ -161,13 +162,61 @@ export class UnlockDoorValidator {
       );
     }
 
-    // Check if user's home studio matches the requested studio
     const homeStudioId = userSubscription.studio_id;
+    const accessControlType =
+      studio.doorAccessSettings?.accessControlType ??
+      AccessControlType.BOOKING_CONTROL_ACCESS;
+
+    // Filter bookings to the requested studio
+    const bookingsAtRequestedStudio = bookingsToday.filter(
+      (booking) => booking.studio_id === studio.id,
+    );
+
+    // If studio is booking-control: require a booking at this studio (trumps all-access)
+    if (accessControlType === AccessControlType.BOOKING_CONTROL_ACCESS) {
+      if (bookingsAtRequestedStudio.length === 0) {
+        const bookingStudioId = bookingsToday[0]?.studio_id;
+        const studioName =
+          bookingsToday.length > 0
+            ? (await this.prismaService.homeStudio.findUnique({
+                where: { id: bookingStudioId },
+                select: { name: true },
+              }))?.name || 'your booked studio'
+            : userSubscription.studio?.name || 'your home studio';
+
+        this.loggerService.warn(
+          this.logger,
+          `User trying to unlock door at wrong studio (booking-control). userId: ${user.id}, requestedStudioId: ${studio.id}, homeStudioId: ${homeStudioId}, bookingStudioId: ${bookingStudioId}`,
+          {
+            transactionName: 'DoorAccess - wrong studio (booking control)',
+            context: {
+              unlock: {
+                userId: user.id,
+                requestedStudioId: studio.id,
+                homeStudioId,
+                bookingStudioId,
+                hasAllAccess: !!userSubscription.all_access,
+              },
+            },
+          },
+        );
+
+        return mapStatusToResponse(
+          DoorUnlockStatusResponseType.wrong_studio,
+          bookingsToday.length > 0
+            ? `You are at the wrong studio. Please check your booking and try again. Your upcoming class is at ${studioName}.`
+            : `You are at the wrong location. Your home studio is ${studioName}.`,
+        );
+      }
+      // Has a booking at this studio -> pass
+      return null;
+    }
+
+    // Member-access flow
     if (homeStudioId === studio.id) {
       return null; // Validation passed - user's home studio matches the requested studio
     }
 
-    // Check if user has all access Subscription
     const hasAllAccess = !!userSubscription.all_access;
     if (hasAllAccess) {
       return null; // Validation passed - user has all access Subscription
