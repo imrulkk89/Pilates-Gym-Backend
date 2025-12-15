@@ -16,6 +16,8 @@ import {
   SubscriptionItem,
   PriceType,
   ScheduledJobType,
+  Prisma,
+  DoorAccessProviderType,
 } from '@prisma/client';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { ChargebeePlanPrice } from 'src/chargebee/types';
@@ -37,13 +39,14 @@ import { SubscriptionStatus } from './types/subscriptionStatus';
 import { PlanSetPriceWithInfo } from './types/subscription';
 import { getNextBillingAmount } from './helpers';
 import { fromTimestampInSeconds } from 'src/helpers/date-converters';
-import { scheduledChangePlanEmail } from 'src/common/constants/email';
 import { planLabelMapper } from './constants';
 import {
   SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from './repository/subscription.repository.interface';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { DoorAccessService } from 'src/door-access/door-access.service';
+import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
 
 @Injectable()
 export class SubscriptionsService {
@@ -56,6 +59,7 @@ export class SubscriptionsService {
     private readonly configService: ConfigService,
     private readonly socketLabsService: SocketlabsService,
     private readonly schedulerService: SchedulerService,
+    private readonly doorAccessService: DoorAccessService,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {}
@@ -71,6 +75,7 @@ export class SubscriptionsService {
     creditStartDate: Date,
     creditEndDate: Date,
     userData: Partial<CreateUserDto>,
+    chargebeeInvoice: any,
   ): Promise<Subscription> {
     try {
       const couponEndDate: Date | null =
@@ -78,6 +83,37 @@ export class SubscriptionsService {
           userData?.coupon,
           startDate,
         );
+
+      // All line-items have the same tax rate, so we can use the first one
+      let taxRate = chargebeeInvoice?.line_items?.[0]?.tax_rate ?? null;
+      let subTotal = chargebeeInvoice?.sub_total ?? null;
+      let total = chargebeeInvoice?.total ?? null;
+
+      // Convert to Prisma.Decimal if not null - keep 0 as a valid value
+      taxRate =
+        taxRate !== null && taxRate !== undefined
+          ? new Prisma.Decimal(taxRate)
+          : null;
+
+      // To get Tax for future members, we need to use the estimates API
+      // as future/trial members don't have invoices on signup
+      if (!chargebeeInvoice?.id) {
+        const estimate =
+          await this.chargebeeService.getSubscriptionEstimate(chargebeeId);
+
+        if (estimate) {
+          const invoiceEstimate = estimate?.invoice_estimate;
+
+          taxRate = invoiceEstimate?.line_items?.[0]?.tax_rate ?? null;
+          // Convert to Prisma.Decimal if not null - keep 0 as a valid value
+          taxRate =
+            taxRate !== null && taxRate !== undefined
+              ? new Prisma.Decimal(taxRate)
+              : null;
+          subTotal = invoiceEstimate?.sub_total ?? null;
+          total = invoiceEstimate?.total ?? null;
+        }
+      }
 
       const subscription = await this.prismaService.subscription.create({
         data: {
@@ -94,6 +130,9 @@ export class SubscriptionsService {
           credit_end_date: creditEndDate,
           next_billing_date: nextBillingDate,
           billing_period: billingPeriod,
+          tax_rate: taxRate,
+          sub_total: subTotal,
+          total,
           coupon:
             userData?.coupon && userData.coupon.length ? userData.coupon : null,
           coupon_applied_at: userData?.coupon ? startDate : null,
@@ -107,7 +146,12 @@ export class SubscriptionsService {
         },
         include: {
           studio: { include: { capacity_settings: true } },
-          user: { include: { country: true, inviter: { select: { invite_flow_type: true } } } },
+          user: {
+            include: {
+              country: true,
+              inviter: { select: { invite_flow_type: true } },
+            },
+          },
           chargebee: true,
           coupon_details: true,
         },
@@ -218,7 +262,9 @@ export class SubscriptionsService {
               capacity_settings: true,
             },
           },
-          user: { include: { country: true } },
+          user: { include: { country: {
+            include: { door_access_provider: true }
+          } } },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: {
@@ -241,6 +287,10 @@ export class SubscriptionsService {
 
     const billDetails = getNextBillingAmount(result);
     result = { ...result, bill_details: billDetails };
+
+    // normalize and coerce DB Decimal|null|undefined -> number|null
+    const tr = result?.tax_rate;
+    result.tax_rate = tr === null || tr === undefined ? null : Number(tr);
 
     return plainToInstance(SubscriptionResponseDto, result, {
       excludeExtraneousValues: true,
@@ -321,7 +371,12 @@ export class SubscriptionsService {
               capacity_settings: true,
             },
           },
-          user: { include: { country: true, inviter: { select: { invite_flow_type: true } }, } },
+          user: {
+            include: {
+              country: true,
+              inviter: { select: { invite_flow_type: true } },
+            },
+          },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: { price: { include: { chargebee: true } } },
@@ -384,7 +439,8 @@ export class SubscriptionsService {
               membership_start_date: updatedSubscription.start_date,
               country: updatedSubscription.user.country?.name,
               is_free_trial: true,
-              invite_flow_type: updatedSubscription.user?.inviter?.invite_flow_type ?? null,
+              invite_flow_type:
+                updatedSubscription.user?.inviter?.invite_flow_type ?? null,
             },
           );
         }
@@ -486,7 +542,7 @@ export class SubscriptionsService {
   async update(
     userId: string,
     subscriptionData: UpdateSubscriptionDto,
-  ): Promise<Subscription> {
+  ): Promise<SubscriptionResponseDto> {
     // Find original subscription to compare
     const originalsubscription =
       await this.subscriptionRepository.getSubscriptionByUserId(userId, {
@@ -502,7 +558,9 @@ export class SubscriptionsService {
       data: updateData,
       include: {
         studio: true,
-        user: { include: { country: true } },
+        user: { include: { country: {
+          include: { door_access_provider: true }
+        } } },
         chargebee: { include: { item_details: true } },
       },
     });
@@ -553,9 +611,11 @@ export class SubscriptionsService {
       // Update Kisi Group access on studio change (for non-all-access members)
       if (!isRoaming) {
         try {
-          await this.kisiService.updateRoles(updatedSubscription.user.kisi_id, {
-            allAccess: false,
-            group_id: parseInt(updatedSubscription.studio.kisi_group_id),
+          await withRegionalKisiGuard(updatedSubscription.user, async () => {
+            await this.kisiService.updateRoles(updatedSubscription.user.kisi_id, {
+              allAccess: false,
+              group_id: parseInt(updatedSubscription.studio.kisi_group_id),
+            });
           });
         } catch (error) {
           Sentry.getCurrentScope()
@@ -657,12 +717,14 @@ export class SubscriptionsService {
         },
       });
 
-      userSubscription = this.findByUserId(userId);
+      userSubscription = await this.findByUserId(userId);
 
       // Update Kisi access groups to all-access
       try {
-        await this.kisiService.updateRoles(userSubscription.user.kisi_id, {
-          allAccess: true,
+        await withRegionalKisiGuard(userSubscription.user, async () => {
+          await this.kisiService.updateRoles(userSubscription.user.kisi_id, {
+            allAccess: true,
+          });
         });
       } catch (error) {
         Sentry.getCurrentScope()
@@ -1068,16 +1130,16 @@ export class SubscriptionsService {
     );
 
     if (chargebeeResult && chargebeeResult.has_scheduled_changes) {
-      const switchPlan = chargebeeInfo.find(
-        (item) =>
-          item.item_id === subscriptionData.switch_item &&
-          item.period_unit === userSubscription.billing_period,
+      const switchPlan = prices.find(
+        (price) =>
+          price.price.item === subscriptionData.switch_item &&
+          price.price.period_unit === userSubscription.billing_period,
       );
 
       const newPrice = await this.prismaService.planSetPrice.findFirst({
         where: {
           plan_set_id: userSubscription.studio.plan_set_id,
-          price: { price_id: switchPlan.price_id },
+          price: { price_id: switchPlan.price.price_id },
         },
         include: { price: true },
       });
@@ -1120,7 +1182,7 @@ export class SubscriptionsService {
           { userId },
           {
             old_plan: oldPriceId,
-            new_plan: switchPlan.price_id,
+            new_plan: switchPlan.price.price_id,
             studio_id: userSubscription.studio_id,
             studio: userSubscription.studio.name,
             plan: userSubscription.chargebee.name,
@@ -1146,20 +1208,17 @@ export class SubscriptionsService {
         );
 
         const switchPlanPeriod =
-          switchPlan.period_unit === 'month' ? 'Monthly' : 'Annual';
+          switchPlan.price.period_unit === 'month' ? 'Monthly' : 'Annual';
 
-        const options = {
-          ...scheduledChangePlanEmail,
-          mergeData: {
-            member_first_name: userSubscription.user.first_name,
+        await this.socketLabsService.sendScheduledPlanChangeEmail(
+          userSubscription.user,
+          {
             new_plan_start_date: format(zonedPlanStartDate, 'dd LLL yyyy'),
-            new_plan: planLabelMapper[switchPlan.name],
+            new_plan: planLabelMapper[switchPlan.price.chargebee.name],
             plan_period: switchPlanPeriod,
             cta_link: `${this.configService.get('CLIENT_URL')}/manage-membership`,
           },
-        };
-
-        await this.socketLabsService.sendEmail(userSubscription.email, options);
+        );
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Scheduled plan change email - SocketLabs error')
@@ -1185,7 +1244,9 @@ export class SubscriptionsService {
           subscription_items: {
             where: { removed_at: null },
           },
-          user: { include: { country: true } },
+          user: {
+            include: { country: { include: { door_access_provider: true } } },
+          },
         },
       });
 
@@ -1315,6 +1376,18 @@ export class SubscriptionsService {
           )
         : null;
 
+      // All line-items have the same tax rate, so we can use the first one
+      // All reactivations lead to active, paid subscriptions - no need to get tax rate from estimates API
+      let taxRate = invoice?.line_items?.[0]?.tax_rate ?? null;
+      const subTotal = invoice?.sub_total ?? null;
+      const total = invoice?.total ?? null;
+
+      // Convert to Prisma.Decimal if not null - keep 0 as a valid value
+      taxRate =
+        taxRate !== null && taxRate !== undefined
+          ? new Prisma.Decimal(taxRate)
+          : null;
+
       userSubscription = await this.prismaService.subscription.update({
         where: { user_id: userId },
         data: {
@@ -1335,6 +1408,9 @@ export class SubscriptionsService {
           coupon: subscription.coupon ?? null,
           coupon_applied_at: couponStartDate,
           coupon_expire_at: couponEndDate,
+          tax_rate: taxRate,
+          sub_total: subTotal,
+          total: total,
           subscription_items: {
             create: {
               price_id: newPlanPrice.price_id,
@@ -1354,7 +1430,9 @@ export class SubscriptionsService {
         },
         include: {
           studio: true,
-          user: { include: { country: true } },
+          user: {
+            include: { country: { include: { door_access_provider: true } } },
+          },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: { price: { include: { chargebee: true } } },
@@ -1411,14 +1489,28 @@ export class SubscriptionsService {
         }
       }
 
-      // Re-instate Kisi access
+      // Re-instate Kisi access (only if Kisi is the door access provider)
       try {
-        await this.kisiService.updateUserAccess(
-          userSubscription.user.kisi_id,
-          true,
-        );
+        await withRegionalKisiGuard(userSubscription.user, async () => {
+          await this.kisiService.updateUserAccess(
+            userSubscription.user.kisi_id,
+            true,
+          );
+        });
       } catch (error) {
         Sentry.captureException(error);
+      }
+
+      // Re-instate door access
+      try {
+        await this.doorAccessService.provisionUser(userSubscription.user);
+      } catch (error) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName(
+            'Reactivate Subscription - Door Access error',
+          );
+          Sentry.captureException(error);
+        });
       }
 
       try {

@@ -1,5 +1,7 @@
+import { DoorAccessProviderType, PauseType, PriceType } from '@prisma/client';
+import { JsonValue } from '@prisma/client/runtime/library';
 import { Exclude, Expose, Type } from 'class-transformer';
-import { PauseType } from '@prisma/client';
+import { RegionalUrls } from 'src/country/types';
 
 class BookingSettingsDto {
   @Expose() id: string;
@@ -66,12 +68,37 @@ class StudioDto {
 }
 
 class BillingAddressDto {
-  @Expose() country: string;
+  @Expose() country?: string;
+  @Expose() state?: string;
+  @Expose() city?: string;
+  @Expose() zip?: string;
+  @Expose() line1?: string;
+  @Expose() line2?: string;
+}
+
+class DoorAccessProviderDto {
+  @Expose() id: string;
+  @Expose() name: DoorAccessProviderType;
+  @Expose() config: JsonValue | null;
+  @Expose() created_at: Date;
+  @Expose() updated_at: Date;
 }
 
 class CountryDto {
   @Expose() id: string;
   @Expose() name: string;
+  @Expose() country_code: string;
+  @Expose() currency: string;
+  @Expose() date_format: string;
+  @Expose() language: string;
+  @Expose() require_billing_address: boolean;
+  @Expose() enable_all_access: boolean;
+  @Expose() time_format: string;
+  @Expose() regional_urls: RegionalUrls | null;
+
+  @Type(() => DoorAccessProviderDto)
+  @Expose()
+  door_access_provider?: DoorAccessProviderDto;
 }
 
 class UserDto {
@@ -259,13 +286,15 @@ export class BillDetailsDto {
   @Expose() downgradePlanPeriod?: string;
   @Expose() discountPrice?: string;
   @Expose() couponEndDate?: Date;
+  @Expose() salesTax?: string;
+  @Expose() totalDiscount?: string;
 }
 
 export class SubscriptionItemDto {
   @Expose() id: string;
   @Expose() price_id: string;
   @Expose() subscription_id: string;
-  @Expose() type: string;
+  @Expose() type: PriceType;
   @Expose() created_at: Date;
   @Expose() updated_at: Date;
   @Expose() removed_at: Date;
@@ -299,6 +328,9 @@ export class SubscriptionResponseDto {
   @Expose() created_at: Date;
   @Expose() updated_at: Date;
   @Expose() billing_period: string;
+  @Expose() tax_rate: number | null; // float representing percentage (e.g. 8.75 for 8.75%)
+  @Expose() sub_total: number | null; // integer in cents
+  @Expose() total: number | null; // integer in cents
   @Expose() coupon: string;
   @Expose() coupon_applied_at: Date | null;
   @Expose() coupon_expire_at: Date | null;

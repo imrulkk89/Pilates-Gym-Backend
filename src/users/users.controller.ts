@@ -49,6 +49,9 @@ export class UsersController {
     );
   }
 
+  /**
+   * @deprecated This HTTP endpoint will be removed after Chargebee sync is migrated to a standalone script.
+   */
   @Get('sync/chargebee')
   async syncUsers(): Promise<void> {
     return await this.usersService.syncChargebee();
@@ -61,7 +64,9 @@ export class UsersController {
     @Body() body: UpdateUserDTO,
   ): Promise<UserResponseDto> {
     const userId: string = req.user['sub'];
-    body.birth_date = new Date(body.birth_date);
+    if (body.birth_date) {
+      body.birth_date = new Date(body.birth_date);
+    }
 
     const result: User = await this.usersService.update(userId, body);
     return plainToInstance(UserResponseDto, result, {

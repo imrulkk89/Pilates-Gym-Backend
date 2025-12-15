@@ -12,12 +12,39 @@ import {
   Matches,
   MaxLength,
   MinLength,
+  registerDecorator,
   ValidateIf,
+  ValidationOptions,
 } from 'class-validator';
+import { differenceInYears } from 'date-fns';
 import { Trim } from 'src/common/transformers';
 import { isEmailDomainValid } from 'src/common/validators/email-domain-validator';
 
+export function MinAge(minAge: number, validationOptions?: ValidationOptions) {
+  return function (object: object, propertyName: string) {
+    registerDecorator({
+      name: 'minAge',
+      target: object.constructor,
+      propertyName: propertyName,
+      options: validationOptions,
+      validator: {
+        validate(value: string | Date): boolean {
+          if (!value) return true;
+          const birthDate = new Date(value);
+          if (isNaN(birthDate.getTime())) return false;
+          return differenceInYears(new Date(), birthDate) >= minAge;
+        },
+      },
+    });
+  };
+}
+
 export class BillingAddressDto {
+  @IsOptional()
+  @IsString()
+  @Trim()
+  full_name?: string;
+
   @IsOptional()
   @IsString()
   @Trim()
@@ -30,22 +57,32 @@ export class BillingAddressDto {
 
   @IsOptional()
   @IsString()
+  @Trim()
   line1?: string;
 
   @IsOptional()
   @IsString()
+  @Trim()
+  line2?: string;
+
+  @IsOptional()
+  @IsString()
+  @Trim()
   city?: string;
 
   @IsOptional()
   @IsString()
+  @Trim()
   state?: string;
 
   @IsOptional()
   @IsString()
+  @Trim()
   zip?: string;
 
   @IsOptional()
   @IsString()
+  @Trim()
   country?: string;
 }
 
@@ -134,7 +171,8 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
 
   @IsNotEmpty()
   @IsString()
-  birth_date?: string | Date;
+  @MinAge(16, { message: 'You must be at least 16 years old.' })
+  birth_date: string | Date;
 
   @IsOptional()
   @IsString()
@@ -213,10 +251,12 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   @IsOptional()
   @IsArray()
   tokens?: Prisma.JsonValue | null;
-  
+
   @IsOptional()
   @ValidateIf((_, value) => value !== null)
-  @IsEnum(InviteFlowType, { message: 'invite_flow_type must be either "pronto" or "class" or "null"' })
+  @IsEnum(InviteFlowType, {
+    message: 'invite_flow_type must be either "pronto" or "class" or "null"',
+  })
   invite_flow_type?: InviteFlowType | null;
 
   @IsNotEmpty()

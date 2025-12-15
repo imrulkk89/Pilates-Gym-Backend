@@ -19,6 +19,7 @@ import { HelperModule } from 'src/helpers/helper.module';
 import { NotificationsModule } from 'src/notifications/notifications.module';
 import { PushModule } from 'src/push/push.module';
 import { UpgradeModule } from 'src/subscriptions/upgrade/upgrade.module';
+import { DoorAccessModule } from 'src/door-access/door-access.module';
 
 @Module({
   controllers: [WebhookController],
@@ -46,6 +47,7 @@ import { UpgradeModule } from 'src/subscriptions/upgrade/upgrade.module';
     NotificationsModule,
     PushModule,
     UpgradeModule,
+    DoorAccessModule,
   ],
 })
 export class WebhookModule {}

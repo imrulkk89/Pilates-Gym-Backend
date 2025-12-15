@@ -24,12 +24,14 @@ import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
-import { resetPasswordEmail, welcomeEmail } from 'src/common/constants/email';
 import { getIdentifyMetrics } from 'src/segment/common/metrics';
 import { UserWithSubscriptionCountry } from 'src/users/types';
 import { EmailDto } from 'src/users/dto/email.dto';
 import { SegmentEventNames } from 'src/segment/common/events';
-import { SubscriptionItemDto } from 'src/subscriptions/dto/response/subscription-response.dto';
+import {
+  SubscriptionItemDto,
+  SubscriptionResponseDto,
+} from 'src/subscriptions/dto/response/subscription-response.dto';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 
@@ -194,15 +196,9 @@ export class AuthService {
           .captureException(error);
       }
 
-      const options: any = {
-        ...welcomeEmail,
-        mergeData: {
-          studio: subscription.studio.name,
-          member_first_name: newUser.first_name,
-        },
-      };
-
-      await this.socketlabsService.sendEmail(newUser.email, options);
+      await this.socketlabsService.sendWelcomeEmail(newUser, {
+        studio_name: subscription.studio.name,
+      });
 
       if (createUserDto.accept_terms_privacy) {
         this.usersService.acceptLegalDocument(
@@ -221,6 +217,11 @@ export class AuthService {
       Sentry.getCurrentScope()
         .setTransactionName('Signup')
         .captureException(error);
+
+      if (error instanceof HttpException) {
+        throw error;
+      }
+
       throw new HttpException(
         error?.error_msg ?? 'Error signing up',
         HttpStatus.BAD_REQUEST,
@@ -278,7 +279,7 @@ export class AuthService {
 
     const token: Token = await this.getTokens(user.id, user.email);
     await this.updateRefreshToken(user.id, token.refreshToken);
-    const subscription: Subscription =
+    const subscription: SubscriptionResponseDto =
       await this.subscriptionService.findByUserId(user.id);
 
     // Identify user on login
@@ -409,11 +410,8 @@ export class AuthService {
     );
 
     // Send email with unhashed jwt in link query string
-    await this.socketlabsService.sendEmail(user.email, {
-      ...resetPasswordEmail,
-      mergeData: {
-        reset_link: `${this.configService.get<string>('CLIENT_URL')}/reset-password?token=${jwt}`,
-      },
+    await this.socketlabsService.sendPasswordResetEmail(user, {
+      reset_link: `${this.configService.get<string>('CLIENT_URL')}/reset-password?token=${jwt}`,
     });
 
     // Save JWT to reset_token field
