@@ -64,7 +64,6 @@ export class UsersController {
     @Body() body: UpdateUserDTO,
   ): Promise<UserResponseDto> {
     const userId: string = req.user['sub'];
-    body.birth_date = new Date(body.birth_date);
 
     const result: User = await this.usersService.update(userId, body);
     return plainToInstance(UserResponseDto, result, {
