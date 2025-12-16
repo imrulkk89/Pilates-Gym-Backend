@@ -1136,6 +1136,9 @@ export class SubscriptionsService {
             where: { removed_at: null },
           },
           studio: true,
+          user: {
+            include: { country: true }
+          }
         },
       });
 
@@ -1270,6 +1273,16 @@ export class SubscriptionsService {
       }
     } else {
       userSubscription = await this.findByUserId(userId);
+    }
+
+    try {
+      const subscriptionChargebeeId = userSubscription.chargebee_id;
+      const isBillingAddressRequired = userSubscription?.user?.country?.require_billing_address ?? false;
+      await this.getNextBillingDetails(subscriptionChargebeeId, isBillingAddressRequired);
+    } catch (error) {
+      Sentry.getCurrentScope()
+          .setTransactionName('Subscription downgrade - Next billing details error')
+          .captureException(error);
     }
 
     return userSubscription;
