@@ -360,6 +360,7 @@ model Country {
   country_code            String              @unique
   currency                String
   require_billing_address Boolean             @default(false)
+  enable_all_access       Boolean             @default(false)
   language                String?
   date_format             String?
   time_format             String?

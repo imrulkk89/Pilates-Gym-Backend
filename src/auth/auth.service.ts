@@ -217,6 +217,11 @@ export class AuthService {
       Sentry.getCurrentScope()
         .setTransactionName('Signup')
         .captureException(error);
+
+      if (error instanceof HttpException) {
+        throw error;
+      }
+
       throw new HttpException(
         error?.error_msg ?? 'Error signing up',
         HttpStatus.BAD_REQUEST,
