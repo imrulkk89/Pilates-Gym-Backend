@@ -9,10 +9,10 @@ import { VERKADA_RATE_LIMITS } from './constants/rate-limits';
 import { UserWithDoorAccessProvider } from 'src/users/types';
 import { DoorAccessProviderType } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { UnlockDoorParams } from 'src/door-access/types/unlock-door-params.interface';
 import { LoggerService } from 'src/common/lib/logger.service';
 import { RateLimiterService } from 'src/common/lib/rate-limiter.service';
 import { parseConfigInt } from 'src/helpers/config-parser';
+import { UnlockDoorRequestParams } from 'src/door-access/types/unlock-door-params.interface';
 
 export interface CreateVerkadaMemberPayload {
   external_id: string;
@@ -77,8 +77,8 @@ export class VerkadaService {
    *
    * @param user - User object with country and door_access_provider relation
    * @returns Promise that resolves to:
-   *   - `true` when access was successfully granted
-   *   - `false` when the provider is not VERKADA (no action taken)
+   *   - `string` (verkada_id) when access was successfully granted
+   *   - `null` when the provider is not VERKADA (no action taken)
    * @throws Error when:
    *   - No door access provider is configured for the user's country
    *   - group_id is missing from the Verkada provider config (misconfiguration)
@@ -87,7 +87,7 @@ export class VerkadaService {
    */
   async setupVerkadaUserAccess(
     user: UserWithDoorAccessProvider,
-  ): Promise<boolean> {
+  ): Promise<string | null> {
     const doorAccessProvider = user.country?.door_access_provider;
     if (!doorAccessProvider) {
       throw new Error(
@@ -97,7 +97,7 @@ export class VerkadaService {
 
     // Only proceed if Verkada is the door access provider
     if (doorAccessProvider?.name !== DoorAccessProviderType.VERKADA) {
-      return false;
+      return null;
     }
 
     try {
@@ -118,7 +118,7 @@ export class VerkadaService {
       if (user.verkada_id) {
         // addUserToAccessGroup throws on failure, so if we reach here, the operation succeeded
         await this.addUserToAccessGroup(groupId, user.id);
-        return true;
+        return user.verkada_id;
       }
 
       // If user.verkada_id doesn't exist, create user first and add to access group
@@ -153,7 +153,7 @@ export class VerkadaService {
           `Verkada member creation unsuccessful for user  id - ${user.id}`,
         );
       }
-      return true;
+      return verkadaMember.user_id;
     } catch (error) {
       this.loggerService.exception(this.logger, error, {
         transactionName: 'Verkada - addUserToAccessGroup error',
@@ -322,16 +322,42 @@ export class VerkadaService {
    * @returns The result from Verkada API, or throws if the operation failed
    * @throws Error if the operation fails
    */
-  async unlockDoor(params: UnlockDoorParams): Promise<any> {
-
+  async unlockDoor(params: UnlockDoorRequestParams): Promise<any> {
     try {
-      const { doorId, userId: externalId } = params;
+      const { doorId, user } = params;
 
+      if(!user.verkada_id) {
+        this.loggerService.warn(this.logger, `Verkada user ID not found for user ${user.id} during unlock door operation, provisioning user...`, {
+          transactionName: 'Verkada - unlockDoor error',
+          context: {
+            unlock: {
+              ...params,
+            },
+          },
+        });
+        const verkadaId = await this.setupVerkadaUserAccess(user);
+        if(!verkadaId) {
+          this.loggerService.error(this.logger, `Failed to provision user during unlock door operation for user ${user.id} in Verkada`, {
+            transactionName: 'Verkada - unlockDoor error',
+            context: {
+              unlock: {
+                ...params,
+              },
+            },
+          });
+        } else {
+          // Update the local user object with the new verkada_id
+          user.verkada_id = verkadaId;
+        }
+      }
+      
       return await this.request(VERKADA_ENDPOINTS.UNLOCK_DOOR, {
         method: 'POST',
         body: {
           door_id: doorId,
-          external_id: externalId,
+          ...(user.verkada_id
+            ? { user_id: user.verkada_id }
+            : { external_id: user.id }),
         },
       });
     } catch (error: any) {

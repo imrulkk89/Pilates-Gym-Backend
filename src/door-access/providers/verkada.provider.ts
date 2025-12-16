@@ -3,7 +3,7 @@ import { UserWithDoorAccessProvider } from 'src/users/types';
 import { DoorAccessProviderType } from '@prisma/client';
 import { VerkadaService } from 'src/verkada/verkada.service';
 import { DoorAccessProvider } from '../interfaces/door-access-provider.interface';
-import { UnlockDoorParams } from '../types/unlock-door-params.interface';
+import { UnlockDoorRequestParams } from '../types/unlock-door-params.interface';
 import { LoggerService } from 'src/common/lib/logger.service';
 
 /**
@@ -42,7 +42,8 @@ export class VerkadaProvider implements DoorAccessProvider {
     }
 
     try {
-      return await this.verkadaService.setupVerkadaUserAccess(user);
+      const verkadaId = await this.verkadaService.setupVerkadaUserAccess(user);
+      return !!verkadaId;
     } catch (error) {
       this.loggerService.exception(this.logger, error, {
         transactionName: 'Verkada - provisionUser error',
@@ -111,7 +112,7 @@ export class VerkadaProvider implements DoorAccessProvider {
    * @returns Promise resolving to the result from Verkada API
    * @throws Error if unlock fails (errors are logged by the calling service layer)
    */
-  async unlockDoor(params: UnlockDoorParams): Promise<any> {
+  async unlockDoor(params: UnlockDoorRequestParams): Promise<any> {
     return await this.verkadaService.unlockDoor(params);
   }
 }

@@ -3,7 +3,7 @@ import { UserWithDoorAccessProvider } from 'src/users/types';
 import { DoorAccessProviderFactory } from './factory/door-access-provider.factory';
 import { DoorAccessProvider } from './interfaces/door-access-provider.interface';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { UnlockDoorParams } from './types/unlock-door-params.interface';
+import { UnlockDoorParams, UnlockDoorRequestParams } from './types/unlock-door-params.interface';
 import { DoorUnlockStatusResponseType } from './types/door-unlock-status-response-type.enum';
 import { UnlockDoorResponseWithHttpStatus } from './types/unlock-door-response.interface';
 import { LoggerService } from 'src/common/lib/logger.service';
@@ -262,11 +262,9 @@ export class DoorAccessService {
     try {
       // Door unlock operation
       await provider.unlockDoor({
-        userId: user.id,
-        studioId,
+        user,
         doorId,
-        coordinates,
-      } as UnlockDoorParams);
+      } as UnlockDoorRequestParams);
 
       // Follow up operations after successful door unlock
       // Track successful check-in in activity

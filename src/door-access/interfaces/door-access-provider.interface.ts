@@ -1,5 +1,5 @@
 import { UserWithDoorAccessProvider } from 'src/users/types';
-import { UnlockDoorParams } from '../types/unlock-door-params.interface';
+import { UnlockDoorRequestParams } from '../types/unlock-door-params.interface';
 
 /**
  * Minimal contract for door access providers.
@@ -30,5 +30,5 @@ export interface DoorAccessProvider {
    * @returns Promise resolving to the result from the door access provider API
    * @throws Error if unlock fails
    */
-  unlockDoor(params: UnlockDoorParams): Promise<any>;
+  unlockDoor(params: UnlockDoorRequestParams): Promise<any>;
 }
