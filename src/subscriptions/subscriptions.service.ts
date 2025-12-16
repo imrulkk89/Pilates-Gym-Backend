@@ -8,6 +8,7 @@ import {
   SubscriptionItem
 } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
+import { Estimate as ChargebeeEstimate } from 'chargebee-typescript/lib/resources';
 import { plainToInstance } from 'class-transformer';
 import {
   addMinutes,
@@ -20,6 +21,7 @@ import {
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { ChargebeePlanPrice } from 'src/chargebee/types';
+import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { DoorAccessService } from 'src/door-access/door-access.service';
 import { fromTimestampInSeconds } from 'src/helpers/date-converters';
 import { InvoiceService } from 'src/invoice/invoice.service';
@@ -35,6 +37,7 @@ import { planLabelMapper } from './constants';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { ReactivateWithCouponDto } from './dto/reactivate-with-coupon.dto';
 import {
+  BillDetailsDto,
   SubscriptionItemDto,
   SubscriptionResponseDto,
 } from './dto/response/subscription-response.dto';
@@ -82,6 +85,9 @@ export class SubscriptionsService {
           userData?.coupon,
           startDate,
         );
+      
+      //----- new code start -----
+      /*
 
       // All line-items have the same tax rate, so we can use the first one
       let taxRate = chargebeeInvoice?.line_items?.[0]?.tax_rate ?? null;
@@ -112,7 +118,20 @@ export class SubscriptionsService {
           subTotal = invoiceEstimate?.sub_total ?? null;
           total = invoiceEstimate?.total ?? null;
         }
-      }
+      } */
+      const userCountry = await this.prismaService.country.findUnique({
+        where: {
+          id: userData.country_id,
+        },
+      });  
+      const isBillingAddressRequired = userCountry?.require_billing_address ?? false;  
+        
+       const nextBillEstiamte = await this.getNextBillingDetails(chargebeeId, isBillingAddressRequired);
+       const taxRate = nextBillEstiamte.tax_rate;
+       const subTotal = nextBillEstiamte.sub_total;
+       const total = nextBillEstiamte.total;
+
+      //----- new code end ---
 
       const subscription = await this.prismaService.subscription.create({
         data: {
@@ -285,12 +304,37 @@ export class SubscriptionsService {
       },
     );
 
-    const billDetails = getNextBillingAmount(result);
+    const isBillingAddressRequired = result?.user?.country?.require_billing_address ?? false;
+    let billDetails: BillDetailsDto;
+    
+    if (result?.next_billing_details) {
+      const nextBill = await this.getNextBillingDetails(result.chargebee_id, isBillingAddressRequired);
+      // Map getNextBillingDetails output to BillDetailsDto format
+      billDetails = {
+        amount: nextBill.line_item_cost ?? 0,
+        period: result.billing_period ?? 'month',
+        isRoaming: nextBill.is_roaming_enable ?? false,
+        isNextRoaming: nextBill.is_roaming_next ?? false,
+        roamingPrice: 0, // Not available from getNextBillingDetails
+        nextBill: nextBill.total ?? 0,
+        salesTax: nextBill.sales_tax?.toString(),
+        discountPrice: nextBill.discounted_price?.toString(),
+        totalDiscount: nextBill.coupon_discount?.toString(),
+      };
+    } else {
+      billDetails = getNextBillingAmount(result);
+    }
     result = { ...result, bill_details: billDetails };
 
     // normalize and coerce DB Decimal|null|undefined -> number|null
     const tr = result?.tax_rate;
     result.tax_rate = tr === null || tr === undefined ? null : Number(tr);
+    
+    const st = result?.sub_total;
+    result.sub_total = st === null || st === undefined ? null : Number(st);
+    
+    const t = result?.total;
+    result.total = t === null || t === undefined ? null : Number(t);
 
     return plainToInstance(SubscriptionResponseDto, result, {
       excludeExtraneousValues: true,
@@ -1563,5 +1607,141 @@ export class SubscriptionsService {
 
       throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
     }
+  }
+
+  @CatchWithSentry('Get Next Billing Details')
+  async getNextBillingDetails(chargebeeSubId: string, isBillingAddressRequired: boolean = false) {
+    const res: ChargebeeEstimate = await this.chargebeeService.getSubscriptionEstimate(chargebeeSubId);
+
+    if (!res) {
+      return {
+        renewal_date: null,
+        next_plan_name: null,
+        line_item_cost: 0,
+        discount_type: null,
+        discounted_price: 0,
+        discount_percent: 0,
+        coupon_discount: 0,
+        tax_rate: 0,
+        sales_tax: 0,
+        sub_total: 0,
+        total: 0,
+        is_roaming_enable: false,
+        is_roaming_next: false,
+      };
+    }
+
+    const sub = res.subscription_estimate;
+    const inv = res.invoice_estimate;
+
+    const renewal_date = sub?.next_billing_at
+      ? new Date(sub.next_billing_at * 1000)
+      : null;
+
+    const toUnits = (cents: number): number => {
+      const n = Number(cents);
+      if (!Number.isFinite(n)) return 0;
+      return Math.trunc(n) / 100;
+    };
+
+    const priceWithTax = (amount: number, taxRate: number): number => {
+      return amount + (amount * (taxRate ?? 0)) / 100;
+    };
+
+    const total = toUnits(inv?.total);
+    const sub_total = isBillingAddressRequired
+      ? toUnits(inv?.sub_total)
+      : total;
+
+    const lineItemCostCents = inv?.line_items
+      ? inv.line_items.reduce(
+          (sum: number, li) => sum + priceWithTax(li.amount, li.tax_rate),
+          0,
+        )
+      : 0;
+    const line_item_cost = toUnits(lineItemCostCents);
+
+    let discounted_price = 0;
+    let discount_percent = 0;
+    let discount_type: string | null = null;
+    let coupon_discount = 0;
+
+    let next_plan_name: string | null = null;
+    let is_roaming_enable = false;
+    let is_roaming_next = false;
+    let tax_rate = 0;
+
+    // Calculate sales tax
+    let sales_tax = 0;
+    if (Array.isArray(inv?.taxes) && inv.taxes.length > 0) {
+      const totalTaxCents = inv.taxes.reduce((sum: number, t) => sum + (Number(t?.amount) || 0), 0);
+      sales_tax = toUnits(totalTaxCents);
+    }
+
+    if (Array.isArray(inv?.discounts) && inv.discounts.length > 0) {
+      const d = inv.discounts[0] || null;
+      let discountAmount = Number(d?.amount) || 0;
+
+      // For Tax-inclusive regions, add taxes to discount amount if present
+      if (Array.isArray(inv?.taxes) && inv.taxes.length > 0) {
+        if (!isBillingAddressRequired) {
+          const totalTax = inv.taxes.reduce((sum: number, t) => sum + (Number(t?.amount) || 0), 0);
+          discountAmount += totalTax;
+        }
+      }
+
+      discounted_price = toUnits(discountAmount);
+      coupon_discount = toUnits(Number(d?.amount) || 0);
+      const pct = Number((d as any)?.discount_percentage);
+      discount_percent = Number.isFinite(pct) ? pct : 0;
+      discount_type = d?.discount_type || null;
+    }
+
+    if (Array.isArray(inv?.line_items) && inv.line_items.length > 0) {
+      const planItem = inv.line_items.find(
+        (li) => li?.entity_type === 'plan_item_price',
+      );
+      const roamingItem = inv.line_items.find(
+        (li) =>
+          li?.entity_type === 'addon_item_price' &&
+          li?.entity_id?.includes('Roaming'),
+      );
+
+      if (planItem) {
+        next_plan_name = planItem.description || null;
+        tax_rate = planItem.tax_rate || 0;
+      }
+
+      if (roamingItem) {
+        is_roaming_enable = true;
+        is_roaming_next = true; //TODO: check this
+      }
+    }
+
+    const nextBillingDetails = {
+      renewal_date,
+      next_plan_name,
+      line_item_cost,
+      discount_type,
+      discounted_price,
+      discount_percent,
+      coupon_discount,
+      tax_rate,
+      sales_tax,
+      sub_total,
+      total,
+      is_roaming_enable,
+      is_roaming_next,
+    };
+
+
+    await this.prismaService.subscription.update({
+      where: { chargebee_id: chargebeeSubId },
+      data: {
+        next_billing_details: nextBillingDetails,
+      }
+    });   
+
+    return nextBillingDetails;
   }
 }
