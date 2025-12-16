@@ -43,7 +43,7 @@ export class VerkadaProvider implements DoorAccessProvider {
 
     try {
       const verkadaId = await this.verkadaService.setupVerkadaUserAccess(user);
-      return verkadaId !== null;
+      return !!verkadaId;
     } catch (error) {
       this.loggerService.exception(this.logger, error, {
         transactionName: 'Verkada - provisionUser error',
