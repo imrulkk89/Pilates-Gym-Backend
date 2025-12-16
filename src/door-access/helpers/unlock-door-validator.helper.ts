@@ -81,6 +81,13 @@ export class UnlockDoorValidator {
   ): Promise<{ user: any; error?: UnlockDoorResponseWithHttpStatus }> {
     const user = await this.prismaService.user.findUnique({
       where: { id: userId },
+      include: {
+        country: {
+          include: {
+            door_access_provider: true,
+          },
+        },
+      },
     });
 
     if (!user) {

@@ -9,10 +9,10 @@ import { VERKADA_RATE_LIMITS } from './constants/rate-limits';
 import { UserWithDoorAccessProvider } from 'src/users/types';
 import { DoorAccessProviderType } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { UnlockDoorParams } from 'src/door-access/types/unlock-door-params.interface';
 import { LoggerService } from 'src/common/lib/logger.service';
 import { RateLimiterService } from 'src/common/lib/rate-limiter.service';
 import { parseConfigInt } from 'src/helpers/config-parser';
+import { UnlockDoorRequestParams } from 'src/door-access/types/unlock-door-params.interface';
 
 export interface CreateVerkadaMemberPayload {
   external_id: string;
@@ -322,16 +322,39 @@ export class VerkadaService {
    * @returns The result from Verkada API, or throws if the operation failed
    * @throws Error if the operation fails
    */
-  async unlockDoor(params: UnlockDoorParams): Promise<any> {
-
+  async unlockDoor(params: UnlockDoorRequestParams): Promise<any> {
     try {
-      const { doorId, userId: externalId } = params;
+      const { doorId, user } = params;
 
+      if(!user.verkada_id) {
+        this.loggerService.warn(this.logger, `Verkada user ID not found for user ${user.id} during unlock door operation, provisioning user...`, {
+          transactionName: 'Verkada - unlockDoor error',
+          context: {
+            unlock: {
+              ...params,
+            },
+          },
+        });
+        const isUserProvisioned = await this.setupVerkadaUserAccess(user);
+        if(!isUserProvisioned) {
+          this.loggerService.error(this.logger, `Failed to provision user during unlock door operation for user ${user.id} in Verkada`, {
+            transactionName: 'Verkada - unlockDoor error',
+            context: {
+              unlock: {
+                ...params,
+              },
+            },
+          });
+        }
+      }
+      
       return await this.request(VERKADA_ENDPOINTS.UNLOCK_DOOR, {
         method: 'POST',
         body: {
           door_id: doorId,
-          external_id: externalId,
+          ...(user.verkada_id
+            ? { user_id: user.verkada_id }
+            : { external_id: user.id }),
         },
       });
     } catch (error: any) {

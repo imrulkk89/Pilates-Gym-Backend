@@ -1,3 +1,5 @@
+import { UserWithDoorAccessProvider } from "src/users/types";
+
 /**
  * Geographic coordinates interface
  */
@@ -20,4 +22,9 @@ export interface UnlockDoorParams {
   doorId: string;
   /** The coordinates of the user requesting the door unlock */
   coordinates: Coordinates;
+}
+
+export interface UnlockDoorRequestParams  {
+  user: UserWithDoorAccessProvider;
+  doorId: string;
 }
