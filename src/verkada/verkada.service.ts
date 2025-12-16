@@ -345,6 +345,7 @@ export class VerkadaService {
               },
             },
           });
+          throw new Error(`Failed to provision user ${user.id} in Verkada before unlock`);
         }
       }
       
