@@ -77,8 +77,8 @@ export class VerkadaService {
    *
    * @param user - User object with country and door_access_provider relation
    * @returns Promise that resolves to:
-   *   - `true` when access was successfully granted
-   *   - `false` when the provider is not VERKADA (no action taken)
+   *   - `string` (verkada_id) when access was successfully granted
+   *   - `null` when the provider is not VERKADA (no action taken)
    * @throws Error when:
    *   - No door access provider is configured for the user's country
    *   - group_id is missing from the Verkada provider config (misconfiguration)
@@ -87,7 +87,7 @@ export class VerkadaService {
    */
   async setupVerkadaUserAccess(
     user: UserWithDoorAccessProvider,
-  ): Promise<boolean> {
+  ): Promise<string | null> {
     const doorAccessProvider = user.country?.door_access_provider;
     if (!doorAccessProvider) {
       throw new Error(
@@ -97,7 +97,7 @@ export class VerkadaService {
 
     // Only proceed if Verkada is the door access provider
     if (doorAccessProvider?.name !== DoorAccessProviderType.VERKADA) {
-      return false;
+      return null;
     }
 
     try {
@@ -118,7 +118,7 @@ export class VerkadaService {
       if (user.verkada_id) {
         // addUserToAccessGroup throws on failure, so if we reach here, the operation succeeded
         await this.addUserToAccessGroup(groupId, user.id);
-        return true;
+        return user.verkada_id;
       }
 
       // If user.verkada_id doesn't exist, create user first and add to access group
@@ -153,7 +153,7 @@ export class VerkadaService {
           `Verkada member creation unsuccessful for user  id - ${user.id}`,
         );
       }
-      return true;
+      return verkadaMember.user_id;
     } catch (error) {
       this.loggerService.exception(this.logger, error, {
         transactionName: 'Verkada - addUserToAccessGroup error',
@@ -335,8 +335,8 @@ export class VerkadaService {
             },
           },
         });
-        const isUserProvisioned = await this.setupVerkadaUserAccess(user);
-        if(!isUserProvisioned) {
+        const verkadaId = await this.setupVerkadaUserAccess(user);
+        if(!verkadaId) {
           this.loggerService.error(this.logger, `Failed to provision user during unlock door operation for user ${user.id} in Verkada`, {
             transactionName: 'Verkada - unlockDoor error',
             context: {
@@ -345,6 +345,9 @@ export class VerkadaService {
               },
             },
           });
+        } else {
+          // Update the local user object with the new verkada_id
+          user.verkada_id = verkadaId;
         }
       }
       
