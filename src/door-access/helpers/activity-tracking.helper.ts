@@ -306,7 +306,8 @@ export class ActivityTrackingHelper {
     eventLabel: string | null = null,
   ): Promise<void> {
     try {
-      const now = new Date();
+      // Use UTC time for consistency with booking time checks
+      const { nowUtc: now } = getTodayDateRangeInUtc(studio.timezone);
       const { metrics } = await DoorAccessCommonMetrics(user.email, providerName);
       const eventName = isSuccess ? 'DOOR_UNLOCK' : 'DOOR_UNLOCK_FAILED';
       const unlockStatus = isSuccess ? 'success' : 'failed';
