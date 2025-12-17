@@ -167,7 +167,6 @@ export class UnlockDoorValidator {
     const subscriptionStatus = userSubscription.status as SubscriptionStatus;
     const invalidStatuses = [
       SubscriptionStatus.CANCELED,
-      SubscriptionStatus.SCHEDULED_CANCEL,
       SubscriptionStatus.PAUSED,
       SubscriptionStatus.FUTURE,
     ];
