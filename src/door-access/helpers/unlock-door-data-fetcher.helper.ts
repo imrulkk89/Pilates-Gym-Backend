@@ -249,22 +249,5 @@ export class UnlockDoorDataFetcher {
 
     return bookingsToday;
   }
-
-  /**
-   * Fetches user's subscription with studio information
-   * @param userId - The user ID
-   * @returns Subscription object with studio relation, or null if not found
-   */
-  async fetchUserSubscription(userId: string): Promise<any | null> {
-    return await this.prismaService.subscription.findUnique({
-      where: { user_id: userId },
-      include: {
-        studio: {
-          select: { id: true, name: true },
-        },
-      },
-    });
-  }
-
 }
 
