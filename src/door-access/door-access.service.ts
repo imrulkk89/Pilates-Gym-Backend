@@ -328,16 +328,15 @@ export class DoorAccessService {
     // Provider-specific validations and unlock
     // The provider will handle its own validations (e.g., Verkada checks for verkada_id, Kisi checks for kisi_id)
     try {
-      // Record BOOKING_ATTENDED activity before unlock (only for booking-based access)
-      // This ensures booking attendance is recorded even if unlock fails
+      // Record BOOKING_ATTENDED activity before unlock if user has valid bookings at this studio
+      // This ensures booking attendance is recorded even if unlock fails, regardless of access mode
+      // This prevents users from being incorrectly charged No Show Fees when they visit the studio
       // Also handles referral credits atomically to prevent race conditions
-      if (isStudioInBookingControlAccessMode) {
-        await activityTrackingHelper.recordBookingAttendedActivity(user, studio, {
-          doorId,
-          coordinates,
-          bookingsToday,
-        });
-      }
+      await activityTrackingHelper.recordBookingAttendedActivity(user, studio, {
+        doorId,
+        coordinates,
+        bookingsToday,
+      });
 
       // Trigger door unlock operation
       await provider.unlockDoor({
