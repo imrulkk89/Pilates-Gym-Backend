@@ -159,7 +159,7 @@ export class DoorAccessService {
     const { user, error: userError } = await dataFetcher.fetchUser(
       userId,
       studioId,
-      true, // Include inviter for referral credits
+      { includeInviter: true },
     );
     if (userError) return userError;
 

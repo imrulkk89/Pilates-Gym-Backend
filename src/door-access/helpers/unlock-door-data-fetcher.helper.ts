@@ -26,14 +26,16 @@ export class UnlockDoorDataFetcher {
    * Also validates subscription existence and status (Future/Paused/Cancelled members are rejected).
    * @param userId - The user ID to fetch
    * @param studioId - The studio ID (for logging context)
-   * @param includeInviter - Whether to include inviter relation (for referral credits)
+   * @param options - Options object
+   * @param options.includeInviter - Whether to include inviter relation (for referral credits)
    * @returns Object with user if found and subscription is valid, or error response if user not found, no subscription, or invalid subscription status
    */
   async fetchUser(
     userId: string,
     studioId: string,
-    includeInviter: boolean = false,
+    options?: { includeInviter?: boolean },
   ): Promise<{ user: any | null; error?: UnlockDoorResponseWithHttpStatus }> {
+    const includeInviter = options?.includeInviter ?? false;
     const user = await this.prismaService.user.findUnique({
       where: { id: userId },
       include: {
