@@ -345,7 +345,7 @@ export class DoorAccessService {
       } as UnlockDoorRequestParams);
 
       // Track door check-in activity and Segment event after successful unlock
-      await activityTrackingHelper.trackDoorCheckInActivity(
+      await activityTrackingHelper.trackDoorUnlockActivity(
         user,
         studio,
         { userId, studioId, doorId, coordinates } as UnlockDoorParams,
@@ -380,7 +380,7 @@ export class DoorAccessService {
         );
 
       // Track door check-in activity and Segment event after failed unlock
-      await activityTrackingHelper.trackDoorCheckInActivity(
+      await activityTrackingHelper.trackDoorUnlockActivity(
         user,
         studio,
         { userId, studioId, doorId, coordinates } as UnlockDoorParams,

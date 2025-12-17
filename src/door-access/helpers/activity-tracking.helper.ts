@@ -232,7 +232,7 @@ export class ActivityTrackingHelper {
    * @param eventLabel - Optional event label for failure scenarios
    * @returns Promise that resolves when activity is tracked
    */
-  async trackDoorCheckInActivity(
+  async trackDoorUnlockActivity(
     user: any,
     studio: any,
     params: UnlockDoorParams,
