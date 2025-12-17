@@ -1,7 +1,7 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as Sentry from '@sentry/nestjs';
-import { ChargeBee, _customer } from 'chargebee-typescript';
+import { ChargeBee, _customer, _payment_source } from 'chargebee-typescript';
 import {
   Estimate as ChargebeeEstimate,
   Subscription as ChargebeeSubscription,
@@ -44,6 +44,7 @@ import { HomeStudioWithCountry } from 'src/studio/types';
 export class ChargebeeService {
   private chargebee: ChargeBee;
   private defaultGatewayAccountId: string;
+  private gatewayIdCountryMap: Record<'AU' | 'NZ' | 'US' | 'SG', string>;
 
   constructor(
     private readonly prismaService: PrismaService,
@@ -57,6 +58,32 @@ export class ChargebeeService {
     this.defaultGatewayAccountId = configService.get(
       'CHARGEBEE_DEFAULT_GATEWAY_ID',
     );
+    this.gatewayIdCountryMap = {
+      AU: configService.get('CHARGEBEE_GATEWAY_ID_AU'),
+      NZ: configService.get('CHARGEBEE_GATEWAY_ID_NZ'),
+      US: configService.get('CHARGEBEE_GATEWAY_ID_US'),
+      SG: configService.get('CHARGEBEE_GATEWAY_ID_SG'),
+    };
+  }
+
+  getGatewayIdForCountry(
+    homeStudio: HomeStudioWithCountry,
+  ): string | undefined {
+    if (!homeStudio) {
+      return this.defaultGatewayAccountId;
+    }
+
+    const countryCode = homeStudio?.country?.country_code?.toUpperCase();
+    let gatewayId =
+      this.gatewayIdCountryMap[
+        countryCode as keyof typeof this.gatewayIdCountryMap
+      ];
+
+    if (!gatewayId && this.defaultGatewayAccountId) {
+      gatewayId = this.defaultGatewayAccountId;
+    }
+
+    return gatewayId;
   }
 
   async sync(): Promise<any> {
@@ -130,7 +157,7 @@ export class ChargebeeService {
 
   async findOrCreateCustomer(
     createCustomerDto: CreateUserDto,
-    { homeStudio = null }: { homeStudio?: string } = {},
+    { homeStudio = null }: { homeStudio?: HomeStudioWithCountry } = {},
   ): Promise<any> {
     // Search for customer by email
     const existingCustomerList = await this.chargebee.customer
@@ -148,10 +175,11 @@ export class ChargebeeService {
         const cardResult = await this.updateUserCard(
           existingCustomer.customer.id,
           createCustomerDto,
+          { homeStudio },
         );
 
         // Update HomeStudio - in case user changed studio between signup attempts
-        await this.updateHomeStudioField(homeStudio, {
+        await this.updateHomeStudioField(homeStudio?.name, {
           customerId: existingCustomer.customer.id,
         });
 
@@ -208,14 +236,16 @@ export class ChargebeeService {
     };
 
     // Add payment gateway, if it exists
-    if (this.defaultGatewayAccountId) {
-      payload.card.gateway_account_id = this.defaultGatewayAccountId;
+    const gatewayId = this.getGatewayIdForCountry(homeStudio);
+
+    if (gatewayId) {
+      payload.card.gateway_account_id = gatewayId;
     }
 
     const result = await this.chargebee.customer
       .create(payload)
       .param({
-        cf_home_studio: homeStudio,
+        cf_home_studio: homeStudio?.name,
       })
       .request();
 
@@ -803,18 +833,30 @@ export class ChargebeeService {
     return await this.chargebee.invoice.pdf(invoice_id).request();
   }
 
-  async updateUserCard(customerId: string, cardInfo: UpdateUserDTO) {
+  async updateUserCard(
+    customerId: string,
+    cardInfo: UpdateUserDTO,
+    { homeStudio = null }: { homeStudio?: HomeStudioWithCountry } = {},
+  ) {
+    const gatewayId = this.getGatewayIdForCountry(homeStudio);
+
+    const payload: _payment_source.create_card_params = {
+      replace_primary_payment_source: true,
+      customer_id: customerId,
+      card: {
+        number: cardInfo.card_no,
+        cvv: cardInfo.card_cvv,
+        expiry_month: cardInfo.card_exp_month,
+        expiry_year: cardInfo.card_exp_year,
+      },
+    };
+
+    if (gatewayId) {
+      payload.card.gateway_account_id = gatewayId;
+    }
+
     const result = await this.chargebee.payment_source
-      .create_card({
-        replace_primary_payment_source: true,
-        customer_id: customerId,
-        card: {
-          number: cardInfo.card_no,
-          cvv: cardInfo.card_cvv,
-          expiry_month: cardInfo.card_exp_month,
-          expiry_year: cardInfo.card_exp_year,
-        },
-      })
+      .create_card(payload)
       .request();
 
     return result;

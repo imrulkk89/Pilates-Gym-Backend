@@ -58,6 +58,7 @@ import {
 } from './types';
 import { RegionalUrls } from 'src/country/types';
 import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
+import { HomeStudioWithCountry } from 'src/studio/types';
 
 @Injectable()
 export class UsersService {
@@ -97,7 +98,7 @@ export class UsersService {
 
       const { customer, card: customerCard } =
         await this.chargebeeService.findOrCreateCustomer(createUserDto, {
-          homeStudio: studio.name,
+          homeStudio: studio,
         });
 
       if (!customer)
@@ -371,25 +372,28 @@ export class UsersService {
       // Provision user in door access system after signup + subscription (fire-and-forget)
       // The DoorAccessService automatically resolves the correct provider based on the user's country
       // This is non-blocking to improve signup response time - errors are logged but don't fail signup
-      this.doorAccessService.provisionUser(user).then((isUserDoorAccessProvisioned) => {
-        if (!isUserDoorAccessProvisioned) {
-          // No provider configured for this country, or provider doesn't handle this user
-          // This is not necessarily an error - some countries may not have door access providers
-          console.log(
-            `No door access provider configured for user id - ${user.id} - in country - ${user.country?.name}`,
+      this.doorAccessService
+        .provisionUser(user)
+        .then((isUserDoorAccessProvisioned) => {
+          if (!isUserDoorAccessProvisioned) {
+            // No provider configured for this country, or provider doesn't handle this user
+            // This is not necessarily an error - some countries may not have door access providers
+            console.log(
+              `No door access provider configured for user id - ${user.id} - in country - ${user.country?.name}`,
+            );
+          }
+        })
+        .catch((error) => {
+          Sentry.withScope((scope) => {
+            scope.setTransactionName('Signup - Door Access error');
+            Sentry.captureException(error);
+          });
+          // Log error but don't fail signup - door access is important but not critical for account creation
+          console.error(
+            `Failed to provision door access for user id - ${user.id}:`,
+            error,
           );
-        }
-      }).catch((error) => {
-        Sentry.withScope((scope) => {
-          scope.setTransactionName('Signup - Door Access error');
-          Sentry.captureException(error);
         });
-        // Log error but don't fail signup - door access is important but not critical for account creation
-        console.error(
-          `Failed to provision door access for user id - ${user.id}:`,
-          error,
-        );
-      });
 
       return await this.findUserById(user.id);
     } catch (error) {
@@ -857,10 +861,19 @@ export class UsersService {
     try {
       const chargebeeCustomerId = newCard.chargebee_id;
 
+      // Use Studio address to set Card Payment Gateway
+      const user = await this.prismaService.user.findUnique({
+        where: { id: userId },
+        include: {
+          subscription: { include: { studio: { include: { country: true } } } },
+        },
+      });
+
       const { customer, payment_source } =
         await this.chargebeeService.updateUserCard(
           chargebeeCustomerId,
           newCard,
+          { homeStudio: user?.subscription?.studio as HomeStudioWithCountry },
         );
 
       const updatedCard = payment_source.card;
