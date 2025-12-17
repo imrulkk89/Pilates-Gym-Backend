@@ -237,8 +237,8 @@ export class UnlockDoorDataFetcher {
       studio.timezone,
     );
 
-    // Fetch all bookings for today (not filtered by studioId)
-    // This allows checking if user has bookings at different studios
+    // Fetch bookings for today (optionally filtered by studioId if shouldFilterByStudioId is true)
+    // When not filtered, allows checking if user has bookings at different studios
     const bookingsToday = await this.bookingService.findBookingsByDate(
       user.id,
       todayStartUtc,
