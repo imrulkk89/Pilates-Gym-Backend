@@ -253,7 +253,7 @@ export class DoorAccessService {
 
     if (isStudioInBookingControlAccessMode) {
       // Validation scenario 5 - early check-in - check if user has any bookings today within the time window
-      const bookingAccessControlError = await validator.validateBookingAccessControl(
+      const bookingAccessControlError = await validator.validateEarlyCheckin(
         user,
         studio,
         bookingsToday,

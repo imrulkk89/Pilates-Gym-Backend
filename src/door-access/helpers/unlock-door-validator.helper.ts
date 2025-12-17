@@ -342,14 +342,14 @@ export class UnlockDoorValidator {
   }
 
   /**
-   * Validates booking access control for booking-based access
+   * Validates checkin window for booking-based access
    * Checks for bookings today and validates timing windows (X minutes before start through end of class)
    * @param user - The user object (already fetched)
    * @param studio - The studio object with timezone and access settings
    * @param bookingsToday - Array of bookings already fetched
    * @returns Error response if validation fails, null if valid
    */
-  async validateBookingAccessControl(
+  async validateEarlyCheckin(
     user: any,
     studio: StudioWithDoorAccess,
     bookingsToday: any[],
