@@ -174,7 +174,7 @@ export class UnlockDoorValidator {
     if (invalidStatuses.includes(subscriptionStatus)) {
       this.loggerService.warn(
         this.logger,
-        `User with canceled subscription trying to unlock door. userId: ${user.id}, requestedStudioId: ${studio.id}, subscriptionStatus: ${subscriptionStatus}`,
+        `User with ${subscriptionStatus} subscription trying to unlock door. userId: ${user.id}, requestedStudioId: ${studio.id}, subscriptionStatus: ${subscriptionStatus}`,
         {
           transactionName: 'DoorAccess - invalid subscription status',
           context: {
