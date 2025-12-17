@@ -21,4 +21,8 @@ export enum DoorUnlockStatusResponseType {
   network_error = 'network_error',
   /** General error occurred */
   error = 'error',
+  /** Studio not found */
+  studio_not_found = 'studio_not_found',
+  /** User not found */
+  user_not_found = 'user_not_found',
 }
