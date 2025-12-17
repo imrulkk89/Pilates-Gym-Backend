@@ -360,6 +360,7 @@ model Country {
   country_code            String              @unique
   currency                String
   require_billing_address Boolean             @default(false)
+  enable_all_access       Boolean             @default(false)
   language                String?
   date_format             String?
   time_format             String?
@@ -511,6 +512,7 @@ model ScheduleTemplate {
   name                 String                  @unique
   is_applied_to_studio Boolean                 @default(false)
   is_archived          Boolean                 @default(false)
+  is_default           Boolean                 @default(false)
   created_at           DateTime                @default(now())
   updated_at           DateTime                @updatedAt
   created_by           AdminUser               @relation(fields: [created_by_id], references: [id])

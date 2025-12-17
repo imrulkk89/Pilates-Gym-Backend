@@ -1,3 +1,5 @@
+import { UserWithDoorAccessProvider } from "src/users/types";
+
 /**
  * Geographic coordinates interface
  */
@@ -18,9 +20,17 @@ export interface QRCodeParams {
 }
 
 /**
- * Parameters for unlocking a door
+ * Parameters for unlocking a door - Native -> Backend 
  */
 export interface UnlockDoorParams extends QRCodeParams {
   /** The user ID requesting door unlock */
   userId: string;
+}
+
+/**
+ * Parameters for unlocking a door - Backend -> Provider
+ */
+export interface UnlockDoorRequestParams  {
+  user: UserWithDoorAccessProvider;
+  doorId: string;
 }
