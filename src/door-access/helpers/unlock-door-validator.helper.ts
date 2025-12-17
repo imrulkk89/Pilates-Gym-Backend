@@ -239,12 +239,15 @@ export class UnlockDoorValidator {
           },
         );
 
-        return mapStatusToResponse(
-          DoorUnlockStatusResponseType.wrong_studio,
-          hasAnyBooking
-            ? `You are at the wrong studio. Please check your booking and try again. Your upcoming class is at ${studioName}.`
-            : `You are at the wrong location. Your home studio is ${studioName}.`,
-        );
+        if (hasAnyBooking) {
+          return mapStatusToResponse(
+            DoorUnlockStatusResponseType.wrong_studio,
+            `You are at the wrong studio. Please check your booking and try again. Your upcoming class is at ${studioName}.`,
+          );
+        } else {
+          return mapStatusToResponse(
+            DoorUnlockStatusResponseType.no_booking_today);
+        }
       }
       // Has a booking at this studio -> pass
       return null;
