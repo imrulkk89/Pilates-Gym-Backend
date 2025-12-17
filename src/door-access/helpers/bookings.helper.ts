@@ -1,5 +1,4 @@
 import { BookingService } from 'src/booking/booking.service';
-import { ActivityType } from 'src/activity/types/activityTypes';
 import { subMinutes } from 'date-fns';
 import { toZonedTime, fromZonedTime } from 'date-fns-tz';
 import { UNLOCK_WINDOW_MINUTES_BEFORE_START } from './door-access.constants';
@@ -15,59 +14,35 @@ export class BookingsHelper {
   ) {}
 
   /**
-   * Finds and validates bookings for a door unlock event.
-   * Returns booking data and check-in status without performing any updates.
+   * Checks if current time is within the unlock window for any booking at the specified studio.
+   * Filters bookings by studio.id, finds the most recent booking, and checks if nowUtc is within unlock window.
    *
-   * @param userId - The user ID
    * @param studio - Studio object with timezone and id
-   * @returns Object with booking data and check-in information
+   * @param bookingsAtStudioToday - Array of bookings today for the specified studio
+   * @returns true if current time is within unlock window for any booking at this studio, false otherwise
    */
-  async findBookingForUnlock(
-    userId: string,
+  async isWithinUnlockWindow(
     studio: any,
-  ): Promise<{
-    bookingId: string | null;
-    booking: any | null;
-    bookingActivity: any | null;
-    shouldCheckInClass: boolean;
-  }> {
-    // Get today's date range and current time in UTC
-    const { todayStartUtc, todayEndUtc, nowUtc } = getTodayDateRangeInUtc(
-      studio.timezone,
-    );
+    bookingsAtStudioToday: any[],
+  ): Promise<boolean> {
 
-    // Use provided now or use nowUtc from date range
-    const currentTime = nowUtc;
-
-    // Fetch bookings for today using BookingService
-    const bookingsToday = await this.bookingService.findBookingsByDate(
-      userId,
-      todayStartUtc,
-      todayEndUtc,
-      { timezone: studio.timezone },
-      studio.id,
-    );
-
-    if (bookingsToday.length === 0) {
-      return {
-        bookingId: null,
-        booking: null,
-        bookingActivity: null,
-        shouldCheckInClass: false,
-      };
+    if (bookingsAtStudioToday.length === 0) {
+      return false;
     }
 
-    // Calculate unlock windows for each booking
-    // User can unlock: X minutes before start time through end of class
-    const validBookings = bookingsToday.filter((booking) => {
+    // Get current time in UTC
+    const { nowUtc } = getTodayDateRangeInUtc(studio.timezone);
+    const currentTime = nowUtc;
+
+    // Find bookings within unlock window
+    const validBookings = bookingsAtStudioToday.filter((booking) => {
       // Validate required fields exist
       if (!booking?.date || !booking?.class?.end_time) {
-        // Skip bookings with missing data - log but don't fail
         return false;
       }
 
       const bookingStartUtc = booking.date;
-      
+
       // Validate bookingStartUtc is a valid Date
       if (!(bookingStartUtc instanceof Date) || isNaN(bookingStartUtc.getTime())) {
         return false;
@@ -81,14 +56,12 @@ export class BookingsHelper {
           booking.class.end_time,
           studio.timezone,
         );
-        
+
         // Validate calculated end time is valid
         if (!(bookingEndUtc instanceof Date) || isNaN(bookingEndUtc.getTime())) {
           return false;
         }
       } catch (error) {
-        // If calculation fails (e.g., invalid end_time format), skip this booking
-        // This ensures we don't miss other valid bookings
         return false;
       }
 
@@ -105,41 +78,7 @@ export class BookingsHelper {
       );
     });
 
-    // If no valid bookings within unlock window, return no check-in
-    if (validBookings.length === 0) {
-      return {
-        bookingId: null,
-        booking: null,
-        bookingActivity: null,
-        shouldCheckInClass: false,
-      };
-    }
-
-    // Find the closest booking to the unlock time from valid bookings
-    let closestBooking = validBookings[0];
-    let minTimeDiff = Math.abs(closestBooking.date.getTime() - currentTime.getTime());
-
-    for (const booking of validBookings) {
-      const timeDiff = Math.abs(booking.date.getTime() - currentTime.getTime());
-      if (timeDiff < minTimeDiff) {
-        minTimeDiff = timeDiff;
-        closestBooking = booking;
-      }
-    }
-
-    // Find booking activity to check if it needs to be updated
-    const bookingActivity = closestBooking.activity?.find(
-      (item) =>
-        item.type === ActivityType.BOOKING_CREATED ||
-        item.type === ActivityType.BOOKING_ATTENDED,
-    );
-
-    return {
-      bookingId: closestBooking.id,
-      booking: closestBooking,
-      bookingActivity,
-      shouldCheckInClass: true,
-    };
+    return validBookings.length > 0;
   }
 
   /**

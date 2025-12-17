@@ -10,12 +10,7 @@ export interface Coordinates {
   longitude: number;
 }
 
-/**
- * Parameters for unlocking a door
- */
-export interface UnlockDoorParams {
-  /** The user ID requesting door unlock */
-  userId: string;
+export interface QRCodeParams {
   /** The studio ID where the door is located */
   studioId: string;
   /** The door ID to unlock */
@@ -24,6 +19,17 @@ export interface UnlockDoorParams {
   coordinates: Coordinates;
 }
 
+/**
+ * Parameters for unlocking a door - Native -> Backend 
+ */
+export interface UnlockDoorParams extends QRCodeParams {
+  /** The user ID requesting door unlock */
+  userId: string;
+}
+
+/**
+ * Parameters for unlocking a door - Backend -> Provider
+ */
 export interface UnlockDoorRequestParams  {
   user: UserWithDoorAccessProvider;
   doorId: string;
