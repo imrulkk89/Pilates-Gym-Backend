@@ -214,7 +214,7 @@ export class DoorAccessService {
     const bookingsToday = await dataFetcher.fetchBookingsToday(
       user,
       studio,
-      isStudioInBookingControlAccessMode,
+      false
     );
 
     if (isStudioInBookingControlAccessMode) {
