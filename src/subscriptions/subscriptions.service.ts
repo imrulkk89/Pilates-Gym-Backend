@@ -1136,14 +1136,31 @@ export class SubscriptionsService {
     let userSubscription: any =
       await this.subscriptionRepository.getSubscriptionByUserId(userId, {
         include: {
-          scheduled_changes: true,
+          scheduled_changes: {
+            include: {
+              chargebee_item: true,
+              chargebee_price: true,
+            },
+          },
           subscription_items: {
+            include: {
+              price: {
+                include: { chargebee: true },
+              },
+            },
             where: { removed_at: null },
           },
-          studio: true,
+          studio: {
+            include: {
+              booking_settings: true,
+              capacity_settings: true,
+            }
+          },
           user: {
             include: { country: true }
-          }
+          },
+          chargebee: { include: { item_details: true } },
+          coupon_details: true,
         },
       });
 
@@ -1283,7 +1300,11 @@ export class SubscriptionsService {
     try {
       const subscriptionChargebeeId = userSubscription.chargebee_id;
       const isBillingAddressRequired = userSubscription?.user?.country?.require_billing_address ?? false;
-      await this.createNextBillingEstimate(subscriptionChargebeeId, isBillingAddressRequired);
+      await this.createNextBillingEstimate(
+        subscriptionChargebeeId, 
+        isBillingAddressRequired,
+        { subscription: userSubscription}
+      );
     } catch (error) {
       Sentry.getCurrentScope()
           .setTransactionName('Subscription downgrade - Next billing details error')
