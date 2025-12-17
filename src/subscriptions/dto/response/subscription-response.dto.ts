@@ -34,8 +34,8 @@ class CapacitySettingsDto {
 class StateDto {
   @Expose() id: string;
   @Expose() name: string;
-  @Expose() postal: string;
-  @Expose() coordinates: JsonObject;
+  @Expose() postal: string | null;
+  @Expose() coordinates: JsonObject | null;
   @Expose() country_id: string;
   @Expose() created_at: Date;
   @Expose() updated_at: Date;

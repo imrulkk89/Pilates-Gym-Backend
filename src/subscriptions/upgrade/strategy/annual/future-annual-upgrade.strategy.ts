@@ -21,8 +21,8 @@ export class FutureAnnualUpgradeStrategy implements UpgradeActionStrategy {
   async upgrade(context: UpgradeContext): Promise<SubscriptionResponseDto> {
     this.instantUpgradeChargebeeHandler
       .setNext(this.futureSubscriptionDatabaseUpdateHandler)
-      .setNext(this.annualSubscriptionCreditRenewHandler)
       .setNext(this.estimateChargeHandler)
+      .setNext(this.annualSubscriptionCreditRenewHandler)
       .setNext(this.analyticsHandler)
       .setNext(this.emailHandler);
 

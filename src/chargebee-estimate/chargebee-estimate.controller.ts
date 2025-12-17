@@ -6,9 +6,9 @@ import {
   Post,
 } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
+import { Estimate as ChargebeeEstimate } from 'chargebee-typescript/lib/resources';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { EstimateCreateDto } from './dto/estimate-create.dto';
-import { EstimateResponse } from './dto/estimate-response.dto';
 import { EstimateSingleItemDto } from './dto/estimate-single-item.dto';
 
 @Controller('estimate')
@@ -16,7 +16,7 @@ export class ChargebeeEstimateController {
   constructor(private readonly chargebee: ChargebeeService) {}
 
   @Post('all-cost')
-  async estimateCreate(@Body() dto: EstimateCreateDto): Promise<EstimateResponse> {
+  async estimateCreate(@Body() dto: EstimateCreateDto): Promise<ChargebeeEstimate> {
     try {
       const estimate = await this.chargebee.estimateCreateSubscriptionForItems({
         items: dto.subscriptionItems.map(

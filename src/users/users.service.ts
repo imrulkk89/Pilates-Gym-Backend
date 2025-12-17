@@ -1,10 +1,9 @@
 import {
   BadGatewayException,
-  BadRequestException,
   HttpException,
   HttpStatus,
   Injectable,
-  NotFoundException,
+  NotFoundException
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -25,18 +24,19 @@ import {
   endOfDay,
   isBefore,
   startOfDay,
-  subDays,
-  differenceInYears,
+  subDays
 } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import * as fs from 'fs';
 import { BookingService } from 'src/booking/booking.service';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
+import { RegionalUrls } from 'src/country/types';
 import { DoorAccessService } from 'src/door-access/door-access.service';
 import delay from 'src/helpers/delay';
 import { HelperService } from 'src/helpers/helper.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
+import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
 import { KisiService } from 'src/kisi/kisi.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { PushToken } from 'src/push/types/push-token';
@@ -56,8 +56,6 @@ import {
   UserWithBookingAndClass,
   UserWithSubscriptionCountry,
 } from './types';
-import { RegionalUrls } from 'src/country/types';
-import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
 
 @Injectable()
 export class UsersService {
@@ -274,8 +272,8 @@ export class UsersService {
           allAccessType,
           creditStartDate,
           creditEndDate,
-          { ...createUserDto, id: user.id },
-          invoice,
+          { ...createUserDto, id: user.id, },
+          user.country,
         );
 
       // Create subscription items records

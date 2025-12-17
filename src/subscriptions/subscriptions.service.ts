@@ -1,11 +1,12 @@
 import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  Country,
   PriceType,
   Prisma,
   ScheduledJobType,
   Subscription,
-  SubscriptionItem
+  SubscriptionItem,
 } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import { Estimate as ChargebeeEstimate } from 'chargebee-typescript/lib/resources';
@@ -36,13 +37,14 @@ import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { planLabelMapper } from './constants';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { ReactivateWithCouponDto } from './dto/reactivate-with-coupon.dto';
+import { NextBillingEstimateDto } from './dto/response/next-billing-estimate.dto';
 import {
   BillDetailsDto,
   SubscriptionItemDto,
   SubscriptionResponseDto,
 } from './dto/response/subscription-response.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
-import { getNextBillingAmount } from './helpers';
+import { chargebeeEstimateAmount, getNextBillingAmount } from './helpers';
 import {
   SUBSCRIPTION_REPOSITORY_INTERFACE,
   SubscriptionRepositoryInterface,
@@ -77,7 +79,7 @@ export class SubscriptionsService {
     creditStartDate: Date,
     creditEndDate: Date,
     userData: Partial<CreateUserDto>,
-    chargebeeInvoice: any,
+    country: Country,
   ): Promise<Subscription> {
     try {
       const couponEndDate: Date | null =
@@ -119,17 +121,13 @@ export class SubscriptionsService {
           total = invoiceEstimate?.total ?? null;
         }
       } */
-      const userCountry = await this.prismaService.country.findUnique({
-        where: {
-          id: userData.country_id,
-        },
-      });  
-      const isBillingAddressRequired = userCountry?.require_billing_address ?? false;  
+       
+      const isBillingAddressRequired = country?.require_billing_address ?? false;  
         
-       const nextBillEstiamte = await this.getNextBillingDetails(chargebeeId, isBillingAddressRequired);
-       const taxRate = nextBillEstiamte.tax_rate;
-       const subTotal = nextBillEstiamte.sub_total;
-       const total = nextBillEstiamte.total;
+       const nextBillingDetails = await this.createNextBillingEstimate(chargebeeId, isBillingAddressRequired);
+       const taxRate = nextBillingDetails.tax_rate;
+       const subTotal = nextBillingDetails.sub_total;
+       const total = nextBillingDetails.total;
 
       //----- new code end ---
 
@@ -251,7 +249,6 @@ export class SubscriptionsService {
     } catch (error) {
       console.error(error);
       Sentry.captureException(error);
-
       throw error;
     }
   }
@@ -278,7 +275,6 @@ export class SubscriptionsService {
             include: {
               booking_settings: true,
               capacity_settings: true,
-              state: true,
             },
           },
           user: { include: { country: {
@@ -304,37 +300,46 @@ export class SubscriptionsService {
       },
     );
 
-    const isBillingAddressRequired = result?.user?.country?.require_billing_address ?? false;
     let billDetails: BillDetailsDto;
-    
-    if (result?.next_billing_details) {
-      const nextBill = await this.getNextBillingDetails(result.chargebee_id, isBillingAddressRequired);
-      // Map getNextBillingDetails output to BillDetailsDto format
-      billDetails = {
-        amount: nextBill.line_item_cost ?? 0,
-        period: result.billing_period ?? 'month',
-        isRoaming: nextBill.is_roaming_enable ?? false,
-        isNextRoaming: nextBill.is_roaming_next ?? false,
-        roamingPrice: 0, // Not available from getNextBillingDetails
-        nextBill: nextBill.total ?? 0,
-        salesTax: nextBill.sales_tax?.toString(),
-        discountPrice: nextBill.discounted_price?.toString(),
-        totalDiscount: nextBill.coupon_discount?.toString(),
-      };
-    } else {
-      billDetails = getNextBillingAmount(result);
+    let nextBill: Partial<NextBillingEstimateDto> | null = result?.next_billing_details;
+    const isBillingAddressRequired = result?.user?.country?.require_billing_address ?? false;  
+
+    if (!nextBill) {
+      nextBill = await this.createNextBillingEstimate(
+        result.chargebee_id,
+        isBillingAddressRequired,
+        (result?.all_access || result?.coupon) ? { subscription: result } : undefined
+      );
     }
+
+    // Map createNextBillingEstimate output to BillDetailsDto format
+    billDetails = {
+      amount: nextBill.line_item_cost ?? 0,
+      period: result.billing_period ?? 'month',
+      isRoaming: nextBill.is_roaming_enable ?? false,
+      isNextRoaming: nextBill.is_roaming_next ?? false,
+      roamingPrice: nextBill.roaming_price ?? 0,
+      nextBill: nextBill.total ?? 0,
+      salesTax: nextBill.sales_tax?.toString(),
+      discountPrice: nextBill.discount_amount?.toString(),
+      totalDiscount: nextBill.coupon_discount?.toString(),
+      couponEndDate: nextBill.coupon_end_date ?? null,
+      downgradePlan: nextBill.downgrade_plan,
+      downgradePlanBill: nextBill.downgrade_plan_bill,
+      downgradePlanPeriod: nextBill.downgrade_plan_period,
+    };
+    
     result = { ...result, bill_details: billDetails };
 
     // normalize and coerce DB Decimal|null|undefined -> number|null
-    const tr = result?.tax_rate;
-    result.tax_rate = tr === null || tr === undefined ? null : Number(tr);
+    const taxRate = result?.tax_rate;
+    result.tax_rate = taxRate === null || taxRate === undefined ? null : Number(taxRate);
     
-    const st = result?.sub_total;
-    result.sub_total = st === null || st === undefined ? null : Number(st);
+    const subTotal = result?.sub_total;
+    result.sub_total = subTotal === null || subTotal === undefined ? null : Number(subTotal);
     
-    const t = result?.total;
-    result.total = t === null || t === undefined ? null : Number(t);
+    const total = result?.total;
+    result.total = total === null || total === undefined ? null : Number(total);
 
     return plainToInstance(SubscriptionResponseDto, result, {
       excludeExtraneousValues: true,
@@ -1278,7 +1283,7 @@ export class SubscriptionsService {
     try {
       const subscriptionChargebeeId = userSubscription.chargebee_id;
       const isBillingAddressRequired = userSubscription?.user?.country?.require_billing_address ?? false;
-      await this.getNextBillingDetails(subscriptionChargebeeId, isBillingAddressRequired);
+      await this.createNextBillingEstimate(subscriptionChargebeeId, isBillingAddressRequired);
     } catch (error) {
       Sentry.getCurrentScope()
           .setTransactionName('Subscription downgrade - Next billing details error')
@@ -1622,136 +1627,39 @@ export class SubscriptionsService {
     }
   }
 
-  @CatchWithSentry('Get Next Billing Details')
-  async getNextBillingDetails(chargebeeSubId: string, isBillingAddressRequired: boolean = false) {
+  @CatchWithSentry('Create Next Billing Details')
+  async createNextBillingEstimate(
+    chargebeeSubId: string, 
+    isBillingAddressRequired: boolean = false, 
+    options?: { subscription?: SubscriptionResponseDto }
+  ): Promise<Partial<NextBillingEstimateDto>> {
+
     const res: ChargebeeEstimate = await this.chargebeeService.getSubscriptionEstimate(chargebeeSubId);
+    let nextBillingDetails: Partial<NextBillingEstimateDto> = chargebeeEstimateAmount(res, isBillingAddressRequired);
 
-    if (!res) {
-      return {
-        renewal_date: null,
-        next_plan_name: null,
-        line_item_cost: 0,
-        discount_type: null,
-        discounted_price: 0,
-        discount_percent: 0,
-        coupon_discount: 0,
-        tax_rate: 0,
-        sales_tax: 0,
-        sub_total: 0,
-        total: 0,
-        is_roaming_enable: false,
-        is_roaming_next: false,
-      };
-    }
+   if (options?.subscription) {
+      const {
+          isNextRoaming, 
+          downgradePlan, 
+          downgradePlanBill, 
+          downgradePlanPeriod, 
+          couponEndDate
+        } = getNextBillingAmount(options.subscription);
 
-    const sub = res.subscription_estimate;
-    const inv = res.invoice_estimate;
-
-    const renewal_date = sub?.next_billing_at
-      ? new Date(sub.next_billing_at * 1000)
-      : null;
-
-    const toUnits = (cents: number): number => {
-      const n = Number(cents);
-      if (!Number.isFinite(n)) return 0;
-      return Math.trunc(n) / 100;
-    };
-
-    const priceWithTax = (amount: number, taxRate: number): number => {
-      return amount + (amount * (taxRate ?? 0)) / 100;
-    };
-
-    const total = toUnits(inv?.total);
-    const sub_total = isBillingAddressRequired
-      ? toUnits(inv?.sub_total)
-      : total;
-
-    const lineItemCostCents = inv?.line_items
-      ? inv.line_items.reduce(
-          (sum: number, li) => sum + priceWithTax(li.amount, li.tax_rate),
-          0,
-        )
-      : 0;
-    const line_item_cost = toUnits(lineItemCostCents);
-
-    let discounted_price = 0;
-    let discount_percent = 0;
-    let discount_type: string | null = null;
-    let coupon_discount = 0;
-
-    let next_plan_name: string | null = null;
-    let is_roaming_enable = false;
-    let is_roaming_next = false;
-    let tax_rate = 0;
-
-    // Calculate sales tax
-    let sales_tax = 0;
-    if (Array.isArray(inv?.taxes) && inv.taxes.length > 0) {
-      const totalTaxCents = inv.taxes.reduce((sum: number, t) => sum + (Number(t?.amount) || 0), 0);
-      sales_tax = toUnits(totalTaxCents);
-    }
-
-    if (Array.isArray(inv?.discounts) && inv.discounts.length > 0) {
-      const d = inv.discounts[0] || null;
-      let discountAmount = Number(d?.amount) || 0;
-
-      // For Tax-inclusive regions, add taxes to discount amount if present
-      if (Array.isArray(inv?.taxes) && inv.taxes.length > 0) {
-        if (!isBillingAddressRequired) {
-          const totalTax = inv.taxes.reduce((sum: number, t) => sum + (Number(t?.amount) || 0), 0);
-          discountAmount += totalTax;
+        nextBillingDetails = {
+          ...nextBillingDetails,
+          is_roaming_next: isNextRoaming,
+          downgrade_plan: downgradePlan,
+          downgrade_plan_bill: downgradePlanBill,
+          downgrade_plan_period: downgradePlanPeriod,
+          coupon_end_date: couponEndDate
         }
-      }
-
-      discounted_price = toUnits(discountAmount);
-      coupon_discount = toUnits(Number(d?.amount) || 0);
-      const pct = Number((d as any)?.discount_percentage);
-      discount_percent = Number.isFinite(pct) ? pct : 0;
-      discount_type = d?.discount_type || null;
     }
-
-    if (Array.isArray(inv?.line_items) && inv.line_items.length > 0) {
-      const planItem = inv.line_items.find(
-        (li) => li?.entity_type === 'plan_item_price',
-      );
-      const roamingItem = inv.line_items.find(
-        (li) =>
-          li?.entity_type === 'addon_item_price' &&
-          li?.entity_id?.includes('Roaming'),
-      );
-
-      if (planItem) {
-        next_plan_name = planItem.description || null;
-        tax_rate = planItem.tax_rate || 0;
-      }
-
-      if (roamingItem) {
-        is_roaming_enable = true;
-        is_roaming_next = true; //TODO: check this
-      }
-    }
-
-    const nextBillingDetails = {
-      renewal_date,
-      next_plan_name,
-      line_item_cost,
-      discount_type,
-      discounted_price,
-      discount_percent,
-      coupon_discount,
-      tax_rate,
-      sales_tax,
-      sub_total,
-      total,
-      is_roaming_enable,
-      is_roaming_next,
-    };
-
 
     await this.prismaService.subscription.update({
       where: { chargebee_id: chargebeeSubId },
       data: {
-        next_billing_details: nextBillingDetails,
+        next_billing_details: nextBillingDetails as unknown as Prisma.InputJsonObject,
       }
     });   
 

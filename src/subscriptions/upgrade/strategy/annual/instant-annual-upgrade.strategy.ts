@@ -31,9 +31,9 @@ export class InstantAnnualSubscriptionUpgradeStrategy
       .setNext(this.instantUpgradeRenewalDateHandler)
       .setNext(this.creditUpgradeHandler)
       .setNext(this.updateDatabaseHandler)
+      .setNext(this.estimateChargeHandler)
       .setNext(this.annualSubscriptionCreditRenewHandler)
       .setNext(this.allAccessHandler)
-      .setNext(this.estimateChargeHandler)
       .setNext(this.analyticsHandler)
       .setNext(this.emailHandler);
 

@@ -15,7 +15,7 @@ export class EstimateChargeHandler extends BaseChainHandler<UpgradeContext> {
         const isBillingAddressRequired = 
             userSubscription.user.country.require_billing_address;
         
-        await this.subscriptionService.getNextBillingDetails(
+        await this.subscriptionService.createNextBillingEstimate(
             subscriptionChargebeeId,
             isBillingAddressRequired,
         );

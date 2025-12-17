@@ -28,8 +28,8 @@ export class InstantMonthlySubscriptionUpgradeStrategy
       .setNext(this.instantUpgradeRenewalDateHandler)
       .setNext(this.creditUpgradeHandler)
       .setNext(this.updateDatabaseHandler)
-      .setNext(this.allAccessHandler)
       .setNext(this.estimateChargeHandler)
+      .setNext(this.allAccessHandler)
       .setNext(this.analyticsHandler)
       .setNext(this.emailHandler)
       
