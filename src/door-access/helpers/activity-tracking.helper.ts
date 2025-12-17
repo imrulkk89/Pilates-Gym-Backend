@@ -107,12 +107,7 @@ export class ActivityTrackingHelper {
   ): Promise<void> {
     // Extract provider name and access control type from studio object
     const providerName = studio.country?.door_access_provider?.name;
-    if (!providerName) {
-      return;
-    }
-
-    // Skip for Kisi - it's handled via webhook
-    if (providerName === DoorAccessProviderType.KISI) {
+    if (!providerName || providerName === DoorAccessProviderType.KISI) {
       return;
     }
 
