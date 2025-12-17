@@ -87,49 +87,6 @@ export class SubscriptionsService {
           userData?.coupon,
           startDate,
         );
-      
-      //----- new code start -----
-      /*
-
-      // All line-items have the same tax rate, so we can use the first one
-      let taxRate = chargebeeInvoice?.line_items?.[0]?.tax_rate ?? null;
-      let subTotal = chargebeeInvoice?.sub_total ?? null;
-      let total = chargebeeInvoice?.total ?? null;
-
-      // Convert to Prisma.Decimal if not null - keep 0 as a valid value
-      taxRate =
-        taxRate !== null && taxRate !== undefined
-          ? new Prisma.Decimal(taxRate)
-          : null;
-
-      // To get Tax for future members, we need to use the estimates API
-      // as future/trial members don't have invoices on signup
-      if (!chargebeeInvoice?.id) {
-        const estimate =
-          await this.chargebeeService.getSubscriptionEstimate(chargebeeId);
-
-        if (estimate) {
-          const invoiceEstimate = estimate?.invoice_estimate;
-
-          taxRate = invoiceEstimate?.line_items?.[0]?.tax_rate ?? null;
-          // Convert to Prisma.Decimal if not null - keep 0 as a valid value
-          taxRate =
-            taxRate !== null && taxRate !== undefined
-              ? new Prisma.Decimal(taxRate)
-              : null;
-          subTotal = invoiceEstimate?.sub_total ?? null;
-          total = invoiceEstimate?.total ?? null;
-        }
-      } */
-       
-      const isBillingAddressRequired = country?.require_billing_address ?? false;  
-        
-       const nextBillingDetails = await this.createNextBillingEstimate(chargebeeId, isBillingAddressRequired);
-       const taxRate = nextBillingDetails.tax_rate;
-       const subTotal = nextBillingDetails.sub_total;
-       const total = nextBillingDetails.total;
-
-      //----- new code end ---
 
       const subscription = await this.prismaService.subscription.create({
         data: {
@@ -146,11 +103,8 @@ export class SubscriptionsService {
           credit_end_date: creditEndDate,
           next_billing_date: nextBillingDate,
           billing_period: billingPeriod,
-          tax_rate: taxRate,
-          sub_total: subTotal,
-          total,
           coupon:
-            userData?.coupon && userData.coupon.length ? userData.coupon : null,
+            userData?.coupon && userData.coupon.length ? userData.coupon : null,   
           coupon_applied_at: userData?.coupon ? startDate : null,
           coupon_expire_at: couponEndDate,
           status: chargebeeSubscription.status ?? SubscriptionStatus.ACTIVE,
@@ -171,6 +125,19 @@ export class SubscriptionsService {
           chargebee: true,
           coupon_details: true,
         },
+      });
+
+      const isBillingAddressRequired = country?.require_billing_address ?? false;  
+        
+      const nextBillingDetails = await this.createNextBillingEstimate(subscription.chargebee_id, isBillingAddressRequired);
+
+      await this.prismaService.subscription.update({
+        where: {id: subscription.id },
+        data: {
+          tax_rate: nextBillingDetails.tax_rate,
+          sub_total: nextBillingDetails.sub_total,
+          total: nextBillingDetails.total,
+        }
       });
 
       const isRoaming = !!allAccessType;
@@ -302,9 +269,9 @@ export class SubscriptionsService {
 
     let billDetails: BillDetailsDto;
     let nextBill: Partial<NextBillingEstimateDto> | null = result?.next_billing_details;
-    const isBillingAddressRequired = result?.user?.country?.require_billing_address ?? false;  
-
+    
     if (!nextBill) {
+      const isBillingAddressRequired = result?.user?.country?.require_billing_address ?? false;  
       nextBill = await this.createNextBillingEstimate(
         result.chargebee_id,
         isBillingAddressRequired,
@@ -332,14 +299,9 @@ export class SubscriptionsService {
     result = { ...result, bill_details: billDetails };
 
     // normalize and coerce DB Decimal|null|undefined -> number|null
-    const taxRate = result?.tax_rate;
-    result.tax_rate = taxRate === null || taxRate === undefined ? null : Number(taxRate);
-    
-    const subTotal = result?.sub_total;
-    result.sub_total = subTotal === null || subTotal === undefined ? null : Number(subTotal);
-    
-    const total = result?.total;
-    result.total = total === null || total === undefined ? null : Number(total);
+    result.tax_rate = result?.tax_rate == null ? null : Number(result.tax_rate);
+    result.sub_total = result?.sub_total == null ? null : Number(result.sub_total);
+    result.total = result?.total == null ? null : Number(result.total);
 
     return plainToInstance(SubscriptionResponseDto, result, {
       excludeExtraneousValues: true,
@@ -1306,9 +1268,10 @@ export class SubscriptionsService {
         { subscription: userSubscription}
       );
     } catch (error) {
-      Sentry.getCurrentScope()
-          .setTransactionName('Subscription downgrade - Next billing details error')
-          .captureException(error);
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Subscription downgrade - Next billing details error');
+        Sentry.captureException(error);
+      });
     }
 
     return userSubscription;
