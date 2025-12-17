@@ -91,7 +91,7 @@ export class UnlockDoorValidator {
       );
       return mapStatusToResponse(
         DoorUnlockStatusResponseType.invalid_qr,
-        'Coordinates are required',
+        'That code isn\'t valid for this studio. Please try again using the QR by the entrance.',
       );
     }
 
