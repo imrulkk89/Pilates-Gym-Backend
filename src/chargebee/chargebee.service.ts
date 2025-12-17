@@ -39,6 +39,8 @@ import {
   SubscriptionList,
 } from './types';
 import { HomeStudioWithCountry } from 'src/studio/types';
+import { legalEntityRegionMap } from './constants/legal-entity-fields';
+import { Country } from '@prisma/client';
 
 @Injectable()
 export class ChargebeeService {
@@ -66,7 +68,7 @@ export class ChargebeeService {
     };
   }
 
-  getGatewayIdForCountry(
+  private getGatewayIdForCountry(
     homeStudio: HomeStudioWithCountry,
   ): string | undefined {
     if (!homeStudio) {
@@ -84,6 +86,19 @@ export class ChargebeeService {
     }
 
     return gatewayId;
+  }
+
+  private getLegalEntityFieldsForCountry(
+    countryCode?: Country['country_code'],
+  ): Record<string, string> {
+    if (!countryCode) return {};
+
+    const legalEntityFields =
+      legalEntityRegionMap[countryCode as keyof typeof legalEntityRegionMap];
+
+    if (!legalEntityFields) return {};
+
+    return legalEntityFields;
   }
 
   async sync(): Promise<any> {
@@ -242,10 +257,15 @@ export class ChargebeeService {
       payload.card.gateway_account_id = gatewayId;
     }
 
+    const legalEntityFields = this.getLegalEntityFieldsForCountry(
+      homeStudio?.country?.country_code?.toUpperCase(),
+    );
+
     const result = await this.chargebee.customer
       .create(payload)
       .param({
         cf_home_studio: homeStudio?.name,
+        ...legalEntityFields,
       })
       .request();
 
@@ -272,6 +292,10 @@ export class ChargebeeService {
     trialEndDate: number = 0,
     { homeStudio = null }: { homeStudio?: HomeStudioWithCountry } = {},
   ): Promise<any> {
+    const legalEntityFields = this.getLegalEntityFieldsForCountry(
+      homeStudio?.country?.country_code?.toUpperCase(),
+    );
+
     const result = await this.chargebee.subscription
       .create_with_items(chargebee_customer_id, {
         subscription_items: subscriptionItems,
@@ -288,6 +312,7 @@ export class ChargebeeService {
       })
       .param({
         cf_home_studio: homeStudio?.name,
+        ...legalEntityFields,
       })
       .request();
 
@@ -370,6 +395,8 @@ export class ChargebeeService {
     homeStudio: HomeStudioWithCountry,
     { subscriptionId }: { subscriptionId: string },
   ): Promise<void> {
+    if (!homeStudio) return;
+
     await this.chargebee.subscription
       .update_for_items(subscriptionId, {
         shipping_address: {

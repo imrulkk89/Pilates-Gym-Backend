@@ -1,6 +1,5 @@
 import {
   BadGatewayException,
-  BadRequestException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -26,7 +25,6 @@ import {
   isBefore,
   startOfDay,
   subDays,
-  differenceInYears,
 } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import * as fs from 'fs';
