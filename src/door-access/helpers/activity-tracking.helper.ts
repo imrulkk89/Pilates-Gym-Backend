@@ -194,14 +194,14 @@ export class ActivityTrackingHelper {
 
         // Check if this was user's first class attendance AFTER creating the activity
         // Count should now be 1 if this was the first attendance
-        const attendedBookingsCount = await tx.activity.findAll({
-          where: { 
-            user_id: user.id, 
-            type: ActivityType.BOOKING_ATTENDED,
-          },
-          limit: 2
-        });
-        const isFirstClassAttendance = attendedBookingsCount.length === 1;
+        const attendedBookingsCount = await tx.activity.count({
+            where: {
+              user_id: user.id,
+              type: ActivityType.BOOKING_ATTENDED,
+            },
+          });
+                      
+        const isFirstClassAttendance = attendedBookingsCount === 1;
 
         // Award referral credits if this is user's first class attendance
         if (user.inviter?.inviter_id && isFirstClassAttendance) {
