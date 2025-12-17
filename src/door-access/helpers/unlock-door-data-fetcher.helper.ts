@@ -6,7 +6,6 @@ import { StudioWithDoorAccess } from '../types/studio-with-door-access.interface
 import { DoorUnlockStatusResponseType } from '../types/door-unlock-status-response-type.enum';
 import { UnlockDoorResponseWithHttpStatus } from '../types/unlock-door-response.interface';
 import { mapStatusToResponse } from './unlock-door-response.helper';
-import { getTodayDateRangeInUtc } from 'src/helpers/date-converters';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 
 /**
@@ -232,18 +231,15 @@ export class UnlockDoorDataFetcher {
     studio: StudioWithDoorAccess,
     shouldFilterByStudioId: boolean = false,
   ): Promise<any[]> {
-    // Get today's date range to fetch bookings
-    const { todayStartUtc, todayEndUtc } = getTodayDateRangeInUtc(
-      studio.timezone,
-    );
-
-    // Fetch bookings for today (optionally filtered by studioId if shouldFilterByStudioId is true)
-    // When not filtered, allows checking if user has bookings at different studios
+    // Pass current date and timezone to booking service
+    // The booking service will calculate today's date range in the studio timezone
+    // and convert to UTC for the database query
+    const now = new Date();
     const bookingsToday = await this.bookingService.findBookingsByDate(
       user.id,
-      todayStartUtc,
-      todayEndUtc,
-      { timezone: studio.timezone },
+      now,
+      now,
+      { timezone: studio.timezone, includeFullEndDay: true },
       shouldFilterByStudioId ? studio.id : undefined,
     );
 
