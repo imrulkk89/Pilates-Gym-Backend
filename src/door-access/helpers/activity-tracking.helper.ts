@@ -11,6 +11,16 @@ import { UnlockDoorResponseWithHttpStatus } from '../types/unlock-door-response.
 import { DoorUnlockStatusResponseType } from '../types/door-unlock-status-response-type.enum';
 
 /**
+ * Result of recording booking attended activity
+ */
+export interface RecordBookingAttendedResult {
+  /** Whether this is an error case (no provider, Kisi provider, no bookings, no BOOKING_CREATED activity) */
+  isError: boolean;
+  /** Whether this is the first time check-in (false if already checked in, only meaningful when isError is false) */
+  isFirstCheckin: boolean;
+}
+
+/**
  * Helper class for tracking door unlock activities.
  * Handles recording booking attended activities before unlock to ensure they're tracked even if unlock fails.
  * Also tracks Segment events for analytics.
@@ -96,7 +106,10 @@ export class ActivityTrackingHelper {
    * @param options.doorId - Door ID
    * @param options.coordinates - User coordinates
    * @param options.bookingsToday - Array of bookings for today (already validated)
-   * @returns Promise that resolves when activity is recorded
+   * @returns Promise that resolves to RecordBookingAttendedResult:
+   *   - `isError: true` - Error case (no provider, Kisi provider, no bookings, no BOOKING_CREATED activity)
+   *   - `isError: false, isFirstCheckin: false` - User is already checked in
+   *   - `isError: false, isFirstCheckin: true` - First time check-in (booking was updated)
    */
   async recordBookingAttendedActivity(
     user: any,
@@ -106,11 +119,12 @@ export class ActivityTrackingHelper {
       coordinates: any;
       bookingsToday?: any[];
     },
-  ): Promise<void> {
+  ): Promise<RecordBookingAttendedResult> {
     // Extract provider name and access control type from studio object
     const providerName = studio.country?.door_access_provider?.name;
     if (!providerName || providerName === DoorAccessProviderType.KISI) {
-      return;
+      // Not applicable for this provider - error case
+      return { isError: true, isFirstCheckin: false };
     }
 
     const { doorId, coordinates, bookingsToday = [] } = options;
@@ -122,22 +136,16 @@ export class ActivityTrackingHelper {
     );
 
     if (bookingsAtStudio.length === 0) {
-      // No bookings at this studio - skip activity tracking
-      return;
+      // No bookings at this studio - error case
+      return { isError: true, isFirstCheckin: false };
     }
 
-    // Find the closest booking to current time (bookings are already validated to be within unlock window)
-    const { nowUtc: currentTime } = getTodayDateRangeInUtc(studio.timezone);
-    let closestBooking = bookingsAtStudio[0];
-    let minTimeDiff = Math.abs(closestBooking.date.getTime() - currentTime.getTime());
-
-    for (const booking of bookingsAtStudio) {
-      const timeDiff = Math.abs(booking.date.getTime() - currentTime.getTime());
-      if (timeDiff < minTimeDiff) {
-        minTimeDiff = timeDiff;
-        closestBooking = booking;
-      }
-    }
+    // Find the earliest booking (bookings are already validated to be within unlock window)
+    // Sort by date ascending - UTC timestamps maintain the same relative order regardless of timezone
+    const sortedBookings = [...bookingsAtStudio].sort((a, b) => 
+      a.date.getTime() - b.date.getTime()
+    );
+    const closestBooking = sortedBookings[0];
 
     const bookingId = closestBooking.id;
 
@@ -147,13 +155,14 @@ export class ActivityTrackingHelper {
       (item: { type: ActivityType }) => item.type === ActivityType.BOOKING_ATTENDED,
     );
 
-    // If BOOKING_ATTENDED already exists, do nothing (no duplicates)
+    // If BOOKING_ATTENDED already exists, return already checked in
     if (bookingAttendedActivity) {
-      return;
+      return { isError: false, isFirstCheckin: false };
     }
 
     // Atomically find, update activity, and grant referral credits if needed
     // This prevents race conditions where concurrent requests could grant credits multiple times
+    let wasUpdated = false;
     await this.prismaService.$transaction(async (tx) => {
       // Find the BOOKING_CREATED activity for this booking
       const bookingCreatedActivity = await tx.activity.findFirst({
@@ -165,6 +174,7 @@ export class ActivityTrackingHelper {
       });
 
       // If no BOOKING_CREATED activity found, do nothing (similar to Kisi workflow)
+      // This is an error case - booking exists but no BOOKING_CREATED activity
       if (!bookingCreatedActivity) {
         return;
       }
@@ -198,6 +208,8 @@ export class ActivityTrackingHelper {
         },
       });
 
+      wasUpdated = true;
+
       // Check if this was user's first class attendance AFTER updating the activity
       // Count should now be 1 if this was the first attendance
       const attendedBookingsCount = await tx.activity.count({
@@ -219,6 +231,14 @@ export class ActivityTrackingHelper {
         });
       }
     });
+
+    // If we didn't update, it means no BOOKING_CREATED activity was found (error case)
+    if (!wasUpdated) {
+      return { isError: true, isFirstCheckin: false };
+    }
+
+    // Successfully updated - first time check-in
+    return { isError: false, isFirstCheckin: true };
   }
 
   /**

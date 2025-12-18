@@ -329,10 +329,11 @@ export class DoorAccessService {
     // The provider will handle its own validations (e.g., Verkada checks for verkada_id, Kisi checks for kisi_id)
     try {
       // Record BOOKING_ATTENDED activity before unlock if user has valid bookings at this studio
+      // Returns result indicating if this is first check-in or already checked in
       // This ensures booking attendance is recorded even if unlock fails, regardless of access mode
       // This prevents users from being incorrectly charged No Show Fees when they visit the studio
       // Also handles referral credits atomically to prevent race conditions
-      await activityTrackingHelper.recordBookingAttendedActivity(user, studio, {
+      const bookingAttendedResult = await activityTrackingHelper.recordBookingAttendedActivity(user, studio, {
         doorId,
         coordinates,
         bookingsToday,
@@ -344,7 +345,7 @@ export class DoorAccessService {
         doorId,
       } as UnlockDoorRequestParams);
 
-      // Track door check-in activity and Segment event after successful unlock
+      // Track door check-in activity and Segment event
       await activityTrackingHelper.trackDoorUnlockActivity(
         user,
         studio,
@@ -352,6 +353,11 @@ export class DoorAccessService {
         true, // isSuccess
         null, // eventLabel
       );
+
+      // If booking was already checked in, return already_checked_in response
+      if (!bookingAttendedResult.isError && !bookingAttendedResult.isFirstCheckin) {
+        return mapStatusToResponse(DoorUnlockStatusResponseType.already_checked_in);
+      }
 
       return mapStatusToResponse(
         DoorUnlockStatusResponseType.opened,
