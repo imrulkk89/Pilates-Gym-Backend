@@ -66,8 +66,6 @@ export const getIdentifyMetrics = async (
     | Partial<BillingAddress>
     | undefined;
 
-  console.log('user', JSON.stringify(user.country));
-
   const traits: any = {
     card_expiry: user.card_exp_month
       ? `${user.card_exp_month}/${user.card_exp_year}`
