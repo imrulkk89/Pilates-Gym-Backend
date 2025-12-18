@@ -713,7 +713,7 @@ export class SubscriptionsService {
         },
       });
 
-      await this.prismaService.subscription.update({
+      const updatedSubscription = await this.prismaService.subscription.update({
         where: { user_id: userId },
         data: {
           price_ids: newPriceIds,
@@ -760,6 +760,21 @@ export class SubscriptionsService {
         Sentry.getCurrentScope()
           .setTransactionName('Add Roaming - Kisi error')
           .captureException(error);
+      }
+
+      //Estimate Next billing and save
+      try {
+        const isBillingAddressRequired = userSubscription.user.country?.require_billing_address ?? false;
+        await this.createNextBillingEstimate(
+          userSubscription.chargebee_id, 
+          isBillingAddressRequired, 
+          { subscription: userSubscription }
+        );
+      } catch (error) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Add Roaming - Next billing details error');
+          Sentry.captureException(error);
+        });
       }
 
       // Track event
@@ -886,6 +901,20 @@ export class SubscriptionsService {
       }
     } catch (error) {
       throw error;
+    }
+
+    try {
+      await this.prismaService.subscription.update({
+        where: { chargebee_id: subscriptionData.chargebee_id },
+        data: {
+          next_billing_details: null
+        }
+      });
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Remove roaming - Next billing details error');
+        Sentry.captureException(error);
+      });
     }
 
     // Track event

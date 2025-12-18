@@ -47,14 +47,14 @@ import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { StudioService } from 'src/studio/studio.service';
 import {
   getCreditEndDate,
-  getCreditStartDate,
-  getNextBillingAmount,
+  getCreditStartDate
 } from 'src/subscriptions/helpers';
 import { PauseService } from 'src/subscriptions/pause/pause.service';
 import {
   SUBSCRIPTION_REPOSITORY_INTERFACE,
   SubscriptionRepositoryInterface,
 } from 'src/subscriptions/repository/subscription.repository.interface';
+import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import {
   SubscriptionWithUserStudio,
   SubscriptionWithUserStudioPrice,
@@ -91,6 +91,7 @@ export class WebhookService {
     private readonly subscriptionUpgradeService: UpgradeService,
     private readonly notificationService: NotificationsService,
     private readonly doorAccessService: DoorAccessService,
+    private readonly subscriptionService: SubscriptionsService,
   ) {
     this.init();
   }
@@ -250,7 +251,12 @@ export class WebhookService {
           coupon: subscriptionData.coupon,
         },
         include: {
-          studio: true,
+          studio: {
+            include: {
+              booking_settings: true,
+              capacity_settings: true,
+            }
+          },
           user: { include: { country: {
             include: { door_access_provider: true },
           } } },
@@ -363,8 +369,13 @@ export class WebhookService {
       }
 
       try {
-        const billDetails = getNextBillingAmount(subscription);
-
+        const isBillingAddressRequired =  subscription.user?.country?.require_billing_address ?? false;
+        const estimateBillDetails = await this.subscriptionService.createNextBillingEstimate (
+          subscription.chargebee_id, 
+          isBillingAddressRequired,
+          { subscription: subscription }
+        );
+        
         await this.analyticsService.track(
           'RENEW_SUB',
           { userId: user.id },
@@ -395,7 +406,7 @@ export class WebhookService {
           home_studio: subscription.studio.name,
           plan_cadence: subscription.billing_period,
           renewal_date: subscription.next_billing_date,
-          renewal_amount: billDetails.nextBill,
+          renewal_amount: estimateBillDetails?.total ?? 0,
         });
       } catch (error) {
         Sentry.getCurrentScope()
