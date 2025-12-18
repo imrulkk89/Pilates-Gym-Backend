@@ -9,6 +9,7 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import { DoorAccessCommonMetrics } from 'src/segment/common/metrics';
 import { UnlockDoorResponseWithHttpStatus } from '../types/unlock-door-response.interface';
 import { DoorUnlockStatusResponseType } from '../types/door-unlock-status-response-type.enum';
+import { toZonedTime } from 'date-fns-tz';
 
 /**
  * Helper class for tracking door unlock activities.
@@ -96,7 +97,10 @@ export class ActivityTrackingHelper {
    * @param options.doorId - Door ID
    * @param options.coordinates - User coordinates
    * @param options.bookingsToday - Array of bookings for today (already validated)
-   * @returns Promise that resolves when activity is recorded
+   * @returns Promise that resolves to:
+   *   - `true` if booking was updated to attended
+   *   - `false` if already checked in (BOOKING_ATTENDED already exists)
+   *   - `null` if no provider, no bookings, or no BOOKING_CREATED activity found (not applicable)
    */
   async recordBookingAttendedActivity(
     user: any,
@@ -106,11 +110,12 @@ export class ActivityTrackingHelper {
       coordinates: any;
       bookingsToday?: any[];
     },
-  ): Promise<void> {
+  ): Promise<boolean | null> {
     // Extract provider name and access control type from studio object
     const providerName = studio.country?.door_access_provider?.name;
     if (!providerName || providerName === DoorAccessProviderType.KISI) {
-      return;
+      // Not applicable for this provider - return null (not "already checked in")
+      return null;
     }
 
     const { doorId, coordinates, bookingsToday = [] } = options;
@@ -122,22 +127,18 @@ export class ActivityTrackingHelper {
     );
 
     if (bookingsAtStudio.length === 0) {
-      // No bookings at this studio - skip activity tracking
-      return;
+      // No bookings at this studio - return null (not "already checked in")
+      return null;
     }
 
-    // Find the closest booking to current time (bookings are already validated to be within unlock window)
-    const { nowUtc: currentTime } = getTodayDateRangeInUtc(studio.timezone);
-    let closestBooking = bookingsAtStudio[0];
-    let minTimeDiff = Math.abs(closestBooking.date.getTime() - currentTime.getTime());
-
-    for (const booking of bookingsAtStudio) {
-      const timeDiff = Math.abs(booking.date.getTime() - currentTime.getTime());
-      if (timeDiff < minTimeDiff) {
-        minTimeDiff = timeDiff;
-        closestBooking = booking;
-      }
-    }
+    // Find the earliest booking (bookings are already validated to be within unlock window)
+    // Sort by date ascending in studio timezone to get the booking that starts first locally
+    const sortedBookings = [...bookingsAtStudio].sort((a, b) => {
+      const aZoned = toZonedTime(a.date, studio.timezone);
+      const bZoned = toZonedTime(b.date, studio.timezone);
+      return aZoned.getTime() - bZoned.getTime();
+    });
+    const closestBooking = sortedBookings[0];
 
     const bookingId = closestBooking.id;
 
@@ -147,13 +148,14 @@ export class ActivityTrackingHelper {
       (item: { type: ActivityType }) => item.type === ActivityType.BOOKING_ATTENDED,
     );
 
-    // If BOOKING_ATTENDED already exists, do nothing (no duplicates)
+    // If BOOKING_ATTENDED already exists, return true (already checked in)
     if (bookingAttendedActivity) {
-      return;
+      return true;
     }
 
     // Atomically find, update activity, and grant referral credits if needed
     // This prevents race conditions where concurrent requests could grant credits multiple times
+    let isAlreadyCheckedIn: boolean | null = false;
     await this.prismaService.$transaction(async (tx) => {
       // Find the BOOKING_CREATED activity for this booking
       const bookingCreatedActivity = await tx.activity.findFirst({
@@ -165,7 +167,9 @@ export class ActivityTrackingHelper {
       });
 
       // If no BOOKING_CREATED activity found, do nothing (similar to Kisi workflow)
+      // Set to null to indicate this is not applicable (not "already checked in")
       if (!bookingCreatedActivity) {
+        isAlreadyCheckedIn = null;
         return;
       }
 
@@ -219,6 +223,8 @@ export class ActivityTrackingHelper {
         });
       }
     });
+
+    return isAlreadyCheckedIn;
   }
 
   /**
