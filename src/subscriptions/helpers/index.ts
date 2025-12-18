@@ -22,11 +22,11 @@ import {
 import { SubscriptionStatus } from '../types/subscriptionStatus';
 
 const ITEM_PRICE = {
-  PLAN : 'plan_item_price',
-  ADDON : 'addon_item_price',
-}
+  PLAN: 'plan_item_price',
+  ADDON: 'addon_item_price',
+};
 
-type ITEM_PRICE = typeof ITEM_PRICE[keyof typeof ITEM_PRICE];
+type ITEM_PRICE = (typeof ITEM_PRICE)[keyof typeof ITEM_PRICE];
 
 export const addPeriodToDate = (
   date: Date,
@@ -399,132 +399,135 @@ export const getCreditEndDate = (
 };
 
 export const chargebeeEstimateAmount = (
-  estimate: ChargebeeEstimate, 
-  isBillingAddressRequired: boolean
+  estimate: ChargebeeEstimate,
+  isBillingAddressRequired: boolean,
 ): Partial<NextBillingEstimateDto> => {
-    if (!estimate) {
-      return {
-        renewal_date: null,
-        next_plan_name: null,
-        line_item_cost: 0,
-        discount_type: null,
-        after_discount: 0,
-        discount_percent: 0,
-        coupon_discount: 0,
-        tax_rate: 0,
-        sales_tax: 0,
-        sub_total: 0,
-        total: 0,
-        is_roaming_enable: false,
-        roaming_price: 0,
-      };
-    }
-
-    const sub = estimate.subscription_estimate;
-    const inv = estimate.invoice_estimate;
-
-    const renewal_date = sub?.next_billing_at
-      ? new Date(sub.next_billing_at * 1000)
-      : null;
-
-    const toUnits = (cents: number): number => {
-      const n = Number(cents);
-      if (!Number.isFinite(n)) return 0;
-      return Math.trunc(n) / 100;
+  if (!estimate) {
+    return {
+      renewal_date: null,
+      next_plan_name: null,
+      line_item_cost: 0,
+      discount_type: null,
+      after_discount: 0,
+      discount_percent: 0,
+      coupon_discount: 0,
+      tax_rate: 0,
+      sales_tax: 0,
+      sub_total: 0,
+      total: 0,
+      is_roaming_enable: false,
+      roaming_price: 0,
     };
+  }
 
-    const priceWithTax = (amount: number, taxRate: number): number => {
-      if(!taxRate) return amount;
-      const priceWithTax = Math.round(amount + (amount * taxRate) / 100);
-      return priceWithTax;
-    };
+  const sub = estimate.subscription_estimate;
+  const inv = estimate.invoice_estimate;
 
-    // Keep all calculations in cents, convert to units only at return
-    const totalCents = Number(inv?.total) || 0;
-    const subTotalCents = isBillingAddressRequired
-      ? Number(inv?.sub_total) || 0
-      : totalCents;
+  const renewal_date = sub?.next_billing_at
+    ? new Date(sub.next_billing_at * 1000)
+    : null;
 
-    const lineItemCostCents = (inv?.line_items ?? []).reduce(
-      (sum, li) => sum + (isBillingAddressRequired ? li.amount : priceWithTax(li.amount, li.tax_rate)),
-      0,
-    );
+  const toUnits = (cents: number): number => {
+    const n = Number(cents);
+    if (!Number.isFinite(n)) return 0;
+    return Math.trunc(n) / 100;
+  };
 
-    let discountedPriceCents = 0;
-    let discount_percent = 0;
-    let discount_type: string | null = null;
-    let couponDiscountCents = 0;
+  const priceWithTax = (amount: number, taxRate: number): number => {
+    if (!taxRate) return amount;
+    const priceWithTax = Math.round(amount + (amount * taxRate) / 100);
+    return priceWithTax;
+  };
 
-    let next_plan_name: string | null = null;
-    let is_roaming_enable = false;
-    let roaming_price = 0;
-    let tax_rate = 0;
+  // Keep all calculations in cents, convert to units only at return
+  const totalCents = Number(inv?.total) || 0;
+  const subTotalCents = isBillingAddressRequired
+    ? Number(inv?.sub_total) || 0
+    : totalCents;
 
-    // Calculate sales tax once in cents
-    const salesTaxCents = Array.isArray(inv?.taxes) && inv.taxes.length > 0
+  const lineItemCostCents = (inv?.line_items ?? []).reduce(
+    (sum, li) =>
+      sum +
+      (isBillingAddressRequired
+        ? li.amount
+        : priceWithTax(li.amount, li.tax_rate)),
+    0,
+  );
+
+  let discountedPriceCents = 0;
+  let discount_percent = 0;
+  let discount_type: string | null = null;
+
+  let next_plan_name: string | null = null;
+  let is_roaming_enable = false;
+  let roaming_price = 0;
+  let tax_rate = 0;
+
+  // Calculate sales tax once in cents
+  const salesTaxCents =
+    Array.isArray(inv?.taxes) && inv.taxes.length > 0
       ? inv.taxes.reduce((sum: number, t) => sum + (Number(t?.amount) || 0), 0)
       : 0;
 
-    if (Array.isArray(inv?.discounts) && inv.discounts.length > 0) {
-      const d = inv.discounts[0] || null;
-      couponDiscountCents = Number(d?.amount) || 0;
+  if (Array.isArray(inv?.discounts) && inv.discounts.length > 0) {
+    const d = inv.discounts[0] || null;
+    const discountPercentage = Number((d as any)?.discount_percentage);
 
-      // For Tax-inclusive regions, add taxes to discount amount if present
-      discountedPriceCents = !isBillingAddressRequired
-        ? couponDiscountCents + salesTaxCents
-        : couponDiscountCents;
-
-      const pct = Number((d as any)?.discount_percentage);
-      discount_percent = Number.isFinite(pct) ? pct : 0;
-      discount_type = d?.discount_type || null;
+    if (discountPercentage !== 100) {
+      // If total is already after discount, we use discount percentage to calculate the original price
+      // Then discount is just the difference between the original price and the total price
+      const totalPrice = totalCents / (1 - discountPercentage / 100);
+      discountedPriceCents = totalPrice - totalCents;
     }
 
-    if (Array.isArray(inv?.line_items) && inv.line_items.length > 0) {
-      const planItem = inv.line_items.find(
-        (li) => li?.entity_type === ITEM_PRICE.PLAN,
-      );
-      const roamingItem = inv.line_items.find(
-        (li) =>
-          li?.entity_type === ITEM_PRICE.ADDON &&
-          li?.entity_id?.includes('Roaming'),
-      );
-
-      if (planItem) {
-        next_plan_name = planItem.description || null;
-        tax_rate = planItem.tax_rate || 0;
-      }
-
-      if (roamingItem) {
-        is_roaming_enable = true;
-        // For tax-inclusive regions, include tax in roaming price (use plan's tax_rate)
-        roaming_price = !isBillingAddressRequired
-          ? priceWithTax(roamingItem.amount || 0, tax_rate)
-          : roamingItem.amount || 0;
-      }
+    if (isBillingAddressRequired) {
+      discountedPriceCents -= salesTaxCents;
     }
 
-    // Price after discount (before tax for tax-exclusive)
-    const priceAfterDiscountCents = lineItemCostCents - couponDiscountCents;
-    
-    // For tax-exclusive: add tax to match getNextBillingAmount.discountPrice logic
-    const finalPriceAfterDiscountCents = isBillingAddressRequired
-      ? priceAfterDiscountCents + salesTaxCents
-      : priceAfterDiscountCents;
+    discount_percent = Number.isFinite(discountPercentage)
+      ? discountPercentage
+      : 0;
+    discount_type = d?.discount_type || null;
+  }
 
-    return {
-      renewal_date,
-      next_plan_name,
-      line_item_cost: toUnits(lineItemCostCents),
-      discount_type,
-      after_discount: toUnits(finalPriceAfterDiscountCents),
-      discount_percent,
-      coupon_discount: toUnits(couponDiscountCents),
-      tax_rate,
-      sales_tax: toUnits(salesTaxCents),
-      sub_total: toUnits(subTotalCents),
-      total: toUnits(totalCents),
-      is_roaming_enable,
-      roaming_price: toUnits(roaming_price),
-    };
-}
+  if (Array.isArray(inv?.line_items) && inv.line_items.length > 0) {
+    const planItem = inv.line_items.find(
+      (li) => li?.entity_type === ITEM_PRICE.PLAN,
+    );
+    const roamingItem = inv.line_items.find(
+      (li) =>
+        li?.entity_type === ITEM_PRICE.ADDON &&
+        li?.entity_id?.includes('Roaming'),
+    );
 
+    if (planItem) {
+      next_plan_name = planItem.description || null;
+      tax_rate = planItem.tax_rate || 0;
+    }
+
+    if (roamingItem) {
+      is_roaming_enable = true;
+      // For tax-inclusive regions, include tax in roaming price (use plan's tax_rate)
+      roaming_price = !isBillingAddressRequired
+        ? priceWithTax(roamingItem.amount || 0, tax_rate)
+        : roamingItem.amount || 0;
+    }
+  }
+
+  return {
+    renewal_date,
+    next_plan_name,
+    line_item_cost: toUnits(Math.round(lineItemCostCents)),
+    discount_type,
+    after_discount: toUnits(Math.round(totalCents)), // Estimates API returns total as amount after discount
+    discount_amount: toUnits(Math.round(discountedPriceCents)),
+    discount_percent,
+    coupon_discount: toUnits(Math.round(discountedPriceCents)),
+    tax_rate,
+    sales_tax: toUnits(Math.round(salesTaxCents)),
+    sub_total: toUnits(Math.round(subTotalCents)),
+    total: toUnits(Math.round(totalCents)),
+    is_roaming_enable,
+    roaming_price: toUnits(Math.round(roaming_price)),
+  };
+};

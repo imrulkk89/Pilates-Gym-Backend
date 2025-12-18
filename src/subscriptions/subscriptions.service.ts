@@ -764,11 +764,12 @@ export class SubscriptionsService {
 
       //Estimate Next billing and save
       try {
-        const isBillingAddressRequired = userSubscription.user.country?.require_billing_address ?? false;
+        const isBillingAddressRequired =
+          userSubscription.user.country?.require_billing_address ?? false;
         await this.createNextBillingEstimate(
-          userSubscription.chargebee_id, 
-          isBillingAddressRequired, 
-          { subscription: userSubscription }
+          userSubscription.chargebee_id,
+          isBillingAddressRequired,
+          { subscription: userSubscription },
         );
       } catch (error) {
         Sentry.withScope((scope) => {
@@ -907,8 +908,8 @@ export class SubscriptionsService {
       await this.prismaService.subscription.update({
         where: { chargebee_id: subscriptionData.chargebee_id },
         data: {
-          next_billing_details: null
-        }
+          next_billing_details: null,
+        },
       });
     } catch (error) {
       Sentry.withScope((scope) => {

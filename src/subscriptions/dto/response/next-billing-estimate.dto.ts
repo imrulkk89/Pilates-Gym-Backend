@@ -1,4 +1,4 @@
-import { ScheduleChangesDto } from "./subscription-response.dto";
+import { ScheduleChangesDto } from './subscription-response.dto';
 
 export interface NextBillingEstimateDto {
   renewal_date: Date | null;
@@ -6,6 +6,7 @@ export interface NextBillingEstimateDto {
   line_item_cost: number;
   discount_type: string | null;
   after_discount: number;
+  discount_amount: number;
   discount_percent: number;
   coupon_discount: number;
   tax_rate: number;
@@ -15,8 +16,8 @@ export interface NextBillingEstimateDto {
   is_roaming_enable: boolean;
   is_roaming_next: boolean;
   roaming_price: number;
-  downgrade_plan?: ScheduleChangesDto,
-  downgrade_plan_bill?: number,
-  downgrade_plan_period?: string,
+  downgrade_plan?: ScheduleChangesDto;
+  downgrade_plan_bill?: number;
+  downgrade_plan_period?: string;
   coupon_end_date?: Date;
 }
