@@ -470,8 +470,8 @@ export class SubscriptionsService {
               is_free_trial: true,
               invite_flow_type:
                 updatedSubscription.user?.inviter?.invite_flow_type ?? null,
-              region_code: updatedSubscription.user.country.country_code,
-              region: updatedSubscription.user.country.name,
+              region_code: updatedSubscription.user.country?.country_code,
+              region: updatedSubscription.user.country?.name,
             },
           );
         }

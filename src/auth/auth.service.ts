@@ -182,7 +182,7 @@ export class AuthService {
               ln: newUser.last_name.toLowerCase(),
               db: format(newUser.birth_date, 'yyyyMMdd'), // formatted date
               ph: newUser.phone, // Phone number - must include country code and exclude symbols (e.g. 1234567890)
-              country: 'au', // Requires lowercase, 2-letter codes
+              country: newUser.country.name, // Requires lowercase, 2-letter codes
               client_user_agent: createUserDto.client_user_agent,
               region_code: newUser.country.country_code,
               region: newUser.country.name,
