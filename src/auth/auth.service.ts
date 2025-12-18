@@ -141,6 +141,8 @@ export class AuthService {
             subscription_create_date: subscription.created_at,
             membership_start_date: subscription.start_date,
             country: newUser.country.name,
+            region_code: newUser.country.country_code,
+            region: newUser.country.name,
             membership_status: subscription.status,
             invite_flow_type: newUser.inviter?.invite_flow_type ?? null,
           },
@@ -160,6 +162,8 @@ export class AuthService {
               membership_start_date: subscription.start_date,
               membership_status: subscription.status,
               country: subscription.user.country.name,
+              region_code: subscription.user.country.country_code,
+              region: subscription.user.country.name,
               invite_flow_type: newUser.inviter?.invite_flow_type ?? null,
             },
           );
@@ -178,8 +182,10 @@ export class AuthService {
               ln: newUser.last_name.toLowerCase(),
               db: format(newUser.birth_date, 'yyyyMMdd'), // formatted date
               ph: newUser.phone, // Phone number - must include country code and exclude symbols (e.g. 1234567890)
-              country: 'au', // Requires lowercase, 2-letter codes
+              country: newUser.country.name, // Requires lowercase, 2-letter codes
               client_user_agent: createUserDto.client_user_agent,
+              region_code: newUser.country.country_code,
+              region: newUser.country.name,
             },
             content_ids: subscription.subscription_items.map(
               (i) => i.price.price_id,
@@ -485,6 +491,8 @@ export class AuthService {
               user.subscription.status === SubscriptionStatus.IN_TRIAL,
             is_future_membership:
               user.subscription.status === SubscriptionStatus.FUTURE,
+            region_code: removedUser.country.country_code,
+            region: removedUser.country.name,
           },
         );
       } catch (error) {

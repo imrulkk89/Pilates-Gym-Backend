@@ -749,6 +749,9 @@ export class BookingService {
           user: {
             include: {
               subscription: { include: { chargebee: true } },
+              country: {
+                include: { door_access_provider: true },
+              },
             },
           },
           // Included for Admin dashboard activity tab
@@ -930,7 +933,9 @@ export class BookingService {
               include: {
                 studio: { include: { booking_settings: true, state: true } },
                 user: {
-                  include: { subscription: { include: { chargebee: true } } },
+                  include: { subscription: { include: { chargebee: true } }, country: {
+                    include: { door_access_provider: true },
+                  } },
                 },
                 class: {
                   include: { class_type: true },

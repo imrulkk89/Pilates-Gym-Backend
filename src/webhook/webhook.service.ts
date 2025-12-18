@@ -394,6 +394,8 @@ export class WebhookService {
             invoice_number: invoiceData.id,
             member: user.email,
             products: priceIds,
+            region_code: subscription.user.country.country_code,
+            region: subscription.user.country.name,
           },
         );
 
@@ -563,6 +565,8 @@ export class WebhookService {
               : 'organic',
             invite_flow_type:
               subscription.user?.inviter?.invite_flow_type ?? null,
+            region_code: subscription.user.country.country_code,
+            region: subscription.user.country.name,
           },
         );
 
@@ -584,6 +588,8 @@ export class WebhookService {
             country: subscription.user.country.name,
             invite_flow_type:
               subscription.user?.inviter?.invite_flow_type ?? null,
+            region_code: subscription.user.country.country_code,
+            region: subscription.user.country.name,
           },
         );
 
@@ -701,6 +707,8 @@ export class WebhookService {
               initialSubscription.status === SubscriptionStatus.IN_TRIAL,
             invite_flow_type:
               subscription.user?.inviter?.invite_flow_type ?? null,
+            region_code: subscription.user.country.country_code,
+            region: subscription.user.country.name,
           },
         );
 
@@ -726,6 +734,8 @@ export class WebhookService {
               is_free_trial: true,
               invite_flow_type:
                 subscription.user?.inviter?.invite_flow_type ?? null,
+            region_code: subscription.user.country.country_code,
+            region: subscription.user.country.name,
             },
           );
         }
@@ -1452,6 +1462,8 @@ export class WebhookService {
               country: updatedSubscription.user.country.name,
               invite_flow_type:
                 updatedSubscription.user?.inviter?.invite_flow_type ?? null,
+              region_code: updatedSubscription.user.country.country_code,
+              region: updatedSubscription.user.country.name,
             },
           );
 

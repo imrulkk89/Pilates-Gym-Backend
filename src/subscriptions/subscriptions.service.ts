@@ -163,6 +163,8 @@ export class SubscriptionsService {
           is_free_trial: subscription.status === SubscriptionStatus.IN_TRIAL,
           membership_status: subscription.status,
           invite_flow_type: userData.invite_flow_type ?? null,
+          region_code: subscription.user.country.country_code,
+          region: subscription.user.country.name,
         };
 
         await this.analyticsService.track(
@@ -181,6 +183,8 @@ export class SubscriptionsService {
             membership_start_date: subscription.start_date,
             country: subscription.user.country.name,
             invite_flow_type: userData.invite_flow_type ?? null,
+            region_code: subscription.user.country.country_code,
+            region: subscription.user.country.name,
           };
 
           await this.analyticsService.track(
@@ -445,6 +449,8 @@ export class SubscriptionsService {
             future_member: isFutureSub,
             is_free_trial:
               currentSubscription.status === SubscriptionStatus.IN_TRIAL,
+            region_code: updatedSubscription.user.country.country_code,
+            region: updatedSubscription.user.country.name,
           },
         );
 
@@ -464,6 +470,8 @@ export class SubscriptionsService {
               is_free_trial: true,
               invite_flow_type:
                 updatedSubscription.user?.inviter?.invite_flow_type ?? null,
+              region_code: updatedSubscription.user.country?.country_code,
+              region: updatedSubscription.user.country?.name,
             },
           );
         }
@@ -537,6 +545,8 @@ export class SubscriptionsService {
             country: userSubscription.user.country.name,
             is_free_trial:
               userSubscription.status === SubscriptionStatus.IN_TRIAL,
+            region_code: userSubscription.user.country.country_code,
+            region: userSubscription.user.country.name,
           },
         );
 
@@ -605,6 +615,8 @@ export class SubscriptionsService {
       renewal_date: updatedSubscription.next_billing_date,
       membership_start_date: updatedSubscription.start_date,
       country: updatedSubscription.user.country.name,
+      region_code: updatedSubscription.user.country.country_code,
+      region: updatedSubscription.user.country.name,
     };
 
     if (subscriptionData.studio_id) {
@@ -630,6 +642,8 @@ export class SubscriptionsService {
           plan: updatedSubscription.chargebee.name,
           renewal_date: updatedSubscription.next_billing_date,
           all_access: !!updatedSubscription.all_access,
+          region_code: updatedSubscription.user.country.country_code,
+          region: updatedSubscription.user.country.name,
         });
       } catch (error) {
         Sentry.captureException(error);
@@ -792,6 +806,8 @@ export class SubscriptionsService {
             renewal_date: userSubscription.next_billing_date,
             membership_start_date: userSubscription.start_date,
             country: userSubscription.user.country.name,
+            region_code: userSubscription.user.country.country_code,
+            region: userSubscription.user.country.name,
           },
         );
 
@@ -933,6 +949,8 @@ export class SubscriptionsService {
           membership_start_date: userSubscription.start_date,
           country: userSubscription.user.country.name,
           future_member: userSubscription.status === SubscriptionStatus.FUTURE,
+          region_code: userSubscription.user.country.country_code,
+          region: userSubscription.user.country.name,
         },
       );
     } catch (error) {
@@ -1090,6 +1108,8 @@ export class SubscriptionsService {
             renewal_date: userSubscription.next_billing_date,
             membership_start_date: userSubscription.start_date,
             country: userSubscription.user.country.name,
+            region_code: userSubscription.user.country.country_code,
+            region: userSubscription.user.country.name,
           },
         );
 
@@ -1273,6 +1293,8 @@ export class SubscriptionsService {
             membership_start_date: userSubscription.start_date,
             country: userSubscription.user.country.name,
             type: 'Downgrade',
+            region_code: userSubscription.user.country.country_code,
+            region: userSubscription.user.country.name,
           },
         );
       } catch (error) {
@@ -1626,7 +1648,9 @@ export class SubscriptionsService {
             renewal_date: userSubscription.next_billing_date,
             membership_start_date: userSubscription.start_date,
             membership_status: userSubscription.status,
-            country: userSubscription.user.country.name,
+            country: userSubscription.user.country.name,  
+            region_code: userSubscription.user.country.country_code,
+            region: userSubscription.user.country.name,
           },
         );
 
