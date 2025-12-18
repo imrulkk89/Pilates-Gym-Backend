@@ -4,21 +4,30 @@ import {
   HttpException,
   HttpStatus,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import { Request } from 'express';
 import * as Sentry from '@sentry/nestjs';
 import { Estimate as ChargebeeEstimate } from 'chargebee-typescript/lib/resources';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { EstimateCreateDto } from './dto/estimate-create.dto';
 import { EstimateSingleItemDto } from './dto/estimate-single-item.dto';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { CreateInvoiceEstimateInput } from 'src/chargebee/types/chargebee-estimate.types';
 
 @Controller('estimate')
 export class ChargebeeEstimateController {
-  constructor(private readonly chargebee: ChargebeeService) {}
+  constructor(
+    private readonly chargebee: ChargebeeService,
+    private readonly prismaService: PrismaService,
+  ) {}
 
   @Post('all-cost')
-  async estimateCreate(@Body() dto: EstimateCreateDto): Promise<ChargebeeEstimate> {
+  async estimateCreate(
+    @Body() dto: EstimateCreateDto,
+  ): Promise<ChargebeeEstimate> {
     try {
       const estimate = await this.chargebee.estimateCreateSubscriptionForItems({
         items: dto.subscriptionItems.map(
@@ -61,9 +70,50 @@ export class ChargebeeEstimateController {
 
   @UseGuards(AccessTokenGuard)
   @Post('single-charge')
-  async singleChargeEstimate(@Body() dto: EstimateSingleItemDto) {
+  async singleChargeEstimate(
+    @Req() req: Request,
+    @Body() dto: EstimateSingleItemDto,
+  ): Promise<ChargebeeEstimate> {
     try {
-      const estimate = await this.chargebee.getSingleItemEstimate(dto);
+      const user = await this.prismaService.user.findUnique({
+        where: {
+          id: req.user['sub'],
+        },
+        include: {
+          subscription: {
+            include: {
+              studio: {
+                include: {
+                  plan_set: {
+                    include: {
+                      plan_set_prices: {
+                        include: {
+                          price: true,
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+
+      const price = user.subscription.studio.plan_set.plan_set_prices.find(
+        (price) => price.price.price_id === dto.item.id,
+      );
+
+      const estimateInput: CreateInvoiceEstimateInput = {
+        ...dto,
+        item: {
+          ...dto.item,
+          unitPrice: price?.price.price ?? undefined,
+        },
+      };
+
+      const estimate =
+        await this.chargebee.getSingleItemEstimate(estimateInput);
       return estimate;
     } catch (err: any) {
       let eventId: string | undefined;
