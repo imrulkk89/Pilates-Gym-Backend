@@ -288,7 +288,7 @@ export class SubscriptionsService {
       roamingPrice: nextBill.roaming_price ?? 0,
       nextBill: nextBill.total ?? 0,
       salesTax: nextBill.sales_tax?.toString(),
-      discountPrice: nextBill.discount_amount?.toString(),
+      discountPrice: nextBill.after_discount?.toString(),
       totalDiscount: nextBill.coupon_discount?.toString(),
       couponEndDate: nextBill.coupon_end_date ?? null,
       downgradePlan: nextBill.downgrade_plan,
