@@ -9,7 +9,6 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import { DoorAccessCommonMetrics } from 'src/segment/common/metrics';
 import { UnlockDoorResponseWithHttpStatus } from '../types/unlock-door-response.interface';
 import { DoorUnlockStatusResponseType } from '../types/door-unlock-status-response-type.enum';
-import { toZonedTime } from 'date-fns-tz';
 
 /**
  * Result of recording booking attended activity
@@ -142,12 +141,10 @@ export class ActivityTrackingHelper {
     }
 
     // Find the earliest booking (bookings are already validated to be within unlock window)
-    // Sort by date ascending in studio timezone to get the booking that starts first locally
-    const sortedBookings = [...bookingsAtStudio].sort((a, b) => {
-      const aZoned = toZonedTime(a.date, studio.timezone);
-      const bZoned = toZonedTime(b.date, studio.timezone);
-      return aZoned.getTime() - bZoned.getTime();
-    });
+    // Sort by date ascending - UTC timestamps maintain the same relative order regardless of timezone
+    const sortedBookings = [...bookingsAtStudio].sort((a, b) => 
+      a.date.getTime() - b.date.getTime()
+    );
     const closestBooking = sortedBookings[0];
 
     const bookingId = closestBooking.id;
