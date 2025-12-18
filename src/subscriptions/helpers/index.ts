@@ -408,7 +408,7 @@ export const chargebeeEstimateAmount = (
         next_plan_name: null,
         line_item_cost: 0,
         discount_type: null,
-        discount_amount: 0,
+        after_discount: 0,
         discount_percent: 0,
         coupon_discount: 0,
         tax_rate: 0,
@@ -434,7 +434,9 @@ export const chargebeeEstimateAmount = (
     };
 
     const priceWithTax = (amount: number, taxRate: number): number => {
-      return amount + (amount * (taxRate ?? 0)) / 100;
+      if(!taxRate) return amount;
+      const priceWithTax = Math.round(amount + (amount * taxRate) / 100);
+      return priceWithTax;
     };
 
     // Keep all calculations in cents, convert to units only at return
@@ -505,7 +507,7 @@ export const chargebeeEstimateAmount = (
     const priceAfterDiscountCents = lineItemCostCents - couponDiscountCents;
     
     // For tax-exclusive: add tax to match getNextBillingAmount.discountPrice logic
-    const discountAmountCents = isBillingAddressRequired
+    const finalPriceAfterDiscountCents = isBillingAddressRequired
       ? priceAfterDiscountCents + salesTaxCents
       : priceAfterDiscountCents;
 
@@ -514,7 +516,7 @@ export const chargebeeEstimateAmount = (
       next_plan_name,
       line_item_cost: toUnits(lineItemCostCents),
       discount_type,
-      discount_amount: toUnits(discountAmountCents),
+      after_discount: toUnits(finalPriceAfterDiscountCents),
       discount_percent,
       coupon_discount: toUnits(couponDiscountCents),
       tax_rate,

@@ -5,7 +5,7 @@ export interface NextBillingEstimateDto {
   next_plan_name: string | null;
   line_item_cost: number;
   discount_type: string | null;
-  discount_amount: number;
+  after_discount: number;
   discount_percent: number;
   coupon_discount: number;
   tax_rate: number;
