@@ -312,6 +312,8 @@ export class UpgradeService {
       studio_id: userSubscription.studio_id,
       type: isUpgrade ? 'Upgrade' : 'Downgrade',
       changed_cadence: oldPlanPeriod !== newPlanPeriod,
+      region_code: userSubscription.user.country.country_code,
+      region: userSubscription.user.country.name,
     };
 
     await this.analyticsService.track(eventName, { userId }, properties);

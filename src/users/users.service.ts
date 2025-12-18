@@ -1070,12 +1070,16 @@ export class UsersService {
         {
           email: newUserEmail,
           deleted_at: deletedAt,
+          region_code: user.country.country_code,
+          region: user.country.name,
         },
       );
 
       // Add identify call to propagate to MixPanel for filtering
       await this.analyticsService.identify(userId, {
         deleted_at: deletedAt,
+        region_code: user.country.country_code,
+        region: user.country.name,
       });
     } catch (error) {
       Sentry.getCurrentScope()

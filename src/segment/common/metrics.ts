@@ -4,7 +4,7 @@ import { UserWithSubscription } from 'src/users/types';
 import { InvoiceWithUserSubscription } from 'src/invoice/types';
 import { addYears, getYear, isBefore, setYear } from 'date-fns';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
-import { RegionalUrls } from 'src/country/types';
+import { countryReplyEmailMetrics } from 'src/country/helpers';
 
 type BillingAddress = {
   line_1?: string;
@@ -96,7 +96,7 @@ export const getIdentifyMetrics = async (
     postcode: billingAddress?.zip ?? '',
     region: user.country.name,
     region_code: user.country.country_code,
-    reply_to_email: (user.country.regional_urls as RegionalUrls)?.support_email,
+    reply_to_email: countryReplyEmailMetrics[user.country.country_code],
     country: user.country.name,
     country_code: user.country.country_code,
     discount_code: user.subscription?.coupon,
@@ -135,6 +135,7 @@ export const DoorAccessCommonMetrics = async (email: string, providerName: strin
     where: { email },
     include: {
       subscription: { include: { chargebee: true } },
+      country: true,
     },
   });
 
@@ -148,6 +149,8 @@ export const DoorAccessCommonMetrics = async (email: string, providerName: strin
       all_access: !!user.subscription?.all_access,
       renewal_date: user.subscription?.next_billing_date,
       provider: providerName,
+      region_code: user.country.country_code,
+      region: user.country.name,
     },
   };
 };
@@ -163,6 +166,7 @@ export const kisiCommonMetrics = async (email: string) => {
     where: { email },
     include: {
       subscription: { include: { chargebee: true } },
+      country: true,
     },
   });
 
@@ -175,6 +179,8 @@ export const kisiCommonMetrics = async (email: string) => {
       plan_cadence: user.subscription.billing_period,
       all_access: !!user.subscription.all_access,
       renewal_date: user.subscription.next_billing_date,
+      region_code: user.country.country_code,
+      region: user.country.name,
     },
   };
 };
@@ -197,6 +203,8 @@ export const bookingCommonMetrics = (
     class_type: booking.class.class_type.name,
     booking_date: booking.created_at,
     num_reformers: booking.class.class_size,
+    region_code: user.country.country_code,
+    region: user.country.name,
   };
 };
 
@@ -219,5 +227,7 @@ export const invoiceCommonMetrics = (invoice: InvoiceWithUserSubscription) => {
     tax: invoice.tax,
     status: invoice.status,
     price_ids: invoice.price_ids,
+    region_code: invoice.user.country.country_code,
+    region: invoice.user.country.name,
   };
 };
