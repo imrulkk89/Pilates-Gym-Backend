@@ -528,7 +528,8 @@ export class BookingService {
     {
       timezone,
       includeFullEndDay,
-    }: { timezone?: string; includeFullEndDay?: boolean } = {},
+      excludeWaitlist,
+    }: { timezone?: string; includeFullEndDay?: boolean; excludeWaitlist?: boolean } = {},
     studioId?: string,
   ) {
     try {
@@ -552,6 +553,11 @@ export class BookingService {
 
       if (studioId) {
         whereCondition.studio_id = studioId;
+      }
+
+      // Exclude waitlist bookings if requested (for active/open bookings only)
+      if (excludeWaitlist) {
+        whereCondition.is_waitlist = false;
       }
 
       return await this.prismaService.booking.findMany({

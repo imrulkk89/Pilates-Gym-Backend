@@ -234,12 +234,13 @@ export class UnlockDoorDataFetcher {
     // Pass current date and timezone to booking service
     // The booking service will calculate today's date range in the studio timezone
     // and convert to UTC for the database query
+    // Exclude waitlist and cancelled bookings (deleted_at is already filtered in findBookingsByDate)
     const now = new Date();
     const bookingsToday = await this.bookingService.findBookingsByDate(
       user.id,
       now,
       now,
-      { timezone: studio.timezone, includeFullEndDay: true },
+      { timezone: studio.timezone, includeFullEndDay: true, excludeWaitlist: true },
       shouldFilterByStudioId ? studio.id : undefined,
     );
 
