@@ -49,6 +49,7 @@ on:
           - stage
           - qa
           - dev
+          - preprod
           - prod            # prod last to minimize accidents
         default: stage
       region:
@@ -122,6 +123,7 @@ jobs:
       REGION: ${{ matrix.region }}
       # Map the ref to deploy based on environment.
       DEPLOY_REF: ${{ matrix.environment == 'prod' && 'main'
+                      || matrix.environment == 'preprod' && 'main'
                       || matrix.environment == 'stage' && 'staging'
                       || matrix.environment == 'qa' && 'qa'
                       || matrix.environment == 'dev' && 'dev'
