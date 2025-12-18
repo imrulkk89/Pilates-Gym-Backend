@@ -18,6 +18,7 @@ export class EstimateChargeHandler extends BaseChainHandler<UpgradeContext> {
         await this.subscriptionService.createNextBillingEstimate(
             subscriptionChargebeeId,
             isBillingAddressRequired,
+            { subscription: userSubscription }
         );
         
         return context;
