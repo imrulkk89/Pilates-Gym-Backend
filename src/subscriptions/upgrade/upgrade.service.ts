@@ -223,8 +223,7 @@ export class UpgradeService {
     await this.subscriptionsService.createNextBillingEstimate
     (
       subscriptionData.chargebee_id, 
-      isBillingAddressRequired, 
-      { subscription: subscriptionWithChanges }
+      isBillingAddressRequired,
     );
 
     await this.scheduledCancelEmail(subscriptionWithChanges);
