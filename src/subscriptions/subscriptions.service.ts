@@ -727,7 +727,7 @@ export class SubscriptionsService {
         },
       });
 
-      const updatedSubscription = await this.prismaService.subscription.update({
+      await this.prismaService.subscription.update({
         where: { user_id: userId },
         data: {
           price_ids: newPriceIds,
@@ -1648,7 +1648,7 @@ export class SubscriptionsService {
             renewal_date: userSubscription.next_billing_date,
             membership_start_date: userSubscription.start_date,
             membership_status: userSubscription.status,
-            country: userSubscription.user.country.name,  
+            country: userSubscription.user.country.name,
             region_code: userSubscription.user.country.country_code,
             region: userSubscription.user.country.name,
           },

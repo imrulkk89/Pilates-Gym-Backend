@@ -219,12 +219,12 @@ export class UpgradeService {
       }
     }
 
-    const isBillingAddressRequired = subscriptionWithChanges?.user?.country?.require_billing_address ?? false; 
-    await this.subscriptionsService.createNextBillingEstimate
-    (
-      subscriptionData.chargebee_id, 
-      isBillingAddressRequired, 
-      { subscription: subscriptionWithChanges }
+    const isBillingAddressRequired =
+      subscriptionWithChanges?.user?.country?.require_billing_address ?? false;
+
+    await this.subscriptionsService.createNextBillingEstimate(
+      subscriptionData.chargebee_id,
+      isBillingAddressRequired,
     );
 
     await this.scheduledCancelEmail(subscriptionWithChanges);
