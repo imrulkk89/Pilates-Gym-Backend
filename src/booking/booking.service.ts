@@ -528,7 +528,8 @@ export class BookingService {
     {
       timezone,
       includeFullEndDay,
-    }: { timezone?: string; includeFullEndDay?: boolean } = {},
+      excludeWaitlist,
+    }: { timezone?: string; includeFullEndDay?: boolean; excludeWaitlist?: boolean } = {},
     studioId?: string,
   ) {
     try {
@@ -552,6 +553,11 @@ export class BookingService {
 
       if (studioId) {
         whereCondition.studio_id = studioId;
+      }
+
+      // Exclude waitlist bookings if requested (for active/open bookings only)
+      if (excludeWaitlist) {
+        whereCondition.is_waitlist = false;
       }
 
       return await this.prismaService.booking.findMany({
@@ -743,6 +749,9 @@ export class BookingService {
           user: {
             include: {
               subscription: { include: { chargebee: true } },
+              country: {
+                include: { door_access_provider: true },
+              },
             },
           },
           // Included for Admin dashboard activity tab
@@ -924,7 +933,9 @@ export class BookingService {
               include: {
                 studio: { include: { booking_settings: true, state: true } },
                 user: {
-                  include: { subscription: { include: { chargebee: true } } },
+                  include: { subscription: { include: { chargebee: true } }, country: {
+                    include: { door_access_provider: true },
+                  } },
                 },
                 class: {
                   include: { class_type: true },

@@ -1,10 +1,9 @@
 import {
   BadGatewayException,
-  BadRequestException,
   HttpException,
   HttpStatus,
   Injectable,
-  NotFoundException,
+  NotFoundException
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -25,24 +24,26 @@ import {
   endOfDay,
   isBefore,
   startOfDay,
-  subDays,
-  differenceInYears,
+  subDays
 } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import * as fs from 'fs';
 import { BookingService } from 'src/booking/booking.service';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
+import { RegionalUrls } from 'src/country/types';
 import { DoorAccessService } from 'src/door-access/door-access.service';
 import delay from 'src/helpers/delay';
 import { HelperService } from 'src/helpers/helper.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
+import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
 import { KisiService } from 'src/kisi/kisi.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { PushToken } from 'src/push/types/push-token';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { HomeStudioWithCountry } from 'src/studio/types';
 import { FREE_TRIAL_DAYS } from 'src/subscriptions/constants';
 import { addPeriodToDate } from 'src/subscriptions/helpers';
 import { PauseService } from 'src/subscriptions/pause/pause.service';
@@ -56,8 +57,6 @@ import {
   UserWithBookingAndClass,
   UserWithSubscriptionCountry,
 } from './types';
-import { RegionalUrls } from 'src/country/types';
-import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
 
 @Injectable()
 export class UsersService {
@@ -97,7 +96,7 @@ export class UsersService {
 
       const { customer, card: customerCard } =
         await this.chargebeeService.findOrCreateCustomer(createUserDto, {
-          homeStudio: studio.name,
+          homeStudio: studio,
         });
 
       if (!customer)
@@ -274,8 +273,8 @@ export class UsersService {
           allAccessType,
           creditStartDate,
           creditEndDate,
-          { ...createUserDto, id: user.id },
-          invoice,
+          { ...createUserDto, id: user.id, },
+          user.country,
         );
 
       // Create subscription items records
@@ -368,30 +367,31 @@ export class UsersService {
           .captureException(error);
       }
 
-      // Provision user in door access system after signup + subscription
+      // Provision user in door access system after signup + subscription (fire-and-forget)
       // The DoorAccessService automatically resolves the correct provider based on the user's country
-      try {
-        const isUserDoorAccessProvisioned =
-          await this.doorAccessService.provisionUser(user);
-
-        if (!isUserDoorAccessProvisioned) {
-          // No provider configured for this country, or provider doesn't handle this user
-          // This is not necessarily an error - some countries may not have door access providers
-          console.log(
-            `No door access provider configured for user id - ${user.id} - in country - ${user.country?.name}`,
+      // This is non-blocking to improve signup response time - errors are logged but don't fail signup
+      this.doorAccessService
+        .provisionUser(user)
+        .then((isUserDoorAccessProvisioned) => {
+          if (!isUserDoorAccessProvisioned) {
+            // No provider configured for this country, or provider doesn't handle this user
+            // This is not necessarily an error - some countries may not have door access providers
+            console.log(
+              `No door access provider configured for user id - ${user.id} - in country - ${user.country?.name}`,
+            );
+          }
+        })
+        .catch((error) => {
+          Sentry.withScope((scope) => {
+            scope.setTransactionName('Signup - Door Access error');
+            Sentry.captureException(error);
+          });
+          // Log error but don't fail signup - door access is important but not critical for account creation
+          console.error(
+            `Failed to provision door access for user id - ${user.id}:`,
+            error,
           );
-        }
-      } catch (error) {
-        Sentry.withScope((scope) => {
-          scope.setTransactionName('Signup - Door Access error');
-          Sentry.captureException(error);
         });
-        // Log error but don't fail signup - door access is important but not critical for account creation
-        console.error(
-          `Failed to provision door access for user id - ${user.id}:`,
-          error,
-        );
-      }
 
       return await this.findUserById(user.id);
     } catch (error) {
@@ -859,10 +859,19 @@ export class UsersService {
     try {
       const chargebeeCustomerId = newCard.chargebee_id;
 
+      // Use Studio address to set Card Payment Gateway
+      const user = await this.prismaService.user.findUnique({
+        where: { id: userId },
+        include: {
+          subscription: { include: { studio: { include: { country: true } } } },
+        },
+      });
+
       const { customer, payment_source } =
         await this.chargebeeService.updateUserCard(
           chargebeeCustomerId,
           newCard,
+          { homeStudio: user?.subscription?.studio as HomeStudioWithCountry },
         );
 
       const updatedCard = payment_source.card;
@@ -1061,12 +1070,16 @@ export class UsersService {
         {
           email: newUserEmail,
           deleted_at: deletedAt,
+          region_code: user.country.country_code,
+          region: user.country.name,
         },
       );
 
       // Add identify call to propagate to MixPanel for filtering
       await this.analyticsService.identify(userId, {
         deleted_at: deletedAt,
+        region_code: user.country.country_code,
+        region: user.country.name,
       });
     } catch (error) {
       Sentry.getCurrentScope()

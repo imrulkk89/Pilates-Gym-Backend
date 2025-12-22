@@ -14,8 +14,8 @@ export enum ActivityType {
 export const ActivityTypes = {
   [ActivityType.LOCK_UNLOCK_SUCCESS]: 'Kisi Unlock Successful',
   [ActivityType.LOCK_UNLOCK_FAILURE]: 'Kisi Unlock Failed',
-  [ActivityType.VERKADA_DOOR_ACCESS_SUCCESS]: 'Verkada Unlock Successful',
-  [ActivityType.VERKADA_DOOR_ACCESS_FAILURE]: 'Verkada Unlock Failed',
+  [ActivityType.VERKADA_DOOR_ACCESS_SUCCESS]: 'Verkada Check-In Successful',
+  [ActivityType.VERKADA_DOOR_ACCESS_FAILURE]: 'Verkada Check-In Failed',
   [ActivityType.BOOKING_CREATED]: 'Booked',
   [ActivityType.BOOKING_ATTENDED]: 'Booked & Attended',
   [ActivityType.BOOKING_CANCELLED]: 'Booking Cancelled',

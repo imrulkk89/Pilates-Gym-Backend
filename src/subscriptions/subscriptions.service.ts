@@ -1,6 +1,15 @@
 import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import {
+  Country,
+  PriceType,
+  Prisma,
+  ScheduledJobType,
+  Subscription,
+  SubscriptionItem,
+} from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
+import { Estimate as ChargebeeEstimate } from 'chargebee-typescript/lib/resources';
 import { plainToInstance } from 'class-transformer';
 import {
   addMinutes,
@@ -11,42 +20,37 @@ import {
   subDays,
 } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import {
-  Subscription,
-  SubscriptionItem,
-  PriceType,
-  ScheduledJobType,
-  Prisma,
-  DoorAccessProviderType,
-} from '@prisma/client';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { ChargebeePlanPrice } from 'src/chargebee/types';
+import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
+import { DoorAccessService } from 'src/door-access/door-access.service';
+import { fromTimestampInSeconds } from 'src/helpers/date-converters';
 import { InvoiceService } from 'src/invoice/invoice.service';
+import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
 import { KisiService } from 'src/kisi/kisi.service';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { SegmentEventNames } from 'src/segment/common/events';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
+import { planLabelMapper } from './constants';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
-import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
+import { ReactivateWithCouponDto } from './dto/reactivate-with-coupon.dto';
+import { NextBillingEstimateDto } from './dto/response/next-billing-estimate.dto';
 import {
+  BillDetailsDto,
   SubscriptionItemDto,
   SubscriptionResponseDto,
 } from './dto/response/subscription-response.dto';
-import { ReactivateWithCouponDto } from './dto/reactivate-with-coupon.dto';
-import { SubscriptionStatus } from './types/subscriptionStatus';
-import { PlanSetPriceWithInfo } from './types/subscription';
-import { getNextBillingAmount } from './helpers';
-import { fromTimestampInSeconds } from 'src/helpers/date-converters';
-import { planLabelMapper } from './constants';
+import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
+import { chargebeeEstimateAmount, getNextBillingAmount } from './helpers';
 import {
-  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
+  SubscriptionRepositoryInterface,
 } from './repository/subscription.repository.interface';
-import { SchedulerService } from 'src/scheduler/scheduler.service';
-import { DoorAccessService } from 'src/door-access/door-access.service';
-import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
+import { PlanSetPriceWithInfo } from './types/subscription';
+import { SubscriptionStatus } from './types/subscriptionStatus';
 
 @Injectable()
 export class SubscriptionsService {
@@ -75,7 +79,7 @@ export class SubscriptionsService {
     creditStartDate: Date,
     creditEndDate: Date,
     userData: Partial<CreateUserDto>,
-    chargebeeInvoice: any,
+    country: Country,
   ): Promise<Subscription> {
     try {
       const couponEndDate: Date | null =
@@ -83,37 +87,6 @@ export class SubscriptionsService {
           userData?.coupon,
           startDate,
         );
-
-      // All line-items have the same tax rate, so we can use the first one
-      let taxRate = chargebeeInvoice?.line_items?.[0]?.tax_rate ?? null;
-      let subTotal = chargebeeInvoice?.sub_total ?? null;
-      let total = chargebeeInvoice?.total ?? null;
-
-      // Convert to Prisma.Decimal if not null - keep 0 as a valid value
-      taxRate =
-        taxRate !== null && taxRate !== undefined
-          ? new Prisma.Decimal(taxRate)
-          : null;
-
-      // To get Tax for future members, we need to use the estimates API
-      // as future/trial members don't have invoices on signup
-      if (!chargebeeInvoice?.id) {
-        const estimate =
-          await this.chargebeeService.getSubscriptionEstimate(chargebeeId);
-
-        if (estimate) {
-          const invoiceEstimate = estimate?.invoice_estimate;
-
-          taxRate = invoiceEstimate?.line_items?.[0]?.tax_rate ?? null;
-          // Convert to Prisma.Decimal if not null - keep 0 as a valid value
-          taxRate =
-            taxRate !== null && taxRate !== undefined
-              ? new Prisma.Decimal(taxRate)
-              : null;
-          subTotal = invoiceEstimate?.sub_total ?? null;
-          total = invoiceEstimate?.total ?? null;
-        }
-      }
 
       const subscription = await this.prismaService.subscription.create({
         data: {
@@ -130,9 +103,6 @@ export class SubscriptionsService {
           credit_end_date: creditEndDate,
           next_billing_date: nextBillingDate,
           billing_period: billingPeriod,
-          tax_rate: taxRate,
-          sub_total: subTotal,
-          total,
           coupon:
             userData?.coupon && userData.coupon.length ? userData.coupon : null,
           coupon_applied_at: userData?.coupon ? startDate : null,
@@ -157,6 +127,23 @@ export class SubscriptionsService {
         },
       });
 
+      const isBillingAddressRequired =
+        country?.require_billing_address ?? false;
+
+      const nextBillingDetails = await this.createNextBillingEstimate(
+        subscription.chargebee_id,
+        isBillingAddressRequired,
+      );
+
+      await this.prismaService.subscription.update({
+        where: { id: subscription.id },
+        data: {
+          tax_rate: nextBillingDetails.tax_rate,
+          sub_total: nextBillingDetails.sub_total,
+          total: nextBillingDetails.total,
+        },
+      });
+
       const isRoaming = !!allAccessType;
 
       // Track subscription creation event
@@ -176,6 +163,8 @@ export class SubscriptionsService {
           is_free_trial: subscription.status === SubscriptionStatus.IN_TRIAL,
           membership_status: subscription.status,
           invite_flow_type: userData.invite_flow_type ?? null,
+          region_code: subscription.user.country.country_code,
+          region: subscription.user.country.name,
         };
 
         await this.analyticsService.track(
@@ -194,6 +183,8 @@ export class SubscriptionsService {
             membership_start_date: subscription.start_date,
             country: subscription.user.country.name,
             invite_flow_type: userData.invite_flow_type ?? null,
+            region_code: subscription.user.country.country_code,
+            region: subscription.user.country.name,
           };
 
           await this.analyticsService.track(
@@ -233,7 +224,6 @@ export class SubscriptionsService {
     } catch (error) {
       console.error(error);
       Sentry.captureException(error);
-
       throw error;
     }
   }
@@ -262,9 +252,13 @@ export class SubscriptionsService {
               capacity_settings: true,
             },
           },
-          user: { include: { country: {
-            include: { door_access_provider: true }
-          } } },
+          user: {
+            include: {
+              country: {
+                include: { door_access_provider: true },
+              },
+            },
+          },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: {
@@ -285,12 +279,45 @@ export class SubscriptionsService {
       },
     );
 
-    const billDetails = getNextBillingAmount(result);
+    let nextBill: Partial<NextBillingEstimateDto> | null =
+      result?.next_billing_details;
+
+    if (!nextBill) {
+      const isBillingAddressRequired =
+        result?.user?.country?.require_billing_address ?? false;
+      nextBill = await this.createNextBillingEstimate(
+        result.chargebee_id,
+        isBillingAddressRequired,
+        result?.all_access || result?.coupon
+          ? { subscription: result }
+          : undefined,
+      );
+    }
+
+    // Map createNextBillingEstimate output to BillDetailsDto format
+    const billDetails: BillDetailsDto = {
+      amount: nextBill.line_item_cost ?? 0,
+      period: result.billing_period ?? 'month',
+      isRoaming: nextBill.is_roaming_enable ?? false,
+      isNextRoaming: nextBill.is_roaming_next ?? false,
+      roamingPrice: nextBill.roaming_price ?? 0,
+      nextBill: nextBill.total ?? 0,
+      salesTax: nextBill.sales_tax?.toString(),
+      discountPrice: nextBill.after_discount?.toString(),
+      totalDiscount: nextBill.coupon_discount?.toString(),
+      couponEndDate: nextBill.coupon_end_date ?? null,
+      downgradePlan: nextBill.downgrade_plan,
+      downgradePlanBill: nextBill.downgrade_plan_bill,
+      downgradePlanPeriod: nextBill.downgrade_plan_period,
+    };
+
     result = { ...result, bill_details: billDetails };
 
     // normalize and coerce DB Decimal|null|undefined -> number|null
-    const tr = result?.tax_rate;
-    result.tax_rate = tr === null || tr === undefined ? null : Number(tr);
+    result.tax_rate = result?.tax_rate == null ? null : Number(result.tax_rate);
+    result.sub_total =
+      result?.sub_total == null ? null : Number(result.sub_total);
+    result.total = result?.total == null ? null : Number(result.total);
 
     return plainToInstance(SubscriptionResponseDto, result, {
       excludeExtraneousValues: true,
@@ -422,6 +449,8 @@ export class SubscriptionsService {
             future_member: isFutureSub,
             is_free_trial:
               currentSubscription.status === SubscriptionStatus.IN_TRIAL,
+            region_code: updatedSubscription.user.country.country_code,
+            region: updatedSubscription.user.country.name,
           },
         );
 
@@ -441,6 +470,8 @@ export class SubscriptionsService {
               is_free_trial: true,
               invite_flow_type:
                 updatedSubscription.user?.inviter?.invite_flow_type ?? null,
+              region_code: updatedSubscription.user.country?.country_code,
+              region: updatedSubscription.user.country?.name,
             },
           );
         }
@@ -514,6 +545,8 @@ export class SubscriptionsService {
             country: userSubscription.user.country.name,
             is_free_trial:
               userSubscription.status === SubscriptionStatus.IN_TRIAL,
+            region_code: userSubscription.user.country.country_code,
+            region: userSubscription.user.country.name,
           },
         );
 
@@ -558,9 +591,13 @@ export class SubscriptionsService {
       data: updateData,
       include: {
         studio: true,
-        user: { include: { country: {
-          include: { door_access_provider: true }
-        } } },
+        user: {
+          include: {
+            country: {
+              include: { door_access_provider: true },
+            },
+          },
+        },
         chargebee: { include: { item_details: true } },
       },
     });
@@ -578,6 +615,8 @@ export class SubscriptionsService {
       renewal_date: updatedSubscription.next_billing_date,
       membership_start_date: updatedSubscription.start_date,
       country: updatedSubscription.user.country.name,
+      region_code: updatedSubscription.user.country.country_code,
+      region: updatedSubscription.user.country.name,
     };
 
     if (subscriptionData.studio_id) {
@@ -603,6 +642,8 @@ export class SubscriptionsService {
           plan: updatedSubscription.chargebee.name,
           renewal_date: updatedSubscription.next_billing_date,
           all_access: !!updatedSubscription.all_access,
+          region_code: updatedSubscription.user.country.country_code,
+          region: updatedSubscription.user.country.name,
         });
       } catch (error) {
         Sentry.captureException(error);
@@ -612,10 +653,13 @@ export class SubscriptionsService {
       if (!isRoaming) {
         try {
           await withRegionalKisiGuard(updatedSubscription.user, async () => {
-            await this.kisiService.updateRoles(updatedSubscription.user.kisi_id, {
-              allAccess: false,
-              group_id: parseInt(updatedSubscription.studio.kisi_group_id),
-            });
+            await this.kisiService.updateRoles(
+              updatedSubscription.user.kisi_id,
+              {
+                allAccess: false,
+                group_id: parseInt(updatedSubscription.studio.kisi_group_id),
+              },
+            );
           });
         } catch (error) {
           Sentry.getCurrentScope()
@@ -732,6 +776,22 @@ export class SubscriptionsService {
           .captureException(error);
       }
 
+      //Estimate Next billing and save
+      try {
+        const isBillingAddressRequired =
+          userSubscription.user.country?.require_billing_address ?? false;
+        await this.createNextBillingEstimate(
+          userSubscription.chargebee_id,
+          isBillingAddressRequired,
+          { subscription: userSubscription },
+        );
+      } catch (error) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Add Roaming - Next billing details error');
+          Sentry.captureException(error);
+        });
+      }
+
       // Track event
       try {
         await this.analyticsService.track(
@@ -746,6 +806,8 @@ export class SubscriptionsService {
             renewal_date: userSubscription.next_billing_date,
             membership_start_date: userSubscription.start_date,
             country: userSubscription.user.country.name,
+            region_code: userSubscription.user.country.country_code,
+            region: userSubscription.user.country.name,
           },
         );
 
@@ -858,6 +920,20 @@ export class SubscriptionsService {
       throw error;
     }
 
+    try {
+      await this.prismaService.subscription.update({
+        where: { chargebee_id: subscriptionData.chargebee_id },
+        data: {
+          next_billing_details: null,
+        },
+      });
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Remove roaming - Next billing details error');
+        Sentry.captureException(error);
+      });
+    }
+
     // Track event
     try {
       await this.analyticsService.track(
@@ -873,6 +949,8 @@ export class SubscriptionsService {
           membership_start_date: userSubscription.start_date,
           country: userSubscription.user.country.name,
           future_member: userSubscription.status === SubscriptionStatus.FUTURE,
+          region_code: userSubscription.user.country.country_code,
+          region: userSubscription.user.country.name,
         },
       );
     } catch (error) {
@@ -1030,6 +1108,8 @@ export class SubscriptionsService {
             renewal_date: userSubscription.next_billing_date,
             membership_start_date: userSubscription.start_date,
             country: userSubscription.user.country.name,
+            region_code: userSubscription.user.country.country_code,
+            region: userSubscription.user.country.name,
           },
         );
 
@@ -1087,11 +1167,31 @@ export class SubscriptionsService {
     let userSubscription: any =
       await this.subscriptionRepository.getSubscriptionByUserId(userId, {
         include: {
-          scheduled_changes: true,
+          scheduled_changes: {
+            include: {
+              chargebee_item: true,
+              chargebee_price: true,
+            },
+          },
           subscription_items: {
+            include: {
+              price: {
+                include: { chargebee: true },
+              },
+            },
             where: { removed_at: null },
           },
-          studio: true,
+          studio: {
+            include: {
+              booking_settings: true,
+              capacity_settings: true,
+            },
+          },
+          user: {
+            include: { country: true },
+          },
+          chargebee: { include: { item_details: true } },
+          coupon_details: true,
         },
       });
 
@@ -1193,6 +1293,8 @@ export class SubscriptionsService {
             membership_start_date: userSubscription.start_date,
             country: userSubscription.user.country.name,
             type: 'Downgrade',
+            region_code: userSubscription.user.country.country_code,
+            region: userSubscription.user.country.name,
           },
         );
       } catch (error) {
@@ -1226,6 +1328,24 @@ export class SubscriptionsService {
       }
     } else {
       userSubscription = await this.findByUserId(userId);
+    }
+
+    try {
+      const subscriptionChargebeeId = userSubscription.chargebee_id;
+      const isBillingAddressRequired =
+        userSubscription?.user?.country?.require_billing_address ?? false;
+      await this.createNextBillingEstimate(
+        subscriptionChargebeeId,
+        isBillingAddressRequired,
+        { subscription: userSubscription },
+      );
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName(
+          'Subscription downgrade - Next billing details error',
+        );
+        Sentry.captureException(error);
+      });
     }
 
     return userSubscription;
@@ -1529,6 +1649,8 @@ export class SubscriptionsService {
             membership_start_date: userSubscription.start_date,
             membership_status: userSubscription.status,
             country: userSubscription.user.country.name,
+            region_code: userSubscription.user.country.country_code,
+            region: userSubscription.user.country.name,
           },
         );
 
@@ -1563,5 +1685,48 @@ export class SubscriptionsService {
 
       throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
     }
+  }
+
+  @CatchWithSentry('Create Next Billing Details')
+  async createNextBillingEstimate(
+    chargebeeSubId: string,
+    isBillingAddressRequired: boolean = false,
+    options?: { subscription?: SubscriptionResponseDto },
+  ): Promise<Partial<NextBillingEstimateDto>> {
+    // getSubscriptionEstimate is likely to already use plan set price,
+    // as Chargebee will use any current price override in the estimate.
+    const res: ChargebeeEstimate =
+      await this.chargebeeService.getSubscriptionEstimate(chargebeeSubId);
+    let nextBillingDetails: Partial<NextBillingEstimateDto> =
+      chargebeeEstimateAmount(res, isBillingAddressRequired);
+
+    if (options?.subscription) {
+      const {
+        isNextRoaming,
+        downgradePlan,
+        downgradePlanBill,
+        downgradePlanPeriod,
+        couponEndDate,
+      } = getNextBillingAmount(options.subscription);
+
+      nextBillingDetails = {
+        ...nextBillingDetails,
+        is_roaming_next: isNextRoaming,
+        downgrade_plan: downgradePlan,
+        downgrade_plan_bill: downgradePlanBill,
+        downgrade_plan_period: downgradePlanPeriod,
+        coupon_end_date: couponEndDate,
+      };
+    }
+
+    await this.prismaService.subscription.update({
+      where: { chargebee_id: chargebeeSubId },
+      data: {
+        next_billing_details:
+          nextBillingDetails as unknown as Prisma.InputJsonObject,
+      },
+    });
+
+    return nextBillingDetails;
   }
 }

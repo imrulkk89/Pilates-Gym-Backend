@@ -3,6 +3,7 @@ import { ClassInstance, HomeStudio, Prisma } from '@prisma/client';
 export type UserWithSubscription = Prisma.UserGetPayload<{
   include: {
     subscription: { include: { chargebee: true } };
+    country: { include: { door_access_provider: true } };
   };
 }>;
 

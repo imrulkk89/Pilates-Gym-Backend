@@ -8,63 +8,63 @@ import {
   User,
 } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { AnalyticsService } from 'src/segment/analytics.service';
-import { ActivityService } from 'src/activity/activity.service';
-import { UsersService } from 'src/users/users.service';
-import { BookingService } from 'src/booking/booking.service';
-import { KisiService } from 'src/kisi/kisi.service';
-import { StudioService } from 'src/studio/studio.service';
-import { InvoiceService } from 'src/invoice/invoice.service';
-import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
-import { ChargebeeService } from 'src/chargebee/chargebee.service';
-import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
-import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
-import {
-  invoiceCommonMetrics,
-  kisiCommonMetrics,
-} from 'src/segment/common/metrics';
 import {
   addMinutes,
   addMonths,
   endOfDay,
   isBefore,
   isSameDay,
+  isSameMinute,
   startOfDay,
   subDays,
   subMinutes,
-  isSameMinute,
 } from 'date-fns';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
+import { ActivityService } from 'src/activity/activity.service';
+import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
+import { BookingService } from 'src/booking/booking.service';
+import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { DoorAccessService } from 'src/door-access/door-access.service';
+import { fromTimestampInSeconds } from 'src/helpers/date-converters';
+import delay from 'src/helpers/delay';
+import { getTimeDifference } from 'src/helpers/get-time-difference';
+import { HelperService } from 'src/helpers/helper.service';
+import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
+import { InvoiceService } from 'src/invoice/invoice.service';
+import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
+import { KisiService } from 'src/kisi/kisi.service';
+import { NotificationsService } from 'src/notifications/notifications.service';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { AnalyticsService } from 'src/segment/analytics.service';
+import { SegmentEventNames } from 'src/segment/common/events';
+import {
+  invoiceCommonMetrics,
+  kisiCommonMetrics,
+} from 'src/segment/common/metrics';
+import { InvoiceType } from 'src/segment/types/invoiceType';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { StudioService } from 'src/studio/studio.service';
 import {
   getCreditEndDate,
-  getCreditStartDate,
-  getNextBillingAmount,
+  getCreditStartDate
 } from 'src/subscriptions/helpers';
-import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import { fromTimestampInSeconds } from 'src/helpers/date-converters';
-import { InvoiceType } from 'src/segment/types/invoiceType';
-import { ContentDTO } from './dto/chargebee-webhook.dto';
 import { PauseService } from 'src/subscriptions/pause/pause.service';
-import { getTimeDifference } from 'src/helpers/get-time-difference';
-import delay from 'src/helpers/delay';
 import {
-  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
+  SubscriptionRepositoryInterface,
 } from 'src/subscriptions/repository/subscription.repository.interface';
-import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import {
   SubscriptionWithUserStudio,
   SubscriptionWithUserStudioPrice,
 } from 'src/subscriptions/types/subscription';
-import { HelperService } from 'src/helpers/helper.service';
-import { getFullName } from 'src/users/helpers';
-import { NotificationsService } from 'src/notifications/notifications.service';
-import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { UpgradeService } from 'src/subscriptions/upgrade/upgrade.service';
-import { SegmentEventNames } from 'src/segment/common/events';
+import { getFullName } from 'src/users/helpers';
+import { UsersService } from 'src/users/users.service';
+import { ContentDTO } from './dto/chargebee-webhook.dto';
 import { KisiWebhookEvent } from './types/kisi';
-import { DoorAccessService } from 'src/door-access/door-access.service';
-import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
 
 @Injectable()
 export class WebhookService {
@@ -91,6 +91,7 @@ export class WebhookService {
     private readonly subscriptionUpgradeService: UpgradeService,
     private readonly notificationService: NotificationsService,
     private readonly doorAccessService: DoorAccessService,
+    private readonly subscriptionService: SubscriptionsService,
   ) {
     this.init();
   }
@@ -250,7 +251,12 @@ export class WebhookService {
           coupon: subscriptionData.coupon,
         },
         include: {
-          studio: true,
+          studio: {
+            include: {
+              booking_settings: true,
+              capacity_settings: true,
+            }
+          },
           user: { include: { country: {
             include: { door_access_provider: true },
           } } },
@@ -363,8 +369,13 @@ export class WebhookService {
       }
 
       try {
-        const billDetails = getNextBillingAmount(subscription);
-
+        const isBillingAddressRequired =  subscription.user?.country?.require_billing_address ?? false;
+        const estimateBillDetails = await this.subscriptionService.createNextBillingEstimate (
+          subscription.chargebee_id, 
+          isBillingAddressRequired,
+          { subscription: subscription }
+        );
+        
         await this.analyticsService.track(
           'RENEW_SUB',
           { userId: user.id },
@@ -383,6 +394,8 @@ export class WebhookService {
             invoice_number: invoiceData.id,
             member: user.email,
             products: priceIds,
+            region_code: subscription.user.country.country_code,
+            region: subscription.user.country.name,
           },
         );
 
@@ -395,7 +408,7 @@ export class WebhookService {
           home_studio: subscription.studio.name,
           plan_cadence: subscription.billing_period,
           renewal_date: subscription.next_billing_date,
-          renewal_amount: billDetails.nextBill,
+          renewal_amount: estimateBillDetails?.total ?? 0,
         });
       } catch (error) {
         Sentry.getCurrentScope()
@@ -552,6 +565,8 @@ export class WebhookService {
               : 'organic',
             invite_flow_type:
               subscription.user?.inviter?.invite_flow_type ?? null,
+            region_code: subscription.user.country.country_code,
+            region: subscription.user.country.name,
           },
         );
 
@@ -573,6 +588,8 @@ export class WebhookService {
             country: subscription.user.country.name,
             invite_flow_type:
               subscription.user?.inviter?.invite_flow_type ?? null,
+            region_code: subscription.user.country.country_code,
+            region: subscription.user.country.name,
           },
         );
 
@@ -690,6 +707,8 @@ export class WebhookService {
               initialSubscription.status === SubscriptionStatus.IN_TRIAL,
             invite_flow_type:
               subscription.user?.inviter?.invite_flow_type ?? null,
+            region_code: subscription.user.country.country_code,
+            region: subscription.user.country.name,
           },
         );
 
@@ -715,6 +734,8 @@ export class WebhookService {
               is_free_trial: true,
               invite_flow_type:
                 subscription.user?.inviter?.invite_flow_type ?? null,
+            region_code: subscription.user.country.country_code,
+            region: subscription.user.country.name,
             },
           );
         }
@@ -1441,6 +1462,8 @@ export class WebhookService {
               country: updatedSubscription.user.country.name,
               invite_flow_type:
                 updatedSubscription.user?.inviter?.invite_flow_type ?? null,
+              region_code: updatedSubscription.user.country.country_code,
+              region: updatedSubscription.user.country.name,
             },
           );
 

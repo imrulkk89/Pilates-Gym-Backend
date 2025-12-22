@@ -3,21 +3,19 @@ import { UserWithDoorAccessProvider } from 'src/users/types';
 import { DoorAccessProviderFactory } from './factory/door-access-provider.factory';
 import { DoorAccessProvider } from './interfaces/door-access-provider.interface';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { UnlockDoorParams } from './types/unlock-door-params.interface';
+import { UnlockDoorParams, UnlockDoorRequestParams } from './types/unlock-door-params.interface';
 import { DoorUnlockStatusResponseType } from './types/door-unlock-status-response-type.enum';
 import { UnlockDoorResponseWithHttpStatus } from './types/unlock-door-response.interface';
 import { LoggerService } from 'src/common/lib/logger.service';
 import { mapStatusToResponse } from './helpers/unlock-door-response.helper';
 import { UnlockDoorValidator } from './helpers/unlock-door-validator.helper';
+import { UnlockDoorDataFetcher } from './helpers/unlock-door-data-fetcher.helper';
 import { mapProviderErrorToResponse } from './helpers/error-handler.helper';
 import { ActivityService } from 'src/activity/activity.service';
-import { ActivityEventNames, ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { BookingService } from 'src/booking/booking.service';
-import { DoorAccessCommonMetrics } from 'src/segment/common/metrics';
-import { DoorAccessProviderType } from '@prisma/client';
-import { BookingsHelper } from './helpers/bookings.helper';
-import { mapProviderToActivityType } from './helpers/activity-type-mapper.helper';
+import { AccessControlType } from '@prisma/client';
+import { ActivityTrackingHelper } from './helpers/activity-tracking.helper';
 
 /**
  * Service that provides a clean, provider-agnostic interface for door access operations.
@@ -141,7 +139,15 @@ export class DoorAccessService {
   ): Promise<UnlockDoorResponseWithHttpStatus> {
     const { userId, studioId, doorId, coordinates } = params;
 
-    // Initialize validation helper
+    // Initialize data fetcher
+    const dataFetcher = new UnlockDoorDataFetcher(
+      this.prismaService,
+      this.loggerService,
+      this.logger,
+      this.bookingService,
+    );
+
+    // Initialize validator
     const validator = new UnlockDoorValidator(
       this.prismaService,
       this.loggerService,
@@ -149,94 +155,156 @@ export class DoorAccessService {
       this.bookingService,
     );
 
-    // Step 1: Validate user exists
-    const { user, error: userError } = await validator.validateUser(
+    // Fetch user (with subscription, country with door access provider, studio, inviter for referral credits on successful unlock)
+    const { user, error: userError } = await dataFetcher.fetchUser(
       userId,
       studioId,
+      { includeInviter: true },
     );
     if (userError) return userError;
 
-    // Step 2: Validate studio exists with required relations
-    const { studio, error: studioError } = await validator.validateStudio(
+    // Fetch studio with required relations
+    const { studio, error: studioError } = await dataFetcher.fetchStudio(
       studioId,
       userId,
     );
     if (studioError) return studioError;
 
-    // Step 3: Validate door access is configured
-    const doorAccessError = validator.validateDoorAccessConfigured(
-      studio,
-      userId,
-      studioId,
+    // Create activity tracking helper once and reuse it for all validation errors and unlock tracking
+    const activityTrackingHelper = new ActivityTrackingHelper(
+      this.prismaService,
+      this.activityService,
+      this.analyticsService,
     );
-    if (doorAccessError) return doorAccessError;
 
-    // Step 4: Validate door ID belongs to studio
-    const doorIdError = await validator.validateDoorId(
-      doorId,
-      studio,
-      userId,
-      studioId,
-    );
-    if (doorIdError) {
-      await this.trackValidationErrorActivity(
-        doorIdError,
-        DoorUnlockStatusResponseType.wrong_studio,
-        { userId, studioId, doorId, coordinates } as UnlockDoorParams,
-        studio,
-        'DoorAccess - wrong studio activity tracking error',
-      );
-      return doorIdError;
-    }
+    // Validation scenarios
+    // Validation scenario 1 - invalid QR code - check if QR code is valid
+    const invalidQRCodeError = validator.validateQRCode(studio, params);
+    if (invalidQRCodeError) return invalidQRCodeError;
 
-    // Step 5: Validate user coordinates are within the studio's radius
-    const coordinatesError = await validator.validateUserCoordinates(
+    // Validation scenario 2 - user not at studio - check if user is at the studio
+    const notAtStudioError = await validator.validateUserNotAtStudio(
       coordinates,
       studio,
+      user,
     );
-    if (coordinatesError) {
-      await this.trackValidationErrorActivity(
-        coordinatesError,
+    if (notAtStudioError) {
+      // Track activity for not at studio error
+      await activityTrackingHelper.trackValidationErrorActivity(
+        notAtStudioError,
         DoorUnlockStatusResponseType.not_at_studio,
-        { userId, studioId, doorId, coordinates } as UnlockDoorParams,
+        user,
         studio,
-        'DoorAccess - not at studio activity tracking error',
+        { userId, studioId, doorId, coordinates } as UnlockDoorParams,
       );
-      return coordinatesError;
+      return notAtStudioError;
     }
 
-    // Step 6: Validate studio's access control type is MEMBERSHIP_ACCESS or BOOKING_ACCESS
-    const bookingError = await validator.validateBookingAccess(
-      userId,
-      studioId,
+    // Passed QR code and Geo Radius Validations
+    // Get door access control type from studio (already fetched)
+    // Based on the door access control type, we will validate the next steps
+    const accessControlType =
+      studio.doorAccessSettings?.accessControlType ??
+      AccessControlType.BOOKING_CONTROL_ACCESS;
+
+    const isStudioInBookingControlAccessMode =
+      accessControlType === AccessControlType.BOOKING_CONTROL_ACCESS;
+
+    // Fetch bookings for today (only if booking-based access)
+    const bookingsToday = await dataFetcher.fetchBookingsToday(
+      user,
       studio,
+      false
     );
-    if (bookingError) {
-      if (
-        bookingError.status === DoorUnlockStatusResponseType.early_check_in ||
-        bookingError.status === DoorUnlockStatusResponseType.no_booking_today
-      ) {
-        await this.trackValidationErrorActivity(
-          bookingError,
-          bookingError.status, // Pass the actual status since we check multiple
-          { userId, studioId, doorId, coordinates } as UnlockDoorParams,
-          studio,
-          'DoorAccess - early check-in activity tracking error',
-        );
+
+    if (isStudioInBookingControlAccessMode) {
+      // Validation scenario 3 - no bookings today - check if user has any bookings today
+      const noBookingError = validator.validateNoBookingToday(bookingsToday, user, studio);
+      if (noBookingError) {
+        if (noBookingError.status === DoorUnlockStatusResponseType.no_booking_today) {
+          await activityTrackingHelper.trackValidationErrorActivity(
+            noBookingError,
+            DoorUnlockStatusResponseType.no_booking_today,
+            user,
+            studio,
+            { userId, studioId, doorId, coordinates } as UnlockDoorParams,
+          );
+        }
+        return noBookingError;
       }
-      return bookingError;
     }
 
-    // Step 7: Get the provider instance
+    // Validation scenario 4 - wrong studio - check if booking's studio matches requested studio
+    const wrongStudioError = await validator.validateWrongStudio(
+      user,
+      studio,
+      bookingsToday,
+    );
+    if (wrongStudioError) {
+      await activityTrackingHelper.trackValidationErrorActivity(
+        wrongStudioError,
+        DoorUnlockStatusResponseType.wrong_studio,
+        user,
+        studio,
+        { userId, studioId, doorId, coordinates } as UnlockDoorParams,
+      );
+      return wrongStudioError;
+    }
+
+    if (isStudioInBookingControlAccessMode) {
+      // Validation scenario 5 - early check-in - check if user has any bookings today within the time window
+      const bookingAccessControlError = await validator.validateEarlyCheckin(
+        user,
+        studio,
+        bookingsToday,
+      );
+      if (bookingAccessControlError) {
+        if (
+          bookingAccessControlError.status === DoorUnlockStatusResponseType.early_check_in
+        ) {
+          await activityTrackingHelper.trackValidationErrorActivity(
+            bookingAccessControlError,
+            DoorUnlockStatusResponseType.early_check_in,
+            user,
+            studio,
+            { userId, studioId, doorId, coordinates } as UnlockDoorParams,
+          );
+        }
+        return bookingAccessControlError;
+      }
+    }
+
+    // All Validations passed
+    // Proceed to register activity and trigger door unlock operation
+    // Note: doorAccessProvider existence is already validated in fetchStudio (line 171 returns early if missing)
+    // This try-catch only handles the case where provider exists in DB but isn't registered in factory
     const doorAccessProvider = studio.country?.door_access_provider;
+    
+    // Defensive check (should never happen, but protects against edge cases)
+    if (!doorAccessProvider) {
+      this.loggerService.error(
+        this.logger,
+        `Unexpected: doorAccessProvider is null after fetchStudio validation. userId: ${userId}, studioId: ${studioId}`,
+        {
+          transactionName: 'DoorAccess - unexpected null doorAccessProvider',
+          context: {
+            unlock: {
+              userId,
+              studioId,
+            },
+          },
+        },
+      );
+      return mapStatusToResponse(
+        DoorUnlockStatusResponseType.error,
+        'Door access is not configured for this studio. Please contact support for assistance.',
+      );
+    }
+
     let provider: DoorAccessProvider;
     try {
-      // Guard against studio not configured with a door access provider
-      if (!doorAccessProvider) {
-        throw new Error('No door access provider configured for this studio');
-      }
-
       // Fetch provider using factory helper method
+      // This may throw if provider type exists in DB but is not registered in factory
       provider = this.providerFactory.getProviderByType(
         doorAccessProvider.name,
       );
@@ -257,31 +325,38 @@ export class DoorAccessService {
       );
     }
 
-    // Step 8: Provider-specific validations and unlock
-    // The provider will handle its own validations (e.g., Verkada checks for verkada_id)
+    // Provider-specific validations and unlock
+    // The provider will handle its own validations (e.g., Verkada checks for verkada_id, Kisi checks for kisi_id)
     try {
-      // Door unlock operation
-      await provider.unlockDoor({
-        userId: user.id,
-        studioId,
+      // Record BOOKING_ATTENDED activity before unlock if user has valid bookings at this studio
+      // Returns result indicating if this is first check-in or already checked in
+      // This ensures booking attendance is recorded even if unlock fails, regardless of access mode
+      // This prevents users from being incorrectly charged No Show Fees when they visit the studio
+      // Also handles referral credits atomically to prevent race conditions
+      const bookingAttendedResult = await activityTrackingHelper.recordBookingAttendedActivity(user, studio, {
         doorId,
         coordinates,
-      } as UnlockDoorParams);
+        bookingsToday,
+      });
 
-      // Follow up operations after successful door unlock
-      // Track successful check-in in activity
-      try {
-        await this.trackCheckInEventInActivityAndSegment({
-          userId: user.id,
-          studioId,
-          doorId,
-          coordinates,
-        } as UnlockDoorParams, studio, doorAccessProvider.name);
-      } catch (activityTrackingError) {
-        // No need to throw error if activity tracking fails
-        this.loggerService.exception(this.logger, activityTrackingError, {
-          transactionName: 'DoorAccess - activityTrackingError error',
-        });
+      // Trigger door unlock operation
+      await provider.unlockDoor({
+        user,
+        doorId,
+      } as UnlockDoorRequestParams);
+
+      // Track door check-in activity and Segment event
+      await activityTrackingHelper.trackDoorUnlockActivity(
+        user,
+        studio,
+        { userId, studioId, doorId, coordinates } as UnlockDoorParams,
+        true, // isSuccess
+        null, // eventLabel
+      );
+
+      // If booking was already checked in, return already_checked_in response
+      if (!bookingAttendedResult.isError && !bookingAttendedResult.isFirstCheckin) {
+        return mapStatusToResponse(DoorUnlockStatusResponseType.already_checked_in);
       }
 
       return mapStatusToResponse(
@@ -303,287 +378,23 @@ export class DoorAccessService {
 
       // Map provider error to appropriate response
       const errorResponse = mapProviderErrorToResponse(error);
-      return (
+      const finalResponse =
         errorResponse ||
         mapStatusToResponse(
           DoorUnlockStatusResponseType.error,
           error?.message || 'Failed to unlock door',
-        )
-      );
-    }
-  }
-
-  /**
-   * Tracks activity for door unlock validation errors
-   * @param error - The validation error response
-   * @param errorStatus - The status to check for (or pass the actual error.status for multiple status checks)
-   * @param params - Unlock door parameters
-   * @param studio - Studio object
-   * @param transactionName - Name for logging
-   */
-  private async trackValidationErrorActivity(
-    error: UnlockDoorResponseWithHttpStatus | null,
-    errorStatus: DoorUnlockStatusResponseType,
-    params: UnlockDoorParams,
-    studio: any,
-    transactionName: string,
-  ): Promise<void> {
-    if (!error || error.status !== errorStatus) {
-      return;
-    }
-
-    try {
-      const providerName = studio.country?.door_access_provider?.name;
-      if (providerName) {
-        await this.trackCheckInEventInActivityAndSegment(
-          params,
-          studio,
-          providerName,
-          false, // isSuccess = false for validation errors
-          ActivityEventNames?.[errorStatus],
         );
-      }
-    } catch (activityTrackingError) {
-      // No need to throw error if activity tracking fails
-      this.loggerService.exception(this.logger, activityTrackingError, {
-        transactionName,
-      });
-    }
-  }
 
-  /**
-   * Builds an activity object for door unlock events
-   * @param user - User object
-   * @param activityTypeEnum - ActivityType enum value
-   * @param status - Activity status ('success' or 'failed')
-   * @param providerName - Door access provider name
-   * @param params - Unlock door parameters
-   * @param studio - Studio object
-   * @param accessControlType - Access control type (for Verkada)
-   * @param eventLabel - Event label for event_data
-   * @param now - Current timestamp
-   * @returns Activity object
-   */
-  private buildActivityObject(
-    user: any,
-    activityTypeEnum: ActivityType,
-    status: string,
-    providerName: string,
-    params: UnlockDoorParams,
-    studio: any,
-    accessControlType: string | null,
-    eventLabel: string | null,
-    now: Date,
-  ): any {
-    const { userId, studioId, doorId } = params;
-    return {
-      user_id: user.id,
-      // type: ActivityType enum value (e.g., 'verkada.lock.unlock.success', 'lock.unlock.failed')
-      type: activityTypeEnum,
-      status: status,
-      // event_name: Human-readable event name (e.g., 'Verkada Unlock Successful', 'Kisi Unlock Failed')
-      event_name: ActivityTypes[activityTypeEnum],
-      created_at: now,
-      // event_id: Unique identifier (e.g., 'VERKADA-user123-door456-1234567890123')
-      event_id: `${providerName}-${userId}-${doorId}-${now.getTime()}`,
-      event_data: {
-        door_id: doorId,
-        studio_id: studioId,
-        studio: studio.name,
-        provider: providerName,
-        accessControlType: accessControlType,
-        event_label: eventLabel,
-      },
-    };
-  }
-
-  /**
-   * Tracks activity and segment events for door unlock (success or failure)
-   * Currently only supports Verkada - Kisi is handled via webhook
-   */
-  private async trackCheckInEventInActivityAndSegment(
-    params: UnlockDoorParams,
-    studio: any,
-    providerName: string,
-    isSuccess: boolean = true,
-    eventLabel: string | null = null,
-  ): Promise<void> {
-    // Skip tracking for Kisi - it's handled via webhook
-    if (providerName === DoorAccessProviderType.KISI) {
-      return;
-    }
-
-    const { userId, studioId, doorId } = params;
-    const now = new Date();
-    // Fetch user with inviter for referral credits (only needed for success)
-    const user = await this.prismaService.user.findUnique({
-      where: { id: userId },
-      include: {
-        inviter: isSuccess ? true : undefined,
-      },
-    });
-
-    if (!user) {
-      throw new Error(`User not found: ${userId}`);
-    }
-
-    // Capture access control type for event_data only for Verkada
-    const accessControlType = providerName === DoorAccessProviderType.VERKADA ?
-      studio.doorAccessSettings?.accessControlType : null;
-
-    const status = isSuccess ? 'success' : 'failed';
-
-    // Map provider name to ActivityType enum for ActivityTypes lookup
-    const activityTypeEnum = mapProviderToActivityType(providerName, isSuccess);
-
-    // Create activity record
-    const activity = this.buildActivityObject(
-      user,
-      activityTypeEnum,
-      status,
-      providerName,
-      params,
-      studio,
-      accessControlType,
-      eventLabel,
-      now,
-    );
-
-    // Always process bookings for both success and failure (matching Kisi pattern)
-    const bookingsHelper = new BookingsHelper(this.bookingService);
-
-    const {
-      bookingId,
-      bookingActivity,
-      shouldCheckInClass,
-    } = await bookingsHelper.findBookingForUnlock(
-      user.id,
-      studio,
-    );
-
-    // For successful unlocks: update booking to attended if check-in is valid
-    if (isSuccess && shouldCheckInClass && bookingActivity && bookingActivity.type === ActivityType.BOOKING_CREATED) {
-      // Perform attendance check, activity update, and credit grant atomically within a transaction
-      // to prevent race conditions with concurrent workers
-      await this.prismaService.$transaction(async (tx) => {
-        // Check if user has attended any class BEFORE updating the activity
-        // This check must happen within the transaction to avoid race conditions
-        const attendedBookingsCount = await tx.activity.count({
-          where: { user_id: user.id, type: ActivityType.BOOKING_ATTENDED },
-        });
-        const classAttendedBefore = attendedBookingsCount > 0;
-
-        // Update activity to BOOKING_ATTENDED
-        await tx.activity.update({
-          where: { id: bookingActivity.id },
-          data: {
-            ...activity,
-            event_name: ActivityTypes[ActivityType.BOOKING_ATTENDED],
-            type: ActivityType.BOOKING_ATTENDED,
-            booking_id: bookingId,
-          },
-        });
-
-        // Provide non expiry credits to the referrer if invited user attended class for the first time
-        if (user.inviter?.inviter_id && !classAttendedBefore) {
-          await tx.user.update({
-            where: { id: user.inviter.inviter_id },
-            data: {
-              non_expiring_credits: { increment: 3 },
-            },
-          });
-        }
-      });
-
-      // Track Segment event for successful check-in
-      await this.trackUnlockSegmentEvent(
+      // Track door check-in activity and Segment event after failed unlock
+      await activityTrackingHelper.trackDoorUnlockActivity(
         user,
         studio,
-        doorId,
-        providerName,
-        now,
-        isSuccess,
-        eventLabel,
+        { userId, studioId, doorId, coordinates } as UnlockDoorParams,
+        false, // isSuccess
+        finalResponse.msgDescription || null, // eventLabel
       );
 
-      return;
-    }
-
-    // For both success and failure: attach booking_id if found (but don't mark as attended for failures)
-    if (bookingId) {
-      activity.booking_id = bookingId;
-    }
-
-    // Create new activity
-    await this.activityService.create(activity);
-
-    // Track Segment event
-    await this.trackUnlockSegmentEvent(
-      user,
-      studio,
-      doorId,
-      providerName,
-      now,
-      isSuccess,
-      eventLabel,
-    );
-  }
-
-  /**
-   * Provides non-expiring credits to the referrer when an invited user attends their first class
-   */
-  private async giveCreditsToReferrer(user: any): Promise<void> {
-    if (!user.inviter?.inviter_id) return;
-
-    await this.prismaService.user.update({
-      where: { id: user.inviter.inviter_id },
-      data: {
-        non_expiring_credits: { increment: 3 },
-      },
-    });
-  }
-
-  /**
-   * Tracks Segment event for door unlock (success or failure)
-   */
-  private async trackUnlockSegmentEvent(
-    user: any,
-    studio: any,
-    doorId: string,
-    providerName: string,
-    now: Date,
-    isSuccess: boolean = true,
-    eventLabel: string | null = null,
-  ): Promise<void> {
-    try {
-      const { metrics } = await DoorAccessCommonMetrics(user.email, providerName);
-      const eventName = isSuccess ? 'DOOR_UNLOCK' : 'DOOR_UNLOCK_FAILED';
-      const unlockStatus = isSuccess ? 'success' : 'failed';
-
-      const properties: any = {
-        ...metrics,
-        entry_time: now,
-        unlock_status: unlockStatus,
-        studio: studio.name,
-        studio_id: studio.id,
-        door_id: doorId,
-      };
-
-      // Only include failure_reason for failure scenarios when eventLabel is provided
-      if (!isSuccess && eventLabel) {
-        properties.failure_reason = eventLabel;
-      }
-
-      await this.analyticsService.track(
-        eventName,
-        { userId: user.id },
-        properties,
-      );
-    } catch (error) {
-      this.loggerService.exception(this.logger, error, {
-        transactionName: 'DoorAccess - Segment error',
-      });
+      return finalResponse;
     }
   }
-
 }

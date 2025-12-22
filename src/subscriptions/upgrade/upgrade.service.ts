@@ -1,49 +1,50 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { ChargebeeService } from 'src/chargebee/chargebee.service';
-import {
-  SubscriptionRepositoryInterface,
-  SUBSCRIPTION_REPOSITORY_INTERFACE,
-} from '../repository/subscription.repository.interface';
-import {
-  UpgradeActionStrategy,
-  PlanUpdateType,
-  PlanCadenceType,
-} from '../types/subscription';
-import { UpgradeContext } from './handler/context/upgrade-context';
-import { InstantMonthlySubscriptionUpgradeStrategy } from './strategy/monthly/instant-monthly-upgrade.strategy';
-import { ScheduledMonthlySubscriptionUpgradeStrategy } from './strategy/monthly/scheduled-monthly-upgrade.strategy';
-import { UpgradeSubscriptionDto } from '../dto/upgrade-subscription.dto';
+import { PriceType, ScheduledSubscriptionChange } from '@prisma/client';
 import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/resources';
+import { format } from 'date-fns';
+import { toZonedTime } from 'date-fns-tz';
+import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
+import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { AnalyticsService } from 'src/segment/analytics.service';
+import { SegmentEventNames } from 'src/segment/common/events';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { UserWithCountry } from 'src/users/types';
+import { CancelScheduledChangeDto } from '../dto/cancel-scheduled-change.dto';
 import { SubscriptionResponseDto } from '../dto/response/subscription-response.dto';
+import { UpgradeSubscriptionDto } from '../dto/upgrade-subscription.dto';
+import {
+  SUBSCRIPTION_REPOSITORY_INTERFACE,
+  SubscriptionRepositoryInterface,
+} from '../repository/subscription.repository.interface';
 import { SubscriptionsService } from '../subscriptions.service';
+import {
+  PlanCadenceType,
+  PlanUpdateType,
+  UpgradeActionStrategy,
+} from '../types/subscription';
+import { AllAccessHandler } from './handler/all-access.handler';
+import { AnalyticsHandler } from './handler/analytics.handler';
+import { AnnualSubscriptionCreditRenewHandler } from './handler/annual-subscription-credit-renew.handler';
+import { UpgradeContext } from './handler/context/upgrade-context';
+import { CreditUpgradeHandler } from './handler/credit-upgrade.handler';
+import { EmailHandler } from './handler/email.handler';
+import { EstimateChargeHandler } from './handler/estimate-charge.handler';
+import { FutureSubscriptionDatabaseUpdateHandler } from './handler/future-subscription-database-update.handler';
+import { InstantAnnualUpgradeChargebeeHandler } from './handler/instant-annual-upgrade-chargebee.handler';
+import { InstantUpgradeChargebeeHandler } from './handler/instant-upgrade-chargebee.handler';
+import { InstantUpgradeRenewalDateHandler } from './handler/instant-upgrade-renewal-date.handler';
+import { ScheduledAnnualUpgradeChargebeeHandler } from './handler/scheduled-annual-upgrade-chargebee.handler';
 import { ScheduledUpgradeChargebeeHandler } from './handler/scheduled-upgrade-chargebee.handler';
 import { ScheduledUpgradeDatabaseHandler } from './handler/scheduled-upgrade-database.handler';
-import { InstantUpgradeChargebeeHandler } from './handler/instant-upgrade-chargebee.handler';
 import { UpdateDatabaseHandler } from './handler/update-database.handler';
-import { CreditUpgradeHandler } from './handler/credit-upgrade.handler';
-import { InstantUpgradeRenewalDateHandler } from './handler/instant-upgrade-renewal-date.handler';
+import { FutureAnnualUpgradeStrategy } from './strategy/annual/future-annual-upgrade.strategy';
 import { InstantAnnualSubscriptionUpgradeStrategy } from './strategy/annual/instant-annual-upgrade.strategy';
 import { ScheduledAnnualSubscriptionUpgradeStrategy } from './strategy/annual/scheduled-annual-upgrade.strategy';
-import { InstantAnnualUpgradeChargebeeHandler } from './handler/instant-annual-upgrade-chargebee.handler';
-import { AnnualSubscriptionCreditRenewHandler } from './handler/annual-subscription-credit-renew.handler';
-import { CancelScheduledChangeDto } from '../dto/cancel-scheduled-change.dto';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
-import { ScheduledAnnualUpgradeChargebeeHandler } from './handler/scheduled-annual-upgrade-chargebee.handler';
-import { EmailHandler } from './handler/email.handler';
-import { AnalyticsHandler } from './handler/analytics.handler';
-import { AllAccessHandler } from './handler/all-access.handler';
-import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
-import { AnalyticsService } from 'src/segment/analytics.service';
 import { FutureMonthlyUpgradeStrategy } from './strategy/monthly/future-monthly-upgrade.strategy';
-import { FutureAnnualUpgradeStrategy } from './strategy/annual/future-annual-upgrade.strategy';
-import { FutureSubscriptionDatabaseUpdateHandler } from './handler/future-subscription-database-update.handler';
-import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
-import { format } from 'date-fns';
-import { SegmentEventNames } from 'src/segment/common/events';
-import { PriceType, ScheduledSubscriptionChange } from '@prisma/client';
-import { toZonedTime } from 'date-fns-tz';
-import { UserWithCountry } from 'src/users/types';
+import { InstantMonthlySubscriptionUpgradeStrategy } from './strategy/monthly/instant-monthly-upgrade.strategy';
+import { ScheduledMonthlySubscriptionUpgradeStrategy } from './strategy/monthly/scheduled-monthly-upgrade.strategy';
 
 @Injectable()
 export class UpgradeService {
@@ -77,6 +78,7 @@ export class UpgradeService {
     private readonly subscriptionHelpers: SubscriptionHelper,
     private readonly futureSubscriptionDatabaseUpdateHandler: FutureSubscriptionDatabaseUpdateHandler,
     private readonly socketlabsService: SocketlabsService,
+    private readonly estimateChargeHandler: EstimateChargeHandler,
   ) {
     this.monthlyStrategies = {
       [PlanUpdateType.INSTANT]: new InstantMonthlySubscriptionUpgradeStrategy(
@@ -87,6 +89,7 @@ export class UpgradeService {
         analyticsHandler,
         allAccessHandler,
         emailHandler,
+        estimateChargeHandler,
       ),
       [PlanUpdateType.SCHEDULED]:
         new ScheduledMonthlySubscriptionUpgradeStrategy(
@@ -94,12 +97,14 @@ export class UpgradeService {
           scheduledUpgradeDatabaseHandler,
           emailHandler,
           analyticsHandler,
+          estimateChargeHandler,
         ),
       [PlanUpdateType.FUTURE]: new FutureMonthlyUpgradeStrategy(
         instantUpgradeChargebeeHandler,
         futureSubscriptionDatabaseUpdateHandler,
         analyticsHandler,
         emailHandler,
+        estimateChargeHandler,
       ),
     };
 
@@ -113,6 +118,7 @@ export class UpgradeService {
         analyticsHandler,
         emailHandler,
         allAccessHandler,
+        estimateChargeHandler,
       ),
       [PlanUpdateType.SCHEDULED]:
         new ScheduledAnnualSubscriptionUpgradeStrategy(
@@ -120,6 +126,7 @@ export class UpgradeService {
           scheduledUpgradeDatabaseHandler,
           emailHandler,
           analyticsHandler,
+          estimateChargeHandler,
         ),
       [PlanUpdateType.FUTURE]: new FutureAnnualUpgradeStrategy(
         instantUpgradeChargebeeHandler,
@@ -127,6 +134,7 @@ export class UpgradeService {
         annualSubscriptionCreditRenewHandler,
         analyticsHandler,
         emailHandler,
+        estimateChargeHandler,
       ),
     };
   }
@@ -210,6 +218,14 @@ export class UpgradeService {
         });
       }
     }
+
+    const isBillingAddressRequired =
+      subscriptionWithChanges?.user?.country?.require_billing_address ?? false;
+
+    await this.subscriptionsService.createNextBillingEstimate(
+      subscriptionData.chargebee_id,
+      isBillingAddressRequired,
+    );
 
     await this.scheduledCancelEmail(subscriptionWithChanges);
     await this.scheduledCancelAnalyticsTracker(subscriptionWithChanges);
@@ -304,6 +320,8 @@ export class UpgradeService {
       studio_id: userSubscription.studio_id,
       type: isUpgrade ? 'Upgrade' : 'Downgrade',
       changed_cadence: oldPlanPeriod !== newPlanPeriod,
+      region_code: userSubscription.user.country.country_code,
+      region: userSubscription.user.country.name,
     };
 
     await this.analyticsService.track(eventName, { userId }, properties);

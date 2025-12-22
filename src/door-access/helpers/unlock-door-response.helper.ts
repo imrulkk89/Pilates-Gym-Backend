@@ -83,6 +83,18 @@ export function mapStatusToResponse(
       defaultMsgDescription:
         'An error occurred. Please try again or contact support.',
     },
+    [DoorUnlockStatusResponseType.studio_not_found]: {
+      httpStatus: HttpStatus.NOT_FOUND,
+      success: false,
+      msgTitle: 'Studio Not Found',
+      defaultMsgDescription: 'Studio was not found.',
+    },
+    [DoorUnlockStatusResponseType.user_not_found]: {
+      httpStatus: HttpStatus.NOT_FOUND,
+      success: false,
+      msgTitle: 'User Not Found',
+      defaultMsgDescription: 'User not found.',
+    },
   };
 
   const statusInfo = statusMap[status];
