@@ -14,12 +14,16 @@ import { BookingsHelper } from './bookings.helper';
  * Separates data fetching from validation logic to allow validators to be independent and reorderable.
  */
 export class UnlockDoorDataFetcher {
+  private readonly bookingsHelper: BookingsHelper;
+
   constructor(
     private readonly prismaService: PrismaService,
     private readonly loggerService: LoggerService,
     private readonly logger: Logger,
     private readonly bookingService: BookingService,
-  ) {}
+  ) {
+    this.bookingsHelper = new BookingsHelper(this.bookingService);
+  }
 
   /**
    * Fetches user by ID with optional inviter relation.
@@ -249,8 +253,7 @@ export class UnlockDoorDataFetcher {
     // Filter out bookings that have already ended
     // This ensures all validators operate on the same active bookings set
     // and prevents incorrect error messages (e.g., "too early" for ended bookings)
-    const bookingsHelper = new BookingsHelper(this.bookingService);
-    return bookingsHelper.filterActiveBookings(bookingsToday, studio.timezone);
+    return this.bookingsHelper.filterActiveBookings(bookingsToday, studio.timezone);
   }
 }
 
