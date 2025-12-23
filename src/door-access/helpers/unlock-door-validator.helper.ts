@@ -12,6 +12,7 @@ import { UNLOCK_STUDIO_RADIUS } from './door-access.constants';
 import { AccessControlType } from '@prisma/client';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { BookingsHelper } from './bookings.helper';
+import { getTodayDateRangeInUtc } from 'src/helpers/date-converters';
 
 /**
  * Helper class for validating door unlock requests.
@@ -306,28 +307,50 @@ export class UnlockDoorValidator {
 
   /**
    * Validates that the user has bookings today for booking-based access
+   * Filters out bookings that have already ended (past bookings) to ensure only valid bookings are considered
    * @param bookingsToday - Array of bookings for today (already fetched)
    * @param user - The user object (already fetched)
    * @param studio - The studio object with access settings
-   * @returns Error response if no bookings found today, null if valid
+   * @returns Error response if no valid bookings found today, null if valid
    */
   validateNoBookingToday(
     bookingsToday: any[],
     user: any,
     studio: StudioWithDoorAccess,
   ): UnlockDoorResponseWithHttpStatus | null {
+    // Filter out bookings that have already ended
+    // This ensures we only count bookings that haven't passed yet
+    const bookingsHelper = new BookingsHelper(this.bookingService);
+    const { nowUtc: currentTimeUtc } = getTodayDateRangeInUtc(studio.timezone);
 
-    // Scenario - No bookings today check
-    if (bookingsToday.length === 0) {
+    const validBookings = bookingsToday.filter((booking) => {
+      try {
+        const bookingEndUtc = bookingsHelper.calculateBookingEndTime(
+          booking.date,
+          booking.class.end_time,
+          studio.timezone,
+        );
+
+        // Only include bookings that haven't ended yet
+        return currentTimeUtc <= bookingEndUtc;
+      } catch (error) {
+        // Skip bookings with invalid end time calculation
+        return false;
+      }
+    });
+
+    // Scenario - No valid bookings today check (no bookings or all bookings have ended)
+    if (validBookings.length === 0) {
       this.loggerService.warn(
         this.logger,
-        `No bookings found for today. userId: ${user.id}, studioId: ${studio.id}. User ID: ${user.id}.`,
+        `No valid bookings found for today. userId: ${user.id}, studioId: ${studio.id}. Total bookings today: ${bookingsToday.length}`,
         {
           transactionName: 'DoorAccess - no booking today',
           context: {
             unlock: {
               userId: user.id,
               studioId: studio.id,
+              totalBookingsToday: bookingsToday.length,
             },
           },
         },
@@ -337,7 +360,7 @@ export class UnlockDoorValidator {
       );
     }
 
-    // Validation passed - user has bookings today (but we'll check if it's the right studio in validateWrongStudio)
+    // Validation passed - user has valid bookings today (but we'll check if it's the right studio in validateWrongStudio)
     return null;
   }
 

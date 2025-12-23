@@ -89,7 +89,7 @@ export class BookingsHelper {
    * @returns Booking end time in UTC
    * @throws Error if endTimeString is invalid or cannot be parsed
    */
-  private calculateBookingEndTime(
+  calculateBookingEndTime(
     bookingStartUtc: Date,
     endTimeString: string,
     timezone: string,
