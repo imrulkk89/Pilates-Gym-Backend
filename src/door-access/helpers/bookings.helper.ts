@@ -82,6 +82,37 @@ export class BookingsHelper {
   }
 
   /**
+   * Filters out bookings that have already ended.
+   * Only includes bookings where currentTime <= bookingEndUtc.
+   * 
+   * @param bookingsToday - Array of bookings for today
+   * @param timezone - Studio timezone (e.g., 'America/New_York')
+   * @returns Array of bookings that haven't ended yet
+   */
+  filterActiveBookings(
+    bookingsToday: any[],
+    timezone: string,
+  ): any[] {
+    const { nowUtc: currentTimeUtc } = getTodayDateRangeInUtc(timezone);
+
+    return bookingsToday.filter((booking) => {
+      try {
+        const bookingEndUtc = this.calculateBookingEndTime(
+          booking.date,
+          booking.class.end_time,
+          timezone,
+        );
+
+        // Only include bookings that haven't ended yet
+        return currentTimeUtc <= bookingEndUtc;
+      } catch (error) {
+        // Skip bookings with invalid end time calculation
+        return false;
+      }
+    });
+  }
+
+  /**
    * Calculates the booking end time in UTC from booking start time and class end time.
    * @param bookingStartUtc - Booking start time in UTC
    * @param endTimeString - Class end time as string (e.g., "10:00") in studio timezone
