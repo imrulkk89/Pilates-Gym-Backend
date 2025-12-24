@@ -82,6 +82,7 @@ class StudioDto {
 }
 
 class BillingAddressDto {
+  @Expose() full_name?: string;
   @Expose() country?: string;
   @Expose() state?: string;
   @Expose() city?: string;
