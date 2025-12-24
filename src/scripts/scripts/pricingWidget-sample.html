@@ -224,6 +224,8 @@
           border: 1px solid #aaaaaa;
           color: #333333;
           max-width: 30%;
+          display: flex;
+          flex-direction: column;
         "
       >
         <div
@@ -241,8 +243,9 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            justify-content: center;
+            justify-content: space-between;
             padding: 2.5rem 0.75rem 0.75rem;
+            flex: 1;
           "
         >
           <div
@@ -347,9 +350,10 @@
                 align-items: center;
                 justify-content: center;
               "
+              id="price-roaming"
             >
               <span
-                id="price-roaming"
+                id="price-roaming-label"
                 style="
                   font-size: 1.125rem;
                   line-height: 27px;
@@ -372,7 +376,10 @@
                 justify-content: center;
               "
             >
-              <span style="font-size: 1.125rem; line-height: 27px">
+              <span
+                id="price-lock-in-header"
+                style="font-size: 1.125rem; line-height: 27px"
+              >
                 Flexible Terms
               </span>
               <span style="font-size: 15px; line-height: 22.5px"
