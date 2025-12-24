@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Country, Prisma } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
@@ -16,6 +16,12 @@ export class CountryService {
       orderBy: {
         name: 'asc',
       },
+    });
+  }
+
+  async findById(id: string): Promise<Country | null> {
+    return this.prismaService.country.findUnique({
+      where: { id },
     });
   }
 }
