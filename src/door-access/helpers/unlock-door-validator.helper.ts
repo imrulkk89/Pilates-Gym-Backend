@@ -319,7 +319,6 @@ export class UnlockDoorValidator {
     studio: StudioWithDoorAccess,
   ): UnlockDoorResponseWithHttpStatus | null {
     // Scenario - No active bookings today check
-    // bookingsToday is already filtered to exclude ended bookings in fetchBookingsToday
     if (bookingsToday.length === 0) {
       this.loggerService.warn(
         this.logger,
