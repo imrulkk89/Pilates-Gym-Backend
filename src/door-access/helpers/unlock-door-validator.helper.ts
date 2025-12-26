@@ -12,7 +12,6 @@ import { UNLOCK_STUDIO_RADIUS } from './door-access.constants';
 import { AccessControlType } from '@prisma/client';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { BookingsHelper } from './bookings.helper';
-import { getTodayDateRangeInUtc } from 'src/helpers/date-converters';
 
 /**
  * Helper class for validating door unlock requests.
