@@ -478,6 +478,9 @@ export const chargebeeEstimateAmount = (
       // Then discount is just the difference between the original price and the total price
       const totalPrice = totalCents / (1 - discountPercentage / 100);
       discountedPriceCents = totalPrice - totalCents;
+    } else {
+      // When discount is 100%, total is 0
+      discountedPriceCents = lineItemCostCents;
     }
 
     if (isBillingAddressRequired) {
