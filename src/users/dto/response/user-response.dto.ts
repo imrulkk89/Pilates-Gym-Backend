@@ -2,13 +2,13 @@ import { Exclude, Expose, Type } from 'class-transformer';
 
 // Define the DTO for the nested billing address
 class BillingAddressDto {
-  @Expose() country: string;
-  @Expose() zip: string;
-  @Expose() city: string;
-  @Expose() line1: string;
-  @Expose() line2: string;
-  @Expose() state: string;
-  @Expose() full_name: string;
+  @Expose() country?: string;
+  @Expose() zip?: string;
+  @Expose() city?: string;
+  @Expose() line1?: string;
+  @Expose() line2?: string;
+  @Expose() state?: string;
+  @Expose() full_name?: string;
 }
 
 // Define the DTO for the nested subscription
