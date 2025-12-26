@@ -210,7 +210,7 @@ export class DoorAccessService {
     const isStudioInBookingControlAccessMode =
       accessControlType === AccessControlType.BOOKING_CONTROL_ACCESS;
 
-    // Fetch bookings for today (only if booking-based access)
+    // Fetch bookings for today (already filtered to exclude ended bookings)
     const bookingsToday = await dataFetcher.fetchBookingsToday(
       user,
       studio,
