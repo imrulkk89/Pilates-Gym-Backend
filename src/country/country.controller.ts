@@ -1,4 +1,5 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Param } from '@nestjs/common';
+import { Country } from '@prisma/client';
 import { CountryService } from './country.service';
 
 @Controller('country')
@@ -8,5 +9,10 @@ export class CountryController {
   @Get()
   async findAll() {
     return this.countryService.findAll();
+  }
+
+  @Get(':id')
+  async findById(@Param('id') id: string): Promise<Country | null> {
+    return this.countryService.findById(id);
   }
 }
