@@ -74,6 +74,8 @@ export class CustomHttpException extends HttpException {
           errorCode,
         }
       : {
+          statusCode: status,
+          error: getStatusText(status),
           ...message,
           errorCode,
         };
