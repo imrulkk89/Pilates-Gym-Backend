@@ -96,6 +96,8 @@ export class AnalyticsHandler extends BaseChainHandler<PauseContext> {
       membership_end_date: subscriptionDetails.end_date,
       membership_start_date: subscriptionDetails.start_date,
       country: subscriptionDetails.user.country.name,
+      region_code: subscriptionDetails.user.country.country_code,
+      region: subscriptionDetails.user.country.name,
     };
 
     if (action === 'start') {

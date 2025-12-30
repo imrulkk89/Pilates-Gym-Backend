@@ -113,6 +113,7 @@ export class StudioService {
       include: {
         capacity_settings: true,
         state: true,
+        country: true,
         plan_set: {
           include: {
             plan_set_prices: {
@@ -293,7 +294,11 @@ export class StudioService {
       where: { id: studioId },
       include: {
         state: true,
-        country: true,
+        country: {
+          include: {
+            door_access_provider: true,
+          },
+        },
         opening_hours: true,
         booking_settings: true,
         studioFacilities: {
@@ -337,6 +342,7 @@ export class StudioService {
       google_maps_embed_url: studio.google_maps_embed_url,
       socials,
       studio,
+      door_access_provider: studio.country.door_access_provider,
     };
 
     return data;

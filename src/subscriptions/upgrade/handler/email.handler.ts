@@ -9,6 +9,8 @@ import { toZonedTime } from 'date-fns-tz';
 import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
 import { format } from 'date-fns';
+import { SocketLabsMethod } from 'src/socketlabs/types';
+import { UserWithCountry } from 'src/users/types';
 
 @Injectable()
 export class EmailHandler extends BaseChainHandler<UpgradeContext> {
@@ -24,21 +26,20 @@ export class EmailHandler extends BaseChainHandler<UpgradeContext> {
   async execute(context: UpgradeContext): Promise<UpgradeContext> {
     const { subscriptionUpgradeInfo, userSubscription } = context;
 
-    const userEmail = userSubscription.user.email;
+    const emailFunction =
+      this.subscriptionHelper.getUpgradeEmailTemplateMapping(
+        subscriptionUpgradeInfo.upgrade_type,
+      );
 
-    const template = this.subscriptionHelper.getUpgradeEmailTemplateMapping(
-      subscriptionUpgradeInfo.upgrade_type as PlanUpdateType,
+    const emailOptions: Record<string, any> = this.getEmailOptions(
+      userSubscription,
+      subscriptionUpgradeInfo.upgrade_type,
     );
 
-    const options = {
-      ...template,
-      mergeData: this.getEmailOptions(
-        userSubscription,
-        subscriptionUpgradeInfo.upgrade_type,
-      ),
-    };
-
-    await this.socketLabsService.sendEmail(userEmail, options);
+    await (this.socketLabsService[emailFunction] as SocketLabsMethod)(
+      userSubscription.user as unknown as UserWithCountry,
+      emailOptions,
+    );
 
     return context;
   }
@@ -64,7 +65,6 @@ export class EmailHandler extends BaseChainHandler<UpgradeContext> {
       this.subscriptionHelper.planId = scheduledPlan.new_item;
 
       return {
-        member_first_name: userSubscription.user.first_name,
         new_plan_start_date: format(zonedPlanStartDate, 'dd LLL yyyy'),
         new_plan: this.subscriptionHelper.planLabel,
         plan_period: scheduledPlanPeriod,
@@ -78,7 +78,6 @@ export class EmailHandler extends BaseChainHandler<UpgradeContext> {
     this.subscriptionHelper.planId = userSubscription.item;
 
     return {
-      member_first_name: userSubscription.user.first_name,
       new_plan: this.subscriptionHelper.planLabel,
       plan_period: planPeriod,
       cta_link: `${this.configService.get('CLIENT_URL')}/manage-membership`,

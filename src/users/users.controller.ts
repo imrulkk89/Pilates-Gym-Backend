@@ -64,13 +64,11 @@ export class UsersController {
     @Body() body: UpdateUserDTO,
   ): Promise<UserResponseDto> {
     const userId: string = req.user['sub'];
-    const { accept_terms_privacy, ...updateData } = body; // removing accept_terms_privacy as it's only needed during signup
-    
-    if(updateData.birth_date){
-      updateData.birth_date = new Date(updateData.birth_date);
+    if (body.birth_date) {
+      body.birth_date = new Date(body.birth_date);
     }
-
-    const result: User = await this.usersService.update(userId, updateData);
+    
+    const result: User = await this.usersService.update(userId, body);
     return plainToInstance(UserResponseDto, result, {
       excludeExtraneousValues: true,
     });

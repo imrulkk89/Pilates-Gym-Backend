@@ -1,14 +1,12 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
-import { ChargeBee } from 'chargebee-typescript';
+import { ConfigService } from '@nestjs/config';
+import * as Sentry from '@sentry/nestjs';
+import { ChargeBee, _customer, _payment_source } from 'chargebee-typescript';
 import {
   Estimate as ChargebeeEstimate,
   Subscription as ChargebeeSubscription,
 } from 'chargebee-typescript/lib/resources';
 import { Result } from 'chargebee-typescript/lib/result';
-import { ConfigService } from '@nestjs/config';
-import * as Sentry from '@sentry/nestjs';
 import { isSameSecond } from 'date-fns';
 import chargebeeSync from 'helpers/chargebee-sync';
 import { ChargebeeException } from 'src/common/decorators/chargebee-exception.decorator';
@@ -18,6 +16,7 @@ import {
   toTimestampInSeconds,
 } from 'src/helpers/date-converters';
 import delay from 'src/helpers/delay';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { PlanSetPriceWithPrice } from 'src/subscriptions/types/subscription';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import {
@@ -25,19 +24,29 @@ import {
   CreateUserDto,
 } from 'src/users/dto/create-user.dto';
 import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
-import { mapToChargebeeParams } from './helpers/chargebee-estimate-mapper.helper';
+import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
+import {
+  chargebeeInvoiceEstimateParams,
+  mapToChargebeeParams,
+} from './helpers/chargebee-estimate-mapper.helper';
 import {
   ChargebeePlanPrice,
   ChargebeeRequestOptions,
   ChargebeeSubscriptionUpdateOptions,
+  CreateInvoiceEstimateInput,
   CreateItemsEstimateInput,
   ShopItem,
   SubscriptionList,
 } from './types';
+import { HomeStudioWithCountry } from 'src/studio/types';
+import { legalEntityRegionMap } from './constants/legal-entity-fields';
+import { Country } from '@prisma/client';
 
 @Injectable()
 export class ChargebeeService {
   private chargebee: ChargeBee;
+  private defaultGatewayAccountId: string;
+  private gatewayIdCountryMap: Record<'AU' | 'NZ' | 'US' | 'SG', string>;
 
   constructor(
     private readonly prismaService: PrismaService,
@@ -48,6 +57,48 @@ export class ChargebeeService {
       site: configService.get('CHARGEBEE_SITE'),
       api_key: configService.get('CHARGEBEE_API_KEY'),
     });
+    this.defaultGatewayAccountId = configService.get(
+      'CHARGEBEE_DEFAULT_GATEWAY_ID',
+    );
+    this.gatewayIdCountryMap = {
+      AU: configService.get('CHARGEBEE_GATEWAY_ID_AU'),
+      NZ: configService.get('CHARGEBEE_GATEWAY_ID_NZ'),
+      US: configService.get('CHARGEBEE_GATEWAY_ID_US'),
+      SG: configService.get('CHARGEBEE_GATEWAY_ID_SG'),
+    };
+  }
+
+  private getGatewayIdForCountry(
+    homeStudio: HomeStudioWithCountry,
+  ): string | undefined {
+    if (!homeStudio) {
+      return this.defaultGatewayAccountId;
+    }
+
+    const countryCode = homeStudio?.country?.country_code?.toUpperCase();
+    let gatewayId =
+      this.gatewayIdCountryMap[
+        countryCode as keyof typeof this.gatewayIdCountryMap
+      ];
+
+    if (!gatewayId && this.defaultGatewayAccountId) {
+      gatewayId = this.defaultGatewayAccountId;
+    }
+
+    return gatewayId;
+  }
+
+  private getLegalEntityFieldsForCountry(
+    countryCode?: Country['country_code'],
+  ): Record<string, string> {
+    if (!countryCode) return {};
+
+    const legalEntityFields =
+      legalEntityRegionMap[countryCode as keyof typeof legalEntityRegionMap];
+
+    if (!legalEntityFields) return {};
+
+    return legalEntityFields;
   }
 
   async sync(): Promise<any> {
@@ -121,7 +172,7 @@ export class ChargebeeService {
 
   async findOrCreateCustomer(
     createCustomerDto: CreateUserDto,
-    { homeStudio = null }: { homeStudio?: string } = {},
+    { homeStudio = null }: { homeStudio?: HomeStudioWithCountry } = {},
   ): Promise<any> {
     // Search for customer by email
     const existingCustomerList = await this.chargebee.customer
@@ -139,10 +190,11 @@ export class ChargebeeService {
         const cardResult = await this.updateUserCard(
           existingCustomer.customer.id,
           createCustomerDto,
+          { homeStudio },
         );
 
         // Update HomeStudio - in case user changed studio between signup attempts
-        await this.updateHomeStudioField(homeStudio, {
+        await this.updateHomeStudioField(homeStudio?.name, {
           customerId: existingCustomer.customer.id,
         });
 
@@ -185,21 +237,35 @@ export class ChargebeeService {
       billingAddress.zip = billingDetails.zip ?? '';
     }
 
+    const payload: _customer.create_params = {
+      first_name: createCustomerDto.first_name,
+      last_name: createCustomerDto.last_name,
+      email: createCustomerDto.email,
+      card: {
+        number: createCustomerDto.card_no,
+        expiry_month: createCustomerDto.card_exp_month,
+        expiry_year: createCustomerDto.card_exp_year,
+        cvv: createCustomerDto.card_cvv,
+      },
+      billing_address: billingAddress,
+    };
+
+    // Add payment gateway, if it exists
+    const gatewayId = this.getGatewayIdForCountry(homeStudio);
+
+    if (gatewayId) {
+      payload.card.gateway_account_id = gatewayId;
+    }
+
+    const legalEntityFields = this.getLegalEntityFieldsForCountry(
+      homeStudio?.country?.country_code?.toUpperCase(),
+    );
+
     const result = await this.chargebee.customer
-      .create({
-        first_name: createCustomerDto.first_name,
-        last_name: createCustomerDto.last_name,
-        email: createCustomerDto.email,
-        card: {
-          number: createCustomerDto.card_no,
-          expiry_month: createCustomerDto.card_exp_month,
-          expiry_year: createCustomerDto.card_exp_year,
-          cvv: createCustomerDto.card_cvv,
-        },
-        billing_address: billingAddress,
-      })
+      .create(payload)
       .param({
-        cf_home_studio: homeStudio,
+        cf_home_studio: homeStudio?.name,
+        ...legalEntityFields,
       })
       .request();
 
@@ -224,17 +290,29 @@ export class ChargebeeService {
     couponIds: string[],
     startDate: Date = new Date(),
     trialEndDate: number = 0,
-    { homeStudio = null }: { homeStudio?: string } = {},
+    { homeStudio = null }: { homeStudio?: HomeStudioWithCountry } = {},
   ): Promise<any> {
+    const legalEntityFields = this.getLegalEntityFieldsForCountry(
+      homeStudio?.country?.country_code?.toUpperCase(),
+    );
+
     const result = await this.chargebee.subscription
       .create_with_items(chargebee_customer_id, {
         subscription_items: subscriptionItems,
         start_date: startDate.getTime() / 1000, // timestamp(UTC) in seconds
         trial_end: trialEndDate,
         coupon_ids: couponIds,
+        shipping_address: {
+          line1: homeStudio?.address_1,
+          city: homeStudio?.city,
+          state: homeStudio?.state.name,
+          zip: homeStudio?.postal_code,
+          country: homeStudio?.country.country_code,
+        },
       })
       .param({
-        cf_home_studio: homeStudio,
+        cf_home_studio: homeStudio?.name,
+        ...legalEntityFields,
       })
       .request();
 
@@ -247,7 +325,7 @@ export class ChargebeeService {
     couponIds: string[],
     startDate: Date = new Date(),
     trialEndDate: number = 0,
-    { homeStudio = null }: { homeStudio?: string } = {},
+    { homeStudio = null }: { homeStudio?: HomeStudioWithCountry } = {},
   ): Promise<any> {
     // Search for subscription by customer ID
     const existingSubscriptionList: SubscriptionList =
@@ -278,8 +356,13 @@ export class ChargebeeService {
       }
 
       if (activeSubscription) {
-        // Update HomeStudio - in case user changed studio between signup attempts
-        await this.updateHomeStudioField(homeStudio, {
+        // Update HomeStudio and shipping address
+        // In case user changed studio between signup attempts
+        await this.updateHomeStudioField(homeStudio?.name, {
+          subscriptionId: activeSubscription.id,
+        });
+
+        await this.updateShippingAddress(homeStudio, {
           subscriptionId: activeSubscription.id,
         });
 
@@ -306,6 +389,25 @@ export class ChargebeeService {
     );
 
     return result;
+  }
+
+  async updateShippingAddress(
+    homeStudio: HomeStudioWithCountry,
+    { subscriptionId }: { subscriptionId: string },
+  ): Promise<void> {
+    if (!homeStudio) return;
+
+    await this.chargebee.subscription
+      .update_for_items(subscriptionId, {
+        shipping_address: {
+          line1: homeStudio.address_1,
+          city: homeStudio.city,
+          state: homeStudio.state.name,
+          zip: homeStudio.postal_code,
+          country: homeStudio.country.country_code,
+        },
+      })
+      .request();
   }
 
   async findAll(): Promise<ChargebeePlanPrice[]> {
@@ -758,18 +860,30 @@ export class ChargebeeService {
     return await this.chargebee.invoice.pdf(invoice_id).request();
   }
 
-  async updateUserCard(customerId: string, cardInfo: UpdateUserDTO) {
+  async updateUserCard(
+    customerId: string,
+    cardInfo: UpdateUserDTO,
+    { homeStudio = null }: { homeStudio?: HomeStudioWithCountry } = {},
+  ) {
+    const gatewayId = this.getGatewayIdForCountry(homeStudio);
+
+    const payload: _payment_source.create_card_params = {
+      replace_primary_payment_source: true,
+      customer_id: customerId,
+      card: {
+        number: cardInfo.card_no,
+        cvv: cardInfo.card_cvv,
+        expiry_month: cardInfo.card_exp_month,
+        expiry_year: cardInfo.card_exp_year,
+      },
+    };
+
+    if (gatewayId) {
+      payload.card.gateway_account_id = gatewayId;
+    }
+
     const result = await this.chargebee.payment_source
-      .create_card({
-        replace_primary_payment_source: true,
-        customer_id: customerId,
-        card: {
-          number: cardInfo.card_no,
-          cvv: cardInfo.card_cvv,
-          expiry_month: cardInfo.card_exp_month,
-          expiry_year: cardInfo.card_exp_year,
-        },
-      })
+      .create_card(payload)
       .request();
 
     return result;
@@ -987,6 +1101,17 @@ export class ChargebeeService {
   ): Promise<ChargebeeEstimate> {
     const { estimate } = await this.chargebee.estimate
       .renewal_estimate(subscriptionId)
+      .request();
+
+    return estimate;
+  }
+
+  @ChargebeeException()
+  async getSingleItemEstimate(input: CreateInvoiceEstimateInput) {
+    const params = chargebeeInvoiceEstimateParams(input);
+
+    const { estimate } = await this.chargebee.estimate
+      .create_invoice_for_items(params as any)
       .request();
 
     return estimate;

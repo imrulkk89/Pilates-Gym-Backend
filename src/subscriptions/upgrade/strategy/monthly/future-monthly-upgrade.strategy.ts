@@ -1,10 +1,11 @@
-import { UpgradeActionStrategy } from 'src/subscriptions/types/subscription';
-import { UpgradeContext } from '../../handler/context/upgrade-context';
 import { SubscriptionResponseDto } from 'src/subscriptions/dto/response/subscription-response.dto';
-import { InstantUpgradeChargebeeHandler } from '../../handler/instant-upgrade-chargebee.handler';
-import { FutureSubscriptionDatabaseUpdateHandler } from '../../handler/future-subscription-database-update.handler';
+import { UpgradeActionStrategy } from 'src/subscriptions/types/subscription';
 import { AnalyticsHandler } from '../../handler/analytics.handler';
+import { UpgradeContext } from '../../handler/context/upgrade-context';
 import { EmailHandler } from '../../handler/email.handler';
+import { EstimateChargeHandler } from '../../handler/estimate-charge.handler';
+import { FutureSubscriptionDatabaseUpdateHandler } from '../../handler/future-subscription-database-update.handler';
+import { InstantUpgradeChargebeeHandler } from '../../handler/instant-upgrade-chargebee.handler';
 
 export class FutureMonthlyUpgradeStrategy implements UpgradeActionStrategy {
   constructor(
@@ -12,11 +13,13 @@ export class FutureMonthlyUpgradeStrategy implements UpgradeActionStrategy {
     private readonly futureSubscriptionDatabaseUpdateHandler: FutureSubscriptionDatabaseUpdateHandler,
     private readonly analyticsHandler: AnalyticsHandler,
     private readonly emailHandler: EmailHandler,
+    private readonly estimateChargeHandler: EstimateChargeHandler,
   ) {}
 
   async upgrade(context: UpgradeContext): Promise<SubscriptionResponseDto> {
     this.instantUpgradeChargebeeHandler
       .setNext(this.futureSubscriptionDatabaseUpdateHandler)
+      .setNext(this.estimateChargeHandler)
       .setNext(this.analyticsHandler)
       .setNext(this.emailHandler);
 

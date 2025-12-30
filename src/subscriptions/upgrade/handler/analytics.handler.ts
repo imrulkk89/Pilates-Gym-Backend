@@ -62,6 +62,8 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
         plan_cadence: userSubscription.billing_period,
         renewal_date: userSubscription.next_billing_date,
         renewal_amount: userSubscription.bill_details.nextBill,
+        region_code: userSubscription.user.country.country_code,
+        region: userSubscription.user.country.name,
       };
 
       if (userSubscription.status === SubscriptionStatus.IN_TRIAL) {
@@ -110,6 +112,8 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
       renewal_date: userSubscription.next_billing_date,
       studio: userSubscription.studio.name,
       studio_id: userSubscription.studio_id,
+      region_code: userSubscription.user.country.country_code,
+      region: userSubscription.user.country.name,
     };
 
     let additionalProperties = {};

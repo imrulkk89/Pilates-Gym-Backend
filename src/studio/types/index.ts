@@ -22,3 +22,10 @@ export type StudioWithDetailsAndMemberStats = Prisma.HomeStudioGetPayload<{
   peak_plan_members: number;
   off_peak_plan_members: number;
 };
+
+export type HomeStudioWithCountry = Prisma.HomeStudioGetPayload<{
+  include: {
+    country: true;
+    state: true;
+  };
+}>;

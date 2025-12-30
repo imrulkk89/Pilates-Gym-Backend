@@ -1,6 +1,4 @@
 import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
-
-// Country, state and zip are required for Sales Tax calculations
 export class AddressDto {
   @IsOptional() @IsString() first_name?: string;
   @IsOptional() @IsString() last_name?: string;
@@ -10,13 +8,13 @@ export class AddressDto {
   @IsOptional() @IsString() phone?: string;
   @IsOptional() @IsString() company?: string;
 
-  @IsNotEmpty()
+  @IsOptional()
   @IsString()
-  state: string;
+  state?: string;
 
-  @IsNotEmpty()
+  @IsOptional()
   @IsString()
-  zip: string;
+  zip?: string;
 
   @IsNotEmpty()
   @IsString()

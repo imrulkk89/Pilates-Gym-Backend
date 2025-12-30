@@ -1,5 +1,7 @@
-import { PauseType, PriceType } from '@prisma/client';
+import { DoorAccessProviderType, PauseType, PriceType } from '@prisma/client';
+import { JsonObject, JsonValue } from '@prisma/client/runtime/library';
 import { Exclude, Expose, Type } from 'class-transformer';
+import { RegionalUrls } from 'src/country/types';
 
 class BookingSettingsDto {
   @Expose() id: string;
@@ -27,6 +29,16 @@ class CapacitySettingsDto {
   @Expose() created_at: Date;
   @Expose() updated_at: Date;
   @Expose() wait_list_strategy: string;
+}
+
+class StateDto {
+  @Expose() id: string;
+  @Expose() name: string;
+  @Expose() postal: string | null;
+  @Expose() coordinates: JsonObject | null;
+  @Expose() country_id: string;
+  @Expose() created_at: Date;
+  @Expose() updated_at: Date;
 }
 
 class StudioDto {
@@ -63,15 +75,27 @@ class StudioDto {
   @Type(() => CapacitySettingsDto)
   @Expose()
   capacity_settings: CapacitySettingsDto;
+
+  @Type(() => StateDto)
+  @Expose()
+  state: StateDto;
 }
 
 class BillingAddressDto {
-  @Expose() country: string;
-  @Expose() state: string;
-  @Expose() city: string;
-  @Expose() zip: string;
-  @Expose() line1: string;
-  @Expose() line2: string;
+  @Expose() country?: string;
+  @Expose() state?: string;
+  @Expose() city?: string;
+  @Expose() zip?: string;
+  @Expose() line1?: string;
+  @Expose() line2?: string;
+}
+
+class DoorAccessProviderDto {
+  @Expose() id: string;
+  @Expose() name: DoorAccessProviderType;
+  @Expose() config: JsonValue | null;
+  @Expose() created_at: Date;
+  @Expose() updated_at: Date;
 }
 
 class CountryDto {
@@ -82,8 +106,13 @@ class CountryDto {
   @Expose() date_format: string;
   @Expose() language: string;
   @Expose() require_billing_address: boolean;
+  @Expose() enable_all_access: boolean;
   @Expose() time_format: string;
-  @Expose() regional_urls: Record<string, string> | null;
+  @Expose() regional_urls: RegionalUrls | null;
+
+  @Type(() => DoorAccessProviderDto)
+  @Expose()
+  door_access_provider?: DoorAccessProviderDto;
 }
 
 class UserDto {

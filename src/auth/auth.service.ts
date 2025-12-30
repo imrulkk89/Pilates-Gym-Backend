@@ -24,7 +24,6 @@ import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
-import { resetPasswordEmail, welcomeEmail } from 'src/common/constants/email';
 import { getIdentifyMetrics } from 'src/segment/common/metrics';
 import { UserWithSubscriptionCountry } from 'src/users/types';
 import { EmailDto } from 'src/users/dto/email.dto';
@@ -142,6 +141,8 @@ export class AuthService {
             subscription_create_date: subscription.created_at,
             membership_start_date: subscription.start_date,
             country: newUser.country.name,
+            region_code: newUser.country.country_code,
+            region: newUser.country.name,
             membership_status: subscription.status,
             invite_flow_type: newUser.inviter?.invite_flow_type ?? null,
           },
@@ -161,6 +162,8 @@ export class AuthService {
               membership_start_date: subscription.start_date,
               membership_status: subscription.status,
               country: subscription.user.country.name,
+              region_code: subscription.user.country.country_code,
+              region: subscription.user.country.name,
               invite_flow_type: newUser.inviter?.invite_flow_type ?? null,
             },
           );
@@ -179,8 +182,10 @@ export class AuthService {
               ln: newUser.last_name.toLowerCase(),
               db: format(newUser.birth_date, 'yyyyMMdd'), // formatted date
               ph: newUser.phone, // Phone number - must include country code and exclude symbols (e.g. 1234567890)
-              country: 'au', // Requires lowercase, 2-letter codes
+              country: newUser.country.name, // Requires lowercase, 2-letter codes
               client_user_agent: createUserDto.client_user_agent,
+              region_code: newUser.country.country_code,
+              region: newUser.country.name,
             },
             content_ids: subscription.subscription_items.map(
               (i) => i.price.price_id,
@@ -197,15 +202,9 @@ export class AuthService {
           .captureException(error);
       }
 
-      const options: any = {
-        ...welcomeEmail,
-        mergeData: {
-          studio: subscription.studio.name,
-          member_first_name: newUser.first_name,
-        },
-      };
-
-      await this.socketlabsService.sendEmail(newUser.email, options);
+      await this.socketlabsService.sendWelcomeEmail(newUser, {
+        studio_name: subscription.studio.name,
+      });
 
       if (createUserDto.accept_terms_privacy) {
         this.usersService.acceptLegalDocument(
@@ -224,6 +223,11 @@ export class AuthService {
       Sentry.getCurrentScope()
         .setTransactionName('Signup')
         .captureException(error);
+
+      if (error instanceof HttpException) {
+        throw error;
+      }
+
       throw new HttpException(
         error?.error_msg ?? 'Error signing up',
         HttpStatus.BAD_REQUEST,
@@ -412,11 +416,8 @@ export class AuthService {
     );
 
     // Send email with unhashed jwt in link query string
-    await this.socketlabsService.sendEmail(user.email, {
-      ...resetPasswordEmail,
-      mergeData: {
-        reset_link: `${this.configService.get<string>('CLIENT_URL')}/reset-password?token=${jwt}`,
-      },
+    await this.socketlabsService.sendPasswordResetEmail(user, {
+      reset_link: `${this.configService.get<string>('CLIENT_URL')}/reset-password?token=${jwt}`,
     });
 
     // Save JWT to reset_token field
@@ -490,6 +491,8 @@ export class AuthService {
               user.subscription.status === SubscriptionStatus.IN_TRIAL,
             is_future_membership:
               user.subscription.status === SubscriptionStatus.FUTURE,
+            region_code: removedUser.country.country_code,
+            region: removedUser.country.name,
           },
         );
       } catch (error) {
