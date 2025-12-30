@@ -6,6 +6,8 @@ import {
   Post,
   Body,
   Patch,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { SubscriptionsService } from './subscriptions.service';
@@ -30,6 +32,7 @@ import { FutureStatusGuard } from './guards/future-status.guard';
 import { StudioLaunchedGuard } from 'src/studio/guards/studio-launched.guard';
 import { ScheduleChangeGuard } from './guards/schedule-change.guard';
 import { PauseStatusGuard } from './guards/pause-status.guard';
+import * as Sentry from '@sentry/nestjs';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -75,8 +78,36 @@ export class SubscriptionsController {
     @Req() req: Request,
     @Body(DateValidationPipe) body: PauseSubscriptionDto,
   ) {
-    const userId = req.user['sub'];
-    return await this.pauseService.activatePause(userId, body);
+    try {
+      const userId = req.user['sub'];
+      return await this.pauseService.activatePause(userId, body);
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Pause Subscription');
+        Sentry.captureException(error);
+      });
+      
+      // If error is already an HttpException, rethrow it to preserve status code
+      if (error instanceof HttpException) {
+        throw error;
+      }
+      
+      // Extract error message safely
+      const errorMessage = 
+        error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
+          ? error.message
+          : 'An error occurred while pausing the subscription';
+      
+      // Return error response with appropriate status code
+      throw new HttpException(
+        {
+          statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+          message: errorMessage,
+          error: 'Internal Server Error',
+        },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
   }
 
   @UseGuards(JwtOrTokenAuthGuard, UnPauseAllowedGuard)
