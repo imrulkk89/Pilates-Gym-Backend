@@ -6,8 +6,6 @@ import {
   Post,
   Body,
   Patch,
-  HttpException,
-  HttpStatus,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { SubscriptionsService } from './subscriptions.service';
@@ -86,27 +84,7 @@ export class SubscriptionsController {
         scope.setTransactionName('Pause Subscription');
         Sentry.captureException(error);
       });
-      
-      // If error is already an HttpException, rethrow it to preserve status code
-      if (error instanceof HttpException) {
-        throw error;
-      }
-      
-      // Extract error message safely
-      const errorMessage = 
-        error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
-          ? error.message
-          : 'An error occurred while pausing the subscription';
-      
-      // Return error response with appropriate status code
-      throw new HttpException(
-        {
-          statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
-          message: errorMessage,
-          error: 'Internal Server Error',
-        },
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
+      throw error;
     }
   }
 
