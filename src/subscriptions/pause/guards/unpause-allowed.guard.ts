@@ -7,6 +7,7 @@ import {
 import { PauseType } from '@prisma/client';
 import { SubscriptionDetails } from 'src/subscriptions/types/subscription';
 import { SubscriptionStatusGuard } from 'src/subscriptions/guards/subscription-status.guard';
+import { SubscriptionErrorCode } from 'src/subscriptions/constants/error-codes.enum';
 
 @Injectable()
 export class UnPauseAllowedGuard extends SubscriptionStatusGuard {
@@ -28,6 +29,10 @@ export class UnPauseAllowedGuard extends SubscriptionStatusGuard {
     }
 
     return this.NOT_ALLOWED;
+  }
+
+  protected getErrorCode(): string {
+    return SubscriptionErrorCode.UNPAUSE_NOT_ALLOWED;
   }
 
   protected getErrorMessage(status: string): string {
