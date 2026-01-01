@@ -30,6 +30,7 @@ import { FutureStatusGuard } from './guards/future-status.guard';
 import { StudioLaunchedGuard } from 'src/studio/guards/studio-launched.guard';
 import { ScheduleChangeGuard } from './guards/schedule-change.guard';
 import { PauseStatusGuard } from './guards/pause-status.guard';
+import * as Sentry from '@sentry/nestjs';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -75,8 +76,16 @@ export class SubscriptionsController {
     @Req() req: Request,
     @Body(DateValidationPipe) body: PauseSubscriptionDto,
   ) {
-    const userId = req.user['sub'];
-    return await this.pauseService.activatePause(userId, body);
+    try {
+      const userId = req.user['sub'];
+      return await this.pauseService.activatePause(userId, body);
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Pause Subscription');
+        Sentry.captureException(error);
+      });
+      throw error;
+    }
   }
 
   @UseGuards(JwtOrTokenAuthGuard, UnPauseAllowedGuard)
