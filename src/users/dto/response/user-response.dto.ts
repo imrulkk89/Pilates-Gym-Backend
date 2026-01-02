@@ -1,35 +1,11 @@
 import { Exclude, Expose, Type } from 'class-transformer';
-
-// Define the DTO for the nested billing address
-class BillingAddressDto {
-  @Expose() country: string;
-}
+import { BillingAddressDto, CountryDto } from 'src/subscriptions/dto/response/subscription-response.dto';
 
 // Define the DTO for regional URLs in country
 class RegionalUrlsDto {
   @Expose() support_email: string;
 }
 
-// Define the DTO for the nested country
-class CountryDto {
-  @Expose() id: string;
-  @Expose() name: string;
-  @Expose() country_code: string;
-  @Expose() currency: string;
-  @Expose() require_billing_address: boolean;
-  @Expose() language: string;
-  @Expose() date_format: string;
-  @Expose() time_format: string;
-
-  @Type(() => RegionalUrlsDto)
-  @Expose()
-  regional_urls: RegionalUrlsDto;
-
-  @Expose() created_at: Date;
-  @Expose() updated_at: Date;
-  @Expose() terms_url: string | null;
-  @Expose() privacy_url: string | null;
-}
 
 // Define the DTO for the nested subscription
 class SubscriptionDto {
