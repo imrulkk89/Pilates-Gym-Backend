@@ -1,12 +1,6 @@
 import { Exclude, Expose, Type } from 'class-transformer';
 import { BillingAddressDto, CountryDto } from 'src/subscriptions/dto/response/subscription-response.dto';
 
-// Define the DTO for regional URLs in country
-class RegionalUrlsDto {
-  @Expose() support_email: string;
-}
-
-
 // Define the DTO for the nested subscription
 class SubscriptionDto {
   @Expose() id: string;
