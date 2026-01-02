@@ -9,15 +9,15 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { Request } from 'express';
-import { UsersService } from './users.service';
-import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
-import { UpdateUserDTO } from './dto/update-user.dto';
 import { User } from '@prisma/client';
-import { UserResponseDto } from './dto/response/user-response.dto';
 import { plainToInstance } from 'class-transformer';
+import { Request } from 'express';
+import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
+import { UserResponseDto } from './dto/response/user-response.dto';
+import { UpdateUserDTO } from './dto/update-user.dto';
 import { UserTokenDto } from './dto/user-token.dto';
 import { UserInfoResponsePayload } from './types';
+import { UsersService } from './users.service';
 
 @Controller('users')
 export class UsersController {
@@ -67,7 +67,7 @@ export class UsersController {
     if (body.birth_date) {
       body.birth_date = new Date(body.birth_date);
     }
-
+    
     const result: User = await this.usersService.update(userId, body);
     return plainToInstance(UserResponseDto, result, {
       excludeExtraneousValues: true,

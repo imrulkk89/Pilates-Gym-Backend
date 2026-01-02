@@ -81,7 +81,8 @@ class StudioDto {
   state: StateDto;
 }
 
-class BillingAddressDto {
+export class BillingAddressDto {
+  @Expose() full_name?: string;
   @Expose() country?: string;
   @Expose() state?: string;
   @Expose() city?: string;
@@ -98,7 +99,7 @@ class DoorAccessProviderDto {
   @Expose() updated_at: Date;
 }
 
-class CountryDto {
+export class CountryDto {
   @Expose() id: string;
   @Expose() name: string;
   @Expose() country_code: string;

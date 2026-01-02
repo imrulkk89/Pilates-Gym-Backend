@@ -764,12 +764,19 @@ export class UsersService {
     return null;
   }
 
-  async update(userId: string, updateUserDto: UpdateUserDTO): Promise<User> {
+  async update(userId: string, updateUserDto: UpdateUserDTO): Promise<UserWithSubscriptionCountry> {
     const originalUser = await this.findUserById(userId);
 
     const updatedUser = await this.prismaService.user.update({
       where: { id: userId },
       data: updateUserDto,
+      include: {
+        subscription: {
+          include: { chargebee: true, studio: true },
+        },
+        country: { include: { door_access_provider: true } },
+        inviter: { select: { invite_flow_type: true } },
+      },
     });
 
     // If email has changed,
