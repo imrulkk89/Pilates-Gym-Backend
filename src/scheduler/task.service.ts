@@ -1,5 +1,5 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Inject, forwardRef } from '@nestjs/common';
 import { ScheduledJobType } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import { Job } from 'bullmq';
@@ -18,6 +18,7 @@ export class TaskService extends WorkerHost {
     private readonly prisma: PrismaService,
     private readonly chargebeeService: ChargebeeService,
     private readonly invoiceService: InvoiceService,
+    @Inject(forwardRef(() => HelperService))
     private readonly helperService: HelperService,
   ) {
     super();
@@ -104,10 +105,11 @@ export class TaskService extends WorkerHost {
     // If not, charge no show fee + save invoice
     try {
       //Find no show fee chargebee price id
-      const noShowFeePriceId = await this.helperService.getPriceIdFromUserPlanSet(
-        booking.user_id,
-        PRICE_ID.NO_SHOW_FEE,
-      );
+      const noShowFeePriceId =
+        await this.helperService.getPriceIdFromUserPlanSet(
+          booking.user_id,
+          PRICE_ID.NO_SHOW_FEE,
+        );
 
       // Invoice is always returned for this chargebee endpoint
       const { invoice } = await this.chargebeeService.createCharge(
