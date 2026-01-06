@@ -16,6 +16,8 @@ import { EstimateCreateDto } from './dto/estimate-create.dto';
 import { EstimateSingleItemDto } from './dto/estimate-single-item.dto';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateInvoiceEstimateInput } from 'src/chargebee/types/chargebee-estimate.types';
+import { EstimateIncludeAddonDto } from './dto/estimate-include-addon.dto';
+import { selectShippingAddress } from 'src/helpers/shipping-address';
 
 @Controller('estimate')
 export class ChargebeeEstimateController {
@@ -84,6 +86,8 @@ export class ChargebeeEstimateController {
             include: {
               studio: {
                 include: {
+                  country: true,
+                  state: true,
                   plan_set: {
                     include: {
                       plan_set_prices: {
@@ -100,16 +104,33 @@ export class ChargebeeEstimateController {
         },
       });
 
-      const price = user.subscription.studio.plan_set.plan_set_prices.find(
-        (price) => price.price.price_id === dto.item.id,
+      const studio = user?.subscription?.studio;
+      const {
+        shippingAddress: studioShippingAddress,
+        hasValidShippingAddress,
+      } = selectShippingAddress({
+        dtoShippingAddress: dto.shippingAddress,
+        studio,
+      });
+
+      if (!hasValidShippingAddress) {
+        throw new HttpException(
+          'No valid shipping address available',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      const itemPrice = studio.plan_set.plan_set_prices.find(
+        (planSetPrice) => planSetPrice.price.price_id === dto.item.id,
       );
 
       const estimateInput: CreateInvoiceEstimateInput = {
         ...dto,
         item: {
           ...dto.item,
-          unitPrice: price?.price.price ?? undefined,
+          unitPrice: itemPrice?.price.price ?? undefined,
         },
+        shippingAddress: studioShippingAddress,
       };
 
       const estimate =
@@ -129,6 +150,92 @@ export class ChargebeeEstimateController {
       }
       throw new HttpException(
         `Failed to estimate single charge. Reference ID: ${eventId ?? 'unknown'}`,
+        HttpStatus.BAD_GATEWAY,
+      );
+    }
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Post('include-addon')
+  async includeAddonEstimate(
+    @Req() req: Request,
+    @Body() dto: EstimateIncludeAddonDto,
+  ): Promise<ChargebeeEstimate> {
+    try {
+      const user = await this.prismaService.user.findUnique({
+        where: {
+          id: req.user['sub'],
+        },
+        include: {
+          subscription: {
+            include: {
+              studio: {
+                include: {
+                  country: true,
+                  state: true,
+                  plan_set: {
+                    include: {
+                      plan_set_prices: {
+                        include: {
+                          price: true,
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+
+      const studio = user?.subscription?.studio;
+
+      const {
+        shippingAddress: studioShippingAddress,
+        hasValidShippingAddress,
+      } = selectShippingAddress({
+        dtoShippingAddress: dto.shippingAddress,
+        studio,
+      });
+
+      if (!hasValidShippingAddress) {
+        throw new HttpException(
+          'No valid shipping address available',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      const itemPrice = studio.plan_set.plan_set_prices.find(
+        (planSetPrice) => planSetPrice.price.price_id === dto.item.id,
+      );
+
+      const estimate = await this.chargebee.getAddonEstimate(
+        user.subscription.chargebee_id,
+        {
+          item_price_id: dto.item.id,
+          quantity: 1,
+          unit_price: itemPrice?.price.price ?? undefined,
+        },
+        dto.couponIds,
+        studioShippingAddress,
+      );
+
+      return estimate;
+    } catch (err: any) {
+      let eventId: string | undefined;
+
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Chargebee Include Addon Estimate');
+        scope.setExtra('dto', dto);
+        eventId = Sentry.captureException(err);
+      });
+
+      if (err instanceof HttpException) {
+        throw err;
+      }
+      throw new HttpException(
+        `Failed to estimate addon inclusion. Reference ID: ${eventId ?? 'unknown'}`,
         HttpStatus.BAD_GATEWAY,
       );
     }
