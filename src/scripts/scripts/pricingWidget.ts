@@ -1,7 +1,52 @@
-(async ({ scriptSrc, redirectUrl }) => {
+(async ({ scriptSrc, redirectUrl, regionId }) => {
   if (!scriptSrc) return;
 
+  if (!regionId) {
+    console.error(
+      '[Pronto Pricing Widget] Missing required data-region-id attribute on script tag',
+    );
+    return;
+  }
+
   const baseUrl = new URL(scriptSrc).origin;
+
+  // US Overrides
+  const usOverrides = {
+    lockInHeader: 'No Contracts',
+    plans: {
+      'Casual-Plan': {
+        credits: 5,
+        perClassText: '$12 Per Class',
+        perClassTextCta: '($12 Per Class)',
+        description:
+          'Great for getting started. Most members upgrade as they build momentum.',
+        highlightText: null,
+      },
+      'Enthusiast-Plan': {
+        credits: 30,
+        perClassText: 'Under $5 Per Class (best value)',
+        perClassTextCta: '(Under $5 Per Class)',
+        description:
+          'For members who love frequent classes and want the best value.',
+        highlightText: null,
+      },
+      'Lifestyle-Plan': {
+        credits: 11,
+        perClassText: '$7 Per Class',
+        perClassTextCta: '($7 Per Class)',
+        description:
+          'Your weekly rhythm for real and lasting results. Our most popular plan.',
+        highlightText: 'Most Popular',
+      },
+      'Off-Peak-Plan': {
+        credits: 11,
+        perClassText: '$7 Per Class',
+        perClassTextCta: '($7 Per Class)',
+        description: 'Perfect for members who visit during off-peak hours',
+        highlightText: null,
+      },
+    },
+  };
 
   // Default text for disabled pricing
   const fallbackText = {
@@ -44,7 +89,12 @@
 
     // Add studio_id and state_id
     if (studio?.id)
-      href += `&studio_id=${studio.id}&state_id=${studio.state_id}`;
+      href += `&region_id=${studio.country_id}&studio_id=${studio.id}&state_id=${studio.state_id}`;
+
+    // Add default regionId, if no studio is found
+    if (!studio?.id) {
+      href += `&region_id=${regionId}`;
+    }
 
     const landing_url = localStorage.getItem('first_page');
     if (landing_url) href += `&landing_url=${landing_url}`;
@@ -94,6 +144,7 @@
     categorizedPlans,
     div: HTMLElement,
     period: string,
+    region: any | undefined,
     studio?: any | undefined,
     {
       showPeakPlans,
@@ -101,6 +152,8 @@
     }: { showPeakPlans?: boolean; showOffPeakPlans?: boolean } = {},
   ) => {
     const selectedPlansByCadence = categorizedPlans[period];
+    // Prioritize studio's region over the region passed in the script tag
+    const selectedRegion = studio?.country ? studio.country : region;
 
     const priceElTemplate = document.querySelector('template');
 
@@ -112,13 +165,21 @@
 
         const isEnthusiast = plan.price_id.includes('Enthusiast');
 
+        const isUSRegion = selectedRegion?.country_code === 'US';
+
+        const isRoamingEnabled = selectedRegion?.enable_all_access;
+
         const roaming = selectedPlansByCadence.addons[0];
 
         const planEl = priceElTemplate.content.cloneNode(true);
         const planHTML = planEl as HTMLElement; // TypeScript requirement
 
         // Update Plan popular badge
-        if (plan.meta_data.popularity === 'most') {
+        const highlightCondition = isUSRegion
+          ? usOverrides.plans[plan.item]?.highlightText
+          : plan.meta_data.popularity === 'most';
+
+        if (highlightCondition) {
           const popularDiv = planHTML.querySelector('[id=price-popular]');
 
           const popularText = document.createElement('div');
@@ -136,7 +197,9 @@
             color: 'white',
           });
 
-          popularText.textContent = 'best results & value';
+          popularText.textContent = isUSRegion
+            ? usOverrides.plans[plan.item]?.highlightText
+            : 'best results & value';
 
           popularDiv.appendChild(popularText);
         }
@@ -148,12 +211,28 @@
           lockInEl.style.display = 'none';
         }
 
+        if (isUSRegion) {
+          const lockInEl = planHTML.querySelector(
+            '[id=price-lock-in-header]',
+          ) as HTMLElement;
+          lockInEl.textContent = usOverrides.lockInHeader;
+        }
+
+        if (!isRoamingEnabled) {
+          const roamingEl = planHTML.querySelector(
+            '[id=price-roaming]',
+          ) as HTMLElement;
+          roamingEl.style.display = 'none';
+        }
+
         // Update Plan name
         planHTML.querySelector('[id=price-name]').textContent = plan.name;
 
         // Update Plan description
         planHTML.querySelector('[id=price-description]').textContent =
-          plan.meta_data.message;
+          isUSRegion
+            ? usOverrides.plans[plan.item]?.description
+            : plan.meta_data.message;
 
         // Update Plan price
         planHTML.querySelector('[id=price-amount]').textContent =
@@ -164,8 +243,9 @@
           `${plan.total_class} Class Credits`;
 
         // Update Plan class price
-        planHTML.querySelector('[id=price-per-class]').textContent =
-          `${isEnthusiast ? 'Less than ' : ''}$${plan.class_price} Per Class`;
+        planHTML.querySelector('[id=price-per-class]').textContent = isUSRegion
+          ? usOverrides.plans[plan.item]?.perClassText
+          : `${isEnthusiast ? 'Less than ' : ''}$${plan.class_price} Per Class`;
 
         // Update Plan roaming message
         planHTML.querySelector('[id=price-roaming]').textContent =
@@ -175,7 +255,9 @@
 
         // Update Plan class price in CTA Button
         planHTML.querySelector('[id=price-per-class-cta]').textContent =
-          `(${isEnthusiast ? 'Less than ' : ''}$${plan.class_price} Per Class)`;
+          isUSRegion
+            ? usOverrides.plans[plan.item]?.perClassTextCta
+            : `(${isEnthusiast ? 'Less than ' : ''}$${plan.class_price} Per Class)`;
 
         // Change CTA URL
         const cta = planHTML.querySelector(
@@ -288,13 +370,18 @@
 
   // Main function
   const run = async () => {
-    let allPlans = await fetch(`${baseUrl}/chargebee/plan-list`).then((res) =>
+    let allPlans = await fetch(
+      `${baseUrl}/chargebee/plan-list/regions/${regionId}`,
+    ).then((res) => res.json());
+
+    const region = await fetch(`${baseUrl}/country/${regionId}`).then((res) =>
       res.json(),
     );
 
     const allStudios = await fetch(`${baseUrl}/studio`).then((res) =>
       res.json(),
     );
+
     // Find Studio
     const studio = allStudios.find(
       (studio: any) =>
@@ -351,6 +438,7 @@
       classifiedPlans,
       pricingListContainer,
       mainContainer.dataset.period,
+      region,
       studio,
       {
         showPeakPlans,
@@ -385,4 +473,5 @@
 })({
   scriptSrc: document.currentScript?.getAttribute('src'),
   redirectUrl: document.currentScript?.dataset.redirectUrl,
+  regionId: document.currentScript?.dataset.regionId,
 });

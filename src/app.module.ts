@@ -16,9 +16,13 @@ import { CreditHistoryModule } from './credit-history/credit-history.module';
 import { FeatureFlagModule } from './feature-flag/feature-flag.module';
 import { HelperModule } from './helpers/helper.module';
 import { InvoiceModule } from './invoice/invoice.module';
+import { CommonModule } from './common/common.module';
 import { KisiModule } from './kisi/kisi.module';
+import { DoorAccessModule } from './door-access/door-access.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { CountryModule } from './country/country.module';
+import { ChargebeeEstimateModule } from './chargebee-estimate/chargebee-estimate.module';
 import { PushModule } from './push/push.module';
 import { SchedulerModule } from './scheduler/scheduler.module';
 import { ScriptsModule } from './scripts/scripts.module';
@@ -31,11 +35,12 @@ import { SurveyModule } from './survey/survey.module';
 import { SyncModule } from './sync/sync.module';
 import { UsersModule } from './users/users.module';
 import { WebhookModule } from './webhook/webhook.module';
-import { TermsPrivacyModule } from './terms-privacy/terms-privacy.module';
+import { PublicModule } from './public/public.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    CommonModule,
     ScheduleModule.forRoot(),
     BullModule.forRootAsync({
       imports: [ConfigModule],
@@ -67,6 +72,7 @@ import { TermsPrivacyModule } from './terms-privacy/terms-privacy.module';
     CreditHistoryModule,
     ScriptsModule,
     KisiModule,
+    DoorAccessModule,
     ActivityModule,
     ShopModule,
     SchedulerModule,
@@ -75,8 +81,10 @@ import { TermsPrivacyModule } from './terms-privacy/terms-privacy.module';
     PushModule,
     HelperModule,
     PrismaModule,
+    CountryModule,
+    ChargebeeEstimateModule,
     FeatureFlagModule,
-    TermsPrivacyModule,
+    PublicModule,
   ],
   controllers: [AppController],
   providers: [AppService],

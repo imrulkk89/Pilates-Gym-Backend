@@ -1,7 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
-  ForbiddenException,
+  HttpStatus,
   Inject,
   Injectable,
 } from '@nestjs/common';
@@ -10,6 +10,7 @@ import {
   SUBSCRIPTION_REPOSITORY_INTERFACE,
 } from 'src/subscriptions/repository/subscription.repository.interface';
 import { SubscriptionDetails } from '../types/subscription';
+import { CustomHttpException } from 'src/common/exceptions/custom-http.exception';
 
 @Injectable()
 export abstract class SubscriptionStatusGuard implements CanActivate {
@@ -31,7 +32,11 @@ export abstract class SubscriptionStatusGuard implements CanActivate {
       await this.subscriptionRepository.getSubscriptionByUserId(userId);
 
     if (this.userIsNotAllowed(subscription)) {
-      throw new ForbiddenException(this.getErrorMessage(subscription.status));
+      throw new CustomHttpException(
+        this.getErrorMessage(subscription.status),
+        HttpStatus.FORBIDDEN,
+        this.getErrorCode(),
+      );
     }
     return true;
   }
@@ -39,6 +44,12 @@ export abstract class SubscriptionStatusGuard implements CanActivate {
   protected abstract userIsNotAllowed(
     subscription: SubscriptionDetails,
   ): boolean;
+
+  /**
+   * Get the error code for this guard.
+   * Must be implemented by subclasses to provide specific error codes.
+   */
+  protected abstract getErrorCode(): string;
 
   protected getErrorMessage(status: string): string {
     return `Subscription in ${status} status cannot perform this action.`;

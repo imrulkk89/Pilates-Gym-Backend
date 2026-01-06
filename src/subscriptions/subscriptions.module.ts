@@ -18,6 +18,8 @@ import { StudioModule } from 'src/studio/studio.module';
 import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 import { ScheduleChangeGuard } from './guards/schedule-change.guard';
 import { SchedulerModule } from 'src/scheduler/scheduler.module';
+import { DoorAccessModule } from 'src/door-access/door-access.module';
+import { BookingModule } from 'src/booking/booking.module';
 
 @Module({
   providers: [
@@ -36,6 +38,7 @@ import { SchedulerModule } from 'src/scheduler/scheduler.module';
     AnalyticsModule,
     KisiModule,
     InvoiceModule,
+    DoorAccessModule,
     PauseModule,
     StudioModule,
     JwtModule,
@@ -43,6 +46,7 @@ import { SchedulerModule } from 'src/scheduler/scheduler.module';
     UpgradeModule,
     SocketlabsModule,
     SchedulerModule,
+    BookingModule,
   ],
   exports: [SubscriptionsService],
   controllers: [SubscriptionsController],

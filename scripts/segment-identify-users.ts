@@ -158,7 +158,7 @@ const getIdentifyMetrics = (user: any) => {
     sms_consent: user.marketing_sms,
     start_date: user.subscription?.start_date,
     last_name: user.last_name,
-    region: 'Australia',
+    region: user.country.name,
     deleted_at: user.deleted_at,
   };
 };
@@ -178,6 +178,7 @@ async function main() {
           studio: true,
         },
       },
+      country: true,
     },
   });
 

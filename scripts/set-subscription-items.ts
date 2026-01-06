@@ -24,6 +24,10 @@ async function main() {
     where: { price_version: 1 },
   });
 
+  const australia = await prisma.country.findUnique({
+    where: { name: 'Australia' },
+  });
+
   // Create new PlanSet - 'Prices-2024'
   // Assign all v1 prices to that plan set
   const planSetName = 'Prices-2024';
@@ -32,6 +36,7 @@ async function main() {
     where: { name: planSetName },
     create: {
       name: planSetName,
+      country_id: australia.id,
       plan_set_prices: {
         createMany: {
           data: allPrices.map((price) => ({

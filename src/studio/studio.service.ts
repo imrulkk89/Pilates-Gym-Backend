@@ -1,8 +1,9 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { CreateWaitlistDto } from './dto/create-waitlist.dto';
 import { LogExecutionTime } from 'src/decorators/performance.decorator';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { CreateWaitlistDto } from './dto/create-waitlist.dto';
+import { StudioWithDetailsAndMemberStats } from './types';
 import { getHoursStrings } from 'src/studio/helpers/get-working-hours-string';
 import getStudioFacilities from 'src/studio/helpers/get-studio-facilities';
 import getStudioSocials from 'src/studio/helpers/get-studio-socials';
@@ -62,24 +63,48 @@ export class StudioService {
     });
   }
 
-  async getPeakSubsCount(studioId: string) {
-    return await this.prismaService.subscription.count({
+  // Overloads to narrow return type at call sites
+  private getSubsCount(studioId: string, type: 'peak' | 'off-peak'): Promise<number>;
+  private getSubsCount(studioId: string[], type: 'peak' | 'off-peak'): Promise<Map<string, number>>;
+  private async getSubsCount(
+    studioId: string | string[],
+    type: 'peak' | 'off-peak',
+  ): Promise<number | Map<string, number>> {
+    const baseFilter = { contains: 'Off-Peak' };
+    const itemFilter = type === 'peak' ? { not: baseFilter } : baseFilter;
+
+    const isArray = Array.isArray(studioId);
+    const studioIds = isArray ? studioId : [studioId];
+
+    if (isArray && studioIds.length === 0) {
+      return new Map<string, number>();
+    }
+
+    const result = await this.prismaService.subscription.groupBy({
+      by: ['studio_id'],
       where: {
-        studio_id: studioId,
-        item: { not: { contains: 'Off-Peak' } },
+        studio_id: { in: studioIds },
+        item: itemFilter,
         status: { not: { equals: SubscriptionStatus.CANCELED } },
       },
+      _count: { _all: true },
     });
+
+    const countMap = new Map<string, number>(result.map((r) => [r.studio_id, r._count._all]));
+
+    return isArray ? countMap : countMap.get(studioIds[0]) ?? 0;
   }
 
-  async getOffPeakSubsCount(studioId: string) {
-    return await this.prismaService.subscription.count({
-      where: {
-        studio_id: studioId,
-        item: { contains: 'Off-Peak' },
-        status: { not: { equals: SubscriptionStatus.CANCELED } },
-      },
-    });
+  async getPeakSubsCount(studioId: string): Promise<number>;
+  async getPeakSubsCount(studioId: string[]): Promise<Map<string, number>>;
+  async getPeakSubsCount(studioId: string | string[]): Promise<number | Map<string, number>> {
+    return this.getSubsCount(studioId as any, 'peak');
+  }
+
+  async getOffPeakSubsCount(studioId: string): Promise<number>;
+  async getOffPeakSubsCount(studioId: string[]): Promise<Map<string, number>>;
+  async getOffPeakSubsCount(studioId: string | string[]): Promise<number | Map<string, number>> {
+    return this.getSubsCount(studioId as any, 'off-peak');
   }
 
   async findOne(studioId: string) {
@@ -87,6 +112,8 @@ export class StudioService {
       where: { id: studioId },
       include: {
         capacity_settings: true,
+        state: true,
+        country: true,
         plan_set: {
           include: {
             plan_set_prices: {
@@ -205,12 +232,73 @@ export class StudioService {
     return this.prismaService.studioWaitlist.create({ data: waitlistData });
   }
 
+  async findAllStudiosByUserCountry(
+    userId: string,
+  ): Promise<StudioWithDetailsAndMemberStats[]> {
+    const userDetails = await this.prismaService.user.findUnique({
+      where: { id: userId },
+      select: { country_id: true },
+    });
+
+    if (!userDetails?.country_id) {
+      throw new HttpException(`User country not found`, HttpStatus.NOT_FOUND);
+    }
+
+    const allStudios = await this.prismaService.homeStudio.findMany({
+      where: { country_id: userDetails.country_id },
+      include: {
+        country: true,
+        state: true,
+        booking_settings: true,
+        capacity_settings: true,
+        plan_set: {
+          include: {
+            plan_set_prices: {
+              include: {
+                price: {
+                  include: { chargebee: true },
+                },
+              },
+            },
+          },
+        },
+      },
+      orderBy: {
+        name: 'asc',
+      },
+    });
+
+    if (allStudios.length === 0) {
+      return [];
+    }
+
+    //Eliminate N+1 counting queries by batching with groupBy
+    const studioIds = allStudios.map((s) => s.id);
+    const [peakCounts, offPeakCounts] = await Promise.all([
+      this.getPeakSubsCount(studioIds),
+      this.getOffPeakSubsCount(studioIds),
+    ]);
+
+    const peakMap = peakCounts;
+    const offPeakMap = offPeakCounts;
+
+    return allStudios.map((studio) => ({
+      ...studio,
+      peak_plan_members: peakMap.get(studio.id) ?? 0,
+      off_peak_plan_members: offPeakMap.get(studio.id) ?? 0,
+    }));
+  }
+
   async getStudioDetails(studioId: string) {
     const studio = await this.prismaService.homeStudio.findUnique({
       where: { id: studioId },
       include: {
         state: true,
-        country: true,
+        country: {
+          include: {
+            door_access_provider: true,
+          },
+        },
         opening_hours: true,
         booking_settings: true,
         studioFacilities: {
@@ -254,6 +342,7 @@ export class StudioService {
       google_maps_embed_url: studio.google_maps_embed_url,
       socials,
       studio,
+      door_access_provider: studio.country.door_access_provider,
     };
 
     return data;

@@ -1,5 +1,6 @@
 import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import { Invoice, User } from '@prisma/client';
+import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
 import * as Sentry from '@sentry/nestjs';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -123,6 +124,7 @@ export class InvoiceService {
       include: {
         user: {
           include: {
+            country: { include: { door_access_provider: true } },
             subscription: {
               include: { studio: true },
             },
@@ -215,10 +217,12 @@ export class InvoiceService {
       });
 
       try {
-        await this.kisiService.updateUserAccess(
-          updatedInvoice.user.kisi_id,
-          true,
-        );
+        await withRegionalKisiGuard(updatedInvoice.user, async () => {
+          await this.kisiService.updateUserAccess(
+            updatedInvoice.user.kisi_id,
+            true,
+          );
+        });
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Retry Payment - Kisi error')
