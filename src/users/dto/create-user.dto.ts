@@ -17,6 +17,7 @@ import {
   ValidationOptions,
 } from 'class-validator';
 import { differenceInYears } from 'date-fns';
+import { normalizeDateOnlyToNoon } from 'src/helpers/date-converters';
 import { Trim } from 'src/common/transformers';
 import { isEmailDomainValid } from 'src/common/validators/email-domain-validator';
 
@@ -32,7 +33,9 @@ export function MinAge(minAge: number, validationOptions?: ValidationOptions) {
           if (!value) return true;
           const birthDate = new Date(value);
           if (isNaN(birthDate.getTime())) return false;
-          return differenceInYears(new Date(), birthDate) >= minAge;
+          // Normalize birth_date to noon before age calculation to prevent timezone issues
+          const normalizedBirthDate = normalizeDateOnlyToNoon(birthDate);
+          return differenceInYears(new Date(), normalizedBirthDate) >= minAge;
         },
       },
     });
