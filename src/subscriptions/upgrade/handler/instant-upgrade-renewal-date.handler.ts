@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import { addHours, getUnixTime, startOfDay } from 'date-fns';
+import { addHours, getUnixTime, isSameMinute, startOfDay } from 'date-fns';
 import { Result } from 'chargebee-typescript/lib/result';
 import { UpgradeContext } from './context/upgrade-context';
 import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
@@ -21,15 +21,23 @@ export class InstantUpgradeRenewalDateHandler extends BaseChainHandler<UpgradeCo
       userSubscription,
     );
 
-    const { subscription: updatedChargebeeSubscription }: Result =
-      await exponentialBackoff(() =>
-        this.chargebeeService.updateNextBillingDate(
-          chargebeeSubscription.id,
-          nextBillingDate,
-        ),
-      );
+    const isSame = isSameMinute(
+      chargebeeSubscription.next_billing_at * 1000,
+      nextBillingDate * 1000,
+    );
 
-    context.chargebeeSubscription = updatedChargebeeSubscription;
+    if (!isSame) {
+      const { subscription: updatedChargebeeSubscription }: Result =
+        await exponentialBackoff(() =>
+          this.chargebeeService.updateNextBillingDate(
+            chargebeeSubscription.id,
+            nextBillingDate,
+          ),
+        );
+
+      context.chargebeeSubscription = updatedChargebeeSubscription;
+    }
+
     return context;
   }
 

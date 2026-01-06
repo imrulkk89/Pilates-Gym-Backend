@@ -6,6 +6,7 @@ import {
 } from 'src/subscriptions/repository/subscription.repository.interface';
 import { SubscriptionStatusGuard } from './subscription-status.guard';
 import { SubscriptionDetails } from '../types/subscription';
+import { SubscriptionErrorCode } from '../constants/error-codes.enum';
 
 @Injectable()
 export class FutureStatusGuard extends SubscriptionStatusGuard {
@@ -21,5 +22,9 @@ export class FutureStatusGuard extends SubscriptionStatusGuard {
       return this.NOT_ALLOWED;
 
     return this.ALLOWED;
+  }
+
+  protected getErrorCode(): string {
+    return SubscriptionErrorCode.FUTURE_STATUS_NOT_ALLOWED;
   }
 }

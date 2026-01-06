@@ -1,7 +1,7 @@
-import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
-import { UsersService } from 'src/users/users.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
+import { UsersService } from 'src/users/users.service';
 
 @Injectable()
 export class ShopService {
@@ -15,7 +15,7 @@ export class ShopService {
     try {
       const user = await this.usersService.findUserById(userId);
 
-      const { invoice } = await this.chargebeeService.chargeForShopPurchase(
+      const { invoice } = await this.chargebeeService.createCharge(
         user.chargebee_id,
         itemPriceId,
       );

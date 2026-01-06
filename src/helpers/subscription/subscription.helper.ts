@@ -6,16 +6,14 @@ import { Subscription as ChargebeeSubscription } from 'chargebee-typescript/lib/
 import {
   ChargebeeSubscriptionPriceId,
   SubscriptionItemWithPrice,
+  PlanUpdateType,
 } from 'src/subscriptions/types/subscription';
-import {
-  scheduledChangePlanEmail,
-  instantChangePlanEmail,
-} from 'src/common/constants/email';
 import {
   SUBSCRIPTION_REPOSITORY_INTERFACE,
   SubscriptionRepositoryInterface,
 } from 'src/subscriptions/repository/subscription.repository.interface';
 import { planLabelMapper, planNameMapper } from 'src/subscriptions/constants';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 
 //A new instance of SubscriptionHelper will be created every time it is injected into another class.
 @Injectable({ scope: Scope.REQUEST })
@@ -100,14 +98,16 @@ export class SubscriptionHelper {
     return '';
   }
 
-  getUpgradeEmailTemplateMapping(UpgradeEmailType: string): any {
+  getUpgradeEmailTemplateMapping(
+    UpgradeEmailType: PlanUpdateType,
+  ): keyof SocketlabsService {
     const mapper = {
-      SCHEDULED: scheduledChangePlanEmail,
-      INSTANT: instantChangePlanEmail,
-      FUTURE: instantChangePlanEmail,
+      SCHEDULED: 'sendScheduledPlanChangeEmail',
+      INSTANT: 'sendInstantPlanChangeEmail',
+      FUTURE: 'sendInstantPlanChangeEmail',
     };
 
-    return mapper[UpgradeEmailType];
+    return mapper[UpgradeEmailType] as keyof SocketlabsService;
   }
 
   getPlanCadence(planPriceId: string) {

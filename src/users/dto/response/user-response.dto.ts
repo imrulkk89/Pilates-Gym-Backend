@@ -1,9 +1,5 @@
 import { Exclude, Expose, Type } from 'class-transformer';
-
-// Define the DTO for the nested billing address
-class BillingAddressDto {
-  @Expose() country: string;
-}
+import { BillingAddressDto, CountryDto } from 'src/subscriptions/dto/response/subscription-response.dto';
 
 // Define the DTO for the nested subscription
 class SubscriptionDto {
@@ -74,6 +70,10 @@ export class UserResponseDto {
   @Type(() => SubscriptionDto)
   @Expose()
   subscription: SubscriptionDto;
+
+  @Type(() => CountryDto)
+  @Expose()
+  country: CountryDto;
 
   @Exclude()
   password: string;

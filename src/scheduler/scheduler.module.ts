@@ -1,16 +1,17 @@
-import { Module } from '@nestjs/common';
-import { SchedulerService } from './scheduler.service';
-import { PrismaModule } from 'src/prisma/prisma.module';
-import { TaskService } from './task.service';
-import { ChargebeeModule } from 'src/chargebee/chargebee.module';
-import { InvoiceModule } from 'src/invoice/invoice.module';
-import { BullModule } from '@nestjs/bullmq';
-import { BullBoardModule } from '@bull-board/nestjs';
 import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
+import { BullBoardModule } from '@bull-board/nestjs';
+import { BullModule } from '@nestjs/bullmq';
+import { Module, forwardRef } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { SchedulerController } from './scheduler.controller';
-import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { JwtModule } from '@nestjs/jwt';
+import { ChargebeeModule } from 'src/chargebee/chargebee.module';
+import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
+import { HelperModule } from 'src/helpers/helper.module';
+import { InvoiceModule } from 'src/invoice/invoice.module';
+import { PrismaModule } from 'src/prisma/prisma.module';
+import { SchedulerController } from './scheduler.controller';
+import { SchedulerService } from './scheduler.service';
+import { TaskService } from './task.service';
 
 @Module({
   providers: [SchedulerService, TaskService, JwtOrTokenAuthGuard],
@@ -27,6 +28,7 @@ import { JwtModule } from '@nestjs/jwt';
       name: 'crons',
       adapter: BullMQAdapter, //or use BullAdapter if you're using bull instead of bullMQ
     }),
+    forwardRef(() => HelperModule),
   ],
   exports: [SchedulerService, TaskService],
   controllers: [SchedulerController],
