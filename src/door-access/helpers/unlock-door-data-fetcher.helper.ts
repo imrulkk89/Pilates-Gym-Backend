@@ -7,18 +7,23 @@ import { DoorUnlockStatusResponseType } from '../types/door-unlock-status-respon
 import { UnlockDoorResponseWithHttpStatus } from '../types/unlock-door-response.interface';
 import { mapStatusToResponse } from './unlock-door-response.helper';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { BookingsHelper } from './bookings.helper';
 
 /**
  * Helper class for fetching data required for door unlock validations.
  * Separates data fetching from validation logic to allow validators to be independent and reorderable.
  */
 export class UnlockDoorDataFetcher {
+  private readonly bookingsHelper: BookingsHelper;
+
   constructor(
     private readonly prismaService: PrismaService,
     private readonly loggerService: LoggerService,
     private readonly logger: Logger,
     private readonly bookingService: BookingService,
-  ) {}
+  ) {
+    this.bookingsHelper = new BookingsHelper(this.bookingService);
+  }
 
   /**
    * Fetches user by ID with optional inviter relation.
@@ -222,9 +227,10 @@ export class UnlockDoorDataFetcher {
 
   /**
    * Fetches bookings for today for the given user and studio
+   * Filters out bookings that have already ended to ensure all callers receive only active bookings
    * @param user - The user object (already fetched)
    * @param studio - The studio object with timezone information
-   * @returns Array of bookings for today (empty array if none found)
+   * @returns Array of active bookings for today (filtered to exclude ended bookings, empty array if none found)
    */
   async fetchBookingsToday(
     user: any,
@@ -244,7 +250,10 @@ export class UnlockDoorDataFetcher {
       shouldFilterByStudioId ? studio.id : undefined,
     );
 
-    return bookingsToday;
+    // Filter out bookings that have already ended
+    // This ensures all validators operate on the same active bookings set
+    // and prevents incorrect error messages (e.g., "too early" for ended bookings)
+    return this.bookingsHelper.filterActiveBookings(bookingsToday, studio.timezone);
   }
 }
 

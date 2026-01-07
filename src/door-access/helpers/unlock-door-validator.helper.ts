@@ -306,22 +306,22 @@ export class UnlockDoorValidator {
 
   /**
    * Validates that the user has bookings today for booking-based access
-   * @param bookingsToday - Array of bookings for today (already fetched)
+   * Note: bookingsToday is expected to be pre-filtered to exclude ended bookings (filtered in fetchBookingsToday)
+   * @param bookingsToday - Array of active bookings for today (already filtered to exclude ended bookings)
    * @param user - The user object (already fetched)
    * @param studio - The studio object with access settings
-   * @returns Error response if no bookings found today, null if valid
+   * @returns Error response if no active bookings found today, null if valid
    */
   validateNoBookingToday(
     bookingsToday: any[],
     user: any,
     studio: StudioWithDoorAccess,
   ): UnlockDoorResponseWithHttpStatus | null {
-
-    // Scenario - No bookings today check
+    // Scenario - No active bookings today check
     if (bookingsToday.length === 0) {
       this.loggerService.warn(
         this.logger,
-        `No bookings found for today. userId: ${user.id}, studioId: ${studio.id}. User ID: ${user.id}.`,
+        `No active bookings found for today. userId: ${user.id}, studioId: ${studio.id}.`,
         {
           transactionName: 'DoorAccess - no booking today',
           context: {
@@ -337,7 +337,7 @@ export class UnlockDoorValidator {
       );
     }
 
-    // Validation passed - user has bookings today (but we'll check if it's the right studio in validateWrongStudio)
+    // Validation passed - user has active bookings today (but we'll check if it's the right studio in validateWrongStudio)
     return null;
   }
 

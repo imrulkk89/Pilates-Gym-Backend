@@ -24,7 +24,12 @@ import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { ChargebeePlanPrice } from 'src/chargebee/types';
 import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { DoorAccessService } from 'src/door-access/door-access.service';
-import { fromTimestampInSeconds } from 'src/helpers/date-converters';
+import {
+  fromTimestampInSeconds,
+  needsTimezoneAdjustment,
+  convertDateToNewTimezone,
+  toTimestampInSeconds,
+} from 'src/helpers/date-converters';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
 import { KisiService } from 'src/kisi/kisi.service';
@@ -51,6 +56,8 @@ import {
 } from './repository/subscription.repository.interface';
 import { PlanSetPriceWithInfo } from './types/subscription';
 import { SubscriptionStatus } from './types/subscriptionStatus';
+import { BookingService } from 'src/booking/booking.service';
+import { HelperService } from 'src/helpers/helper.service';
 
 @Injectable()
 export class SubscriptionsService {
@@ -64,6 +71,8 @@ export class SubscriptionsService {
     private readonly socketLabsService: SocketlabsService,
     private readonly schedulerService: SchedulerService,
     private readonly doorAccessService: DoorAccessService,
+    private readonly bookingService: BookingService,
+    private readonly helperService: HelperService,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {}
@@ -571,17 +580,199 @@ export class SubscriptionsService {
     }
   }
 
-  // Only used for changing studio - perhaps a better name is needed
-  async update(
+  @CatchWithSentry('Update Studio - Error', { rethrowError: true })
+  async updateStudio(
     userId: string,
-    subscriptionData: UpdateSubscriptionDto,
+    studioId: string,
   ): Promise<SubscriptionResponseDto> {
-    // Find original subscription to compare
+    // Get new studio details
+    const newStudio = await this.prismaService.homeStudio.findUnique({
+      where: { id: studioId },
+    });
+
+    if (!newStudio) {
+      throw new HttpException('Studio not found', HttpStatus.NOT_FOUND);
+    }
+
+    // Find original subscription to get original studio details
     const originalsubscription =
       await this.subscriptionRepository.getSubscriptionByUserId(userId, {
         include: { studio: true },
       });
 
+    // Update subscription dates in chargebee for new studio timezone
+    const oldTimezone = originalsubscription.studio.timezone;
+    const newTimezone = newStudio.timezone;
+
+    const needsBillingDateAdjustment = needsTimezoneAdjustment(
+      oldTimezone,
+      newTimezone,
+      originalsubscription.next_billing_date,
+    );
+
+    const needsCreditEndDateAdjustment = needsTimezoneAdjustment(
+      oldTimezone,
+      newTimezone,
+      originalsubscription.credit_end_date,
+    );
+
+    const needsAdjustment =
+      needsBillingDateAdjustment || needsCreditEndDateAdjustment;
+
+    let convertedNextBillingDate: Date | null = null;
+    let convertedEndDate: Date | null = null;
+    let convertedCreditEndDate: Date | null = null;
+
+    if (needsAdjustment) {
+      try {
+        // Check if subscription status allows date changes (Chargebee doesn't allow changing NBD of future subs)
+        const isFutureSub =
+          originalsubscription.status === SubscriptionStatus.FUTURE;
+
+        if (!isFutureSub && needsBillingDateAdjustment) {
+          // Convert next_billing_date and end_date to new timezone
+          convertedNextBillingDate = convertDateToNewTimezone(
+            originalsubscription.next_billing_date,
+            oldTimezone,
+            newTimezone,
+          );
+
+          convertedEndDate = convertDateToNewTimezone(
+            originalsubscription.end_date,
+            oldTimezone,
+            newTimezone,
+          );
+
+          // Update Chargebee with converted next billing date
+          await this.chargebeeService.updateNextBillingDate(
+            originalsubscription.chargebee_id,
+            toTimestampInSeconds(convertedNextBillingDate),
+          );
+        }
+
+        // Convert credit_end_date to new timezone
+        if (needsCreditEndDateAdjustment) {
+          convertedCreditEndDate = convertDateToNewTimezone(
+            originalsubscription.credit_end_date,
+            oldTimezone,
+            newTimezone,
+          );
+        }
+      } catch (error) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName(
+            'Update Studio - Chargebee Date Update Error',
+          );
+          Sentry.captureException(error);
+        });
+        // Re-throw to prevent DB update if Chargebee fails
+        throw error;
+      }
+    }
+
+    // Prepare update data
+    const updateData: any = { studio_id: newStudio.id };
+
+    if (needsAdjustment) {
+      if (convertedNextBillingDate) {
+        updateData.next_billing_date = convertedNextBillingDate;
+      }
+      if (convertedEndDate) {
+        updateData.end_date = convertedEndDate;
+      }
+      if (convertedCreditEndDate) {
+        updateData.credit_end_date = convertedCreditEndDate;
+      }
+    }
+
+    const updatedSubscription = await this.prismaService.subscription.update({
+      where: { user_id: userId },
+      data: updateData,
+      include: {
+        user: { include: { country: true } },
+        studio: true,
+      },
+    });
+
+    // Update annual plan cron job if subscription is annual and credit_end_date was adjusted
+    if (
+      needsAdjustment &&
+      updatedSubscription.billing_period === 'year' &&
+      convertedCreditEndDate
+    ) {
+      await this.helperService.updateAnnualSubscriptionCronJob(
+        updatedSubscription.id,
+        convertedCreditEndDate,
+      );
+    }
+
+    // Update Chargebee custom field
+    await this.chargebeeService.updateHomeStudioField(
+      updatedSubscription.studio.name,
+      {
+        customerId: updatedSubscription.user.chargebee_id,
+        subscriptionId: updatedSubscription.chargebee_id,
+      },
+    );
+
+    // Update user-level home studio in Segment identify
+    await this.analyticsService.identify(userId, {
+      home_studio: updatedSubscription.studio.name,
+      home_studio_timezone: updatedSubscription.studio.timezone,
+    });
+
+    if (!updatedSubscription.all_access) {
+      // Cancel bookings in old studio for non-all-access members
+      await this.bookingService.removeBookingsAfterDate(
+        updatedSubscription.user.id,
+        await this.helperService.getCurrentDate(),
+        {
+          timezone: originalsubscription.studio.timezone,
+          setStartDateToMidnight: false,
+        },
+      );
+
+      // Update Kisi Group access on studio change (for non-all-access members)
+      try {
+        await withRegionalKisiGuard(updatedSubscription.user, async () => {
+          await this.kisiService.updateRoles(updatedSubscription.user.kisi_id, {
+            allAccess: false,
+            group_id: parseInt(updatedSubscription.studio.kisi_group_id),
+          });
+        });
+      } catch (error) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Update Studio - Kisi error');
+          Sentry.captureException(error);
+        });
+      }
+    }
+
+    // Track event
+    try {
+      await this.analyticsService.track(
+        'CHANGE_HOME_STUDIO',
+        { userId },
+        {
+          studio_id: updatedSubscription.studio.id,
+          studio: updatedSubscription.studio.name,
+        },
+      );
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Update Studio - Segment error');
+        Sentry.captureException(error);
+      });
+    }
+
+    return this.findByUserId(userId);
+  }
+
+  // Only used for changing studio - perhaps a better name is needed
+  async update(
+    userId: string,
+    subscriptionData: UpdateSubscriptionDto,
+  ): Promise<SubscriptionResponseDto> {
     // Clone and remove is_admin_action field from DTO
     const updateData = { ...subscriptionData };
     delete updateData.is_admin_action;
@@ -602,16 +793,12 @@ export class SubscriptionsService {
       },
     });
 
-    let eventName = 'CHANGE_SUB';
-
-    const isRoaming = !!updatedSubscription.all_access;
-
     const properties: any = {
       studio_id: updatedSubscription.studio_id,
       studio: updatedSubscription.studio.name,
       plan: updatedSubscription.chargebee.name,
       plan_cadence: updatedSubscription.billing_period,
-      all_access: isRoaming,
+      all_access: !!updatedSubscription.all_access,
       renewal_date: updatedSubscription.next_billing_date,
       membership_start_date: updatedSubscription.start_date,
       country: updatedSubscription.user.country.name,
@@ -619,58 +806,8 @@ export class SubscriptionsService {
       region: updatedSubscription.user.country.name,
     };
 
-    if (subscriptionData.studio_id) {
-      // Update chargebee custom field
-      await this.chargebeeService.updateHomeStudioField(
-        updatedSubscription.studio.name,
-        {
-          customerId: updatedSubscription.user.chargebee_id,
-          subscriptionId: updatedSubscription.chargebee_id,
-        },
-      );
-
-      eventName = 'CHANGE_HOME_STUDIO';
-      properties.old_studio = originalsubscription.studio.name;
-
-      // Update user-level home studio in Segment identify
-      try {
-        await this.analyticsService.identify(userId, {
-          home_studio: updatedSubscription.studio.name,
-          home_studio_timezone: updatedSubscription.studio?.timezone,
-          membership_status: updatedSubscription.status,
-          plan_cadence: updatedSubscription.billing_period,
-          plan: updatedSubscription.chargebee.name,
-          renewal_date: updatedSubscription.next_billing_date,
-          all_access: !!updatedSubscription.all_access,
-          region_code: updatedSubscription.user.country.country_code,
-          region: updatedSubscription.user.country.name,
-        });
-      } catch (error) {
-        Sentry.captureException(error);
-      }
-
-      // Update Kisi Group access on studio change (for non-all-access members)
-      if (!isRoaming) {
-        try {
-          await withRegionalKisiGuard(updatedSubscription.user, async () => {
-            await this.kisiService.updateRoles(
-              updatedSubscription.user.kisi_id,
-              {
-                allAccess: false,
-                group_id: parseInt(updatedSubscription.studio.kisi_group_id),
-              },
-            );
-          });
-        } catch (error) {
-          Sentry.getCurrentScope()
-            .setTransactionName('Update Subscription - Kisi error')
-            .captureException(error);
-        }
-      }
-    }
-
     try {
-      await this.analyticsService.track(eventName, { userId }, properties);
+      await this.analyticsService.track('CHANGE_SUB', { userId }, properties);
     } catch (error) {
       Sentry.captureException(error);
     }

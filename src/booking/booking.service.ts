@@ -527,9 +527,15 @@ export class BookingService {
     endDate?: Date | string,
     {
       timezone,
+      setStartDateToMidnight = true, // Defaults to true for most cases
       includeFullEndDay,
       excludeWaitlist,
-    }: { timezone?: string; includeFullEndDay?: boolean; excludeWaitlist?: boolean } = {},
+    }: {
+      timezone?: string;
+      setStartDateToMidnight?: boolean;
+      includeFullEndDay?: boolean;
+      excludeWaitlist?: boolean;
+    } = {},
     studioId?: string,
   ) {
     try {
@@ -543,7 +549,7 @@ export class BookingService {
         user_id: userId,
         deleted_at: null,
         date: {
-          gt: dayStart,
+          gt: setStartDateToMidnight ? dayStart : startDate,
         },
       };
 
@@ -647,10 +653,19 @@ export class BookingService {
     }
   }
 
-  async removeBookingsAfterDate(userId: string, date: Date) {
+  async removeBookingsAfterDate(
+    userId: string,
+    date: Date,
+    options: { timezone?: string; setStartDateToMidnight?: boolean } = {},
+  ) {
     try {
       // Find all the bookings after given date
-      const bookings = await this.findBookingsByDate(userId, date);
+      const bookings = await this.findBookingsByDate(
+        userId,
+        date,
+        undefined,
+        options,
+      );
 
       if (bookings.length > 0) {
         const removedBookings = await this.removeBookings(bookings);
@@ -933,9 +948,12 @@ export class BookingService {
               include: {
                 studio: { include: { booking_settings: true, state: true } },
                 user: {
-                  include: { subscription: { include: { chargebee: true } }, country: {
-                    include: { door_access_provider: true },
-                  } },
+                  include: {
+                    subscription: { include: { chargebee: true } },
+                    country: {
+                      include: { door_access_provider: true },
+                    },
+                  },
                 },
                 class: {
                   include: { class_type: true },
