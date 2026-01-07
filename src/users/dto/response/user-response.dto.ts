@@ -1,4 +1,5 @@
-import { Exclude, Expose, Type } from 'class-transformer';
+import { Exclude, Expose, Transform, Type } from 'class-transformer';
+import { normalizeDateOnlyToNoon } from 'src/helpers/date-converters';
 import { BillingAddressDto, CountryDto } from 'src/subscriptions/dto/response/subscription-response.dto';
 
 // Define the DTO for the nested subscription
@@ -39,6 +40,8 @@ export class UserResponseDto {
   @Expose() kisi_id: number;
   @Expose() phone: string;
   @Expose() reset_token: string | null;
+  // Normalize the birth_date with timezone adjustment to noon (12:00:00) UTC
+  @Transform(({ value }) => normalizeDateOnlyToNoon(value))
   @Expose() birth_date: Date;
   @Expose() card_type: string;
   @Expose() masked_card_number: string;

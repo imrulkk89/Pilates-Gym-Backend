@@ -5,6 +5,7 @@ import { InvoiceWithUserSubscription } from 'src/invoice/types';
 import { addYears, getYear, isBefore, setYear } from 'date-fns';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { countryReplyEmailMetrics } from 'src/country/helpers';
+import { normalizeDateOnlyToNoon } from 'src/helpers/date-converters';
 
 type BillingAddress = {
   line_1?: string;
@@ -56,7 +57,9 @@ export const getIdentifyMetrics = async (
 
   const nextBill = singleBill + roamingPrice;
 
-  let nextBirthDay = setYear(user.birth_date, getYear(new Date()));
+  // Normalize birth_date before date calculations to prevent timezone issues
+  const normalizedBirthDate = normalizeDateOnlyToNoon(user.birth_date);
+  let nextBirthDay = setYear(normalizedBirthDate, getYear(new Date()));
 
   if (isBefore(nextBirthDay, new Date())) {
     nextBirthDay = addYears(nextBirthDay, 1);
@@ -71,9 +74,9 @@ export const getIdentifyMetrics = async (
       ? `${user.card_exp_month}/${user.card_exp_year}`
       : null,
     card_last_4_digits: user.masked_card_number?.slice(-4) ?? null,
-    dob: user.birth_date,
+    dob: normalizedBirthDate,
     next_birth_day: nextBirthDay,
-    year_of_birth: getYear(user.birth_date),
+    year_of_birth: getYear(normalizedBirthDate),
     email_consent: user.marketing_email,
     email: user.email,
     first_name: user.first_name,
