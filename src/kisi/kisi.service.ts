@@ -210,9 +210,16 @@ export class KisiService {
     if (allAccess) {
       const groupId = this.kisiAllAccessGroupId[country_code];
       if (!groupId) {
-        Sentry.getCurrentScope()
-          .setTransactionName('Kisi all-access group error')
-          .captureException(new Error(`No Kisi all-access group configured for country: ${country_code}`));
+        const err = new Error(
+          `No Kisi all-access group configured for country: ${country_code}`,
+        );
+
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Kisi all-access group error');
+          scope.captureException(err);
+        });
+
+        throw err;
       }
       options.group_id = groupId;
     }
