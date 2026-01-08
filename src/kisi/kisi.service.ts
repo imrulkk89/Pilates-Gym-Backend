@@ -5,7 +5,6 @@ import * as Sentry from '@sentry/nestjs';
 import { AxiosError } from 'axios';
 import { catchError, firstValueFrom } from 'rxjs';
 import delay from 'src/helpers/delay';
-import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { kisiCommonMetrics } from 'src/segment/common/metrics';
 import { KISI_NON_STUDIO_GROUPS } from './constants';
@@ -21,7 +20,6 @@ export class KisiService {
     configService: ConfigService,
     private readonly httpService: HttpService,
     private readonly analyticsService: AnalyticsService,
-    private readonly prismaService: PrismaService,
   ) {
     this.kisiEndpoint = configService.get<string>('KISI_API_ENDPOINT');
     this.apiKey = configService.get<string>('KISI_API_KEY');
