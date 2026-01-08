@@ -13,7 +13,7 @@ import { KISI_NON_STUDIO_GROUPS } from './constants';
 export class KisiService {
   private kisiEndpoint: string;
   private apiKey: string;
-  private kisiAllAccessGroupId: number | { AU: number; NZ: number };
+  private kisiAllAccessGroupId: { AU: number; NZ: number };
   private disableKisi: boolean;
 
   constructor(
@@ -210,7 +210,9 @@ export class KisiService {
     if (allAccess) {
       const groupId = this.kisiAllAccessGroupId[country_code];
       if (!groupId) {
-        throw new Error(`No Kisi all-access group configured for country: ${country_code}`);
+        Sentry.getCurrentScope()
+          .setTransactionName('Kisi all-access group error')
+          .captureException(new Error(`No Kisi all-access group configured for country: ${country_code}`));
       }
       options.group_id = groupId;
     }
