@@ -17,7 +17,7 @@ export async function withRegionalKisiGuard(
   }
 
   const doorAccessProvider = user.country?.door_access_provider;
-  const countryCode = user?.country?.country_code || 'AU';
+  const countryCode = user?.country?.country_code ?? 'AU';
 
   if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
     await callback(countryCode);

@@ -304,7 +304,7 @@ export class WebhookService {
 
           // Update Kisi access groups on remove Roaming (only if Kisi is the door access provider)
           try {
-            await withRegionalKisiGuard(subscription.user, async ( countryCode: string) => {
+            await withRegionalKisiGuard(subscription.user, async (countryCode: string) => {
               await this.kisiService.updateRoles(subscription.user.kisi_id, countryCode, {
                 allAccess: false,
                 group_id: parseInt(subscription.studio.kisi_group_id),
