@@ -9,7 +9,7 @@ import { DoorAccessProviderType } from '@prisma/client';
  */
 export async function withRegionalKisiGuard(
   user: any,
-  callback: () => Promise<void>,
+  callback: (countryCode: string) => Promise<void>,
 ): Promise<void> {
   // If no user provided, don't execute (for methods without user context)
   if (!user) {
@@ -17,7 +17,9 @@ export async function withRegionalKisiGuard(
   }
 
   const doorAccessProvider = user.country?.door_access_provider;
+  const countryCode = user?.country?.country_code ?? 'AU';
+
   if (doorAccessProvider?.name === DoorAccessProviderType.KISI) {
-    await callback();
+    await callback(countryCode);
   }
 }
