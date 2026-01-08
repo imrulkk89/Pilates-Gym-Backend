@@ -192,7 +192,7 @@ export class KisiService {
     });
   }
 
-  async assignRoles(
+  private async assignRoles(
     kisi_user_id: number,
     country_code: string,
     {
