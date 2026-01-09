@@ -20,16 +20,18 @@ import {
   subDays,
 } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
+import { BookingService } from 'src/booking/booking.service';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { ChargebeePlanPrice } from 'src/chargebee/types';
 import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { DoorAccessService } from 'src/door-access/door-access.service';
 import {
+  convertDateToNewTimezone,
   fromTimestampInSeconds,
   needsTimezoneAdjustment,
-  convertDateToNewTimezone,
   toTimestampInSeconds,
 } from 'src/helpers/date-converters';
+import { HelperService } from 'src/helpers/helper.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
 import { KisiService } from 'src/kisi/kisi.service';
@@ -56,8 +58,6 @@ import {
 } from './repository/subscription.repository.interface';
 import { PlanSetPriceWithInfo } from './types/subscription';
 import { SubscriptionStatus } from './types/subscriptionStatus';
-import { BookingService } from 'src/booking/booking.service';
-import { HelperService } from 'src/helpers/helper.service';
 
 @Injectable()
 export class SubscriptionsService {
@@ -734,8 +734,8 @@ export class SubscriptionsService {
 
       // Update Kisi Group access on studio change (for non-all-access members)
       try {
-        await withRegionalKisiGuard(updatedSubscription.user, async () => {
-          await this.kisiService.updateRoles(updatedSubscription.user.kisi_id, {
+        await withRegionalKisiGuard(updatedSubscription.user, async (countryCode: string) => {
+          await this.kisiService.updateRoles(updatedSubscription.user.kisi_id, countryCode, {
             allAccess: false,
             group_id: parseInt(updatedSubscription.studio.kisi_group_id),
           });
@@ -902,8 +902,8 @@ export class SubscriptionsService {
 
       // Update Kisi access groups to all-access
       try {
-        await withRegionalKisiGuard(userSubscription.user, async () => {
-          await this.kisiService.updateRoles(userSubscription.user.kisi_id, {
+        await withRegionalKisiGuard(userSubscription.user, async ( countryCode: string) => {
+          await this.kisiService.updateRoles(userSubscription.user.kisi_id, countryCode, {
             allAccess: true,
           });
         });

@@ -35,6 +35,7 @@ import {
   ChargebeeSubscriptionUpdateOptions,
   CreateInvoiceEstimateInput,
   CreateItemsEstimateInput,
+  Address,
   ShopItem,
   SubscriptionList,
 } from './types';
@@ -494,7 +495,6 @@ export class ChargebeeService {
       const region = await this.prismaService.country.findUniqueOrThrow({
         where: { id: regionId },
       });
-
       const prices = await this.prismaService.chargebeeItem.findMany({
         where: { currency: region.currency, is_default: true },
         include: { chargebee: true },
@@ -1111,7 +1111,28 @@ export class ChargebeeService {
     const params = chargebeeInvoiceEstimateParams(input);
 
     const { estimate } = await this.chargebee.estimate
-      .create_invoice_for_items(params as any)
+      .create_invoice_for_items(params)
+      .request();
+
+    return estimate;
+  }
+
+  @ChargebeeException()
+  async getAddonEstimate(
+    subscriptionId: string,
+    addonItem: { item_price_id: string; quantity: number; unit_price?: number },
+    couponIds?: Array<string>,
+    shippingAddress?: Address,
+  ): Promise<ChargebeeEstimate> {
+    const { estimate } = await this.chargebee.estimate
+      .update_subscription_for_items({
+        subscription: { id: subscriptionId },
+        subscription_items: [addonItem],
+        coupon_ids: couponIds && couponIds.length > 0 ? couponIds : [],
+        ...(shippingAddress ? { shipping_address: shippingAddress } : {}),
+        prorate: false, // prorate is basically a discounted price to avoid charging a user full price for something they added midway through their subscription
+        // We have usually tried to avoid pro-rata charges in our app, because it has caused confusion / issues in the past.
+      })
       .request();
 
     return estimate;

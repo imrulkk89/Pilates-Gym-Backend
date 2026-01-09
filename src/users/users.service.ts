@@ -322,7 +322,7 @@ export class UsersService {
       // Create Kisi Member account after user + subscription are created
       // Only create if Kisi is the door access provider for the user's country
       try {
-        await withRegionalKisiGuard(user, async () => {
+        await withRegionalKisiGuard(user, async (countryCode: string) => {
           // Find or create Kisi member
           const kisiMember = await this.kisiService.findOrCreateMember(
             createUserDto.email.toLowerCase(),
@@ -339,7 +339,7 @@ export class UsersService {
 
           // Assign Kisi Roles after user + subscription are created
           if (isRoaming) {
-            await this.kisiService.updateRoles(kisiMember.id, {
+            await this.kisiService.updateRoles(kisiMember.id, countryCode, {
               allAccess: true,
             });
           } else {
@@ -347,7 +347,7 @@ export class UsersService {
               where: { id: createUserDto.studio_id },
             });
 
-            await this.kisiService.updateRoles(kisiMember.id, {
+            await this.kisiService.updateRoles(kisiMember.id, countryCode, {
               allAccess: false,
               group_id: parseInt(studio.kisi_group_id),
             });
@@ -524,7 +524,7 @@ export class UsersService {
           });
 
           try {
-            await withRegionalKisiGuard(userWithCountry, async () => {
+            await withRegionalKisiGuard(userWithCountry, async ( countryCode: string ) => {
               // Find or create Kisi member
               const kisiMember = await this.kisiService.findOrCreateMember(
                 chargebeeUser.customer.email.toLowerCase(),
@@ -549,7 +549,7 @@ export class UsersService {
                 kisiOptions.group_id = parseInt(studio.kisi_group_id);
               }
 
-              await this.kisiService.updateRoles(kisiMember.id, kisiOptions);
+              await this.kisiService.updateRoles(kisiMember.id, countryCode, kisiOptions);
             });
           } catch (error) {
             Sentry.captureException(error);
@@ -784,7 +784,7 @@ export class UsersService {
     // Send user email about Kisi update
     if (updateUserDto.email && originalUser.email !== updateUserDto.email) {
       try {
-        await withRegionalKisiGuard(originalUser, async () => {
+        await withRegionalKisiGuard(originalUser, async (countryCode: string) => {
           // Find or create new Kisi member
           const kisiMember = await this.kisiService.findOrCreateMember(
             updateUserDto.email,
@@ -802,6 +802,7 @@ export class UsersService {
             await this.kisiService.duplicateAccessRoles(
               originalUser.kisi_id,
               kisiMember.id,
+              countryCode
             );
 
             // Revoke access on old Kisi account

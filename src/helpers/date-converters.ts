@@ -143,3 +143,30 @@ export function convertDateToNewTimezone(
   // Convert that local time to UTC using new timezone
   return fromZonedTime(localTime, newTimezone);
 }
+
+/**
+ * Normalizes a date-only value (stored as DateTime in DB) to noon (12:00) UTC.
+ * This prevents timezone shifting issues when the date is converted to the user's local timezone.
+ * 
+ * When a date-only value is stored in the database, Prisma returns it as a DateTime with 00:00 UTC.
+ * When this is converted to a user's timezone (especially west of GMT), it can shift to the previous day.
+ * By setting the time to noon, we ensure the date remains correct regardless of timezone offset.
+ *
+ * @param date - The date to normalize (can be Date, null, or undefined)
+ * @returns A new Date object with time set to 12:00:00 UTC, or null/undefined if input was null/undefined
+ */
+export function normalizeDateOnlyToNoon(
+  date: Date | null | undefined,
+): Date | null | undefined {
+  if (!date) {
+    return date;
+  }
+
+  // Create a new Date object to avoid mutating the original
+  const normalized = new Date(date);
+  
+  // Set time to noon (12:00:00) UTC
+  normalized.setUTCHours(12, 0, 0, 0);
+  
+  return normalized;
+}
