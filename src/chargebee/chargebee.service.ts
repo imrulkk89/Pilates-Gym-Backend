@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Country } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import { ChargeBee, _customer, _payment_source } from 'chargebee-typescript';
 import {
@@ -17,6 +18,7 @@ import {
 } from 'src/helpers/date-converters';
 import delay from 'src/helpers/delay';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { HomeStudioWithCountry } from 'src/studio/types';
 import { PlanSetPriceWithPrice } from 'src/subscriptions/types/subscription';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import {
@@ -24,24 +26,22 @@ import {
   CreateUserDto,
 } from 'src/users/dto/create-user.dto';
 import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
+import { legalEntityRegionMap } from './constants/legal-entity-fields';
 import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
 import {
   chargebeeInvoiceEstimateParams,
   mapToChargebeeParams,
 } from './helpers/chargebee-estimate-mapper.helper';
 import {
+  Address,
   ChargebeePlanPrice,
   ChargebeeRequestOptions,
   ChargebeeSubscriptionUpdateOptions,
   CreateInvoiceEstimateInput,
   CreateItemsEstimateInput,
-  Address,
   ShopItem,
   SubscriptionList,
 } from './types';
-import { HomeStudioWithCountry } from 'src/studio/types';
-import { legalEntityRegionMap } from './constants/legal-entity-fields';
-import { Country } from '@prisma/client';
 
 @Injectable()
 export class ChargebeeService {
@@ -1136,5 +1136,14 @@ export class ChargebeeService {
       .request();
 
     return estimate;
+  }
+
+  @ChargebeeException()
+  async updateSubscriptionCoupons(subscriptionId: string, couponIds: string[]) {
+    return this.chargebee.subscription.update_for_items(subscriptionId, {
+      coupon_ids: couponIds,
+      replace_coupon_list: true,
+    })
+    .request();
   }
 }
