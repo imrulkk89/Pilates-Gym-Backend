@@ -69,6 +69,15 @@ export class ChargebeeService {
     };
   }
 
+  async sslTest(): Promise<any> {
+    const sslTestChargebee = new ChargeBee();
+    sslTestChargebee.configure({
+      site: 'ssl-validation-test',
+      api_key: 'test_abc',
+    });
+    return sslTestChargebee.customer.list().request();
+  }
+
   private getGatewayIdForCountry(
     homeStudio: HomeStudioWithCountry,
   ): string | undefined {
