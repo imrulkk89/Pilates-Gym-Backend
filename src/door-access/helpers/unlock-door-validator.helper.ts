@@ -160,6 +160,10 @@ export class UnlockDoorValidator {
       return mapStatusToResponse(
         DoorUnlockStatusResponseType.error,
         'You do not have an active membership. Please contact support for assistance.',
+        undefined,
+        {
+          studioGoogleMapsUrl: studio.google_maps_url,
+        }
       );
     }
 
@@ -439,6 +443,10 @@ export class UnlockDoorValidator {
       return mapStatusToResponse(
         DoorUnlockStatusResponseType.error,
         `Studio coordinates are not configured for ${studioName}. Please contact support for assistance.`,
+        undefined,
+        {
+          studioGoogleMapsUrl: studio.google_maps_url,
+        }
       );
     }
     

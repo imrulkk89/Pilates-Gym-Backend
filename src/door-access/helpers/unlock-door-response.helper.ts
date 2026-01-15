@@ -7,12 +7,15 @@ import { UNLOCK_WINDOW_MINUTES_BEFORE_START } from './door-access.constants';
  * Maps door unlock status to the native app's expected response format.
  * @param status - The door unlock status
  * @param message - Optional custom message (will use default if not provided)
+ * @param title - Optional custom title (will use default if not provided)
+ * @param data - Optional additional data object to include in the response (e.g., { invoiceId: string })
  * @returns Formatted response with HTTP status code (httpStatus is used to set response status, not included in JSON)
  */
 export function mapStatusToResponse(
   status: DoorUnlockStatusResponseType,
   message?: string,
-  title?: string
+  title?: string,
+  data: Record<string, any> = {},
 ): UnlockDoorResponseWithHttpStatus {
   const statusMap: Record<
     DoorUnlockStatusResponseType,
@@ -128,5 +131,6 @@ export function mapStatusToResponse(
     success: statusInfo.success,
     msgTitle: title || statusInfo.msgTitle,
     msgDescription: message || statusInfo.defaultMsgDescription,
+    data,
   };
 }
