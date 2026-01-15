@@ -623,7 +623,14 @@ export class WebhookService {
         });
 
       if(initialSubscription.coupon){
-        await this.chargebeeService.removeCoupons(subscriptionData.id);
+        try {
+          await this.chargebeeService.removeCoupons(subscriptionData.id);
+        } catch (error) {
+          Sentry.withScope((scope) => {
+            scope.setTransactionName('Chargebee Webhook - Remove Coupons error');
+            scope.captureException(error);
+          });
+        }
       }
 
       const subData: Partial<Subscription> = {
