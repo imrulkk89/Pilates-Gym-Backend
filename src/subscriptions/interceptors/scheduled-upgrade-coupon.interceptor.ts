@@ -1,4 +1,4 @@
-import { CallHandler, ExecutionContext, Inject, Injectable, NestInterceptor } from '@nestjs/common';
+import { CallHandler, ExecutionContext, Inject, Injectable, NestInterceptor, UnauthorizedException } from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
@@ -28,7 +28,7 @@ export class ScheduledUpgradeCouponInterceptor implements NestInterceptor {
         }
 
         if (!userId) {
-            return next.handle();
+            throw new UnauthorizedException('User not found');
         }
 
         const subscription = await this.subscriptionRepository.getSubscriptionByUserId(userId);
