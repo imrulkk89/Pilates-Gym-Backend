@@ -1,36 +1,38 @@
 import {
+  Body,
   Controller,
   Get,
+  Patch,
+  Post,
   Req,
   UseGuards,
-  Post,
-  Body,
-  Patch,
+  UseInterceptors,
 } from '@nestjs/common';
+import * as Sentry from '@sentry/nestjs';
 import { Request } from 'express';
-import { SubscriptionsService } from './subscriptions.service';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
+import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
+import { PendingInvoiceGuard } from 'src/invoice/guards/pending-invoice.guard';
+import { StudioLaunchedGuard } from 'src/studio/guards/studio-launched.guard';
+import { CancelScheduledChangeDto } from './dto/cancel-scheduled-change.dto';
+import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { PauseSubscriptionDto } from './dto/pause-subscription.dto';
 import { ReactivateSubsDto } from './dto/reactivate-cancel-subs.dto';
-import { UpgradeSubscriptionDto } from './dto/upgrade-subscription.dto';
-import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { ReactivateWithCouponDto } from './dto/reactivate-with-coupon.dto';
+import { UnpauseDto } from './dto/unpause.dto';
+import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
+import { UpgradeSubscriptionDto } from './dto/upgrade-subscription.dto';
+import { FutureStatusGuard } from './guards/future-status.guard';
+import { PauseStatusGuard } from './guards/pause-status.guard';
+import { ScheduleChangeGuard } from './guards/schedule-change.guard';
+import { ScheduledUpgradeCouponInterceptor } from './interceptors/scheduled-upgrade-coupon.interceptor';
+import { PauseAllowedGuard } from './pause/guards/pause-allowed.guard';
+import { UnPauseAllowedGuard } from './pause/guards/unpause-allowed.guard';
 import { PauseService } from './pause/pause.service';
 import { DateValidationPipe } from './pause/pipe/date-validation.pipe';
-import { PauseAllowedGuard } from './pause/guards/pause-allowed.guard';
-import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
-import { UnpauseDto } from './dto/unpause.dto';
-import { PendingInvoiceGuard } from 'src/invoice/guards/pending-invoice.guard';
-import { UpgradeService } from './upgrade/upgrade.service';
-import { UnPauseAllowedGuard } from './pause/guards/unpause-allowed.guard';
+import { SubscriptionsService } from './subscriptions.service';
 import { PlanCadenceType } from './types/subscription';
-import { CancelScheduledChangeDto } from './dto/cancel-scheduled-change.dto';
-import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
-import { FutureStatusGuard } from './guards/future-status.guard';
-import { StudioLaunchedGuard } from 'src/studio/guards/studio-launched.guard';
-import { ScheduleChangeGuard } from './guards/schedule-change.guard';
-import { PauseStatusGuard } from './guards/pause-status.guard';
-import * as Sentry from '@sentry/nestjs';
+import { UpgradeService } from './upgrade/upgrade.service';
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -165,6 +167,7 @@ export class SubscriptionsController {
   }
 
   @UseGuards(JwtOrTokenAuthGuard, PauseStatusGuard)
+  @UseInterceptors(ScheduledUpgradeCouponInterceptor)
   @Patch('upgrade-plan')
   async upgradePlan(@Req() req: Request, @Body() body: UpgradeSubscriptionDto) {
     const userId = req.user['sub'];
