@@ -69,6 +69,15 @@ export class ChargebeeService {
     };
   }
 
+  async sslTest(): Promise<any> {
+    const sslTestChargebee = new ChargeBee();
+    sslTestChargebee.configure({
+      site: 'ssl-validation-test',
+      api_key: 'test_abc',
+    });
+    return sslTestChargebee.customer.list().request();
+  }
+
   private getGatewayIdForCountry(
     homeStudio: HomeStudioWithCountry,
   ): string | undefined {
@@ -981,7 +990,13 @@ export class ChargebeeService {
   async createCharge(
     customerId: string,
     priceId: string,
-    autoCollection = 'on',
+    chargeDetails: {
+      autoCollection?: 'on' | 'off';
+      shippingAddress?: Address;
+    } = {
+      autoCollection: 'on',
+      shippingAddress: null,
+    },
   ) {
     const planSetPrice = await this.getPlanSetPrice(customerId, priceId);
     if (!planSetPrice) {
@@ -994,7 +1009,8 @@ export class ChargebeeService {
       .create_for_charge_items_and_charges({
         customer_id: customerId,
         item_prices: [this.getItemPriceIdFromPlanSet(planSetPrice)],
-        auto_collection: autoCollection,
+        auto_collection: chargeDetails.autoCollection,
+        shipping_address: chargeDetails.shippingAddress,
       })
       .request();
 
@@ -1146,5 +1162,14 @@ export class ChargebeeService {
       .request();
 
     return subscription;
+  }
+  
+  @ChargebeeException()
+  async updateSubscriptionCoupons(subscriptionId: string, couponIds: string[]) {
+    return this.chargebee.subscription.update_for_items(subscriptionId, {
+      coupon_ids: couponIds,
+      replace_coupon_list: true,
+    })
+    .request();
   }
 }

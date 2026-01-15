@@ -9,6 +9,7 @@ import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { HelperModule } from 'src/helpers/helper.module';
 import { InvoiceModule } from 'src/invoice/invoice.module';
 import { PrismaModule } from 'src/prisma/prisma.module';
+import { StudioModule } from 'src/studio/studio.module';
 import { SchedulerController } from './scheduler.controller';
 import { SchedulerService } from './scheduler.service';
 import { TaskService } from './task.service';
@@ -29,6 +30,7 @@ import { TaskService } from './task.service';
       adapter: BullMQAdapter, //or use BullAdapter if you're using bull instead of bullMQ
     }),
     forwardRef(() => HelperModule),
+    StudioModule,
   ],
   exports: [SchedulerService, TaskService],
   controllers: [SchedulerController],

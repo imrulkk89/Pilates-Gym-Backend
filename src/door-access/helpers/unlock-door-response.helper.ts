@@ -95,6 +95,30 @@ export function mapStatusToResponse(
       msgTitle: 'User Not Found',
       defaultMsgDescription: 'User not found.',
     },
+    [DoorUnlockStatusResponseType.membership_expired]: {
+      httpStatus: HttpStatus.OK,
+      success: false,
+      msgTitle: 'No Active Membership',
+      defaultMsgDescription: 'Reactivate to book and attend classes.',
+    },
+    [DoorUnlockStatusResponseType.membership_paused]: {
+      httpStatus: HttpStatus.OK,
+      success: false,
+      msgTitle: 'Membership Paused',
+      defaultMsgDescription: 'Your membership is currently paused. Resume your membership to book and attend classes.',
+    },
+    [DoorUnlockStatusResponseType.membership_future]: {
+      httpStatus: HttpStatus.OK,
+      success: false,
+      msgTitle: 'Membership Not Active Yet',
+      defaultMsgDescription: 'Your membership starts in the future. Please contact support for assistance.',
+    },
+    [DoorUnlockStatusResponseType.payment_due]: {
+      httpStatus: HttpStatus.OK,
+      success: false,
+      msgTitle: 'Payment Overdue',
+      defaultMsgDescription: 'Make the payment now to gain access to the studio.',
+    },
   };
 
   const statusInfo = statusMap[status];

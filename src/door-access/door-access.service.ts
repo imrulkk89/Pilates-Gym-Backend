@@ -14,6 +14,7 @@ import { mapProviderErrorToResponse } from './helpers/error-handler.helper';
 import { ActivityService } from 'src/activity/activity.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { BookingService } from 'src/booking/booking.service';
+import { InvoiceService } from 'src/invoice/invoice.service';
 import { AccessControlType } from '@prisma/client';
 import { ActivityTrackingHelper } from './helpers/activity-tracking.helper';
 
@@ -35,6 +36,7 @@ export class DoorAccessService {
     private readonly activityService: ActivityService,
     private readonly analyticsService: AnalyticsService,
     private readonly bookingService: BookingService,
+    private readonly invoiceService: InvoiceService,
   ) {}
 
   /**
@@ -145,6 +147,7 @@ export class DoorAccessService {
       this.loggerService,
       this.logger,
       this.bookingService,
+      this.invoiceService,
     );
 
     // Initialize validator

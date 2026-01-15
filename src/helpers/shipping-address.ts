@@ -51,6 +51,18 @@ function isValidStudioShipping(
     : !!studio.country?.country_code;
 }
 
+export function formatStudioShippingAddressForChargebee(
+  studio: StudioLocation,
+): Address {
+  return {
+    line1: studio.address_1 ?? undefined,
+    city: studio.city ?? undefined,
+    state: studio.state?.name ?? undefined,
+    zip: studio.postal_code ?? undefined,
+    country: studio.country?.country_code ?? undefined,
+  };
+}
+
 export function selectShippingAddress({
   dtoShippingAddress: dtoShipping,
   studio,
@@ -78,13 +90,7 @@ export function selectShippingAddress({
     return { shippingAddress: null, hasValidShippingAddress: false };
   }
 
-  const shippingAddress: Address = {
-    line1: studio.address_1 ?? undefined,
-    city: studio.city ?? undefined,
-    state: studio.state?.name ?? undefined,
-    zip: studio.postal_code ?? undefined,
-    country: studio.country?.country_code ?? undefined,
-  };
+  const shippingAddress = formatStudioShippingAddressForChargebee(studio);
 
   return { shippingAddress, hasValidShippingAddress: true };
 }
