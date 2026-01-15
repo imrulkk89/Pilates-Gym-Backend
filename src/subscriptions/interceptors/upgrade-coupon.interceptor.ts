@@ -50,7 +50,7 @@ export class UpgradeCouponInterceptor implements NestInterceptor {
         return next.handle();
     }
 
-    @CatchWithSentry('ScheduledUpgradeCouponInterceptor: DB update failed', { rethrowError: true })
+    @CatchWithSentry('UpgradeCouponInterceptor: DB update failed', { rethrowError: true })
     private async saveCouponToDB(userId: string, coupon: string, couponAppliedAt: Date, couponEndDate: Date | null): Promise<void> {
         await this.subscriptionRepository.updateByUserId(userId, {
             coupon,
