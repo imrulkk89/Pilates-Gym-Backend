@@ -1154,6 +1154,16 @@ export class ChargebeeService {
     return estimate;
   }
 
+
+  @ChargebeeException()
+  async removeCoupons(subscriptionId: string): Promise<ChargebeeSubscription> {
+    const { subscription } = await this.chargebee.subscription
+      .remove_coupons(subscriptionId)
+      .request();
+
+    return subscription;
+  }
+  
   @ChargebeeException()
   async updateSubscriptionCoupons(subscriptionId: string, couponIds: string[]) {
     return this.chargebee.subscription.update_for_items(subscriptionId, {

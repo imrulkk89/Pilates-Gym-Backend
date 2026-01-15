@@ -4,6 +4,7 @@ import {
   PriceType,
   ScheduledJobType,
   ScheduledSubscriptionChange,
+  Subscription,
   SubscriptionItem,
   User,
 } from '@prisma/client';
@@ -621,11 +622,30 @@ export class WebhookService {
           where: { chargebee_id: subscriptionData.id },
         });
 
+      if(initialSubscription.coupon){
+        try {
+          await this.chargebeeService.removeCoupons(subscriptionData.id);
+        } catch (error) {
+          Sentry.withScope((scope) => {
+            scope.setTransactionName('Chargebee Webhook - Remove Coupons error');
+            scope.captureException(error);
+          });
+        }
+      }
+
+      const subData: Partial<Subscription> = {
+        status: SubscriptionStatus.CANCELED,
+      };
+
+      if(initialSubscription.coupon){
+        subData.coupon = null;
+        subData.coupon_applied_at = null;
+        subData.coupon_expire_at = null;
+      }
+
       const subscription = await this.prismaService.subscription.update({
         where: { chargebee_id: subscriptionData.id },
-        data: {
-          status: SubscriptionStatus.CANCELED,
-        },
+        data: subData,
         include: {
           studio: true,
           user: {
