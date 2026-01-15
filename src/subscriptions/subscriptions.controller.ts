@@ -25,7 +25,7 @@ import { UpgradeSubscriptionDto } from './dto/upgrade-subscription.dto';
 import { FutureStatusGuard } from './guards/future-status.guard';
 import { PauseStatusGuard } from './guards/pause-status.guard';
 import { ScheduleChangeGuard } from './guards/schedule-change.guard';
-import { ScheduledUpgradeCouponInterceptor } from './interceptors/scheduled-upgrade-coupon.interceptor';
+import { UpgradeCouponInterceptor } from './interceptors/upgrade-coupon.interceptor';
 import { PauseAllowedGuard } from './pause/guards/pause-allowed.guard';
 import { UnPauseAllowedGuard } from './pause/guards/unpause-allowed.guard';
 import { PauseService } from './pause/pause.service';
@@ -167,7 +167,7 @@ export class SubscriptionsController {
   }
 
   @UseGuards(JwtOrTokenAuthGuard, PauseStatusGuard)
-  @UseInterceptors(ScheduledUpgradeCouponInterceptor)
+  @UseInterceptors(UpgradeCouponInterceptor)
   @Patch('upgrade-plan')
   async upgradePlan(@Req() req: Request, @Body() body: UpgradeSubscriptionDto) {
     const userId = req.user['sub'];
