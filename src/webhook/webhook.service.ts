@@ -4,6 +4,7 @@ import {
   PriceType,
   ScheduledJobType,
   ScheduledSubscriptionChange,
+  Subscription,
   SubscriptionItem,
   User,
 } from '@prisma/client';
@@ -621,11 +622,23 @@ export class WebhookService {
           where: { chargebee_id: subscriptionData.id },
         });
 
+      if(initialSubscription.coupon){
+        await this.chargebeeService.removeCoupons(subscriptionData.id);
+      }
+
+      const subData: Partial<Subscription> = {
+        status: SubscriptionStatus.CANCELED,
+      };
+
+      if(initialSubscription.coupon){
+        subData.coupon = null;
+        subData.coupon_applied_at = null;
+        subData.coupon_expire_at = null;
+      }
+
       const subscription = await this.prismaService.subscription.update({
         where: { chargebee_id: subscriptionData.id },
-        data: {
-          status: SubscriptionStatus.CANCELED,
-        },
+        data: subData,
         include: {
           studio: true,
           user: {

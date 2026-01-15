@@ -207,23 +207,16 @@ export class UpgradeService {
       await this.subscriptionsService.findByUserId(userId);
 
     if (removeScheduledChanges) {
-      if (subscriptionWithChanges?.coupon) {
-        await this.chargebeeService.removeCoupons(subscriptionData.chargebee_id);
-      }
-
-      await this.prismaService.$transaction([
-        this.prismaService.scheduledSubscriptionChange.deleteMany({
+      const scheduledChanges =
+        await this.prismaService.scheduledSubscriptionChange.findMany({
           where: { subscription_id: subscriptionData.subscription_id },
-        }),
-        this.prismaService.subscription.update({
-          where: { id: subscriptionData.subscription_id },
-          data: {
-            coupon: null,
-            coupon_applied_at: null,
-            coupon_expire_at: null,
-          },
-        }),
-      ]);
+        });
+
+      for (const change of scheduledChanges) {
+        await this.prismaService.scheduledSubscriptionChange.delete({
+          where: { id: change.id },
+        });
+      }
     }
 
     const isBillingAddressRequired =
