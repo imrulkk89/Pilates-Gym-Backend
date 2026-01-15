@@ -3,10 +3,9 @@ import { Observable } from 'rxjs';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { SUBSCRIPTION_REPOSITORY_INTERFACE, SubscriptionRepositoryInterface } from '../repository/subscription.repository.interface';
-import { PlanUpdateType } from '../types/subscription';
 
 @Injectable()
-export class ScheduledUpgradeCouponInterceptor implements NestInterceptor {
+export class UpgradeCouponInterceptor implements NestInterceptor {
     constructor(
         @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
         private readonly subscriptionRepository: SubscriptionRepositoryInterface,
@@ -20,10 +19,9 @@ export class ScheduledUpgradeCouponInterceptor implements NestInterceptor {
         const req = context.switchToHttp().getRequest();
         const userId = req.user?.sub;
         const coupon: string | undefined = req.body?.coupon; 
-        const upgradeType: PlanUpdateType | undefined = req.body?.upgrade_type;
 
-        //Only for SCHEDULED upgrades + coupon present 
-        if(!coupon || upgradeType !== PlanUpdateType.SCHEDULED){
+        //Only if coupon present 
+        if(!coupon){
             return next.handle();
         }
 
@@ -52,7 +50,7 @@ export class ScheduledUpgradeCouponInterceptor implements NestInterceptor {
         return next.handle();
     }
 
-    @CatchWithSentry('ScheduledUpgradeCouponInterceptor: DB update failed', { rethrowError: true })
+    @CatchWithSentry('UpgradeCouponInterceptor: DB update failed', { rethrowError: true })
     private async saveCouponToDB(userId: string, coupon: string, couponAppliedAt: Date, couponEndDate: Date | null): Promise<void> {
         await this.subscriptionRepository.updateByUserId(userId, {
             coupon,
