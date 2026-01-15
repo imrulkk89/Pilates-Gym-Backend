@@ -22,8 +22,8 @@ export class ScheduledUpgradeCouponInterceptor implements NestInterceptor {
         const coupon: string | undefined = req.body?.coupon; 
         const upgradeType: PlanUpdateType | undefined = req.body?.upgrade_type;
 
-        //Only for SCHEDULED upgrades + coupon present 
-        if(!coupon || upgradeType !== PlanUpdateType.SCHEDULED){
+        //Only if coupon present 
+        if(!coupon){
             return next.handle();
         }
 
