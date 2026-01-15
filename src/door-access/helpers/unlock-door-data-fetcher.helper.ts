@@ -128,7 +128,9 @@ export class UnlockDoorDataFetcher {
 
       return {
         user: null,
-        error: mapStatusToResponse(DoorUnlockStatusResponseType.payment_due),
+        error: mapStatusToResponse(DoorUnlockStatusResponseType.payment_due, undefined, undefined, {
+          invoiceId: pendingInvoices[0].id,
+        }),
       };
     }
 
@@ -169,7 +171,7 @@ export class UnlockDoorDataFetcher {
       }
 
       return {
-        user: user.id,
+        user: null,
         error: mapStatusToResponse(
           responseStatus,
           customMessage
