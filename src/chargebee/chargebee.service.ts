@@ -981,7 +981,13 @@ export class ChargebeeService {
   async createCharge(
     customerId: string,
     priceId: string,
-    autoCollection = 'on',
+    chargeDetails: {
+      autoCollection?: 'on' | 'off';
+      shippingAddress?: Address;
+    } = {
+      autoCollection: 'on',
+      shippingAddress: null,
+    },
   ) {
     const planSetPrice = await this.getPlanSetPrice(customerId, priceId);
     if (!planSetPrice) {
@@ -994,7 +1000,8 @@ export class ChargebeeService {
       .create_for_charge_items_and_charges({
         customer_id: customerId,
         item_prices: [this.getItemPriceIdFromPlanSet(planSetPrice)],
-        auto_collection: autoCollection,
+        auto_collection: chargeDetails.autoCollection,
+        shipping_address: chargeDetails.shippingAddress,
       })
       .request();
 

@@ -20,6 +20,7 @@ import { BookingService } from './booking.service';
 import { BookGuard } from './guards/book.guard';
 import { WaitlistService } from './waitlist.service';
 import { NotificationsModule } from 'src/notifications/notifications.module';
+import { StudioModule } from 'src/studio/studio.module';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { NotificationsModule } from 'src/notifications/notifications.module';
     JwtModule,
     HelperModule,
     NotificationsModule,
+    StudioModule,
   ],
   controllers: [BookingController],
   providers: [

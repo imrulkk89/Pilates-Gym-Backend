@@ -10,6 +10,7 @@ import { PRICE_ID } from 'src/chargebee/types';
 import { HelperService } from 'src/helpers/helper.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { StudioService } from 'src/studio/studio.service';
 
 @Injectable()
 @Processor('crons')
@@ -20,6 +21,7 @@ export class TaskService extends WorkerHost {
     private readonly invoiceService: InvoiceService,
     @Inject(forwardRef(() => HelperService))
     private readonly helperService: HelperService,
+    private readonly studioService: StudioService,
   ) {
     super();
   }
@@ -105,16 +107,19 @@ export class TaskService extends WorkerHost {
     // If not, charge no show fee + save invoice
     try {
       //Find no show fee chargebee price id
-      const noShowFeePriceId =
-        await this.helperService.getPriceIdFromUserPlanSet(
+      const [noShowFeePriceId, studioShippingAddress] = await Promise.all([
+        this.helperService.getPriceIdFromUserPlanSet(
           booking.user_id,
           PRICE_ID.NO_SHOW_FEE,
-        );
+        ),
+        this.studioService.getStudioShippingAddressById(booking.studio_id),
+      ]);
 
       // Invoice is always returned for this chargebee endpoint
       const { invoice } = await this.chargebeeService.createCharge(
         booking.user.chargebee_id,
         noShowFeePriceId,
+        { shippingAddress: studioShippingAddress },
       );
 
       await this.invoiceService.createOrUpdate(invoice);
