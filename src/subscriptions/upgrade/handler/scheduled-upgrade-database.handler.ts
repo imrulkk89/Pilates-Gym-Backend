@@ -97,13 +97,13 @@ export class ScheduledUpgradeDatabaseHandler extends BaseChainHandler<UpgradeCon
       }
     }
 
-    if (subscriptionUpgradeInfo?.coupon?.length) {
+    if (subscriptionUpgradeInfo?.coupon) {
       await this.subscriptionRepository.updateByUserId(
         userSubscription.user_id,
         {
-          coupon: subscriptionUpgradeInfo?.coupon ?? null,
-        }
-      )
+          coupon: subscriptionUpgradeInfo.coupon,
+        },
+      );
     }
 
     context.userSubscription = await this.subscriptionService.findByUserId(

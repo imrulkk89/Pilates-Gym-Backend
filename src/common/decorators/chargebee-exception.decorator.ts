@@ -44,7 +44,7 @@ export function ChargebeeException() {
         if(exception.api_error_code === 'invalid_request') {
           error = {
             statusCode: HttpStatus.BAD_REQUEST,
-            message: exception.error_msg,
+            message: exception.error_msg || 'Invalid Request',
             error: 'Invalid Request'
           }
         }
