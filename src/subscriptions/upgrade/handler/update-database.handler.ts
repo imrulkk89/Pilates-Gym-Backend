@@ -101,9 +101,6 @@ export class UpdateDatabaseHandler extends BaseChainHandler<UpgradeContext> {
               chargebeeSubscription.next_billing_at * 1000,
             ),
             billing_period: chargebeeSubscription.billing_period_unit,
-            ...(subscriptionUpgradeInfo.coupon !== undefined
-              ? { coupon: subscriptionUpgradeInfo.coupon }
-              : {}),
           },
         );
     } catch (error) {

@@ -39,11 +39,14 @@ export class InstantUpgradeChargebeeHandler extends BaseChainHandler<UpgradeCont
       this.chargebeeService.getItemPriceIdFromPlanSet(price),
     );
 
+    const couponIds = subscriptionUpgradeInfo?.coupon ? [subscriptionUpgradeInfo.coupon] : [];
+
     if (userSubscription.status === 'future') {
       const { subscription } =
         await this.chargebeeService.changeFutureSubscription(
           subscriptionUpgradeInfo.chargebee_id,
           chargebeeItems,
+          couponIds,
         );
       context.chargebeeSubscription = subscription;
       return context;
@@ -57,7 +60,7 @@ export class InstantUpgradeChargebeeHandler extends BaseChainHandler<UpgradeCont
           applyAtTermEnd: false,
           forceTermReset: true,
           endTrial: userSubscription.status === SubscriptionStatus.IN_TRIAL,
-          couponIds: subscriptionUpgradeInfo?.coupon ? [subscriptionUpgradeInfo.coupon] : [],
+          couponIds: couponIds
         },
       );
 

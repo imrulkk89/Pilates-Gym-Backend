@@ -787,12 +787,21 @@ export class ChargebeeService {
   async changeFutureSubscription(
     chargebee_subscription_id: string,
     subscriptionItems: any,
+    couponIds?: string[]
   ): Promise<any> {
+
+    const updateInfo: ChargebeeUpdateForItemsParams = {
+      subscription_items: subscriptionItems,
+      replace_items_list: true,
+    }
+
+    if(couponIds?.length){
+      updateInfo.replace_coupon_list = true;
+      updateInfo.coupon_ids = couponIds;
+    }
+
     const result = await this.chargebee.subscription
-      .update_for_items(chargebee_subscription_id, {
-        subscription_items: subscriptionItems,
-        replace_items_list: true,
-      })
+      .update_for_items(chargebee_subscription_id, updateInfo)
       .request();
 
     return result;
