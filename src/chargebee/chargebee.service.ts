@@ -7,6 +7,7 @@ import {
   Estimate as ChargebeeEstimate,
   Subscription as ChargebeeSubscription,
 } from 'chargebee-typescript/lib/resources';
+import type { _subscription } from 'chargebee-typescript/lib/resources/subscription';
 import { Result } from 'chargebee-typescript/lib/result';
 import { isSameSecond } from 'date-fns';
 import chargebeeSync from 'helpers/chargebee-sync';
@@ -42,6 +43,10 @@ import {
   ShopItem,
   SubscriptionList,
 } from './types';
+
+type ChargebeeUpdateForItemsParams = _subscription.update_for_items_params;
+type ChargebeeUpdateForItemsSubscriptionItemParams =
+  _subscription.subscription_items_update_for_items_params;
 
 @Injectable()
 export class ChargebeeService {
@@ -747,15 +752,16 @@ export class ChargebeeService {
   @ChargebeeException()
   async updateSubscription(
     chargebee_subscription_id: string,
-    subscriptionItems: any,
+    subscriptionItems: Array<ChargebeeUpdateForItemsSubscriptionItemParams>,
     {
       applyAtTermEnd = false,
       forceTermReset = false,
       endTrial = false,
+      couponIds = [],
     }: ChargebeeSubscriptionUpdateOptions = {},
   ): Promise<any> {
-    const result = await this.chargebee.subscription
-      .update_for_items(chargebee_subscription_id, {
+
+    const updateInfo: ChargebeeUpdateForItemsParams = {
         invoice_immediately: true,
         replace_items_list: true,
         prorate: false,
@@ -763,7 +769,15 @@ export class ChargebeeService {
         subscription_items: subscriptionItems,
         force_term_reset: forceTermReset,
         trial_end: endTrial ? 0 : null,
-      })
+      };
+
+      if (couponIds.length) {
+        updateInfo.replace_coupon_list = true;
+        updateInfo.coupon_ids = couponIds;
+      }
+
+    const result = await this.chargebee.subscription
+      .update_for_items(chargebee_subscription_id, updateInfo)
       .request();
 
     return result;
@@ -1162,14 +1176,5 @@ export class ChargebeeService {
       .request();
 
     return subscription;
-  }
-  
-  @ChargebeeException()
-  async updateSubscriptionCoupons(subscriptionId: string, couponIds: string[]) {
-    return this.chargebee.subscription.update_for_items(subscriptionId, {
-      coupon_ids: couponIds,
-      replace_coupon_list: true,
-    })
-    .request();
   }
 }

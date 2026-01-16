@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
-import { UpgradeContext } from './context/upgrade-context';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
 import { ChargebeeSubscriptionPriceId } from 'src/subscriptions/types/subscription';
+import { UpgradeContext } from './context/upgrade-context';
 
 @Injectable()
 export class ScheduledUpgradeChargebeeHandler extends BaseChainHandler<UpgradeContext> {
@@ -36,7 +36,10 @@ export class ScheduledUpgradeChargebeeHandler extends BaseChainHandler<UpgradeCo
     const { subscription } = await this.chargebeeService.updateSubscription(
       subscriptionUpgradeInfo.chargebee_id,
       chargebeeItems,
-      { applyAtTermEnd: true },
+      { 
+        applyAtTermEnd: true,
+        couponIds: subscriptionUpgradeInfo?.coupon ? [subscriptionUpgradeInfo.coupon] : [],
+      },
     );
 
     context.chargebeeSubscription = subscription;
