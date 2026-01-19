@@ -1,18 +1,15 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PriceType } from '@prisma/client';
 import { ChargebeePlanPrice } from 'src/chargebee/types';
 import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
 import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { SUBSCRIPTION_REPOSITORY_INTERFACE, SubscriptionRepositoryInterface } from 'src/subscriptions/repository/subscription.repository.interface';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { UpgradeContext } from './context/upgrade-context';
 
 @Injectable()
 export class ScheduledUpgradeDatabaseHandler extends BaseChainHandler<UpgradeContext> {
   constructor(
-    @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
-    private readonly subscriptionRepository: SubscriptionRepositoryInterface,
     private readonly prismaService: PrismaService,
     private readonly subscriptionHelper: SubscriptionHelper,
     private readonly subscriptionService: SubscriptionsService,

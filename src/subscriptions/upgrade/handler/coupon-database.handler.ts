@@ -29,12 +29,10 @@ export class CouponDatabaseHandler extends BaseChainHandler<UpgradeContext> {
 
         const now = new Date();
         const isScheduledUpgrade = subscriptionUpgradeInfo.upgrade_type === PlanUpdateType.SCHEDULED;
-        const existingCouponAppliedAt =
-            userSubscription?.coupon_applied_at ??
-            userSubscription?.start_date ??
-            userSubscription?.next_billing_date ??
-            userSubscription?.created_at ??
-            now;
+        const existingCouponAppliedAt = 
+                userSubscription?.coupon_applied_at ?? 
+                userSubscription?.start_date ?? 
+                userSubscription?.activated_date;
 
         let couponAppliedAt: Date;
         
@@ -58,7 +56,6 @@ export class CouponDatabaseHandler extends BaseChainHandler<UpgradeContext> {
             couponAppliedAt, 
             couponEndDate
         );
-        
 
         return context;
     }
