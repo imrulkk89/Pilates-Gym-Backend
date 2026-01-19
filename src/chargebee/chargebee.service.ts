@@ -749,7 +749,6 @@ export class ChargebeeService {
     return result.subscription;
   }
 
-  @ChargebeeException()
   async updateSubscription(
     chargebee_subscription_id: string,
     subscriptionItems: Array<ChargebeeUpdateForItemsSubscriptionItemParams>,
@@ -760,21 +759,20 @@ export class ChargebeeService {
       couponIds = [],
     }: ChargebeeSubscriptionUpdateOptions = {},
   ): Promise<any> {
-
     const updateInfo: ChargebeeUpdateForItemsParams = {
-        invoice_immediately: true,
-        replace_items_list: true,
-        prorate: false,
-        end_of_term: applyAtTermEnd,
-        subscription_items: subscriptionItems,
-        force_term_reset: forceTermReset,
-        trial_end: endTrial ? 0 : null,
-      };
+      invoice_immediately: true,
+      replace_items_list: true,
+      prorate: false,
+      end_of_term: applyAtTermEnd,
+      subscription_items: subscriptionItems,
+      force_term_reset: forceTermReset,
+      trial_end: endTrial ? 0 : null,
+    };
 
-      if (couponIds.length) {
-        updateInfo.replace_coupon_list = true;
-        updateInfo.coupon_ids = couponIds;
-      }
+    if (couponIds.length) {
+      updateInfo.replace_coupon_list = true;
+      updateInfo.coupon_ids = couponIds;
+    }
 
     const result = await this.chargebee.subscription
       .update_for_items(chargebee_subscription_id, updateInfo)
@@ -787,15 +785,14 @@ export class ChargebeeService {
   async changeFutureSubscription(
     chargebee_subscription_id: string,
     subscriptionItems: any,
-    couponIds?: string[]
+    couponIds?: string[],
   ): Promise<any> {
-
     const updateInfo: ChargebeeUpdateForItemsParams = {
       subscription_items: subscriptionItems,
       replace_items_list: true,
-    }
+    };
 
-    if(couponIds?.length){
+    if (couponIds?.length) {
       updateInfo.replace_coupon_list = true;
       updateInfo.coupon_ids = couponIds;
     }
@@ -1176,7 +1173,6 @@ export class ChargebeeService {
 
     return estimate;
   }
-
 
   @ChargebeeException()
   async removeCoupons(subscriptionId: string): Promise<ChargebeeSubscription> {

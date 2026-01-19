@@ -36,9 +36,11 @@ export class ScheduledUpgradeChargebeeHandler extends BaseChainHandler<UpgradeCo
     const { subscription } = await this.chargebeeService.updateSubscription(
       subscriptionUpgradeInfo.chargebee_id,
       chargebeeItems,
-      { 
+      {
         applyAtTermEnd: true,
-        couponIds: subscriptionUpgradeInfo?.coupon ? [subscriptionUpgradeInfo.coupon] : [],
+        couponIds: subscriptionUpgradeInfo?.coupon
+          ? [subscriptionUpgradeInfo.coupon]
+          : [],
       },
     );
 
