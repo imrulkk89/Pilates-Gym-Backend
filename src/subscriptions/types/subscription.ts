@@ -5,7 +5,7 @@ import { SubscriptionResponseDto } from '../dto/response/subscription-response.d
 export type SubscriptionDetails = Prisma.SubscriptionGetPayload<{
   include: {
     studio: true;
-    user: { include: { country: true } };
+    user: { include: { country: { include: { door_access_provider: true } } } };
     chargebee: { include: { item_details: true } };
     coupon_details: true;
     scheduled_changes: {
@@ -58,7 +58,12 @@ export type SubscriptionWithUserStudio = Prisma.SubscriptionGetPayload<{
 export type SubscriptionWithUserStudioPrice = Prisma.SubscriptionGetPayload<{
   include: {
     studio: true;
-    user: { include: { country: true } };
+    user: {
+      include: {
+        country: { include: { door_access_provider: true } };
+        inviter: { select: { invite_flow_type: true } };
+      };
+    };
     subscription_items: {
       include: { price: { include: { chargebee: true } } };
     };

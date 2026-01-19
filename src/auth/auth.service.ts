@@ -8,7 +8,12 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { randomUUID } from 'crypto';
-import { PriceType, Subscription, User } from '@prisma/client';
+import {
+  LegalDocumentType,
+  PriceType,
+  Subscription,
+  User,
+} from '@prisma/client';
 import * as argon2 from 'argon2';
 import * as Sentry from '@sentry/nestjs';
 import { format } from 'date-fns';
@@ -19,13 +24,16 @@ import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
-import { resetPasswordEmail, welcomeEmail } from 'src/common/constants/email';
 import { getIdentifyMetrics } from 'src/segment/common/metrics';
 import { UserWithSubscriptionCountry } from 'src/users/types';
 import { EmailDto } from 'src/users/dto/email.dto';
 import { SegmentEventNames } from 'src/segment/common/events';
-import { SubscriptionItemDto } from 'src/subscriptions/dto/response/subscription-response.dto';
+import {
+  SubscriptionItemDto,
+  SubscriptionResponseDto,
+} from 'src/subscriptions/dto/response/subscription-response.dto';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+
 
 type Token = {
   accessToken: string;
@@ -133,7 +141,10 @@ export class AuthService {
             subscription_create_date: subscription.created_at,
             membership_start_date: subscription.start_date,
             country: newUser.country.name,
+            region_code: newUser.country.country_code,
+            region: newUser.country.name,
             membership_status: subscription.status,
+            invite_flow_type: newUser.inviter?.invite_flow_type ?? null,
           },
         );
 
@@ -151,6 +162,9 @@ export class AuthService {
               membership_start_date: subscription.start_date,
               membership_status: subscription.status,
               country: subscription.user.country.name,
+              region_code: subscription.user.country.country_code,
+              region: subscription.user.country.name,
+              invite_flow_type: newUser.inviter?.invite_flow_type ?? null,
             },
           );
         }
@@ -168,8 +182,10 @@ export class AuthService {
               ln: newUser.last_name.toLowerCase(),
               db: format(newUser.birth_date, 'yyyyMMdd'), // formatted date
               ph: newUser.phone, // Phone number - must include country code and exclude symbols (e.g. 1234567890)
-              country: 'au', // Requires lowercase, 2-letter codes
+              country: newUser.country.name, // Requires lowercase, 2-letter codes
               client_user_agent: createUserDto.client_user_agent,
+              region_code: newUser.country.country_code,
+              region: newUser.country.name,
             },
             content_ids: subscription.subscription_items.map(
               (i) => i.price.price_id,
@@ -186,15 +202,18 @@ export class AuthService {
           .captureException(error);
       }
 
-      const options: any = {
-        ...welcomeEmail,
-        mergeData: {
-          studio: subscription.studio.name,
-          member_first_name: newUser.first_name,
-        },
-      };
+      await this.socketlabsService.sendWelcomeEmail(newUser, {
+        studio_name: subscription.studio.name,
+      });
 
-      await this.socketlabsService.sendEmail(newUser.email, options);
+      if (createUserDto.accept_terms_privacy) {
+        this.usersService.acceptLegalDocument(
+          newUser.id,
+          LegalDocumentType.TERMS_CONDITIONS,
+        ).catch((error) => {
+          console.log('Error accepting legal document DB update:', error);
+        });
+      }
 
       return {
         ...token,
@@ -204,6 +223,11 @@ export class AuthService {
       Sentry.getCurrentScope()
         .setTransactionName('Signup')
         .captureException(error);
+
+      if (error instanceof HttpException) {
+        throw error;
+      }
+
       throw new HttpException(
         error?.error_msg ?? 'Error signing up',
         HttpStatus.BAD_REQUEST,
@@ -261,7 +285,7 @@ export class AuthService {
 
     const token: Token = await this.getTokens(user.id, user.email);
     await this.updateRefreshToken(user.id, token.refreshToken);
-    const subscription: Subscription =
+    const subscription: SubscriptionResponseDto =
       await this.subscriptionService.findByUserId(user.id);
 
     // Identify user on login
@@ -287,14 +311,38 @@ export class AuthService {
 
   async refreshTokens(userId: string, refreshToken: string) {
     const user = await this.usersService.findUserById(userId);
-    if (!user || !user.refresh_token)
+    if (!user || !user.refresh_token) {
+      Sentry.captureEvent({
+        transaction: 'Refresh token request',
+        type: 'feedback',
+        level: 'error',
+        message: 'no user or no refresh token provided',
+        extra: {
+          user,
+        },
+      });
       throw new ForbiddenException('Access Denied!');
+    }
 
     const refreshTokenMatches = await argon2.verify(
       user.refresh_token,
       refreshToken,
     );
-    if (!refreshTokenMatches) throw new ForbiddenException('Access Denied!');
+    if (!refreshTokenMatches) {
+      Sentry.captureEvent({
+        transaction: 'Refresh token request',
+        type: 'feedback',
+        level: 'error',
+        message: 'user refresh token and db refresh token does not match',
+        extra: {
+          user,
+          refreshTokenMatches,
+          refreshToken,
+          userRefreshToken: user.refresh_token,
+        },
+      });
+      throw new ForbiddenException('Access Denied!');
+    }
 
     const token: Token = await this.getTokens(user.id, user.email);
     await this.updateRefreshToken(user.id, token.refreshToken);
@@ -368,11 +416,8 @@ export class AuthService {
     );
 
     // Send email with unhashed jwt in link query string
-    await this.socketlabsService.sendEmail(user.email, {
-      ...resetPasswordEmail,
-      mergeData: {
-        reset_link: `${this.configService.get<string>('CLIENT_URL')}/reset-password?token=${jwt}`,
-      },
+    await this.socketlabsService.sendPasswordResetEmail(user, {
+      reset_link: `${this.configService.get<string>('CLIENT_URL')}/reset-password?token=${jwt}`,
     });
 
     // Save JWT to reset_token field
@@ -446,6 +491,8 @@ export class AuthService {
               user.subscription.status === SubscriptionStatus.IN_TRIAL,
             is_future_membership:
               user.subscription.status === SubscriptionStatus.FUTURE,
+            region_code: removedUser.country.country_code,
+            region: removedUser.country.name,
           },
         );
       } catch (error) {

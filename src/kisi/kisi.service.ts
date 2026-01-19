@@ -1,19 +1,19 @@
+import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { HttpService } from '@nestjs/axios';
-import { catchError, firstValueFrom } from 'rxjs';
-import { AxiosError } from 'axios';
 import * as Sentry from '@sentry/nestjs';
+import { AxiosError } from 'axios';
+import { catchError, firstValueFrom } from 'rxjs';
+import delay from 'src/helpers/delay';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { kisiCommonMetrics } from 'src/segment/common/metrics';
-import delay from 'src/helpers/delay';
 import { KISI_NON_STUDIO_GROUPS } from './constants';
 
 @Injectable()
 export class KisiService {
   private kisiEndpoint: string;
   private apiKey: string;
-  private kisiAllAccessGroupId: number;
+  private kisiAllAccessGroupId: { AU: number; NZ: number };
   private disableKisi: boolean;
 
   constructor(
@@ -23,9 +23,10 @@ export class KisiService {
   ) {
     this.kisiEndpoint = configService.get<string>('KISI_API_ENDPOINT');
     this.apiKey = configService.get<string>('KISI_API_KEY');
-    this.kisiAllAccessGroupId = parseInt(
-      configService.get<string>('KISI_ALL_ACCESS_GROUP_ID'),
-    );
+    this.kisiAllAccessGroupId = {
+      AU: parseInt(configService.get<string>('KISI_ALL_ACCESS_GROUP_ID')),
+      NZ: parseInt(configService.get<string>('NZ_KISI_ALL_ACCESS_GROUP_ID')),
+    };
     this.disableKisi = configService.get<string>('KISI_DISABLE') === 'true';
   }
 
@@ -191,8 +192,9 @@ export class KisiService {
     });
   }
 
-  async assignRoles(
+  private async assignRoles(
     kisi_user_id: number,
+    country_code: string,
     {
       allAccess = false,
       group_id = null,
@@ -205,7 +207,22 @@ export class KisiService {
       notify: false,
     };
 
-    if (allAccess) options.group_id = this.kisiAllAccessGroupId;
+    if (allAccess) {
+      const groupId = this.kisiAllAccessGroupId[country_code];
+      if (!groupId) {
+        const err = new Error(
+          `No Kisi all-access group configured for country: ${country_code}`,
+        );
+
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Kisi all-access group error');
+          scope.captureException(err);
+        });
+
+        throw err;
+      }
+      options.group_id = groupId;
+    }
 
     const kisiRolesAssigned = await this.request('role_assignments', {
       method: 'POST',
@@ -242,6 +259,7 @@ export class KisiService {
 
   async updateRoles(
     kisi_user_id: number,
+    country_code: string,
     {
       allAccess = false,
       group_id = null,
@@ -285,7 +303,7 @@ export class KisiService {
     }
 
     // Update with new role assignment
-    const kisiRolesAssigned = await this.assignRoles(kisi_user_id, {
+    const kisiRolesAssigned = await this.assignRoles(kisi_user_id, country_code, {
       allAccess,
       group_id,
     });
@@ -323,6 +341,7 @@ export class KisiService {
   async duplicateAccessRoles(
     originalKisiId: number,
     newKisiId: number,
+    countryCode: string,
   ): Promise<any> {
     if (this.disableKisi) return; // Do nothing when kisi disabled
 
@@ -335,7 +354,7 @@ export class KisiService {
     if (currentAssignments.length > 0) {
       await Promise.all(
         currentAssignments.map(async (role) => {
-          await this.assignRoles(newKisiId, {
+          await this.assignRoles(newKisiId, countryCode, {
             group_id: role.group.id,
           });
         }),
@@ -343,3 +362,4 @@ export class KisiService {
     }
   }
 }
+

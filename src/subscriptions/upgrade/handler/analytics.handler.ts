@@ -28,7 +28,7 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
     super();
   }
 
-  @CatchWithSentry('Upgrade - Analytics error', { rethrowError: false })
+  @CatchWithSentry('Upgrade - Analytics error')
   async execute(context: UpgradeContext): Promise<UpgradeContext> {
     const { subscriptionUpgradeInfo, userSubscription } = context;
 
@@ -62,6 +62,8 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
         plan_cadence: userSubscription.billing_period,
         renewal_date: userSubscription.next_billing_date,
         renewal_amount: userSubscription.bill_details.nextBill,
+        region_code: userSubscription.user.country.country_code,
+        region: userSubscription.user.country.name,
       };
 
       if (userSubscription.status === SubscriptionStatus.IN_TRIAL) {
@@ -104,12 +106,14 @@ export class AnalyticsHandler extends BaseChainHandler<UpgradeContext> {
 
     const commonProperties: any = {
       all_access: allAccess,
-      country: 'Australia',
+      country: userSubscription.user.country.name,
       membership_start_date: userSubscription.start_date,
       plan_cadence: userSubscription.billing_period,
       renewal_date: userSubscription.next_billing_date,
       studio: userSubscription.studio.name,
       studio_id: userSubscription.studio_id,
+      region_code: userSubscription.user.country.country_code,
+      region: userSubscription.user.country.name,
     };
 
     let additionalProperties = {};

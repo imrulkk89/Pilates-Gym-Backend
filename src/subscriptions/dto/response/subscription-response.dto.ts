@@ -1,5 +1,8 @@
-import { Exclude, Expose, Type } from 'class-transformer';
-import { PauseType } from '@prisma/client';
+import { DoorAccessProviderType, PauseType, PriceType } from '@prisma/client';
+import { JsonObject, JsonValue } from '@prisma/client/runtime/library';
+import { Exclude, Expose, Transform, Type } from 'class-transformer';
+import { normalizeDateOnlyToNoon } from 'src/helpers/date-converters';
+import { RegionalUrls } from 'src/country/types';
 
 class BookingSettingsDto {
   @Expose() id: string;
@@ -27,6 +30,16 @@ class CapacitySettingsDto {
   @Expose() created_at: Date;
   @Expose() updated_at: Date;
   @Expose() wait_list_strategy: string;
+}
+
+class StateDto {
+  @Expose() id: string;
+  @Expose() name: string;
+  @Expose() postal: string | null;
+  @Expose() coordinates: JsonObject | null;
+  @Expose() country_id: string;
+  @Expose() created_at: Date;
+  @Expose() updated_at: Date;
 }
 
 class StudioDto {
@@ -63,15 +76,45 @@ class StudioDto {
   @Type(() => CapacitySettingsDto)
   @Expose()
   capacity_settings: CapacitySettingsDto;
+
+  @Type(() => StateDto)
+  @Expose()
+  state: StateDto;
 }
 
-class BillingAddressDto {
-  @Expose() country: string;
+export class BillingAddressDto {
+  @Expose() full_name?: string;
+  @Expose() country?: string;
+  @Expose() state?: string;
+  @Expose() city?: string;
+  @Expose() zip?: string;
+  @Expose() line1?: string;
+  @Expose() line2?: string;
 }
 
-class CountryDto {
+class DoorAccessProviderDto {
+  @Expose() id: string;
+  @Expose() name: DoorAccessProviderType;
+  @Expose() config: JsonValue | null;
+  @Expose() created_at: Date;
+  @Expose() updated_at: Date;
+}
+
+export class CountryDto {
   @Expose() id: string;
   @Expose() name: string;
+  @Expose() country_code: string;
+  @Expose() currency: string;
+  @Expose() date_format: string;
+  @Expose() language: string;
+  @Expose() require_billing_address: boolean;
+  @Expose() enable_all_access: boolean;
+  @Expose() time_format: string;
+  @Expose() regional_urls: RegionalUrls | null;
+
+  @Type(() => DoorAccessProviderDto)
+  @Expose()
+  door_access_provider?: DoorAccessProviderDto;
 }
 
 class UserDto {
@@ -83,6 +126,8 @@ class UserDto {
   @Expose() kisi_id: number;
   @Expose() phone: string;
   @Expose() reset_token: string | null;
+  // Normalize the birth_date with timezone adjustment to noon (12:00:00) UTC
+  @Transform(({ value }) => normalizeDateOnlyToNoon(value))
   @Expose() birth_date: Date;
   @Expose() card_type: string;
   @Expose() masked_card_number: string;
@@ -259,13 +304,15 @@ export class BillDetailsDto {
   @Expose() downgradePlanPeriod?: string;
   @Expose() discountPrice?: string;
   @Expose() couponEndDate?: Date;
+  @Expose() salesTax?: string;
+  @Expose() totalDiscount?: string;
 }
 
 export class SubscriptionItemDto {
   @Expose() id: string;
   @Expose() price_id: string;
   @Expose() subscription_id: string;
-  @Expose() type: string;
+  @Expose() type: PriceType;
   @Expose() created_at: Date;
   @Expose() updated_at: Date;
   @Expose() removed_at: Date;
@@ -294,9 +341,14 @@ export class SubscriptionResponseDto {
   @Expose() meta_data: string | null;
   @Expose() status: string;
   @Expose() initial_status: string | null;
+  @Expose() trial_at_signup: boolean;
+  @Expose() future_at_signup: boolean;
   @Expose() created_at: Date;
   @Expose() updated_at: Date;
   @Expose() billing_period: string;
+  @Expose() tax_rate: number | null; // float representing percentage (e.g. 8.75 for 8.75%)
+  @Expose() sub_total: number | null; // integer in cents
+  @Expose() total: number | null; // integer in cents
   @Expose() coupon: string;
   @Expose() coupon_applied_at: Date | null;
   @Expose() coupon_expire_at: Date | null;

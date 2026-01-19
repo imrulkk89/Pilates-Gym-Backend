@@ -1,6 +1,9 @@
-import { Controller, Get, Param } from '@nestjs/common';
-import { ChargebeeService } from './chargebee.service';
+import { Controller, Get, Param, Req, UseGuards } from '@nestjs/common';
 import { ChargebeeInfo } from '@prisma/client';
+import { Request } from 'express';
+import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
+import { ChargebeeService } from './chargebee.service';
+import { ShopItem } from './types';
 
 @Controller('chargebee')
 export class ChargebeeController {
@@ -16,6 +19,13 @@ export class ChargebeeController {
     return await this.chargebeeService.findAllPlans();
   }
 
+  @Get('plan-list/regions/:regionId')
+  async findAllRegionsPlans(
+    @Param('regionId') regionId: string,
+  ): Promise<any[]> {
+    return await this.chargebeeService.findAllPlansByRegionId(regionId);
+  }
+
   @Get('plan-list/:studioId')
   async findAllStudioPlans(
     @Param('studioId') studioId: string,
@@ -23,8 +33,10 @@ export class ChargebeeController {
     return await this.chargebeeService.findAllPlansByStudioId(studioId);
   }
 
+  @UseGuards(AccessTokenGuard)
   @Get('shop-list')
-  async findAllShopItems(): Promise<ChargebeeInfo[]> {
-    return await this.chargebeeService.findAllShopItems();
+  async findAllShopItems(@Req() req: Request): Promise<ShopItem[]> {
+    const userId: string = req.user['sub'];
+    return await this.chargebeeService.findAllShopItems(userId);
   }
 }

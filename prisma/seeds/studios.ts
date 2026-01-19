@@ -23,6 +23,11 @@ export default function makeStudios(states: State[], countryId: string) {
     lat: null,
     long: null,
     country_id: countryId,
+    images: [
+      'https://picsum.photos/600/400',
+      'https://picsum.photos/600/400',
+      'https://picsum.photos/600/400',
+    ],
   };
 
   return [

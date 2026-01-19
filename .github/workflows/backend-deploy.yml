@@ -73,22 +73,38 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # If manually dispatched with a specific region (not "all"),
+        # run only that region; otherwise default to both.
         # Expand to both regions when 'all' is chosen; otherwise deploy only the selected region.
-        region: ${{ inputs.region == 'all'
-          && fromJson('["ap-southeast-2","us-west-2"]')
-          || fromJson(format('["{0}"]', inputs.region)) }}
+        region: ${{ fromJSON(
+          (github.event_name == 'workflow_dispatch' &&
+           github.event.inputs.region != '' &&
+           github.event.inputs.region != 'all')
+            && format('["{0}"]', github.event.inputs.region)
+            || '["ap-southeast-2","us-west-2"]'
+          ) }}
+        environment: ${{ fromJSON(
+          (github.event_name == 'workflow_dispatch' &&
+           github.event.inputs.environment != '' )
+            && format('["{0}"]', github.event.inputs.environment)
+            || '["stage"]'
+          ) }}
+        # Expand to both regions when 'all' is chosen; otherwise deploy only the selected region.
+        #region: ${{ inputs.region == 'all'
+        #  && fromJson('["ap-southeast-2","us-west-2"]')
+        #  || fromJson(format('["{0}"]', inputs.region)) }}
         node-version: [18.x]
 
     # Target a runner by env + region + backend labels.
     runs-on:
       - self-hosted
       - backend
-      - ${{ inputs.environment }}   # stage | qa | dev | prod
+      - ${{ matrix.environment }}   # stage | qa | dev | prod
       - ${{ matrix.region }}        # ap-southeast-2 | us-west-2
 
     # Prevent overlapping deploys per env/region/branch.
     concurrency:
-      group: pronto-backend-${{ inputs.environment }}-${{ matrix.region }}-${{ github.ref }}
+      group: pronto-backend-${{ matrix.environment }}-${{ matrix.region }}-${{ github.ref }}
       cancel-in-progress: false
 
     defaults:
@@ -96,7 +112,7 @@ jobs:
         shell: bash -leo pipefail {0}
 
     # Use GitHub Environments if you have approvals/protections per env.
-    environment: pronto-backend-${{ inputs.environment }}
+    environment: pronto-backend-${{ matrix.environment }}
 
     permissions:
       id-token: write     # Needed for OIDC to Infisical
@@ -105,10 +121,10 @@ jobs:
     env:
       REGION: ${{ matrix.region }}
       # Map the ref to deploy based on environment.
-      DEPLOY_REF: ${{ inputs.environment == 'prod' && 'main'
-                      || inputs.environment == 'stage' && 'staging'
-                      || inputs.environment == 'qa' && 'qa'
-                      || inputs.environment == 'dev' && 'dev'
+      DEPLOY_REF: ${{ matrix.environment == 'prod' && 'main'
+                      || matrix.environment == 'stage' && 'staging'
+                      || matrix.environment == 'qa' && 'qa'
+                      || matrix.environment == 'dev' && 'dev'
                       || 'staging' }}
 
     steps:
@@ -150,13 +166,13 @@ jobs:
           infisical_url: ${{ vars.INFISICAL_URL }}
           audience: ${{ vars.INFISICAL_OIDC_AUDIENCE }}
           project_id: ${{ vars.INFISICAL_PROJECT_ID }}
-          env_name: ${{ inputs.environment }}   # switches stage/prod/qa/dev
+          env_name: ${{ matrix.environment }}   # switches stage/prod/qa/dev
           region: ${{ matrix.region }}
           identity_id: ${{ secrets.INFISICAL_IDENTITY_ID }}
 
       # --- Prod password gate (only for prod) --------------------------------
       - name: Safety - verify Prod Deploy Password
-        if: inputs.environment == 'prod'
+        if: matrix.environment == 'prod'
         shell: bash
         run: |
           set -euo pipefail
@@ -175,7 +191,7 @@ jobs:
       # --- Quick visibility ---------------------------------------------------
       - name: Show effective env/region and .env presence
         run: |
-          echo "Env=${{ inputs.environment }}  Region=$REGION  Ref=$DEPLOY_REF"
+          echo "Env=${{ matrix.environment }}  Region=$REGION  Ref=$DEPLOY_REF"
           ls -la .env
 
       # --- Install dependencies just before build -----------------------------
@@ -187,13 +203,13 @@ jobs:
         run: npm run build --if-present
 
       # --- Deploy via rsync (org action) -------------------------------------
-      - name: Deploy files (${{ inputs.environment }} / ${{ matrix.region }})
+      - name: Deploy files (${{ matrix.environment }} / ${{ matrix.region }})
         uses: Pronto-Pilates/Actions/rsync-deploy@main
         with:
           dest_subdir: Pronto-Backend   # repo-specific destination folder on remote
 
       # --- Remote post-deploy script (org action) -----------------------------
-      - name: Post-deploy - run remote script (${{ inputs.environment }} / ${{ matrix.region }})
+      - name: Post-deploy - run remote script (${{ matrix.environment }} / ${{ matrix.region }})
         uses: Pronto-Pilates/Actions/ssh-run-script@main
         with:
-          script_path: "~/scripts/post_deploy.sh"
+          script_path: "~/scripts/post_deploy.sh Pronto-Backend"

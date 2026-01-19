@@ -1,13 +1,16 @@
-import { Injectable } from '@nestjs/common';
-import { addMonths, subMinutes, isSameDay } from 'date-fns';
-import * as Sentry from '@sentry/nestjs';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { ChargebeeService } from 'src/chargebee/chargebee.service';
-import { InvoiceService } from 'src/invoice/invoice.service';
-import { ActivityType } from 'src/activity/types/activityTypes';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
-import { Job } from 'bullmq';
+import { Injectable, Inject, forwardRef } from '@nestjs/common';
 import { ScheduledJobType } from '@prisma/client';
+import * as Sentry from '@sentry/nestjs';
+import { Job } from 'bullmq';
+import { addMonths, isSameDay, subMinutes } from 'date-fns';
+import { ActivityType } from 'src/activity/types/activityTypes';
+import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { PRICE_ID } from 'src/chargebee/types';
+import { HelperService } from 'src/helpers/helper.service';
+import { InvoiceService } from 'src/invoice/invoice.service';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { StudioService } from 'src/studio/studio.service';
 
 @Injectable()
 @Processor('crons')
@@ -16,6 +19,9 @@ export class TaskService extends WorkerHost {
     private readonly prisma: PrismaService,
     private readonly chargebeeService: ChargebeeService,
     private readonly invoiceService: InvoiceService,
+    @Inject(forwardRef(() => HelperService))
+    private readonly helperService: HelperService,
+    private readonly studioService: StudioService,
   ) {
     super();
   }
@@ -100,9 +106,20 @@ export class TaskService extends WorkerHost {
 
     // If not, charge no show fee + save invoice
     try {
+      //Find no show fee chargebee price id
+      const [noShowFeePriceId, studioShippingAddress] = await Promise.all([
+        this.helperService.getPriceIdFromUserPlanSet(
+          booking.user_id,
+          PRICE_ID.NO_SHOW_FEE,
+        ),
+        this.studioService.getStudioShippingAddressById(booking.studio_id),
+      ]);
+
       // Invoice is always returned for this chargebee endpoint
-      const { invoice } = await this.chargebeeService.createNoShowCharge(
+      const { invoice } = await this.chargebeeService.createCharge(
         booking.user.chargebee_id,
+        noShowFeePriceId,
+        { shippingAddress: studioShippingAddress },
       );
 
       await this.invoiceService.createOrUpdate(invoice);

@@ -1,46 +1,48 @@
-import { HomeStudio, StudioFacilities } from '@prisma/client';
+import { BookingSettings, HomeStudio, StudioFacilities } from '@prisma/client';
 
 export default function getStudioFacilities(
-  studio: HomeStudio & { studioFacilities: Partial<StudioFacilities> },
+  studio: HomeStudio & { booking_settings: BookingSettings } & {
+    studioFacilities: Partial<StudioFacilities>;
+  },
 ) {
-  const facilities: { icon: string; text: string }[] = [];
+  const facilities: { text: string; id: string }[] = [];
   const facility = studio.studioFacilities;
 
-  if (typeof studio.machine === 'number') {
+  if (typeof studio.booking_settings?.class_size === 'number') {
     facilities.push({
-      icon: '/home-studio/reformer.png',
-      text: `${studio.machine} reformers`,
+      id: 'reformers',
+      text: `${studio.booking_settings?.class_size} reformers`,
     });
   }
 
   // Parking details
-  if (facility?.parking) {
+  if (facility?.parking_details) {
     facilities.push({
-      icon: '/home-studio/directions_car.png',
-      text: facility.parking,
+      id: 'parking',
+      text: facility.parking_details,
     });
   }
 
   // Toilets details
-  if (facility?.toilets) {
+  if (facility?.toilets_details) {
     facilities.push({
-      icon: '/home-studio/wc.png',
-      text: facility.toilets,
+      id: 'toilets',
+      text: facility.toilets_details,
     });
   }
 
   // Storage lockers
   if (facility?.storage) {
     facilities.push({
-      icon: '/home-studio/checkroom.png',
+      id: 'storage',
       text: 'Storage lockers available',
     });
   }
 
   // Air conditioning
-  if (facility?.air_condition) {
+  if (facility?.air_conditioning) {
     facilities.push({
-      icon: '/home-studio/ac_unit.png',
+      id: 'air_conditioning',
       text: 'Air conditioned',
     });
   }

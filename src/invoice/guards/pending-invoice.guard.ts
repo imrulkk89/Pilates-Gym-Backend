@@ -1,10 +1,12 @@
 import {
   CanActivate,
   ExecutionContext,
-  ForbiddenException,
+  HttpStatus,
   Injectable,
 } from '@nestjs/common';
 import { InvoiceService } from 'src/invoice/invoice.service';
+import { CustomHttpException } from 'src/common/exceptions/custom-http.exception';
+import { SubscriptionErrorCode } from 'src/subscriptions/constants/error-codes.enum';
 
 @Injectable()
 export class PendingInvoiceGuard implements CanActivate {
@@ -18,7 +20,11 @@ export class PendingInvoiceGuard implements CanActivate {
       await this.invoiceService.findAllPendingTransactions(userId);
 
     if (pendingTransactions.length > 0) {
-      throw new ForbiddenException('Forbidden: Payment outstanding.');
+      throw new CustomHttpException(
+        'Forbidden: Payment outstanding.',
+        HttpStatus.FORBIDDEN,
+        SubscriptionErrorCode.PENDING_INVOICE,
+      );
     }
     return true;
   }

@@ -3,68 +3,68 @@ import { ConfigService } from '@nestjs/config';
 import {
   PriceType,
   ScheduledJobType,
+  ScheduledSubscriptionChange,
+  Subscription,
   SubscriptionItem,
   User,
 } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { AnalyticsService } from 'src/segment/analytics.service';
-import { ActivityService } from 'src/activity/activity.service';
-import { UsersService } from 'src/users/users.service';
-import { BookingService } from 'src/booking/booking.service';
-import { KisiService } from 'src/kisi/kisi.service';
-import { StudioService } from 'src/studio/studio.service';
-import { InvoiceService } from 'src/invoice/invoice.service';
-import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
-import { ChargebeeService } from 'src/chargebee/chargebee.service';
-import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
-import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
-import {
-  invoiceCommonMetrics,
-  kisiCommonMetrics,
-} from 'src/segment/common/metrics';
 import {
   addMinutes,
   addMonths,
   endOfDay,
   isBefore,
   isSameDay,
+  isSameMinute,
   startOfDay,
   subDays,
   subMinutes,
-  isSameMinute,
 } from 'date-fns';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
+import { ActivityService } from 'src/activity/activity.service';
+import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
+import { BookingService } from 'src/booking/booking.service';
+import { ChargebeeService } from 'src/chargebee/chargebee.service';
+import { DoorAccessService } from 'src/door-access/door-access.service';
+import { fromTimestampInSeconds } from 'src/helpers/date-converters';
+import delay from 'src/helpers/delay';
+import { getTimeDifference } from 'src/helpers/get-time-difference';
+import { HelperService } from 'src/helpers/helper.service';
+import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
+import { InvoiceService } from 'src/invoice/invoice.service';
+import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
+import { KisiService } from 'src/kisi/kisi.service';
+import { NotificationsService } from 'src/notifications/notifications.service';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { AnalyticsService } from 'src/segment/analytics.service';
+import { SegmentEventNames } from 'src/segment/common/events';
 import {
-  referralCreditsGivenEmail,
-  paymentFailedEmail,
-} from 'src/common/constants/email';
+  invoiceCommonMetrics,
+  kisiCommonMetrics,
+} from 'src/segment/common/metrics';
+import { InvoiceType } from 'src/segment/types/invoiceType';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { StudioService } from 'src/studio/studio.service';
 import {
   getCreditEndDate,
   getCreditStartDate,
-  getNextBillingAmount,
 } from 'src/subscriptions/helpers';
-import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import { fromTimestampInSeconds } from 'src/helpers/date-converters';
-import { InvoiceType } from 'src/segment/types/invoiceType';
-import { ContentDTO } from './dto/chargebee-webhook.dto';
 import { PauseService } from 'src/subscriptions/pause/pause.service';
-import { getTimeDifference } from 'src/helpers/get-time-difference';
-import delay from 'src/helpers/delay';
 import {
-  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
+  SubscriptionRepositoryInterface,
 } from 'src/subscriptions/repository/subscription.repository.interface';
-import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import {
   SubscriptionWithUserStudio,
   SubscriptionWithUserStudioPrice,
 } from 'src/subscriptions/types/subscription';
-import { HelperService } from 'src/helpers/helper.service';
-import { getFullName } from 'src/users/helpers';
-import { NotificationsService } from 'src/notifications/notifications.service';
-import { SubscriptionHelper } from 'src/helpers/subscription/subscription.helper';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { UpgradeService } from 'src/subscriptions/upgrade/upgrade.service';
-import { SegmentEventNames } from 'src/segment/common/events';
+import { getFullName } from 'src/users/helpers';
+import { UsersService } from 'src/users/users.service';
+import { ContentDTO } from './dto/chargebee-webhook.dto';
 import { KisiWebhookEvent } from './types/kisi';
 
 @Injectable()
@@ -91,6 +91,8 @@ export class WebhookService {
     private readonly subscriptionHelpers: SubscriptionHelper,
     private readonly subscriptionUpgradeService: UpgradeService,
     private readonly notificationService: NotificationsService,
+    private readonly doorAccessService: DoorAccessService,
+    private readonly subscriptionService: SubscriptionsService,
   ) {
     this.init();
   }
@@ -136,11 +138,12 @@ export class WebhookService {
       // Check if subscription plan is changing
       let subscriptionItem = subscription.item;
 
-      let planChange: any;
+      let planChange: ScheduledSubscriptionChange;
 
       if (subscription.scheduled_changes.length) {
         planChange = subscription.scheduled_changes.find(
-          (change: any) => change.old_item !== 'Roaming',
+          (change: ScheduledSubscriptionChange) =>
+            change.old_item !== 'Roaming',
         );
 
         if (planChange) {
@@ -249,8 +252,19 @@ export class WebhookService {
           coupon: subscriptionData.coupon,
         },
         include: {
-          studio: true,
-          user: { include: { country: true } },
+          studio: {
+            include: {
+              booking_settings: true,
+              capacity_settings: true,
+            },
+          },
+          user: {
+            include: {
+              country: {
+                include: { door_access_provider: true },
+              },
+            },
+          },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: { price: { include: { chargebee: true } } },
@@ -266,10 +280,10 @@ export class WebhookService {
         },
       });
 
-      // Update Kisi access groups on remove Roaming
       if (!isRoaming) {
         const removeRoamingChange = subscription.scheduled_changes.find(
-          (change: any) => change.old_item === 'Roaming',
+          (change: ScheduledSubscriptionChange) =>
+            change.old_item === 'Roaming',
         );
 
         if (removeRoamingChange) {
@@ -293,14 +307,24 @@ export class WebhookService {
             });
           }
 
+          // Update Kisi access groups on remove Roaming (only if Kisi is the door access provider)
           try {
-            await this.kisiService.updateRoles(subscription.user.kisi_id, {
-              allAccess: false,
-              group_id: parseInt(subscription.studio.kisi_group_id),
-            });
+            await withRegionalKisiGuard(
+              subscription.user,
+              async (countryCode: string) => {
+                await this.kisiService.updateRoles(
+                  subscription.user.kisi_id,
+                  countryCode,
+                  {
+                    allAccess: false,
+                    group_id: parseInt(subscription.studio.kisi_group_id),
+                  },
+                );
+              },
+            );
           } catch (error) {
             Sentry.getCurrentScope()
-              .setTransactionName('Chargebee Webhook - Kisi error')
+              .setTransactionName('Chargebee Webhook - Kisi update roles error')
               .captureException(error);
           }
         }
@@ -343,16 +367,28 @@ export class WebhookService {
       }
 
       // Resolve Kisi access + send plan change email, analytics after all other renewal ops are done
+      // Set annual plan cron, if needed
       if (planChange) {
+        // Subscription has been updated by this point - see line 235
+        const isAnnual = subscription.billing_period === 'year';
+
         // resolve webhook for subscription upgrade
         await this.subscriptionUpgradeService.upgradeWebhookResolver(
           subscription.user_id,
           priceIds,
+          { isAnnual },
         );
       }
 
       try {
-        const billDetails = getNextBillingAmount(subscription);
+        const isBillingAddressRequired =
+          subscription.user?.country?.require_billing_address ?? false;
+        const estimateBillDetails =
+          await this.subscriptionService.createNextBillingEstimate(
+            subscription.chargebee_id,
+            isBillingAddressRequired,
+            { subscription: subscription },
+          );
 
         await this.analyticsService.track(
           'RENEW_SUB',
@@ -372,6 +408,8 @@ export class WebhookService {
             invoice_number: invoiceData.id,
             member: user.email,
             products: priceIds,
+            region_code: subscription.user.country.country_code,
+            region: subscription.user.country.name,
           },
         );
 
@@ -384,7 +422,7 @@ export class WebhookService {
           home_studio: subscription.studio.name,
           plan_cadence: subscription.billing_period,
           renewal_date: subscription.next_billing_date,
-          renewal_amount: billDetails.nextBill,
+          renewal_amount: estimateBillDetails?.total ?? 0,
         });
       } catch (error) {
         Sentry.getCurrentScope()
@@ -424,7 +462,7 @@ export class WebhookService {
           {
             include: {
               studio: true,
-              user: { include: { country: true } },
+              user: { include: { country: true, inviter: true } },
             },
           },
         );
@@ -539,6 +577,10 @@ export class WebhookService {
             )
               ? 'early'
               : 'organic',
+            invite_flow_type:
+              subscription.user?.inviter?.invite_flow_type ?? null,
+            region_code: subscription.user.country.country_code,
+            region: subscription.user.country.name,
           },
         );
 
@@ -558,6 +600,10 @@ export class WebhookService {
             membership_status: subscription.status,
             from_trial_subscription: true,
             country: subscription.user.country.name,
+            invite_flow_type:
+              subscription.user?.inviter?.invite_flow_type ?? null,
+            region_code: subscription.user.country.country_code,
+            region: subscription.user.country.name,
           },
         );
 
@@ -589,14 +635,40 @@ export class WebhookService {
           where: { chargebee_id: subscriptionData.id },
         });
 
+      if (initialSubscription.coupon) {
+        try {
+          await this.chargebeeService.removeCoupons(subscriptionData.id);
+        } catch (error) {
+          Sentry.withScope((scope) => {
+            scope.setTransactionName(
+              'Chargebee Webhook - Remove Coupons error',
+            );
+            Sentry.captureException(error);
+          });
+        }
+      }
+
+      const subData: Partial<Subscription> = {
+        status: SubscriptionStatus.CANCELED,
+      };
+
+      if (initialSubscription.coupon) {
+        subData.coupon = null;
+        subData.coupon_applied_at = null;
+        subData.coupon_expire_at = null;
+      }
+
       const subscription = await this.prismaService.subscription.update({
         where: { chargebee_id: subscriptionData.id },
-        data: {
-          status: SubscriptionStatus.CANCELED,
-        },
+        data: subData,
         include: {
           studio: true,
-          user: { include: { country: true } },
+          user: {
+            include: {
+              country: { include: { door_access_provider: true } },
+              inviter: true,
+            },
+          },
           chargebee: true,
         },
       });
@@ -622,16 +694,33 @@ export class WebhookService {
 
       const isRoaming = !!subscription?.all_access;
 
-      // Remove Kisi access
+      // Remove Kisi access (only if Kisi is the door access provider)
       try {
-        await this.kisiService.updateUserAccess(
-          subscription.user.kisi_id,
-          false,
-        );
+        await withRegionalKisiGuard(subscription.user, async () => {
+          await this.kisiService.updateUserAccess(
+            subscription.user.kisi_id,
+            false,
+          );
+        });
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Chargebee Webhook - Kisi error')
           .captureException(error);
+      }
+
+      // Revoke door access (handles all providers including Verkada)
+      try {
+        await this.doorAccessService.revokeUser(subscription.user);
+      } catch (error) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Chargebee Webhook - Door Access error');
+          Sentry.captureException(error);
+        });
+        // Log error but don't fail webhook processing
+        console.error(
+          `Failed to revoke door access for user ${user.id}:`,
+          error,
+        );
       }
 
       // Make Segment call
@@ -651,6 +740,10 @@ export class WebhookService {
             country: subscription.user.country.name,
             is_free_trial:
               initialSubscription.status === SubscriptionStatus.IN_TRIAL,
+            invite_flow_type:
+              subscription.user?.inviter?.invite_flow_type ?? null,
+            region_code: subscription.user.country.country_code,
+            region: subscription.user.country.name,
           },
         );
 
@@ -674,6 +767,10 @@ export class WebhookService {
               membership_start_date: subscription.start_date,
               country: subscription.user.country.name,
               is_free_trial: true,
+              invite_flow_type:
+                subscription.user?.inviter?.invite_flow_type ?? null,
+              region_code: subscription.user.country.country_code,
+              region: subscription.user.country.name,
             },
           );
         }
@@ -708,7 +805,11 @@ export class WebhookService {
           subscriptionData?.id,
           {
             include: {
-              user: true,
+              user: {
+                include: {
+                  country: { include: { door_access_provider: true } },
+                },
+              },
               scheduled_changes: true,
               chargebee: { include: { item_details: true } },
             },
@@ -719,10 +820,12 @@ export class WebhookService {
       if (subscription) {
         // Update Kisi access
         try {
-          await this.kisiService.updateUserAccess(
-            subscription.user.kisi_id,
-            false,
-          );
+          await withRegionalKisiGuard(subscription.user, async () => {
+            await this.kisiService.updateUserAccess(
+              subscription.user.kisi_id,
+              false,
+            );
+          });
         } catch (error) {
           Sentry.getCurrentScope()
             .setTransactionName('Chargebee Webhook - Kisi error')
@@ -754,18 +857,9 @@ export class WebhookService {
         }
 
         // Send payment failed email
-        const options = {
-          ...paymentFailedEmail,
-          mergeData: {
-            member_first_name: subscription.user.first_name,
-            cta_link: `${this.configService.get('CLIENT_URL')}/payments`,
-          },
-        };
-
-        await this.socketlabsService.sendEmail(
-          subscription.user.email,
-          options,
-        );
+        await this.socketlabsService.sendPaymentFailedEmail(subscription.user, {
+          cta_link: `${this.configService.get('CLIENT_URL')}/payments`,
+        });
       }
 
       // Save Invoice
@@ -834,7 +928,11 @@ export class WebhookService {
           subscriptionData?.id ?? '',
           {
             include: {
-              user: true,
+              user: {
+                include: {
+                  country: { include: { door_access_provider: true } },
+                },
+              },
               scheduled_changes: true,
               chargebee: { include: { item_details: true } },
             },
@@ -842,12 +940,14 @@ export class WebhookService {
         );
 
       if (subscription) {
-        // Update Kisi access
+        // Update Kisi access (only if Kisi is the door access provider)
         try {
-          await this.kisiService.updateUserAccess(
-            subscription.user.kisi_id,
-            true,
-          );
+          await withRegionalKisiGuard(subscription.user, async () => {
+            await this.kisiService.updateUserAccess(
+              subscription.user.kisi_id,
+              true,
+            );
+          });
         } catch (error) {
           Sentry.getCurrentScope()
             .setTransactionName('Chargebee Webhook - Kisi error')
@@ -1318,7 +1418,12 @@ export class WebhookService {
           },
           {
             include: {
-              user: { include: { country: true } },
+              user: {
+                include: {
+                  country: { include: { door_access_provider: true } },
+                  inviter: true,
+                },
+              },
               studio: true,
               subscription_items: {
                 include: { price: { include: { chargebee: true } } },
@@ -1356,8 +1461,25 @@ export class WebhookService {
         }
       }
 
-      // Grant Kisi access
-      await this.kisiService.updateUserAccess(subscription.user.kisi_id, true);
+      // Grant Kisi access (only if Kisi is the door access provider)
+      try {
+        await withRegionalKisiGuard(updatedSubscription.user, async () => {
+          await this.kisiService.updateUserAccess(
+            subscription.user.kisi_id,
+            true,
+          );
+        });
+      } catch (error) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Chargebee Webhook - Kisi error');
+          scope.setContext('kisi_grant_access', {
+            subscription_id: updatedSubscription.id,
+            user_id: updatedSubscription.user.id,
+            action: 'grant_access',
+          });
+          Sentry.captureException(error);
+        });
+      }
 
       // Make Segment call
       if (!isTrial) {
@@ -1378,6 +1500,10 @@ export class WebhookService {
               membership_status: updatedSubscription.status,
               from_future_subscription: true,
               country: updatedSubscription.user.country.name,
+              invite_flow_type:
+                updatedSubscription.user?.inviter?.invite_flow_type ?? null,
+              region_code: updatedSubscription.user.country.country_code,
+              region: updatedSubscription.user.country.name,
             },
           );
 
@@ -1420,14 +1546,10 @@ export class WebhookService {
     });
 
     try {
-      await this.socketlabsService.sendEmail(referrer.email, {
-        ...referralCreditsGivenEmail,
-        mergeData: {
-          member_first_name: referrer.first_name,
-          invitee_full_name: `${user.first_name} ${user.last_name}`,
-          invitee_first_name: user.first_name,
-          cta_link: `${this.configService.get('CLIENT_URL')}/credits`,
-        },
+      await this.socketlabsService.sendReferralCreditsGivenEmail(referrer, {
+        invitee_full_name: `${user.first_name} ${user.last_name}`,
+        invitee_first_name: user.first_name,
+        cta_link: `${this.configService.get('CLIENT_URL')}/credits`,
       });
     } catch (emailError) {
       Sentry.getCurrentScope()

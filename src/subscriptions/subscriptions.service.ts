@@ -1,6 +1,15 @@
 import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import {
+  Country,
+  PriceType,
+  Prisma,
+  ScheduledJobType,
+  Subscription,
+  SubscriptionItem,
+} from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
+import { Estimate as ChargebeeEstimate } from 'chargebee-typescript/lib/resources';
 import { plainToInstance } from 'class-transformer';
 import {
   addMinutes,
@@ -11,39 +20,44 @@ import {
   subDays,
 } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import {
-  Subscription,
-  SubscriptionItem,
-  PriceType,
-  ScheduledJobType,
-} from '@prisma/client';
+import { BookingService } from 'src/booking/booking.service';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { ChargebeePlanPrice } from 'src/chargebee/types';
+import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
+import { DoorAccessService } from 'src/door-access/door-access.service';
+import {
+  convertDateToNewTimezone,
+  fromTimestampInSeconds,
+  needsTimezoneAdjustment,
+  toTimestampInSeconds,
+} from 'src/helpers/date-converters';
+import { HelperService } from 'src/helpers/helper.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
+import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
 import { KisiService } from 'src/kisi/kisi.service';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { SegmentEventNames } from 'src/segment/common/events';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
+import { planLabelMapper } from './constants';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
-import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
+import { ReactivateWithCouponDto } from './dto/reactivate-with-coupon.dto';
+import { NextBillingEstimateDto } from './dto/response/next-billing-estimate.dto';
 import {
+  BillDetailsDto,
   SubscriptionItemDto,
   SubscriptionResponseDto,
 } from './dto/response/subscription-response.dto';
-import { ReactivateWithCouponDto } from './dto/reactivate-with-coupon.dto';
-import { SubscriptionStatus } from './types/subscriptionStatus';
-import { PlanSetPriceWithInfo } from './types/subscription';
-import { getNextBillingAmount } from './helpers';
-import { fromTimestampInSeconds } from 'src/helpers/date-converters';
-import { scheduledChangePlanEmail } from 'src/common/constants/email';
-import { planLabelMapper } from './constants';
+import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
+import { chargebeeEstimateAmount, getNextBillingAmount } from './helpers';
 import {
-  SubscriptionRepositoryInterface,
   SUBSCRIPTION_REPOSITORY_INTERFACE,
+  SubscriptionRepositoryInterface,
 } from './repository/subscription.repository.interface';
-import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { PlanSetPriceWithInfo } from './types/subscription';
+import { SubscriptionStatus } from './types/subscriptionStatus';
 
 @Injectable()
 export class SubscriptionsService {
@@ -56,6 +70,9 @@ export class SubscriptionsService {
     private readonly configService: ConfigService,
     private readonly socketLabsService: SocketlabsService,
     private readonly schedulerService: SchedulerService,
+    private readonly doorAccessService: DoorAccessService,
+    private readonly bookingService: BookingService,
+    private readonly helperService: HelperService,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
   ) {}
@@ -71,8 +88,20 @@ export class SubscriptionsService {
     creditStartDate: Date,
     creditEndDate: Date,
     userData: Partial<CreateUserDto>,
+    country: Country,
   ): Promise<Subscription> {
     try {
+      let couponInfo = null;
+
+      if (userData?.coupon) {
+        couponInfo = await this.prismaService.coupon.findUnique({
+          where: { chargebee_id: userData.coupon },
+        });
+      }
+
+      const shouldSaveCoupon =
+        couponInfo && couponInfo.duration_type !== 'one_time';
+
       const couponEndDate: Date | null =
         await this.subscriptionRepository.calculateCouponEndDate(
           userData?.coupon,
@@ -94,19 +123,43 @@ export class SubscriptionsService {
           credit_end_date: creditEndDate,
           next_billing_date: nextBillingDate,
           billing_period: billingPeriod,
-          coupon:
-            userData?.coupon && userData.coupon.length ? userData.coupon : null,
-          coupon_applied_at: userData?.coupon ? startDate : null,
-          coupon_expire_at: couponEndDate,
+          coupon: shouldSaveCoupon ? couponInfo?.chargebee_id : null,
+          coupon_applied_at: shouldSaveCoupon ? startDate : null,
+          coupon_expire_at: couponEndDate, // Will be null if one time coupon
           status: chargebeeSubscription.status ?? SubscriptionStatus.ACTIVE,
           initial_status:
             chargebeeSubscription.status ?? SubscriptionStatus.ACTIVE,
+          trial_at_signup: !!userData.inviter_id,
+          future_at_signup:
+            chargebeeSubscription.status === SubscriptionStatus.FUTURE,
         },
         include: {
           studio: { include: { capacity_settings: true } },
-          user: { include: { country: true } },
+          user: {
+            include: {
+              country: true,
+              inviter: { select: { invite_flow_type: true } },
+            },
+          },
           chargebee: true,
           coupon_details: true,
+        },
+      });
+
+      const isBillingAddressRequired =
+        country?.require_billing_address ?? false;
+
+      const nextBillingDetails = await this.createNextBillingEstimate(
+        subscription.chargebee_id,
+        isBillingAddressRequired,
+      );
+
+      await this.prismaService.subscription.update({
+        where: { id: subscription.id },
+        data: {
+          tax_rate: nextBillingDetails.tax_rate,
+          sub_total: nextBillingDetails.sub_total,
+          total: nextBillingDetails.total,
         },
       });
 
@@ -128,6 +181,9 @@ export class SubscriptionsService {
           country: subscription.user.country.name,
           is_free_trial: subscription.status === SubscriptionStatus.IN_TRIAL,
           membership_status: subscription.status,
+          invite_flow_type: userData.invite_flow_type ?? null,
+          region_code: subscription.user.country.country_code,
+          region: subscription.user.country.name,
         };
 
         await this.analyticsService.track(
@@ -145,6 +201,9 @@ export class SubscriptionsService {
             create_date: subscription.created_at,
             membership_start_date: subscription.start_date,
             country: subscription.user.country.name,
+            invite_flow_type: userData.invite_flow_type ?? null,
+            region_code: subscription.user.country.country_code,
+            region: subscription.user.country.name,
           };
 
           await this.analyticsService.track(
@@ -156,12 +215,10 @@ export class SubscriptionsService {
 
         if (userData?.coupon?.length) {
           // Add coupon event properties
-          if (subscription.coupon_details.period) {
-            const duration = subscription.coupon_details.period;
+          if (couponInfo?.period) {
+            const duration = couponInfo.period;
             properties.coupon_duration_in_months =
-              subscription.coupon_details.period_unit === 'month'
-                ? duration
-                : duration * 12;
+              couponInfo.period_unit === 'month' ? duration : duration * 12;
           }
 
           await this.analyticsService.track(
@@ -169,8 +226,8 @@ export class SubscriptionsService {
             { userId: userData.id },
             {
               ...properties,
-              coupon_ID: subscription.coupon_details.chargebee_id,
-              percentage_discount: subscription.coupon_details.discount_value,
+              coupon_ID: couponInfo?.chargebee_id,
+              percentage_discount: couponInfo?.discount_value,
             },
           );
         }
@@ -184,7 +241,6 @@ export class SubscriptionsService {
     } catch (error) {
       console.error(error);
       Sentry.captureException(error);
-
       throw error;
     }
   }
@@ -213,7 +269,13 @@ export class SubscriptionsService {
               capacity_settings: true,
             },
           },
-          user: { include: { country: true } },
+          user: {
+            include: {
+              country: {
+                include: { door_access_provider: true },
+              },
+            },
+          },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: {
@@ -234,8 +296,45 @@ export class SubscriptionsService {
       },
     );
 
-    const billDetails = getNextBillingAmount(result);
+    let nextBill: Partial<NextBillingEstimateDto> | null =
+      result?.next_billing_details;
+
+    if (!nextBill) {
+      const isBillingAddressRequired =
+        result?.user?.country?.require_billing_address ?? false;
+      nextBill = await this.createNextBillingEstimate(
+        result.chargebee_id,
+        isBillingAddressRequired,
+        result?.all_access || result?.coupon
+          ? { subscription: result }
+          : undefined,
+      );
+    }
+
+    // Map createNextBillingEstimate output to BillDetailsDto format
+    const billDetails: BillDetailsDto = {
+      amount: nextBill.line_item_cost ?? 0,
+      period: result.billing_period ?? 'month',
+      isRoaming: nextBill.is_roaming_enable ?? false,
+      isNextRoaming: nextBill.is_roaming_next ?? false,
+      roamingPrice: nextBill.roaming_price ?? 0,
+      nextBill: nextBill.total ?? 0,
+      salesTax: nextBill.sales_tax?.toString(),
+      discountPrice: nextBill.after_discount?.toString(),
+      totalDiscount: nextBill.coupon_discount?.toString(),
+      couponEndDate: nextBill.coupon_end_date ?? null,
+      downgradePlan: nextBill.downgrade_plan,
+      downgradePlanBill: nextBill.downgrade_plan_bill,
+      downgradePlanPeriod: nextBill.downgrade_plan_period,
+    };
+
     result = { ...result, bill_details: billDetails };
+
+    // normalize and coerce DB Decimal|null|undefined -> number|null
+    result.tax_rate = result?.tax_rate == null ? null : Number(result.tax_rate);
+    result.sub_total =
+      result?.sub_total == null ? null : Number(result.sub_total);
+    result.total = result?.total == null ? null : Number(result.total);
 
     return plainToInstance(SubscriptionResponseDto, result, {
       excludeExtraneousValues: true,
@@ -316,7 +415,12 @@ export class SubscriptionsService {
               capacity_settings: true,
             },
           },
-          user: { include: { country: true } },
+          user: {
+            include: {
+              country: true,
+              inviter: { select: { invite_flow_type: true } },
+            },
+          },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: { price: { include: { chargebee: true } } },
@@ -362,6 +466,8 @@ export class SubscriptionsService {
             future_member: isFutureSub,
             is_free_trial:
               currentSubscription.status === SubscriptionStatus.IN_TRIAL,
+            region_code: updatedSubscription.user.country.country_code,
+            region: updatedSubscription.user.country.name,
           },
         );
 
@@ -379,6 +485,10 @@ export class SubscriptionsService {
               membership_start_date: updatedSubscription.start_date,
               country: updatedSubscription.user.country?.name,
               is_free_trial: true,
+              invite_flow_type:
+                updatedSubscription.user?.inviter?.invite_flow_type ?? null,
+              region_code: updatedSubscription.user.country?.country_code,
+              region: updatedSubscription.user.country?.name,
             },
           );
         }
@@ -452,6 +562,8 @@ export class SubscriptionsService {
             country: userSubscription.user.country.name,
             is_free_trial:
               userSubscription.status === SubscriptionStatus.IN_TRIAL,
+            region_code: userSubscription.user.country.country_code,
+            region: userSubscription.user.country.name,
           },
         );
 
@@ -476,17 +588,206 @@ export class SubscriptionsService {
     }
   }
 
-  // Only used for changing studio - perhaps a better name is needed
-  async update(
+  @CatchWithSentry('Update Studio - Error', { rethrowError: true })
+  async updateStudio(
     userId: string,
-    subscriptionData: UpdateSubscriptionDto,
-  ): Promise<Subscription> {
-    // Find original subscription to compare
+    studioId: string,
+  ): Promise<SubscriptionResponseDto> {
+    // Get new studio details
+    const newStudio = await this.prismaService.homeStudio.findUnique({
+      where: { id: studioId },
+    });
+
+    if (!newStudio) {
+      throw new HttpException('Studio not found', HttpStatus.NOT_FOUND);
+    }
+
+    // Find original subscription to get original studio details
     const originalsubscription =
       await this.subscriptionRepository.getSubscriptionByUserId(userId, {
         include: { studio: true },
       });
 
+    // Update subscription dates in chargebee for new studio timezone
+    const oldTimezone = originalsubscription.studio.timezone;
+    const newTimezone = newStudio.timezone;
+
+    const needsBillingDateAdjustment = needsTimezoneAdjustment(
+      oldTimezone,
+      newTimezone,
+      originalsubscription.next_billing_date,
+    );
+
+    const needsCreditEndDateAdjustment = needsTimezoneAdjustment(
+      oldTimezone,
+      newTimezone,
+      originalsubscription.credit_end_date,
+    );
+
+    const needsAdjustment =
+      needsBillingDateAdjustment || needsCreditEndDateAdjustment;
+
+    let convertedNextBillingDate: Date | null = null;
+    let convertedEndDate: Date | null = null;
+    let convertedCreditEndDate: Date | null = null;
+
+    if (needsAdjustment) {
+      try {
+        // Check if subscription status allows date changes (Chargebee doesn't allow changing NBD of future subs)
+        const isFutureSub =
+          originalsubscription.status === SubscriptionStatus.FUTURE;
+
+        if (!isFutureSub && needsBillingDateAdjustment) {
+          // Convert next_billing_date and end_date to new timezone
+          convertedNextBillingDate = convertDateToNewTimezone(
+            originalsubscription.next_billing_date,
+            oldTimezone,
+            newTimezone,
+          );
+
+          convertedEndDate = convertDateToNewTimezone(
+            originalsubscription.end_date,
+            oldTimezone,
+            newTimezone,
+          );
+
+          // Update Chargebee with converted next billing date
+          await this.chargebeeService.updateNextBillingDate(
+            originalsubscription.chargebee_id,
+            toTimestampInSeconds(convertedNextBillingDate),
+          );
+        }
+
+        // Convert credit_end_date to new timezone
+        if (needsCreditEndDateAdjustment) {
+          convertedCreditEndDate = convertDateToNewTimezone(
+            originalsubscription.credit_end_date,
+            oldTimezone,
+            newTimezone,
+          );
+        }
+      } catch (error) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName(
+            'Update Studio - Chargebee Date Update Error',
+          );
+          Sentry.captureException(error);
+        });
+        // Re-throw to prevent DB update if Chargebee fails
+        throw error;
+      }
+    }
+
+    // Prepare update data
+    const updateData: any = { studio_id: newStudio.id };
+
+    if (needsAdjustment) {
+      if (convertedNextBillingDate) {
+        updateData.next_billing_date = convertedNextBillingDate;
+      }
+      if (convertedEndDate) {
+        updateData.end_date = convertedEndDate;
+      }
+      if (convertedCreditEndDate) {
+        updateData.credit_end_date = convertedCreditEndDate;
+      }
+    }
+
+    const updatedSubscription = await this.prismaService.subscription.update({
+      where: { user_id: userId },
+      data: updateData,
+      include: {
+        user: { include: { country: true } },
+        studio: true,
+      },
+    });
+
+    // Update annual plan cron job if subscription is annual and credit_end_date was adjusted
+    if (
+      needsAdjustment &&
+      updatedSubscription.billing_period === 'year' &&
+      convertedCreditEndDate
+    ) {
+      await this.helperService.updateAnnualSubscriptionCronJob(
+        updatedSubscription.id,
+        convertedCreditEndDate,
+      );
+    }
+
+    // Update Chargebee custom field
+    await this.chargebeeService.updateHomeStudioField(
+      updatedSubscription.studio.name,
+      {
+        customerId: updatedSubscription.user.chargebee_id,
+        subscriptionId: updatedSubscription.chargebee_id,
+      },
+    );
+
+    // Update user-level home studio in Segment identify
+    await this.analyticsService.identify(userId, {
+      home_studio: updatedSubscription.studio.name,
+      home_studio_timezone: updatedSubscription.studio.timezone,
+    });
+
+    if (!updatedSubscription.all_access) {
+      // Cancel bookings in old studio for non-all-access members
+      await this.bookingService.removeBookingsAfterDate(
+        updatedSubscription.user.id,
+        await this.helperService.getCurrentDate(),
+        {
+          timezone: originalsubscription.studio.timezone,
+          setStartDateToMidnight: false,
+        },
+      );
+
+      // Update Kisi Group access on studio change (for non-all-access members)
+      try {
+        await withRegionalKisiGuard(
+          updatedSubscription.user,
+          async (countryCode: string) => {
+            await this.kisiService.updateRoles(
+              updatedSubscription.user.kisi_id,
+              countryCode,
+              {
+                allAccess: false,
+                group_id: parseInt(updatedSubscription.studio.kisi_group_id),
+              },
+            );
+          },
+        );
+      } catch (error) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Update Studio - Kisi error');
+          Sentry.captureException(error);
+        });
+      }
+    }
+
+    // Track event
+    try {
+      await this.analyticsService.track(
+        'CHANGE_HOME_STUDIO',
+        { userId },
+        {
+          studio_id: updatedSubscription.studio.id,
+          studio: updatedSubscription.studio.name,
+        },
+      );
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Update Studio - Segment error');
+        Sentry.captureException(error);
+      });
+    }
+
+    return this.findByUserId(userId);
+  }
+
+  // Only used for changing studio - perhaps a better name is needed
+  async update(
+    userId: string,
+    subscriptionData: UpdateSubscriptionDto,
+  ): Promise<SubscriptionResponseDto> {
     // Clone and remove is_admin_action field from DTO
     const updateData = { ...subscriptionData };
     delete updateData.is_admin_action;
@@ -496,71 +797,32 @@ export class SubscriptionsService {
       data: updateData,
       include: {
         studio: true,
-        user: { include: { country: true } },
+        user: {
+          include: {
+            country: {
+              include: { door_access_provider: true },
+            },
+          },
+        },
         chargebee: { include: { item_details: true } },
       },
     });
-
-    let eventName = 'CHANGE_SUB';
-
-    const isRoaming = !!updatedSubscription.all_access;
 
     const properties: any = {
       studio_id: updatedSubscription.studio_id,
       studio: updatedSubscription.studio.name,
       plan: updatedSubscription.chargebee.name,
       plan_cadence: updatedSubscription.billing_period,
-      all_access: isRoaming,
+      all_access: !!updatedSubscription.all_access,
       renewal_date: updatedSubscription.next_billing_date,
       membership_start_date: updatedSubscription.start_date,
       country: updatedSubscription.user.country.name,
+      region_code: updatedSubscription.user.country.country_code,
+      region: updatedSubscription.user.country.name,
     };
 
-    if (subscriptionData.studio_id) {
-      // Update chargebee custom field
-      await this.chargebeeService.updateHomeStudioField(
-        updatedSubscription.studio.name,
-        {
-          customerId: updatedSubscription.user.chargebee_id,
-          subscriptionId: updatedSubscription.chargebee_id,
-        },
-      );
-
-      eventName = 'CHANGE_HOME_STUDIO';
-      properties.old_studio = originalsubscription.studio.name;
-
-      // Update user-level home studio in Segment identify
-      try {
-        await this.analyticsService.identify(userId, {
-          home_studio: updatedSubscription.studio.name,
-          home_studio_timezone: updatedSubscription.studio?.timezone,
-          membership_status: updatedSubscription.status,
-          plan_cadence: updatedSubscription.billing_period,
-          plan: updatedSubscription.chargebee.name,
-          renewal_date: updatedSubscription.next_billing_date,
-          all_access: !!updatedSubscription.all_access,
-        });
-      } catch (error) {
-        Sentry.captureException(error);
-      }
-
-      // Update Kisi Group access on studio change (for non-all-access members)
-      if (!isRoaming) {
-        try {
-          await this.kisiService.updateRoles(updatedSubscription.user.kisi_id, {
-            allAccess: false,
-            group_id: parseInt(updatedSubscription.studio.kisi_group_id),
-          });
-        } catch (error) {
-          Sentry.getCurrentScope()
-            .setTransactionName('Update Subscription - Kisi error')
-            .captureException(error);
-        }
-      }
-    }
-
     try {
-      await this.analyticsService.track(eventName, { userId }, properties);
+      await this.analyticsService.track('CHANGE_SUB', { userId }, properties);
     } catch (error) {
       Sentry.captureException(error);
     }
@@ -651,17 +913,42 @@ export class SubscriptionsService {
         },
       });
 
-      userSubscription = this.findByUserId(userId);
+      userSubscription = await this.findByUserId(userId);
 
       // Update Kisi access groups to all-access
       try {
-        await this.kisiService.updateRoles(userSubscription.user.kisi_id, {
-          allAccess: true,
-        });
+        await withRegionalKisiGuard(
+          userSubscription.user,
+          async (countryCode: string) => {
+            await this.kisiService.updateRoles(
+              userSubscription.user.kisi_id,
+              countryCode,
+              {
+                allAccess: true,
+              },
+            );
+          },
+        );
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Add Roaming - Kisi error')
           .captureException(error);
+      }
+
+      //Estimate Next billing and save
+      try {
+        const isBillingAddressRequired =
+          userSubscription.user.country?.require_billing_address ?? false;
+        await this.createNextBillingEstimate(
+          userSubscription.chargebee_id,
+          isBillingAddressRequired,
+          { subscription: userSubscription },
+        );
+      } catch (error) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Add Roaming - Next billing details error');
+          Sentry.captureException(error);
+        });
       }
 
       // Track event
@@ -678,6 +965,8 @@ export class SubscriptionsService {
             renewal_date: userSubscription.next_billing_date,
             membership_start_date: userSubscription.start_date,
             country: userSubscription.user.country.name,
+            region_code: userSubscription.user.country.country_code,
+            region: userSubscription.user.country.name,
           },
         );
 
@@ -790,6 +1079,20 @@ export class SubscriptionsService {
       throw error;
     }
 
+    try {
+      await this.prismaService.subscription.update({
+        where: { chargebee_id: subscriptionData.chargebee_id },
+        data: {
+          next_billing_details: null,
+        },
+      });
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Remove roaming - Next billing details error');
+        Sentry.captureException(error);
+      });
+    }
+
     // Track event
     try {
       await this.analyticsService.track(
@@ -805,6 +1108,8 @@ export class SubscriptionsService {
           membership_start_date: userSubscription.start_date,
           country: userSubscription.user.country.name,
           future_member: userSubscription.status === SubscriptionStatus.FUTURE,
+          region_code: userSubscription.user.country.country_code,
+          region: userSubscription.user.country.name,
         },
       );
     } catch (error) {
@@ -962,6 +1267,8 @@ export class SubscriptionsService {
             renewal_date: userSubscription.next_billing_date,
             membership_start_date: userSubscription.start_date,
             country: userSubscription.user.country.name,
+            region_code: userSubscription.user.country.country_code,
+            region: userSubscription.user.country.name,
           },
         );
 
@@ -1019,11 +1326,31 @@ export class SubscriptionsService {
     let userSubscription: any =
       await this.subscriptionRepository.getSubscriptionByUserId(userId, {
         include: {
-          scheduled_changes: true,
+          scheduled_changes: {
+            include: {
+              chargebee_item: true,
+              chargebee_price: true,
+            },
+          },
           subscription_items: {
+            include: {
+              price: {
+                include: { chargebee: true },
+              },
+            },
             where: { removed_at: null },
           },
-          studio: true,
+          studio: {
+            include: {
+              booking_settings: true,
+              capacity_settings: true,
+            },
+          },
+          user: {
+            include: { country: true },
+          },
+          chargebee: { include: { item_details: true } },
+          coupon_details: true,
         },
       });
 
@@ -1062,16 +1389,16 @@ export class SubscriptionsService {
     );
 
     if (chargebeeResult && chargebeeResult.has_scheduled_changes) {
-      const switchPlan = chargebeeInfo.find(
-        (item) =>
-          item.item_id === subscriptionData.switch_item &&
-          item.period_unit === userSubscription.billing_period,
+      const switchPlan = prices.find(
+        (price) =>
+          price.price.item === subscriptionData.switch_item &&
+          price.price.period_unit === userSubscription.billing_period,
       );
 
       const newPrice = await this.prismaService.planSetPrice.findFirst({
         where: {
           plan_set_id: userSubscription.studio.plan_set_id,
-          price: { price_id: switchPlan.price_id },
+          price: { price_id: switchPlan.price.price_id },
         },
         include: { price: true },
       });
@@ -1114,7 +1441,7 @@ export class SubscriptionsService {
           { userId },
           {
             old_plan: oldPriceId,
-            new_plan: switchPlan.price_id,
+            new_plan: switchPlan.price.price_id,
             studio_id: userSubscription.studio_id,
             studio: userSubscription.studio.name,
             plan: userSubscription.chargebee.name,
@@ -1125,6 +1452,8 @@ export class SubscriptionsService {
             membership_start_date: userSubscription.start_date,
             country: userSubscription.user.country.name,
             type: 'Downgrade',
+            region_code: userSubscription.user.country.country_code,
+            region: userSubscription.user.country.name,
           },
         );
       } catch (error) {
@@ -1140,20 +1469,17 @@ export class SubscriptionsService {
         );
 
         const switchPlanPeriod =
-          switchPlan.period_unit === 'month' ? 'Monthly' : 'Annual';
+          switchPlan.price.period_unit === 'month' ? 'Monthly' : 'Annual';
 
-        const options = {
-          ...scheduledChangePlanEmail,
-          mergeData: {
-            member_first_name: userSubscription.user.first_name,
+        await this.socketLabsService.sendScheduledPlanChangeEmail(
+          userSubscription.user,
+          {
             new_plan_start_date: format(zonedPlanStartDate, 'dd LLL yyyy'),
-            new_plan: planLabelMapper[switchPlan.name],
+            new_plan: planLabelMapper[switchPlan.price.chargebee.name],
             plan_period: switchPlanPeriod,
             cta_link: `${this.configService.get('CLIENT_URL')}/manage-membership`,
           },
-        };
-
-        await this.socketLabsService.sendEmail(userSubscription.email, options);
+        );
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Scheduled plan change email - SocketLabs error')
@@ -1161,6 +1487,24 @@ export class SubscriptionsService {
       }
     } else {
       userSubscription = await this.findByUserId(userId);
+    }
+
+    try {
+      const subscriptionChargebeeId = userSubscription.chargebee_id;
+      const isBillingAddressRequired =
+        userSubscription?.user?.country?.require_billing_address ?? false;
+      await this.createNextBillingEstimate(
+        subscriptionChargebeeId,
+        isBillingAddressRequired,
+        { subscription: userSubscription },
+      );
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName(
+          'Subscription downgrade - Next billing details error',
+        );
+        Sentry.captureException(error);
+      });
     }
 
     return userSubscription;
@@ -1179,7 +1523,9 @@ export class SubscriptionsService {
           subscription_items: {
             where: { removed_at: null },
           },
-          user: { include: { country: true } },
+          user: {
+            include: { country: { include: { door_access_provider: true } } },
+          },
         },
       });
 
@@ -1233,7 +1579,7 @@ export class SubscriptionsService {
         this.chargebeeService.getItemPriceIdFromPlanSet(studioPrice),
       );
 
-      const coupon = subscriptionData.coupon;
+      const coupon = subscriptionData.coupon ?? null;
       const couponIds: string[] = coupon ? [coupon] : [];
 
       const { subscription, invoice } =
@@ -1243,6 +1589,14 @@ export class SubscriptionsService {
           subStartDate,
           couponIds,
         );
+
+      let couponInfo = null;
+
+      if (coupon) {
+        couponInfo = await this.prismaService.coupon.findUnique({
+          where: { chargebee_id: coupon },
+        });
+      }
 
       const newPriceIds = [];
       const subscriptionItems = subscription.subscription_items;
@@ -1298,9 +1652,7 @@ export class SubscriptionsService {
         subscription.current_term_start * 1000,
       );
 
-      const couponStartDate = subscription.coupon
-        ? subscriptionStartDate
-        : null;
+      const couponStartDate = coupon ? subscriptionStartDate : null;
 
       const couponEndDate = subscription.coupon
         ? await this.subscriptionRepository.calculateCouponEndDate(
@@ -1309,44 +1661,74 @@ export class SubscriptionsService {
           )
         : null;
 
-      userSubscription = await this.prismaService.subscription.update({
-        where: { user_id: userId },
-        data: {
-          price_ids: newPriceIds,
-          item: subscriptionData.item,
-          all_access: allAccessType,
-          status: subscription.status,
-          initial_status: subscription.status,
-          start_date: subscriptionStartDate,
-          end_date: endDate,
-          credit_start_date: creditStartDate,
-          credit_end_date: creditEndDate,
-          billing_period: subscription.billing_period_unit,
-          activated_date: new Date(subscription.activated_at * 1000),
-          next_billing_date: nextBillingDate,
-          coupon: subscription.coupon ?? null,
-          coupon_applied_at: couponStartDate,
-          coupon_expire_at: couponEndDate,
-          subscription_items: {
-            create: {
-              price_id: newPlanPrice.price_id,
-              type: PriceType.PLAN,
-            },
-            updateMany: {
-              where: {
-                id: {
-                  in: userSubscription.subscription_items.map(
-                    (item: SubscriptionItem) => item.id,
-                  ),
-                },
+      // All line-items have the same tax rate, so we can use the first one
+      // All reactivations lead to active, paid subscriptions - no need to get tax rate from estimates API
+      let taxRate = invoice?.line_items?.[0]?.tax_rate ?? null;
+      const subTotal = invoice?.sub_total ?? null;
+      const total = invoice?.total ?? null;
+
+      // Convert to Prisma.Decimal if not null - keep 0 as a valid value
+      taxRate =
+        taxRate !== null && taxRate !== undefined
+          ? new Prisma.Decimal(taxRate)
+          : null;
+
+      const updateData: Prisma.SubscriptionUncheckedUpdateInput = {
+        price_ids: newPriceIds,
+        item: subscriptionData.item,
+        all_access: allAccessType,
+        status: subscription.status,
+        initial_status: subscription.status,
+        trial_at_signup: subscription.status === SubscriptionStatus.IN_TRIAL,
+        future_at_signup: subscription.status === SubscriptionStatus.FUTURE,
+        start_date: subscriptionStartDate,
+        end_date: endDate,
+        credit_start_date: creditStartDate,
+        credit_end_date: creditEndDate,
+        billing_period: subscription.billing_period_unit,
+        activated_date: new Date(subscription.activated_at * 1000),
+        next_billing_date: nextBillingDate,
+        tax_rate: taxRate,
+        sub_total: subTotal,
+        total: total,
+        subscription_items: {
+          create: {
+            price_id: newPlanPrice.price_id,
+            type: PriceType.PLAN,
+          },
+          updateMany: {
+            where: {
+              id: {
+                in: userSubscription.subscription_items.map(
+                  (item: SubscriptionItem) => item.id,
+                ),
               },
-              data: { removed_at: new Date() },
             },
+            data: { removed_at: new Date() },
           },
         },
+      };
+
+      if (coupon && couponInfo?.duration_type === 'one_time') {
+        // One-time coupons should not be persisted; clear any existing coupon details
+        updateData.coupon_applied_at = null;
+        updateData.coupon_expire_at = null;
+        updateData.coupon = null;
+      } else if (coupon) {
+        // Persist non-one-time coupons
+        updateData.coupon_applied_at = couponStartDate;
+        updateData.coupon_expire_at = couponEndDate;
+        updateData.coupon = coupon;
+      }
+
+      userSubscription = await this.prismaService.subscription.update({
+        where: { user_id: userId },
+        data: updateData,
         include: {
           studio: true,
-          user: { include: { country: true } },
+          user: {
+            include: { country: { include: { door_access_provider: true } } },
+          },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: { price: { include: { chargebee: true } } },
@@ -1403,14 +1785,28 @@ export class SubscriptionsService {
         }
       }
 
-      // Re-instate Kisi access
+      // Re-instate Kisi access (only if Kisi is the door access provider)
       try {
-        await this.kisiService.updateUserAccess(
-          userSubscription.user.kisi_id,
-          true,
-        );
+        await withRegionalKisiGuard(userSubscription.user, async () => {
+          await this.kisiService.updateUserAccess(
+            userSubscription.user.kisi_id,
+            true,
+          );
+        });
       } catch (error) {
         Sentry.captureException(error);
+      }
+
+      // Re-instate door access
+      try {
+        await this.doorAccessService.provisionUser(userSubscription.user);
+      } catch (error) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName(
+            'Reactivate Subscription - Door Access error',
+          );
+          Sentry.captureException(error);
+        });
       }
 
       try {
@@ -1429,6 +1825,8 @@ export class SubscriptionsService {
             membership_start_date: userSubscription.start_date,
             membership_status: userSubscription.status,
             country: userSubscription.user.country.name,
+            region_code: userSubscription.user.country.country_code,
+            region: userSubscription.user.country.name,
           },
         );
 
@@ -1463,5 +1861,48 @@ export class SubscriptionsService {
 
       throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
     }
+  }
+
+  @CatchWithSentry('Create Next Billing Details')
+  async createNextBillingEstimate(
+    chargebeeSubId: string,
+    isBillingAddressRequired: boolean = false,
+    options?: { subscription?: SubscriptionResponseDto },
+  ): Promise<Partial<NextBillingEstimateDto>> {
+    // getSubscriptionEstimate is likely to already use plan set price,
+    // as Chargebee will use any current price override in the estimate.
+    const res: ChargebeeEstimate =
+      await this.chargebeeService.getSubscriptionEstimate(chargebeeSubId);
+    let nextBillingDetails: Partial<NextBillingEstimateDto> =
+      chargebeeEstimateAmount(res, isBillingAddressRequired);
+
+    if (options?.subscription) {
+      const {
+        isNextRoaming,
+        downgradePlan,
+        downgradePlanBill,
+        downgradePlanPeriod,
+        couponEndDate,
+      } = getNextBillingAmount(options.subscription);
+
+      nextBillingDetails = {
+        ...nextBillingDetails,
+        is_roaming_next: isNextRoaming,
+        downgrade_plan: downgradePlan,
+        downgrade_plan_bill: downgradePlanBill,
+        downgrade_plan_period: downgradePlanPeriod,
+        coupon_end_date: couponEndDate,
+      };
+    }
+
+    await this.prismaService.subscription.update({
+      where: { chargebee_id: chargebeeSubId },
+      data: {
+        next_billing_details:
+          nextBillingDetails as unknown as Prisma.InputJsonObject,
+      },
+    });
+
+    return nextBillingDetails;
   }
 }

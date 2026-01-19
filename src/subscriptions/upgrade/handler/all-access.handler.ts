@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
+import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { BaseChainHandler } from 'src/common/lib/chain/base-chain.handler';
-import { UpgradeContext } from './context/upgrade-context';
+import { withRegionalKisiGuard } from 'src/kisi/helpers/kisi-guard.helper';
 import { KisiService } from 'src/kisi/kisi.service';
 import { SubscriptionResponseDto } from 'src/subscriptions/dto/response/subscription-response.dto';
-import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { UpgradeSubscriptionDto } from 'src/subscriptions/dto/upgrade-subscription.dto';
 import { PlanUpdateType } from 'src/subscriptions/types/subscription';
+import { UpgradeContext } from './context/upgrade-context';
 
 @Injectable()
 export class AllAccessHandler extends BaseChainHandler<UpgradeContext> {
@@ -13,7 +14,7 @@ export class AllAccessHandler extends BaseChainHandler<UpgradeContext> {
     super();
   }
 
-  @CatchWithSentry('Upgrade - Set All-Access error')
+  @CatchWithSentry('Upgrade - Set All-Access error', { rethrowError: true })
   async execute(context: UpgradeContext): Promise<UpgradeContext> {
     const { userSubscription, subscriptionUpgradeInfo } = context;
 
@@ -31,14 +32,16 @@ export class AllAccessHandler extends BaseChainHandler<UpgradeContext> {
     // Early return if no access change is needed
     if (!hasAccessChanged) return context;
 
-    if (isAllAccessAllowed) {
-      await this.kisiService.updateRoles(memberKisiId, { allAccess: true });
-    } else {
-      await this.kisiService.updateRoles(memberKisiId, {
-        allAccess: false,
-        group_id: parseInt(userSubscription.studio.kisi_group_id),
-      });
-    }
+    await withRegionalKisiGuard(userSubscription.user, async (countryCode: string) => {
+      if (isAllAccessAllowed) {
+        await this.kisiService.updateRoles(memberKisiId, countryCode, { allAccess: true });
+      } else {
+        await this.kisiService.updateRoles(memberKisiId, countryCode, {
+          allAccess: false,
+          group_id: parseInt(userSubscription.studio.kisi_group_id),
+        });
+      }
+    });
 
     return context;
   }

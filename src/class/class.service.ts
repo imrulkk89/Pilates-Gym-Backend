@@ -177,4 +177,114 @@ export class ClassService {
       where: { is_visible: true },
     });
   }
+
+  async getClassByBookingId(bookingId: string) {
+    const booking = await this.prismaService.booking.findUnique({
+      where: { id: bookingId },
+      select: {
+        class: {
+          select: {
+            id: true,
+            start_time: true,
+            end_time: true,
+            start_date: true,
+            end_date: true,
+            class_size: true,
+            is_deleted: true,
+            class_template_id: true,
+            class_type_id: true,
+            class_type: {
+              select: {
+                id: true,
+                name: true,
+                description: true,
+                image_url: true,
+                class_level: {
+                  select: {
+                    name: true,
+                  },
+                },
+              },
+            },
+            class_template: {
+              select: {
+                week_day: true,
+                schedule_id: true,
+                is_peak_class: true,
+              },
+            },
+            bookings: {
+              where: { deleted_at: null },
+              select: { id: true },
+            },
+          },
+        },
+        studio: {
+          select: {
+            id: true,
+            name: true,
+            city: true,
+            timezone: true,
+            booking_settings: {
+              select: {
+                is_wait_list_enabled: true,
+                wait_list_spaces: true,
+                time_table_weeks: true,
+                is_late_cancellation_charged: true,
+                is_no_show_charged: true,
+                cancel_limit: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!booking) {
+      return null;
+    }
+
+    const classData = booking.class;
+    const studioData = booking.studio;
+    const bookedSlots = classData.bookings.length;
+    const waitlistSeats = studioData.booking_settings?.wait_list_spaces ?? 0;
+
+    // Transform to flat structure matching getOfferedClass format
+    const transformedData = {
+      class_id: classData.id,
+      start_time: classData.start_time,
+      end_time: classData.end_time,
+      start_date: classData.start_date,
+      end_date: classData.end_date,
+      class_size: classData.class_size,
+      is_deleted: classData.is_deleted,
+      class_template_id: classData.class_template_id,
+      schedule_id: classData.class_template?.schedule_id ?? null,
+      week_day: classData.class_template?.week_day ?? null,
+      is_peak_class: classData.class_template?.is_peak_class ?? false,
+      class_type_id: classData.class_type?.id ?? null,
+      name: classData.class_type?.name ?? null,
+      description: classData.class_type?.description ?? null,
+      image_url: classData.class_type?.image_url ?? null,
+      class_level: classData.class_type?.class_level?.name ?? null,
+      booked_slots: bookedSlots,
+      is_class_full: bookedSlots >= classData.class_size,
+      is_waitlist_full: bookedSlots >= classData.class_size + waitlistSeats,
+      instance: true,
+      waitlist_seats: waitlistSeats,
+      is_wait_list_enabled:
+        studioData.booking_settings?.is_wait_list_enabled ?? false,
+    };
+
+    return {
+      class: transformedData,
+      studio: {
+        id: studioData.id,
+        name: studioData.name,
+        city: studioData.city,
+        timezone: studioData.timezone,
+        booking_settings: studioData.booking_settings,
+      },
+    };
+  }
 }

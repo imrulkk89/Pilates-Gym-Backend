@@ -32,10 +32,21 @@ const prisma = new PrismaClient();
 const main = async () => {
   console.log('Seeding...');
 
-  const australia = { name: 'Australia' };
+  const australia = {
+    name: 'Australia',
+    country_code: 'AU',
+    currency: 'AUD',
+    require_billing_address: false,
+    language: 'en-AU',
+    date_format: 'DD/MM/YYYY',
+    time_format: '12-hour',
+    regional_urls: {
+      support_email: 'support-au@prontopilates.com',
+    },
+  };
 
   const country: Country = await prisma.country.upsert({
-    where: australia,
+    where: { name: australia.name },
     update: australia,
     create: australia,
   });
