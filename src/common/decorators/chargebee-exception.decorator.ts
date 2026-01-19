@@ -40,6 +40,15 @@ export function ChargebeeException() {
             error: 'Payment Failed!',
           };
         }
+
+        if(exception.api_error_code === 'invalid_request') {
+          error = {
+            statusCode: HttpStatus.BAD_REQUEST,
+            message: exception.error_msg || 'Invalid Request',
+            error: 'Invalid Request'
+          }
+        }
+
         throw error;
       }
     };

@@ -13,7 +13,6 @@ import { AnalyticsModule } from 'src/segment/analytics.module';
 import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 import { StudioModule } from 'src/studio/studio.module';
 import { ScheduleChangeGuard } from './guards/schedule-change.guard';
-import { UpgradeCouponInterceptor } from './interceptors/upgrade-coupon.interceptor';
 import { PauseAllowedGuard } from './pause/guards/pause-allowed.guard';
 import { PauseModule } from './pause/pause.module';
 import { SubscriptionRepository } from './repository/subscription.repository';
@@ -32,7 +31,6 @@ import { UpgradeModule } from './upgrade/upgrade.module';
       provide: SUBSCRIPTION_REPOSITORY_INTERFACE,
       useClass: SubscriptionRepository,
     },
-    UpgradeCouponInterceptor,
   ],
   imports: [
     PrismaModule,

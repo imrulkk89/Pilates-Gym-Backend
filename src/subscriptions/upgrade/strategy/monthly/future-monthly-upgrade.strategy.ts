@@ -2,6 +2,7 @@ import { SubscriptionResponseDto } from 'src/subscriptions/dto/response/subscrip
 import { UpgradeActionStrategy } from 'src/subscriptions/types/subscription';
 import { AnalyticsHandler } from '../../handler/analytics.handler';
 import { UpgradeContext } from '../../handler/context/upgrade-context';
+import { CouponDatabaseHandler } from '../../handler/coupon-database.handler';
 import { EmailHandler } from '../../handler/email.handler';
 import { EstimateChargeHandler } from '../../handler/estimate-charge.handler';
 import { FutureSubscriptionDatabaseUpdateHandler } from '../../handler/future-subscription-database-update.handler';
@@ -14,11 +15,13 @@ export class FutureMonthlyUpgradeStrategy implements UpgradeActionStrategy {
     private readonly analyticsHandler: AnalyticsHandler,
     private readonly emailHandler: EmailHandler,
     private readonly estimateChargeHandler: EstimateChargeHandler,
+    private readonly couponDatabaseHandler: CouponDatabaseHandler,
   ) {}
 
   async upgrade(context: UpgradeContext): Promise<SubscriptionResponseDto> {
     this.instantUpgradeChargebeeHandler
       .setNext(this.futureSubscriptionDatabaseUpdateHandler)
+      .setNext(this.couponDatabaseHandler)
       .setNext(this.estimateChargeHandler)
       .setNext(this.analyticsHandler)
       .setNext(this.emailHandler);

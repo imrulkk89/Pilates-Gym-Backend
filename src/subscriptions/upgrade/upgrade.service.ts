@@ -28,6 +28,7 @@ import { AllAccessHandler } from './handler/all-access.handler';
 import { AnalyticsHandler } from './handler/analytics.handler';
 import { AnnualSubscriptionCreditRenewHandler } from './handler/annual-subscription-credit-renew.handler';
 import { UpgradeContext } from './handler/context/upgrade-context';
+import { CouponDatabaseHandler } from './handler/coupon-database.handler';
 import { CreditUpgradeHandler } from './handler/credit-upgrade.handler';
 import { EmailHandler } from './handler/email.handler';
 import { EstimateChargeHandler } from './handler/estimate-charge.handler';
@@ -79,6 +80,7 @@ export class UpgradeService {
     private readonly futureSubscriptionDatabaseUpdateHandler: FutureSubscriptionDatabaseUpdateHandler,
     private readonly socketlabsService: SocketlabsService,
     private readonly estimateChargeHandler: EstimateChargeHandler,
+    private readonly couponDatabaseHandler: CouponDatabaseHandler,
   ) {
     this.monthlyStrategies = {
       [PlanUpdateType.INSTANT]: new InstantMonthlySubscriptionUpgradeStrategy(
@@ -90,6 +92,7 @@ export class UpgradeService {
         allAccessHandler,
         emailHandler,
         estimateChargeHandler,
+        couponDatabaseHandler,
       ),
       [PlanUpdateType.SCHEDULED]:
         new ScheduledMonthlySubscriptionUpgradeStrategy(
@@ -98,6 +101,7 @@ export class UpgradeService {
           emailHandler,
           analyticsHandler,
           estimateChargeHandler,
+          couponDatabaseHandler,
         ),
       [PlanUpdateType.FUTURE]: new FutureMonthlyUpgradeStrategy(
         instantUpgradeChargebeeHandler,
@@ -105,6 +109,7 @@ export class UpgradeService {
         analyticsHandler,
         emailHandler,
         estimateChargeHandler,
+        couponDatabaseHandler,
       ),
     };
 
@@ -119,6 +124,7 @@ export class UpgradeService {
         emailHandler,
         allAccessHandler,
         estimateChargeHandler,
+        couponDatabaseHandler,
       ),
       [PlanUpdateType.SCHEDULED]:
         new ScheduledAnnualSubscriptionUpgradeStrategy(
@@ -127,6 +133,7 @@ export class UpgradeService {
           emailHandler,
           analyticsHandler,
           estimateChargeHandler,
+          couponDatabaseHandler,
         ),
       [PlanUpdateType.FUTURE]: new FutureAnnualUpgradeStrategy(
         instantUpgradeChargebeeHandler,
@@ -135,6 +142,7 @@ export class UpgradeService {
         analyticsHandler,
         emailHandler,
         estimateChargeHandler,
+        couponDatabaseHandler,
       ),
     };
   }

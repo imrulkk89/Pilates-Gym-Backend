@@ -45,6 +45,7 @@ export type ChargebeeSubscriptionUpdateOptions = {
   applyAtTermEnd?: boolean;
   forceTermReset?: boolean;
   endTrial?: boolean;
+  couponIds?: string[];
 };
 
 export type ChargebeeInfoWithItemDetails = Prisma.ChargebeeInfoGetPayload<{

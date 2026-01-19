@@ -4,6 +4,7 @@ import { AllAccessHandler } from '../../handler/all-access.handler';
 import { AnalyticsHandler } from '../../handler/analytics.handler';
 import { AnnualSubscriptionCreditRenewHandler } from '../../handler/annual-subscription-credit-renew.handler';
 import { UpgradeContext } from '../../handler/context/upgrade-context';
+import { CouponDatabaseHandler } from '../../handler/coupon-database.handler';
 import { CreditUpgradeHandler } from '../../handler/credit-upgrade.handler';
 import { EmailHandler } from '../../handler/email.handler';
 import { EstimateChargeHandler } from '../../handler/estimate-charge.handler';
@@ -24,6 +25,7 @@ export class InstantAnnualSubscriptionUpgradeStrategy
     private readonly emailHandler: EmailHandler,
     private readonly allAccessHandler: AllAccessHandler,
     private readonly estimateChargeHandler: EstimateChargeHandler,
+    private readonly couponDatabaseHandler: CouponDatabaseHandler,
   ) {}
 
   async upgrade(context: UpgradeContext): Promise<SubscriptionResponseDto> {
@@ -31,6 +33,7 @@ export class InstantAnnualSubscriptionUpgradeStrategy
       .setNext(this.instantUpgradeRenewalDateHandler)
       .setNext(this.creditUpgradeHandler)
       .setNext(this.updateDatabaseHandler)
+      .setNext(this.couponDatabaseHandler)
       .setNext(this.estimateChargeHandler)
       .setNext(this.annualSubscriptionCreditRenewHandler)
       .setNext(this.allAccessHandler)
