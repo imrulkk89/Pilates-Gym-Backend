@@ -300,7 +300,9 @@ export class DoorAccessService {
       );
       return mapStatusToResponse(
         DoorUnlockStatusResponseType.error,
-        'Door access is not configured for this studio. Please contact support for assistance.',
+        {
+          message: 'Door access is not configured for this studio. Please contact support for assistance.',
+        },
       );
     }
 
@@ -324,7 +326,9 @@ export class DoorAccessService {
       });
       return mapStatusToResponse(
         DoorUnlockStatusResponseType.error,
-        `Door access provider '${doorAccessProvider.name}' is not available`,
+        {
+          message: `Door access provider '${doorAccessProvider.name}' is not available`,
+        },
       );
     }
 
@@ -364,8 +368,10 @@ export class DoorAccessService {
 
       return mapStatusToResponse(
         DoorUnlockStatusResponseType.opened,
-        'The door is unlocked. Enjoy your session, have a great class!',
-        `Welcome ${user.first_name}`,
+        {
+          message: 'The door is unlocked. Enjoy your session, have a great class!',
+          title: `Welcome ${user.first_name}`,
+        },
       );
     } catch (error: any) {
       this.loggerService.exception(this.logger, error, {
@@ -385,7 +391,9 @@ export class DoorAccessService {
         errorResponse ||
         mapStatusToResponse(
           DoorUnlockStatusResponseType.error,
-          error?.message || 'Failed to unlock door',
+          {
+            message: error?.message || 'Failed to unlock door',
+          },
         );
 
       // Track door check-in activity and Segment event after failed unlock

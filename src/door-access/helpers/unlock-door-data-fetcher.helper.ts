@@ -77,7 +77,9 @@ export class UnlockDoorDataFetcher {
         user: null,
         error: mapStatusToResponse(
           DoorUnlockStatusResponseType.user_not_found,
-          'User not found',
+          {
+            message: 'User not found',
+          },
         ),
       };
     }
@@ -103,7 +105,9 @@ export class UnlockDoorDataFetcher {
         user: null,
         error: mapStatusToResponse(
           DoorUnlockStatusResponseType.error,
-          'You do not have an active membership. Please contact support for assistance.',
+          {
+            message: 'You do not have an active membership. Please contact support for assistance.',
+          },
         ),
       };
     }
@@ -128,8 +132,10 @@ export class UnlockDoorDataFetcher {
 
       return {
         user: null,
-        error: mapStatusToResponse(DoorUnlockStatusResponseType.payment_due, undefined, undefined, {
-          invoiceId: pendingInvoices[0].id,
+        error: mapStatusToResponse(DoorUnlockStatusResponseType.payment_due, {
+          data: {
+            invoiceId: pendingInvoices[0].id,
+          },
         }),
       };
     }
@@ -174,7 +180,9 @@ export class UnlockDoorDataFetcher {
         user: null,
         error: mapStatusToResponse(
           responseStatus,
-          customMessage
+          {
+            message: customMessage,
+          },
         ),
       };
     }
@@ -227,7 +235,9 @@ export class UnlockDoorDataFetcher {
         studio: null,
         error: mapStatusToResponse(
           DoorUnlockStatusResponseType.studio_not_found,
-          'Studio not found',
+          {
+            message: 'Studio not found',
+          },
         ),
       };
     }
@@ -257,7 +267,9 @@ export class UnlockDoorDataFetcher {
         studio: null,
         error: mapStatusToResponse(
           DoorUnlockStatusResponseType.error,
-          `Door access is not configured for ${studioName} (${countryName}). Please contact support for assistance.`,
+          {
+            message: `Door access is not configured for ${studioName} (${countryName}). Please contact support for assistance.`,
+          },
         ),
       };
     }
