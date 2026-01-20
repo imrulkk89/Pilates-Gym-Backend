@@ -46,6 +46,26 @@ export class ClassRatingService {
                 }
             });
         } catch (error) {
+            // Check if this is an expected HTTP error that shouldn't be sent to Sentry
+            const isExpectedError =
+                error instanceof HttpException ||
+                (error &&
+                    typeof error === 'object' &&
+                    'status' in error &&
+                    typeof (error as any).status === 'number' &&
+                    [
+                        HttpStatus.NOT_FOUND,
+                        HttpStatus.FORBIDDEN,
+                        HttpStatus.CONFLICT,
+                        HttpStatus.UNPROCESSABLE_ENTITY,
+                    ].includes((error as any).status));
+
+            if (isExpectedError) {
+                // Rethrow expected business errors without sending to Sentry
+                throw error;
+            }
+
+            // Only send unexpected errors to Sentry
             Sentry.withScope((scope) => {
                 scope.setTransactionName('ClassRatingService.create');
 
