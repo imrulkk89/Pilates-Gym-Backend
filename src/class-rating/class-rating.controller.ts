@@ -4,7 +4,7 @@ import { ClassRatingService } from './class-rating.service';
 import { CreateClassRatingDto } from './dto/create-class-rating.dto';
 import { Request } from 'express';
 
-@Controller('rating')
+@Controller('rate-class')
 export class ClassRatingController {
     constructor(private readonly classRatingService: ClassRatingService) {}
 
