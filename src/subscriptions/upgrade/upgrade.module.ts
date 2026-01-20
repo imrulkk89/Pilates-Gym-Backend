@@ -14,6 +14,7 @@ import { SubscriptionsModule } from '../subscriptions.module';
 import { AllAccessHandler } from './handler/all-access.handler';
 import { AnalyticsHandler } from './handler/analytics.handler';
 import { AnnualSubscriptionCreditRenewHandler } from './handler/annual-subscription-credit-renew.handler';
+import { CouponDatabaseHandler } from './handler/coupon-database.handler';
 import { CreditUpgradeHandler } from './handler/credit-upgrade.handler';
 import { EmailHandler } from './handler/email.handler';
 import { EstimateChargeHandler } from './handler/estimate-charge.handler';
@@ -44,6 +45,7 @@ import { UpgradeService } from './upgrade.service';
     AllAccessHandler,
     FutureSubscriptionDatabaseUpdateHandler,
     EstimateChargeHandler,
+    CouponDatabaseHandler,
     {
       provide: SUBSCRIPTION_REPOSITORY_INTERFACE,
       useClass: SubscriptionRepository,

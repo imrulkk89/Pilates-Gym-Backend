@@ -1,3 +1,5 @@
+import { SubscriptionStatus } from "src/subscriptions/types/subscriptionStatus";
+
 /**
  * Enum representing the status of a door unlock operation.
  * Matches the native app's DoorStatus enum.
@@ -25,4 +27,19 @@ export enum DoorUnlockStatusResponseType {
   studio_not_found = 'studio_not_found',
   /** User not found */
   user_not_found = 'user_not_found',
+  /** User's membership has expired */
+  membership_expired = 'membership_expired',
+  /** User's membership is currently paused */
+  membership_paused = 'membership_paused',
+  /** User's membership starts in the future */
+  membership_future = 'membership_future',
+  /** Payment is due for the user */
+  payment_due = 'payment_due',
 }
+
+// mapper -> subscription status to DoorUnlockStatusResponseType
+export const mapSubscriptionStatusToDoorUnlockResponse = {
+  [SubscriptionStatus.FUTURE]: DoorUnlockStatusResponseType.membership_future,
+  [SubscriptionStatus.PAUSED]: DoorUnlockStatusResponseType.membership_paused,
+  [SubscriptionStatus.CANCELED]: DoorUnlockStatusResponseType.membership_expired,
+};

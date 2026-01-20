@@ -57,9 +57,11 @@ export class UnlockDoorValidator {
 
       return mapStatusToResponse(
         DoorUnlockStatusResponseType.error,
-        !doorId
-          ? 'door_id is required in body'
-          : 'studio_id is required',
+        {
+          message: !doorId
+            ? 'door_id is required in body'
+            : 'studio_id is required',
+        },
       );
     }
 
@@ -91,7 +93,9 @@ export class UnlockDoorValidator {
       );
       return mapStatusToResponse(
         DoorUnlockStatusResponseType.invalid_qr,
-        'That code isn\'t valid for this studio. Please try again using the QR by the entrance.',
+        {
+          message: 'That code isn\'t valid for this studio. Please try again using the QR by the entrance.',
+        },
       );
     }
 
@@ -115,7 +119,9 @@ export class UnlockDoorValidator {
 
       return mapStatusToResponse(
         DoorUnlockStatusResponseType.invalid_qr,
-        'That code isn\'t valid for this studio. Please try again using the QR by the entrance.',
+        {
+          message: 'That code isn\'t valid for this studio. Please try again using the QR by the entrance.',
+        },
       );
     }
 
@@ -159,7 +165,12 @@ export class UnlockDoorValidator {
       );
       return mapStatusToResponse(
         DoorUnlockStatusResponseType.error,
-        'You do not have an active membership. Please contact support for assistance.',
+        {
+          message: 'You do not have an active membership. Please contact support for assistance.',
+          data: {
+            studioGoogleMapsUrl: studio.google_maps_url,
+          },
+        },
       );
     }
 
@@ -188,7 +199,9 @@ export class UnlockDoorValidator {
 
       return mapStatusToResponse(
         DoorUnlockStatusResponseType.error,
-        'You do not have an active membership. Please contact support for assistance.',
+        {
+          message: 'You do not have an active membership. Please contact support for assistance.',
+        },
       );
     }
 
@@ -242,7 +255,9 @@ export class UnlockDoorValidator {
         if (hasAnyBooking) {
           return mapStatusToResponse(
             DoorUnlockStatusResponseType.wrong_studio,
-            `Your upcoming class is at ${studioName}.`,
+            {
+              message: `Your upcoming class is at ${studioName}.`,
+            },
           );
         } else {
           return mapStatusToResponse(
@@ -300,7 +315,9 @@ export class UnlockDoorValidator {
 
     return mapStatusToResponse(
       DoorUnlockStatusResponseType.wrong_studio,
-      `Your upcoming class is at ${studioName}.`,
+      {
+        message: `Your upcoming class is at ${studioName}.`,
+      },
     );
   }
 
@@ -438,7 +455,12 @@ export class UnlockDoorValidator {
 
       return mapStatusToResponse(
         DoorUnlockStatusResponseType.error,
-        `Studio coordinates are not configured for ${studioName}. Please contact support for assistance.`,
+        {
+          message: `Studio coordinates are not configured for ${studioName}. Please contact support for assistance.`,
+          data: {
+            studioGoogleMapsUrl: studio.google_maps_url,
+          },
+        },
       );
     }
     

@@ -1,11 +1,13 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Country } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import { ChargeBee, _customer, _payment_source } from 'chargebee-typescript';
 import {
   Estimate as ChargebeeEstimate,
   Subscription as ChargebeeSubscription,
 } from 'chargebee-typescript/lib/resources';
+import type { _subscription } from 'chargebee-typescript/lib/resources/subscription';
 import { Result } from 'chargebee-typescript/lib/result';
 import { isSameSecond } from 'date-fns';
 import chargebeeSync from 'helpers/chargebee-sync';
@@ -17,6 +19,7 @@ import {
 } from 'src/helpers/date-converters';
 import delay from 'src/helpers/delay';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { HomeStudioWithCountry } from 'src/studio/types';
 import { PlanSetPriceWithPrice } from 'src/subscriptions/types/subscription';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import {
@@ -24,24 +27,26 @@ import {
   CreateUserDto,
 } from 'src/users/dto/create-user.dto';
 import { UpdateUserDTO } from 'src/users/dto/update-user.dto';
+import { legalEntityRegionMap } from './constants/legal-entity-fields';
 import { CreateChargebeeInfoDto } from './dto/create-chargebee-info.dto';
 import {
   chargebeeInvoiceEstimateParams,
   mapToChargebeeParams,
 } from './helpers/chargebee-estimate-mapper.helper';
 import {
+  Address,
   ChargebeePlanPrice,
   ChargebeeRequestOptions,
   ChargebeeSubscriptionUpdateOptions,
   CreateInvoiceEstimateInput,
   CreateItemsEstimateInput,
-  Address,
   ShopItem,
   SubscriptionList,
 } from './types';
-import { HomeStudioWithCountry } from 'src/studio/types';
-import { legalEntityRegionMap } from './constants/legal-entity-fields';
-import { Country } from '@prisma/client';
+
+type ChargebeeUpdateForItemsParams = _subscription.update_for_items_params;
+type ChargebeeUpdateForItemsSubscriptionItemParams =
+  _subscription.subscription_items_update_for_items_params;
 
 @Injectable()
 export class ChargebeeService {
@@ -67,6 +72,15 @@ export class ChargebeeService {
       US: configService.get('CHARGEBEE_GATEWAY_ID_US'),
       SG: configService.get('CHARGEBEE_GATEWAY_ID_SG'),
     };
+  }
+
+  async sslTest(): Promise<any> {
+    const sslTestChargebee = new ChargeBee();
+    sslTestChargebee.configure({
+      site: 'ssl-validation-test',
+      api_key: 'test_abc',
+    });
+    return sslTestChargebee.customer.list().request();
   }
 
   private getGatewayIdForCountry(
@@ -735,26 +749,33 @@ export class ChargebeeService {
     return result.subscription;
   }
 
-  @ChargebeeException()
   async updateSubscription(
     chargebee_subscription_id: string,
-    subscriptionItems: any,
+    subscriptionItems: Array<ChargebeeUpdateForItemsSubscriptionItemParams>,
     {
       applyAtTermEnd = false,
       forceTermReset = false,
       endTrial = false,
+      couponIds = [],
     }: ChargebeeSubscriptionUpdateOptions = {},
   ): Promise<any> {
+    const updateInfo: ChargebeeUpdateForItemsParams = {
+      invoice_immediately: true,
+      replace_items_list: true,
+      prorate: false,
+      end_of_term: applyAtTermEnd,
+      subscription_items: subscriptionItems,
+      force_term_reset: forceTermReset,
+      trial_end: endTrial ? 0 : null,
+    };
+
+    if (couponIds.length) {
+      updateInfo.replace_coupon_list = true;
+      updateInfo.coupon_ids = couponIds;
+    }
+
     const result = await this.chargebee.subscription
-      .update_for_items(chargebee_subscription_id, {
-        invoice_immediately: true,
-        replace_items_list: true,
-        prorate: false,
-        end_of_term: applyAtTermEnd,
-        subscription_items: subscriptionItems,
-        force_term_reset: forceTermReset,
-        trial_end: endTrial ? 0 : null,
-      })
+      .update_for_items(chargebee_subscription_id, updateInfo)
       .request();
 
     return result;
@@ -764,12 +785,20 @@ export class ChargebeeService {
   async changeFutureSubscription(
     chargebee_subscription_id: string,
     subscriptionItems: any,
+    couponIds?: string[],
   ): Promise<any> {
+    const updateInfo: ChargebeeUpdateForItemsParams = {
+      subscription_items: subscriptionItems,
+      replace_items_list: true,
+    };
+
+    if (couponIds?.length) {
+      updateInfo.replace_coupon_list = true;
+      updateInfo.coupon_ids = couponIds;
+    }
+
     const result = await this.chargebee.subscription
-      .update_for_items(chargebee_subscription_id, {
-        subscription_items: subscriptionItems,
-        replace_items_list: true,
-      })
+      .update_for_items(chargebee_subscription_id, updateInfo)
       .request();
 
     return result;
@@ -981,7 +1010,13 @@ export class ChargebeeService {
   async createCharge(
     customerId: string,
     priceId: string,
-    autoCollection = 'on',
+    chargeDetails: {
+      autoCollection?: 'on' | 'off';
+      shippingAddress?: Address;
+    } = {
+      autoCollection: 'on',
+      shippingAddress: null,
+    },
   ) {
     const planSetPrice = await this.getPlanSetPrice(customerId, priceId);
     if (!planSetPrice) {
@@ -994,7 +1029,8 @@ export class ChargebeeService {
       .create_for_charge_items_and_charges({
         customer_id: customerId,
         item_prices: [this.getItemPriceIdFromPlanSet(planSetPrice)],
-        auto_collection: autoCollection,
+        auto_collection: chargeDetails.autoCollection,
+        shipping_address: chargeDetails.shippingAddress,
       })
       .request();
 
@@ -1136,5 +1172,14 @@ export class ChargebeeService {
       .request();
 
     return estimate;
+  }
+
+  @ChargebeeException()
+  async removeCoupons(subscriptionId: string): Promise<ChargebeeSubscription> {
+    const { subscription } = await this.chargebee.subscription
+      .remove_coupons(subscriptionId)
+      .request();
+
+    return subscription;
   }
 }

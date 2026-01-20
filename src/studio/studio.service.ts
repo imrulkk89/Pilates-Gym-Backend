@@ -8,6 +8,8 @@ import { getHoursStrings } from 'src/studio/helpers/get-working-hours-string';
 import getStudioFacilities from 'src/studio/helpers/get-studio-facilities';
 import getStudioSocials from 'src/studio/helpers/get-studio-socials';
 import { getAddressString } from 'src/studio/helpers/get-address-string';
+import { formatStudioShippingAddressForChargebee } from 'src/helpers/shipping-address';
+import { Address } from 'src/chargebee/types';
 
 @Injectable()
 export class StudioService {
@@ -64,8 +66,14 @@ export class StudioService {
   }
 
   // Overloads to narrow return type at call sites
-  private getSubsCount(studioId: string, type: 'peak' | 'off-peak'): Promise<number>;
-  private getSubsCount(studioId: string[], type: 'peak' | 'off-peak'): Promise<Map<string, number>>;
+  private getSubsCount(
+    studioId: string,
+    type: 'peak' | 'off-peak',
+  ): Promise<number>;
+  private getSubsCount(
+    studioId: string[],
+    type: 'peak' | 'off-peak',
+  ): Promise<Map<string, number>>;
   private async getSubsCount(
     studioId: string | string[],
     type: 'peak' | 'off-peak',
@@ -90,20 +98,26 @@ export class StudioService {
       _count: { _all: true },
     });
 
-    const countMap = new Map<string, number>(result.map((r) => [r.studio_id, r._count._all]));
+    const countMap = new Map<string, number>(
+      result.map((r) => [r.studio_id, r._count._all]),
+    );
 
-    return isArray ? countMap : countMap.get(studioIds[0]) ?? 0;
+    return isArray ? countMap : (countMap.get(studioIds[0]) ?? 0);
   }
 
   async getPeakSubsCount(studioId: string): Promise<number>;
   async getPeakSubsCount(studioId: string[]): Promise<Map<string, number>>;
-  async getPeakSubsCount(studioId: string | string[]): Promise<number | Map<string, number>> {
+  async getPeakSubsCount(
+    studioId: string | string[],
+  ): Promise<number | Map<string, number>> {
     return this.getSubsCount(studioId as any, 'peak');
   }
 
   async getOffPeakSubsCount(studioId: string): Promise<number>;
   async getOffPeakSubsCount(studioId: string[]): Promise<Map<string, number>>;
-  async getOffPeakSubsCount(studioId: string | string[]): Promise<number | Map<string, number>> {
+  async getOffPeakSubsCount(
+    studioId: string | string[],
+  ): Promise<number | Map<string, number>> {
     return this.getSubsCount(studioId as any, 'off-peak');
   }
 
@@ -346,5 +360,36 @@ export class StudioService {
     };
 
     return data;
+  }
+
+  async getStudioShippingAddressById(studioId: string): Promise<Address> {
+    const studio = await this.prismaService.homeStudio.findUnique({
+      where: {
+        id: studioId,
+      },
+      select: {
+        address_1: true,
+        postal_code: true,
+        city: true,
+        state: {
+          select: {
+            name: true,
+          },
+        },
+        country: {
+          select: {
+            country_code: true,
+          },
+        },
+      },
+    });
+
+    if (!studio) {
+      throw new HttpException('Studio not found', HttpStatus.NOT_FOUND);
+    }
+
+    const formattedShippingAddress =
+      formatStudioShippingAddressForChargebee(studio);
+    return formattedShippingAddress;
   }
 }

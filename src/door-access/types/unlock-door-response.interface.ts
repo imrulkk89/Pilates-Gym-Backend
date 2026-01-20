@@ -13,6 +13,8 @@ export interface UnlockDoorResponse {
   msgTitle: string;
   /** Detailed description message */
   msgDescription: string;
+  /** Data for the response */
+  data?: Record<string, any>;
 }
 
 /**

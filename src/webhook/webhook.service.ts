@@ -4,6 +4,7 @@ import {
   PriceType,
   ScheduledJobType,
   ScheduledSubscriptionChange,
+  Subscription,
   SubscriptionItem,
   User,
 } from '@prisma/client';
@@ -47,7 +48,7 @@ import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { StudioService } from 'src/studio/studio.service';
 import {
   getCreditEndDate,
-  getCreditStartDate
+  getCreditStartDate,
 } from 'src/subscriptions/helpers';
 import { PauseService } from 'src/subscriptions/pause/pause.service';
 import {
@@ -255,11 +256,15 @@ export class WebhookService {
             include: {
               booking_settings: true,
               capacity_settings: true,
-            }
+            },
           },
-          user: { include: { country: {
-            include: { door_access_provider: true },
-          } } },
+          user: {
+            include: {
+              country: {
+                include: { door_access_provider: true },
+              },
+            },
+          },
           chargebee: { include: { item_details: true } },
           subscription_items: {
             include: { price: { include: { chargebee: true } } },
@@ -304,12 +309,19 @@ export class WebhookService {
 
           // Update Kisi access groups on remove Roaming (only if Kisi is the door access provider)
           try {
-            await withRegionalKisiGuard(subscription.user, async (countryCode: string) => {
-              await this.kisiService.updateRoles(subscription.user.kisi_id, countryCode, {
-                allAccess: false,
-                group_id: parseInt(subscription.studio.kisi_group_id),
-              });
-            });
+            await withRegionalKisiGuard(
+              subscription.user,
+              async (countryCode: string) => {
+                await this.kisiService.updateRoles(
+                  subscription.user.kisi_id,
+                  countryCode,
+                  {
+                    allAccess: false,
+                    group_id: parseInt(subscription.studio.kisi_group_id),
+                  },
+                );
+              },
+            );
           } catch (error) {
             Sentry.getCurrentScope()
               .setTransactionName('Chargebee Webhook - Kisi update roles error')
@@ -369,13 +381,15 @@ export class WebhookService {
       }
 
       try {
-        const isBillingAddressRequired =  subscription.user?.country?.require_billing_address ?? false;
-        const estimateBillDetails = await this.subscriptionService.createNextBillingEstimate (
-          subscription.chargebee_id, 
-          isBillingAddressRequired,
-          { subscription: subscription }
-        );
-        
+        const isBillingAddressRequired =
+          subscription.user?.country?.require_billing_address ?? false;
+        const estimateBillDetails =
+          await this.subscriptionService.createNextBillingEstimate(
+            subscription.chargebee_id,
+            isBillingAddressRequired,
+            { subscription: subscription },
+          );
+
         await this.analyticsService.track(
           'RENEW_SUB',
           { userId: user.id },
@@ -621,11 +635,32 @@ export class WebhookService {
           where: { chargebee_id: subscriptionData.id },
         });
 
+      if (initialSubscription.coupon) {
+        try {
+          await this.chargebeeService.removeCoupons(subscriptionData.id);
+        } catch (error) {
+          Sentry.withScope((scope) => {
+            scope.setTransactionName(
+              'Chargebee Webhook - Remove Coupons error',
+            );
+            Sentry.captureException(error);
+          });
+        }
+      }
+
+      const subData: Partial<Subscription> = {
+        status: SubscriptionStatus.CANCELED,
+      };
+
+      if (initialSubscription.coupon) {
+        subData.coupon = null;
+        subData.coupon_applied_at = null;
+        subData.coupon_expire_at = null;
+      }
+
       const subscription = await this.prismaService.subscription.update({
         where: { chargebee_id: subscriptionData.id },
-        data: {
-          status: SubscriptionStatus.CANCELED,
-        },
+        data: subData,
         include: {
           studio: true,
           user: {
@@ -734,8 +769,8 @@ export class WebhookService {
               is_free_trial: true,
               invite_flow_type:
                 subscription.user?.inviter?.invite_flow_type ?? null,
-            region_code: subscription.user.country.country_code,
-            region: subscription.user.country.name,
+              region_code: subscription.user.country.country_code,
+              region: subscription.user.country.name,
             },
           );
         }
@@ -771,7 +806,9 @@ export class WebhookService {
           {
             include: {
               user: {
-                include: { country: { include: { door_access_provider: true } } },
+                include: {
+                  country: { include: { door_access_provider: true } },
+                },
               },
               scheduled_changes: true,
               chargebee: { include: { item_details: true } },
@@ -1427,7 +1464,10 @@ export class WebhookService {
       // Grant Kisi access (only if Kisi is the door access provider)
       try {
         await withRegionalKisiGuard(updatedSubscription.user, async () => {
-          await this.kisiService.updateUserAccess(subscription.user.kisi_id, true);
+          await this.kisiService.updateUserAccess(
+            subscription.user.kisi_id,
+            true,
+          );
         });
       } catch (error) {
         Sentry.withScope((scope) => {
