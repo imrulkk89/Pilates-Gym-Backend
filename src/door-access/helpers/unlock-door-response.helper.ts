@@ -6,13 +6,19 @@ import { UNLOCK_WINDOW_MINUTES_BEFORE_START } from './door-access.constants';
 /**
  * Maps door unlock status to the native app's expected response format.
  * @param status - The door unlock status
- * @param message - Optional custom message (will use default if not provided)
+ * @param options - Optional parameters
+ * @param options.message - Optional custom message (will use default if not provided)
+ * @param options.title - Optional custom title (will use default if not provided)
+ * @param options.data - Optional additional data object to include in the response (e.g., { invoiceId: string })
  * @returns Formatted response with HTTP status code (httpStatus is used to set response status, not included in JSON)
  */
 export function mapStatusToResponse(
   status: DoorUnlockStatusResponseType,
-  message?: string,
-  title?: string
+  options?: {
+    message?: string;
+    title?: string;
+    data?: Record<string, any>;
+  },
 ): UnlockDoorResponseWithHttpStatus {
   const statusMap: Record<
     DoorUnlockStatusResponseType,
@@ -95,6 +101,30 @@ export function mapStatusToResponse(
       msgTitle: 'User Not Found',
       defaultMsgDescription: 'User not found.',
     },
+    [DoorUnlockStatusResponseType.membership_expired]: {
+      httpStatus: HttpStatus.OK,
+      success: false,
+      msgTitle: 'No Active Membership',
+      defaultMsgDescription: 'Reactivate to book and attend classes.',
+    },
+    [DoorUnlockStatusResponseType.membership_paused]: {
+      httpStatus: HttpStatus.OK,
+      success: false,
+      msgTitle: 'Membership Paused',
+      defaultMsgDescription: 'Your membership is currently paused. Resume your membership to book and attend classes.',
+    },
+    [DoorUnlockStatusResponseType.membership_future]: {
+      httpStatus: HttpStatus.OK,
+      success: false,
+      msgTitle: 'Membership Not Active Yet',
+      defaultMsgDescription: 'Your membership starts in the future. Please contact support for assistance.',
+    },
+    [DoorUnlockStatusResponseType.payment_due]: {
+      httpStatus: HttpStatus.OK,
+      success: false,
+      msgTitle: 'Payment Overdue',
+      defaultMsgDescription: 'Make the payment now to gain access to the studio.',
+    },
   };
 
   const statusInfo = statusMap[status];
@@ -102,7 +132,8 @@ export function mapStatusToResponse(
     status,
     httpStatus: statusInfo.httpStatus,
     success: statusInfo.success,
-    msgTitle: title || statusInfo.msgTitle,
-    msgDescription: message || statusInfo.defaultMsgDescription,
+    msgTitle: options?.title || statusInfo.msgTitle,
+    msgDescription: options?.message || statusInfo.defaultMsgDescription,
+    data: options?.data || {},
   };
 }

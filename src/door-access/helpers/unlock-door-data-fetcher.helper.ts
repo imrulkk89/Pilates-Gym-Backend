@@ -2,12 +2,14 @@ import { Logger } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { LoggerService } from 'src/common/lib/logger.service';
 import { BookingService } from 'src/booking/booking.service';
+import { InvoiceService } from 'src/invoice/invoice.service';
 import { StudioWithDoorAccess } from '../types/studio-with-door-access.interface';
-import { DoorUnlockStatusResponseType } from '../types/door-unlock-status-response-type.enum';
+import { DoorUnlockStatusResponseType, mapSubscriptionStatusToDoorUnlockResponse } from '../types/door-unlock-status-response-type.enum';
 import { UnlockDoorResponseWithHttpStatus } from '../types/unlock-door-response.interface';
 import { mapStatusToResponse } from './unlock-door-response.helper';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { BookingsHelper } from './bookings.helper';
+import { formatInTimeZone } from 'date-fns-tz';
 
 /**
  * Helper class for fetching data required for door unlock validations.
@@ -21,6 +23,7 @@ export class UnlockDoorDataFetcher {
     private readonly loggerService: LoggerService,
     private readonly logger: Logger,
     private readonly bookingService: BookingService,
+    private readonly invoiceService: InvoiceService,
   ) {
     this.bookingsHelper = new BookingsHelper(this.bookingService);
   }
@@ -47,7 +50,7 @@ export class UnlockDoorDataFetcher {
         subscription: {
           include: {
             studio: {
-              select: { id: true, name: true },
+              select: { id: true, name: true, timezone: true },
             },
           },
         },
@@ -74,7 +77,9 @@ export class UnlockDoorDataFetcher {
         user: null,
         error: mapStatusToResponse(
           DoorUnlockStatusResponseType.user_not_found,
-          'User not found',
+          {
+            message: 'User not found',
+          },
         ),
       };
     }
@@ -100,12 +105,42 @@ export class UnlockDoorDataFetcher {
         user: null,
         error: mapStatusToResponse(
           DoorUnlockStatusResponseType.error,
-          'You do not have an active membership. Please contact support for assistance.',
+          {
+            message: 'You do not have an active membership. Please contact support for assistance.',
+          },
         ),
       };
     }
 
-    // Second check: Explicitly check subscription status
+    // Second check: Check for pending invoices (payment due)
+    const pendingInvoices = await this.invoiceService.findAllPendingTransactions(userId);
+    if (pendingInvoices.length > 0) {
+      this.loggerService.warn(
+        this.logger,
+        `User with pending invoices trying to unlock door. userId: ${userId}, studioId: ${studioId}, pendingInvoicesCount: ${pendingInvoices.length}`,
+        {
+          transactionName: 'DoorAccess - payment due',
+          context: {
+            unlock: {
+              userId,
+              studioId,
+              pendingInvoicesCount: pendingInvoices.length,
+            },
+          },
+        },
+      );
+
+      return {
+        user: null,
+        error: mapStatusToResponse(DoorUnlockStatusResponseType.payment_due, {
+          data: {
+            invoiceId: pendingInvoices[0].id,
+          },
+        }),
+      };
+    }
+
+    // Third check: Explicitly check subscription status
     // Users with FUTURE, PAUSED, or CANCELED status cannot access the studio
     const subscriptionStatus = user.subscription.status as SubscriptionStatus;
     const invalidStatuses = [
@@ -130,11 +165,24 @@ export class UnlockDoorDataFetcher {
         },
       );
 
+      const responseStatus = mapSubscriptionStatusToDoorUnlockResponse[subscriptionStatus] ?? DoorUnlockStatusResponseType.error;
+      
+      // For FUTURE status only, include the subscription start date in the message
+      // For other statuses, default messages are provided in response mapper
+      let customMessage: string | undefined;
+      if (subscriptionStatus === SubscriptionStatus.FUTURE && user.subscription.start_date && user.subscription.studio.timezone) {
+        // format string -> do -> ordinal day (1st, 2nd, 24th), MMM -> month (Jan, Feb, Mar), yyyy -> year (2026)
+        const startDate = formatInTimeZone(new Date(user.subscription.start_date), user.subscription.studio.timezone, 'do MMM yyyy');
+        customMessage = `Your Pronto Pilates membership will begin on ${startDate}`;
+      }
+
       return {
         user: null,
         error: mapStatusToResponse(
-          DoorUnlockStatusResponseType.error,
-          'Your membership is not active. Please contact support for assistance.',
+          responseStatus,
+          {
+            message: customMessage,
+          },
         ),
       };
     }
@@ -187,7 +235,9 @@ export class UnlockDoorDataFetcher {
         studio: null,
         error: mapStatusToResponse(
           DoorUnlockStatusResponseType.studio_not_found,
-          'Studio not found',
+          {
+            message: 'Studio not found',
+          },
         ),
       };
     }
@@ -217,7 +267,9 @@ export class UnlockDoorDataFetcher {
         studio: null,
         error: mapStatusToResponse(
           DoorUnlockStatusResponseType.error,
-          `Door access is not configured for ${studioName} (${countryName}). Please contact support for assistance.`,
+          {
+            message: `Door access is not configured for ${studioName} (${countryName}). Please contact support for assistance.`,
+          },
         ),
       };
     }

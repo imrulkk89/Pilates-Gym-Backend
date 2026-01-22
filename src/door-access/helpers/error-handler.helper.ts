@@ -68,7 +68,9 @@ export function mapProviderErrorToResponse(
   if (error?.message?.includes('not been provisioned')) {
     return mapStatusToResponse(
       DoorUnlockStatusResponseType.error,
-      error.message || 'User has not been provisioned for door access',
+      {
+        message: error.message || 'User has not been provisioned for door access',
+      },
     );
   }
 
@@ -76,14 +78,18 @@ export function mapProviderErrorToResponse(
   if (isNetworkError(error)) {
     return mapStatusToResponse(
       DoorUnlockStatusResponseType.network_error,
-      error?.message || 'Network error occurred while unlocking door',
+      {
+        message: error?.message || 'Network error occurred while unlocking door',
+      },
     );
   }
 
   // Generic error fallback
   return mapStatusToResponse(
     DoorUnlockStatusResponseType.error,
-    error?.message || 'Failed to unlock door',
+    {
+      message: error?.message || 'Failed to unlock door',
+    },
   );
 }
 

@@ -3,7 +3,7 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
-  NotFoundException
+  NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -24,7 +24,7 @@ import {
   endOfDay,
   isBefore,
   startOfDay,
-  subDays
+  subDays,
 } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import * as fs from 'fs';
@@ -272,7 +272,7 @@ export class UsersService {
           allAccessType,
           creditStartDate,
           creditEndDate,
-          { ...createUserDto, id: user.id, },
+          { ...createUserDto, id: user.id },
           user.country,
         );
 
@@ -524,33 +524,40 @@ export class UsersService {
           });
 
           try {
-            await withRegionalKisiGuard(userWithCountry, async ( countryCode: string ) => {
-              // Find or create Kisi member
-              const kisiMember = await this.kisiService.findOrCreateMember(
-                chargebeeUser.customer.email.toLowerCase(),
-                name,
-              );
+            await withRegionalKisiGuard(
+              userWithCountry,
+              async (countryCode: string) => {
+                // Find or create Kisi member
+                const kisiMember = await this.kisiService.findOrCreateMember(
+                  chargebeeUser.customer.email.toLowerCase(),
+                  name,
+                );
 
-              // Update user with Kisi ID
-              await this.prismaService.user.update({
-                where: { id: createdUser.id },
-                data: {
-                  kisi_id: kisiMember.id,
-                },
-              });
+                // Update user with Kisi ID
+                await this.prismaService.user.update({
+                  where: { id: createdUser.id },
+                  data: {
+                    kisi_id: kisiMember.id,
+                  },
+                });
 
-              // Assign Kisi Roles after user + subscription are created
-              const kisiOptions: any = {};
+                // Assign Kisi Roles after user + subscription are created
+                const kisiOptions: any = {};
 
-              if (isRoaming) {
-                kisiOptions.allAccess = true;
-              } else {
-                kisiOptions.allAccess = false;
-                kisiOptions.group_id = parseInt(studio.kisi_group_id);
-              }
+                if (isRoaming) {
+                  kisiOptions.allAccess = true;
+                } else {
+                  kisiOptions.allAccess = false;
+                  kisiOptions.group_id = parseInt(studio.kisi_group_id);
+                }
 
-              await this.kisiService.updateRoles(kisiMember.id, countryCode, kisiOptions);
-            });
+                await this.kisiService.updateRoles(
+                  kisiMember.id,
+                  countryCode,
+                  kisiOptions,
+                );
+              },
+            );
           } catch (error) {
             Sentry.captureException(error);
           }
@@ -763,7 +770,10 @@ export class UsersService {
     return null;
   }
 
-  async update(userId: string, updateUserDto: UpdateUserDTO): Promise<UserWithSubscriptionCountry> {
+  async update(
+    userId: string,
+    updateUserDto: UpdateUserDTO,
+  ): Promise<UserWithSubscriptionCountry> {
     const originalUser = await this.findUserById(userId);
 
     const updatedUser = await this.prismaService.user.update({
@@ -784,34 +794,37 @@ export class UsersService {
     // Send user email about Kisi update
     if (updateUserDto.email && originalUser.email !== updateUserDto.email) {
       try {
-        await withRegionalKisiGuard(originalUser, async (countryCode: string) => {
-          // Find or create new Kisi member
-          const kisiMember = await this.kisiService.findOrCreateMember(
-            updateUserDto.email,
-            `${updateUserDto.first_name} ${updateUserDto.last_name}`,
-          );
-
-          if (kisiMember) {
-            // Update user with new Kisi ID
-            await this.prismaService.user.update({
-              where: { id: userId },
-              data: { kisi_id: kisiMember.id },
-            });
-
-            // Assign roles from old account to new account
-            await this.kisiService.duplicateAccessRoles(
-              originalUser.kisi_id,
-              kisiMember.id,
-              countryCode
+        await withRegionalKisiGuard(
+          originalUser,
+          async (countryCode: string) => {
+            // Find or create new Kisi member
+            const kisiMember = await this.kisiService.findOrCreateMember(
+              updateUserDto.email,
+              `${updateUserDto.first_name} ${updateUserDto.last_name}`,
             );
 
-            // Revoke access on old Kisi account
-            await this.kisiService.updateUserAccess(
-              originalUser.kisi_id,
-              false,
-            );
-          }
-        });
+            if (kisiMember) {
+              // Update user with new Kisi ID
+              await this.prismaService.user.update({
+                where: { id: userId },
+                data: { kisi_id: kisiMember.id },
+              });
+
+              // Assign roles from old account to new account
+              await this.kisiService.duplicateAccessRoles(
+                originalUser.kisi_id,
+                kisiMember.id,
+                countryCode,
+              );
+
+              // Revoke access on old Kisi account
+              await this.kisiService.updateUserAccess(
+                originalUser.kisi_id,
+                false,
+              );
+            }
+          },
+        );
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Update user email - Kisi error')

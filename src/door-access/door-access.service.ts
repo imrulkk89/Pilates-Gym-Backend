@@ -14,6 +14,7 @@ import { mapProviderErrorToResponse } from './helpers/error-handler.helper';
 import { ActivityService } from 'src/activity/activity.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { BookingService } from 'src/booking/booking.service';
+import { InvoiceService } from 'src/invoice/invoice.service';
 import { AccessControlType } from '@prisma/client';
 import { ActivityTrackingHelper } from './helpers/activity-tracking.helper';
 
@@ -35,6 +36,7 @@ export class DoorAccessService {
     private readonly activityService: ActivityService,
     private readonly analyticsService: AnalyticsService,
     private readonly bookingService: BookingService,
+    private readonly invoiceService: InvoiceService,
   ) {}
 
   /**
@@ -145,6 +147,7 @@ export class DoorAccessService {
       this.loggerService,
       this.logger,
       this.bookingService,
+      this.invoiceService,
     );
 
     // Initialize validator
@@ -297,7 +300,9 @@ export class DoorAccessService {
       );
       return mapStatusToResponse(
         DoorUnlockStatusResponseType.error,
-        'Door access is not configured for this studio. Please contact support for assistance.',
+        {
+          message: 'Door access is not configured for this studio. Please contact support for assistance.',
+        },
       );
     }
 
@@ -321,7 +326,9 @@ export class DoorAccessService {
       });
       return mapStatusToResponse(
         DoorUnlockStatusResponseType.error,
-        `Door access provider '${doorAccessProvider.name}' is not available`,
+        {
+          message: `Door access provider '${doorAccessProvider.name}' is not available`,
+        },
       );
     }
 
@@ -361,8 +368,10 @@ export class DoorAccessService {
 
       return mapStatusToResponse(
         DoorUnlockStatusResponseType.opened,
-        'The door is unlocked. Enjoy your session, have a great class!',
-        `Welcome ${user.first_name}`,
+        {
+          message: 'The door is unlocked. Enjoy your session, have a great class!',
+          title: `Welcome ${user.first_name}`,
+        },
       );
     } catch (error: any) {
       this.loggerService.exception(this.logger, error, {
@@ -382,7 +391,9 @@ export class DoorAccessService {
         errorResponse ||
         mapStatusToResponse(
           DoorUnlockStatusResponseType.error,
-          error?.message || 'Failed to unlock door',
+          {
+            message: error?.message || 'Failed to unlock door',
+          },
         );
 
       // Track door check-in activity and Segment event after failed unlock

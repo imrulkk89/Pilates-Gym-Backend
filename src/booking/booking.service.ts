@@ -44,6 +44,7 @@ import {
 } from './types';
 import { WaitlistService } from './waitlist.service';
 import { NotificationsService } from 'src/notifications/notifications.service';
+import { StudioService } from 'src/studio/studio.service';
 
 @Injectable()
 export class BookingService {
@@ -61,6 +62,7 @@ export class BookingService {
     private readonly schedulerService: SchedulerService,
     private readonly helperService: HelperService,
     private readonly notificationsService: NotificationsService,
+    private readonly studioService: StudioService,
   ) {}
 
   async create(
@@ -194,15 +196,20 @@ export class BookingService {
     let purchaseClassInvoiceId = null;
     if (createBookingDto.credit_type === 'PURCHASED') {
       try {
-        const singleClassPriceId =
-          await this.helperService.getPriceIdFromUserPlanSet(
+        const [singleClassPriceId, studioShippingAddress] = await Promise.all([
+          this.helperService.getPriceIdFromUserPlanSet(
             userId,
             PRICE_ID.SINGLE_CLASS,
-          );
+          ),
+          this.studioService.getStudioShippingAddressById(
+            createBookingDto.studio_id,
+          ),
+        ]);
 
         const { invoice } = await this.chargebeeService.createCharge(
           userInfo.chargebee_id,
           singleClassPriceId,
+          { shippingAddress: studioShippingAddress },
         );
         //create invoice
         const purchaseInvoice =
@@ -1048,15 +1055,21 @@ export class BookingService {
         // 2. User has a previous late cancellation
         if (removedBooking.user.has_late_cancellation) {
           if (studioBookingSettings.is_late_cancellation_charged) {
-            const lateCancelFeeId =
-              await this.helperService.getPriceIdFromUserPlanSet(
+            const [lateCancelFeeId, studioShippingAddress] = await Promise.all([
+              this.helperService.getPriceIdFromUserPlanSet(
                 removedBooking.user_id,
                 PRICE_ID.LATE_CANCELLATION_FEE,
-              );
+              ),
+              this.studioService.getStudioShippingAddressById(
+                removedBooking.studio_id,
+              ),
+            ]);
+
             // IF so, charge fee
             const { invoice } = await this.chargebeeService.createCharge(
               removedBooking.user.chargebee_id,
               lateCancelFeeId,
+              { shippingAddress: studioShippingAddress },
             );
 
             //create invoice

@@ -91,6 +91,17 @@ export class SubscriptionsService {
     country: Country,
   ): Promise<Subscription> {
     try {
+      let couponInfo = null;
+
+      if (userData?.coupon) {
+        couponInfo = await this.prismaService.coupon.findUnique({
+          where: { chargebee_id: userData.coupon },
+        });
+      }
+
+      const shouldSaveCoupon =
+        couponInfo && couponInfo.duration_type !== 'one_time';
+
       const couponEndDate: Date | null =
         await this.subscriptionRepository.calculateCouponEndDate(
           userData?.coupon,
@@ -112,10 +123,9 @@ export class SubscriptionsService {
           credit_end_date: creditEndDate,
           next_billing_date: nextBillingDate,
           billing_period: billingPeriod,
-          coupon:
-            userData?.coupon && userData.coupon.length ? userData.coupon : null,
-          coupon_applied_at: userData?.coupon ? startDate : null,
-          coupon_expire_at: couponEndDate,
+          coupon: shouldSaveCoupon ? couponInfo?.chargebee_id : null,
+          coupon_applied_at: shouldSaveCoupon ? startDate : null,
+          coupon_expire_at: couponEndDate, // Will be null if one time coupon
           status: chargebeeSubscription.status ?? SubscriptionStatus.ACTIVE,
           initial_status:
             chargebeeSubscription.status ?? SubscriptionStatus.ACTIVE,
@@ -205,12 +215,10 @@ export class SubscriptionsService {
 
         if (userData?.coupon?.length) {
           // Add coupon event properties
-          if (subscription.coupon_details.period) {
-            const duration = subscription.coupon_details.period;
+          if (couponInfo?.period) {
+            const duration = couponInfo.period;
             properties.coupon_duration_in_months =
-              subscription.coupon_details.period_unit === 'month'
-                ? duration
-                : duration * 12;
+              couponInfo.period_unit === 'month' ? duration : duration * 12;
           }
 
           await this.analyticsService.track(
@@ -218,8 +226,8 @@ export class SubscriptionsService {
             { userId: userData.id },
             {
               ...properties,
-              coupon_ID: subscription.coupon_details.chargebee_id,
-              percentage_discount: subscription.coupon_details.discount_value,
+              coupon_ID: couponInfo?.chargebee_id,
+              percentage_discount: couponInfo?.discount_value,
             },
           );
         }
@@ -734,12 +742,19 @@ export class SubscriptionsService {
 
       // Update Kisi Group access on studio change (for non-all-access members)
       try {
-        await withRegionalKisiGuard(updatedSubscription.user, async (countryCode: string) => {
-          await this.kisiService.updateRoles(updatedSubscription.user.kisi_id, countryCode, {
-            allAccess: false,
-            group_id: parseInt(updatedSubscription.studio.kisi_group_id),
-          });
-        });
+        await withRegionalKisiGuard(
+          updatedSubscription.user,
+          async (countryCode: string) => {
+            await this.kisiService.updateRoles(
+              updatedSubscription.user.kisi_id,
+              countryCode,
+              {
+                allAccess: false,
+                group_id: parseInt(updatedSubscription.studio.kisi_group_id),
+              },
+            );
+          },
+        );
       } catch (error) {
         Sentry.withScope((scope) => {
           scope.setTransactionName('Update Studio - Kisi error');
@@ -902,11 +917,18 @@ export class SubscriptionsService {
 
       // Update Kisi access groups to all-access
       try {
-        await withRegionalKisiGuard(userSubscription.user, async ( countryCode: string) => {
-          await this.kisiService.updateRoles(userSubscription.user.kisi_id, countryCode, {
-            allAccess: true,
-          });
-        });
+        await withRegionalKisiGuard(
+          userSubscription.user,
+          async (countryCode: string) => {
+            await this.kisiService.updateRoles(
+              userSubscription.user.kisi_id,
+              countryCode,
+              {
+                allAccess: true,
+              },
+            );
+          },
+        );
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Add Roaming - Kisi error')
@@ -1557,7 +1579,7 @@ export class SubscriptionsService {
         this.chargebeeService.getItemPriceIdFromPlanSet(studioPrice),
       );
 
-      const coupon = subscriptionData.coupon;
+      const coupon = subscriptionData.coupon ?? null;
       const couponIds: string[] = coupon ? [coupon] : [];
 
       const { subscription, invoice } =
@@ -1567,6 +1589,14 @@ export class SubscriptionsService {
           subStartDate,
           couponIds,
         );
+
+      let couponInfo = null;
+
+      if (coupon) {
+        couponInfo = await this.prismaService.coupon.findUnique({
+          where: { chargebee_id: coupon },
+        });
+      }
 
       const newPriceIds = [];
       const subscriptionItems = subscription.subscription_items;
@@ -1622,9 +1652,7 @@ export class SubscriptionsService {
         subscription.current_term_start * 1000,
       );
 
-      const couponStartDate = subscription.coupon
-        ? subscriptionStartDate
-        : null;
+      const couponStartDate = coupon ? subscriptionStartDate : null;
 
       const couponEndDate = subscription.coupon
         ? await this.subscriptionRepository.calculateCouponEndDate(
@@ -1645,46 +1673,57 @@ export class SubscriptionsService {
           ? new Prisma.Decimal(taxRate)
           : null;
 
-      userSubscription = await this.prismaService.subscription.update({
-        where: { user_id: userId },
-        data: {
-          price_ids: newPriceIds,
-          item: subscriptionData.item,
-          all_access: allAccessType,
-          status: subscription.status,
-          initial_status: subscription.status,
-          trial_at_signup: subscription.status === SubscriptionStatus.IN_TRIAL,
-          future_at_signup: subscription.status === SubscriptionStatus.FUTURE,
-          start_date: subscriptionStartDate,
-          end_date: endDate,
-          credit_start_date: creditStartDate,
-          credit_end_date: creditEndDate,
-          billing_period: subscription.billing_period_unit,
-          activated_date: new Date(subscription.activated_at * 1000),
-          next_billing_date: nextBillingDate,
-          coupon: subscription.coupon ?? null,
-          coupon_applied_at: couponStartDate,
-          coupon_expire_at: couponEndDate,
-          tax_rate: taxRate,
-          sub_total: subTotal,
-          total: total,
-          subscription_items: {
-            create: {
-              price_id: newPlanPrice.price_id,
-              type: PriceType.PLAN,
-            },
-            updateMany: {
-              where: {
-                id: {
-                  in: userSubscription.subscription_items.map(
-                    (item: SubscriptionItem) => item.id,
-                  ),
-                },
+      const updateData: Prisma.SubscriptionUncheckedUpdateInput = {
+        price_ids: newPriceIds,
+        item: subscriptionData.item,
+        all_access: allAccessType,
+        status: subscription.status,
+        initial_status: subscription.status,
+        trial_at_signup: subscription.status === SubscriptionStatus.IN_TRIAL,
+        future_at_signup: subscription.status === SubscriptionStatus.FUTURE,
+        start_date: subscriptionStartDate,
+        end_date: endDate,
+        credit_start_date: creditStartDate,
+        credit_end_date: creditEndDate,
+        billing_period: subscription.billing_period_unit,
+        activated_date: new Date(subscription.activated_at * 1000),
+        next_billing_date: nextBillingDate,
+        tax_rate: taxRate,
+        sub_total: subTotal,
+        total: total,
+        subscription_items: {
+          create: {
+            price_id: newPlanPrice.price_id,
+            type: PriceType.PLAN,
+          },
+          updateMany: {
+            where: {
+              id: {
+                in: userSubscription.subscription_items.map(
+                  (item: SubscriptionItem) => item.id,
+                ),
               },
-              data: { removed_at: new Date() },
             },
+            data: { removed_at: new Date() },
           },
         },
+      };
+
+      if (coupon && couponInfo?.duration_type === 'one_time') {
+        // One-time coupons should not be persisted; clear any existing coupon details
+        updateData.coupon_applied_at = null;
+        updateData.coupon_expire_at = null;
+        updateData.coupon = null;
+      } else if (coupon) {
+        // Persist non-one-time coupons
+        updateData.coupon_applied_at = couponStartDate;
+        updateData.coupon_expire_at = couponEndDate;
+        updateData.coupon = coupon;
+      }
+
+      userSubscription = await this.prismaService.subscription.update({
+        where: { user_id: userId },
+        data: updateData,
         include: {
           studio: true,
           user: {

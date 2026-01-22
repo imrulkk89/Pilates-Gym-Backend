@@ -1,7 +1,8 @@
 import { PartialType } from '@nestjs/mapped-types';
-import { CreateSubscriptionDto } from './create-subscription.dto';
 import { IsBoolean, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { Trim } from 'src/common/transformers';
 import { PlanCadenceType, PlanUpdateType } from '../types/subscription';
+import { CreateSubscriptionDto } from './create-subscription.dto';
 
 export class UpgradeSubscriptionDto extends PartialType(CreateSubscriptionDto) {
   @IsNotEmpty()
@@ -15,4 +16,9 @@ export class UpgradeSubscriptionDto extends PartialType(CreateSubscriptionDto) {
   @IsOptional()
   @IsBoolean()
   is_admin_action?: boolean = false;
+
+  @IsOptional()
+  @IsString()
+  @Trim()
+  coupon?: string;
 }

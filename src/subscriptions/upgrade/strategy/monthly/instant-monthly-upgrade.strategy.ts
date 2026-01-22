@@ -3,6 +3,7 @@ import { UpgradeActionStrategy } from 'src/subscriptions/types/subscription';
 import { AllAccessHandler } from '../../handler/all-access.handler';
 import { AnalyticsHandler } from '../../handler/analytics.handler';
 import { UpgradeContext } from '../../handler/context/upgrade-context';
+import { CouponDatabaseHandler } from '../../handler/coupon-database.handler';
 import { CreditUpgradeHandler } from '../../handler/credit-upgrade.handler';
 import { EmailHandler } from '../../handler/email.handler';
 import { EstimateChargeHandler } from '../../handler/estimate-charge.handler';
@@ -22,12 +23,14 @@ export class InstantMonthlySubscriptionUpgradeStrategy
     private readonly allAccessHandler: AllAccessHandler,
     private readonly emailHandler: EmailHandler,
     private readonly estimateChargeHandler: EstimateChargeHandler,
+    private readonly couponDatabaseHandler: CouponDatabaseHandler,
   ) {}
   async upgrade(context: UpgradeContext): Promise<SubscriptionResponseDto> {
     this.instantUpgradeChargebeeHandler
       .setNext(this.instantUpgradeRenewalDateHandler)
       .setNext(this.creditUpgradeHandler)
       .setNext(this.updateDatabaseHandler)
+      .setNext(this.couponDatabaseHandler)
       .setNext(this.estimateChargeHandler)
       .setNext(this.allAccessHandler)
       .setNext(this.analyticsHandler)
