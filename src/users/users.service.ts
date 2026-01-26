@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import {
   InviteFlowType,
   LegalDocumentType,
+  Prisma,
   ScheduledJobType,
   Subscription,
   User,
@@ -56,6 +57,7 @@ import {
   UserWithBookingAndClass,
   UserWithSubscriptionCountry,
 } from './types';
+import { RegionalUrls } from 'src/country/types';
 
 @Injectable()
 export class UsersService {
@@ -1153,18 +1155,19 @@ export class UsersService {
     }
   }
 
-  @CatchWithSentry('Accept legal document error', {rethrowError: false})
-  async acceptLegalDocument(userId: string, type: LegalDocumentType): Promise<void> {
+@CatchWithSentry('Accept legal document error', {rethrowError: false})
+  async acceptLegalDocument(userId: string, type: LegalDocumentType[]): Promise<void> {
     
-    let details = '';
-    if(type === LegalDocumentType.TERMS_CONDITIONS) {
+    const data: Array<Prisma.DocumentAcceptanceCreateManyInput> = [];
+
+    if(type.includes(LegalDocumentType.TERMS_CONDITIONS)) {
       const userDetails = await this.prismaService.user.findUniqueOrThrow({
         where: {
           id: userId,
         },
         include: {
           country: {
-            select: { terms_url: true }
+            select: { regional_urls: true }
           }
         },
       });
@@ -1173,20 +1176,27 @@ export class UsersService {
         throw new HttpException('Country not found', HttpStatus.NOT_FOUND);
       }
 
-      details = userDetails.country.terms_url;
+      const regionalUrls = userDetails.country.regional_urls as RegionalUrls;
+
+      data.push({
+        user_id: userId,
+        type: LegalDocumentType.TERMS_CONDITIONS,
+        accepted_at: new Date(),
+        details: regionalUrls?.terms_url ?? ''
+      });
     }
     
-    if(type === LegalDocumentType.WAIVER) {
-      details = `By participating in our classes, you accept full responsibility for any injuries you may incur while training at Pronto Pilates.`;
+    if(type.includes(LegalDocumentType.WAIVER)) {
+      data.push({
+        user_id: userId,
+        type: LegalDocumentType.WAIVER,
+        accepted_at: new Date(),
+        details:`By participating in our classes, you accept full responsibility for any injuries you may incur while training at Pronto Pilates.`,
+      });      
     }
 
-    await this.prismaService.documentAcceptance.create({
-      data: {
-        user_id: userId,
-        type,
-        accepted_at: new Date(),
-        details,
-      },
+    await this.prismaService.documentAcceptance.createMany({
+      data,
     });
   }
 }

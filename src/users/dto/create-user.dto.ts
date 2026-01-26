@@ -265,5 +265,5 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
 
   @IsOptional()
   @IsBoolean()
-  accept_waiver?: boolean = false;
+  accept_waiver?: boolean;
 }

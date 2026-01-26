@@ -11,7 +11,6 @@ import { randomUUID } from 'crypto';
 import {
   LegalDocumentType,
   PriceType,
-  Subscription,
   User,
 } from '@prisma/client';
 import * as argon2 from 'argon2';
@@ -207,20 +206,15 @@ export class AuthService {
       });
 
       if (createUserDto.accept_terms_privacy) {
-        this.usersService.acceptLegalDocument(
-          newUser.id,
-          LegalDocumentType.TERMS_CONDITIONS,
-        ).catch((error) => {
-          console.log('Error accepting Terms & Conditions DB update:', error);
-        });
-      }
+        const legalDocType: LegalDocumentType[] = []; 
+        legalDocType.push(LegalDocumentType.TERMS_CONDITIONS);
 
-      if(createUserDto.accept_waiver) {
-        this.usersService.acceptLegalDocument(
-          newUser.id,
-          LegalDocumentType.WAIVER,
-        ).catch((error) => {
-          console.log('Error accepting Waiver DB update:', error);
+        if(createUserDto.accept_waiver) {
+          legalDocType.push(LegalDocumentType.WAIVER);
+        }
+
+        this.usersService.acceptLegalDocument(newUser.id, legalDocType).catch((error) => {
+          console.log('Error accepting Legal Document DB update:', error);
         });
       }
 
