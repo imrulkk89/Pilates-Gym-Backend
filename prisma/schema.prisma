@@ -638,11 +638,7 @@ model Booking {
   deleted_at             DateTime?
   class_invites_made     ClassInvite[]  @relation("InviterBooking")
   class_invites_accepted ClassInvite[]  @relation("InviteeBooking")
-  rating            ClassRating?
-
-  /// Composite uniqueness on (id, user_id) to support  
-  /// the foreign key from ClassRating(booking_id, user_id).
-  @@unique([id, user_id])
+  ratings                ClassRating[]
 
   @@index([studio_id, created_at]) // speed up query by studio in Admin dashboard
   @@index([class_id])              // speed up class id look up
@@ -651,6 +647,8 @@ model Booking {
 model ClassRating {
   id                       String         @id @default(uuid())
   /// Rating fields
+  /// Note: Database-level CHECK constraints ensure values are between 1 and 5
+  /// (see migration 20250922091710_add_class_rating for constraint definitions)
   class_content_rating     Int            @db.SmallInt
   studio_experience_rating Int            @db.SmallInt
   comment                  String?        @db.VarChar(1000)
@@ -662,7 +660,7 @@ model ClassRating {
   user_id                  String
 
   /// Relations
-  booking                  Booking        @relation(fields: [booking_id, user_id], references: [id, user_id], onDelete: Cascade)
+  booking                  Booking        @relation(fields: [booking_id], references: [id], onDelete: Cascade)
   user                     User           @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   /// Indexing

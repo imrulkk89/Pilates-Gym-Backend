@@ -11,25 +11,29 @@ export class ClassRatingService {
 
     async create(userId: string, dto: CreateClassRatingDto): Promise<ClassRating> {
         try {
-            // check if booking exists and belongs to userId
-            const booking: Pick<Booking, 'user_id' | 'studio_id' | 'date'> | null = await this.prismaService.booking.findUnique({
+            // check if booking exists and belongs to userId, and if rating already exists
+            const booking = await this.prismaService.booking.findUnique({
                 where: { id: dto.booking_id },
-                select: { user_id: true, studio_id: true, date: true },
-            });
+                include: {
+                    ratings: {
+                        select: { id: true },
+                    },
+                }
+            })
 
-            this.validateRatingRequest(booking, userId, dto);
+            // Extract only the fields we need for validation
+            const bookingForValidation: Pick<Booking, 'user_id' | 'studio_id' | 'date'> | null = booking
+                ? {
+                    user_id: booking.user_id,
+                    studio_id: booking.studio_id,
+                    date: booking.date,
+                }
+                : null;
+
+            this.validateRatingRequest(bookingForValidation, userId, dto);
 
             // check if user has already submitted a rating for this booking
-            const existing = await this.prismaService.classRating.findUnique({
-                where: {
-                    booking_id_user_id: {
-                        booking_id: dto.booking_id,
-                        user_id: userId,
-                    },
-                },
-                select: { id: true },
-            });
-            if (existing) {
+            if (booking?.ratings && booking.ratings.length > 0) {
                 throw new HttpException(
                     'You have already submitted a rating for this class.',
                     HttpStatus.CONFLICT,
