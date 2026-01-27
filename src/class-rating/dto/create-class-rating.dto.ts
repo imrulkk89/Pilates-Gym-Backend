@@ -27,7 +27,7 @@ export class CreateClassRatingDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString({ message: 'Comment must be a string' })
   @IsNotEmpty({ message: 'Comment cannot be empty' }) 
-  @MaxLength(1000, { message: 'Maximum 1000 characters are allowed for comment' })
+  @MaxLength(1000, { message: 'A Comment cannot be more than 1,000 characters' })
   comment?: string;
 
   @IsUUID('4', { message: 'Invalid booking ID format' })
