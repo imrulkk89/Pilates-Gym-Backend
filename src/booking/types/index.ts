@@ -24,6 +24,7 @@ export type BookingDetails = Prisma.BookingGetPayload<{
       };
     };
     credit_record: true;
+    ratings: true;
   };
 }>;
 

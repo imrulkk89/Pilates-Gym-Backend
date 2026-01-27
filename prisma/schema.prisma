@@ -257,6 +257,7 @@ model User {
   class_invites_made     ClassInvite[]        @relation("InviterUser")
   class_invites_accepted ClassInvite[]        @relation("InviteeUser")
   documentAcceptances    DocumentAcceptance[]
+  ratings                ClassRating[]
 
   @@index([invite_code, deleted_at], map: "idx_user_invite_deleted")
 }
@@ -612,6 +613,8 @@ model ClassInstance {
   class_template    ClassTemplate @relation(fields: [class_template_id], references: [id])
   class_type        ClassType     @relation(fields: [class_type_id], references: [id])
   bookings          Booking[]
+
+  @@index([class_type_id])        // speed up class type look up
 }
 
 model Booking {
@@ -635,6 +638,36 @@ model Booking {
   deleted_at             DateTime?
   class_invites_made     ClassInvite[]  @relation("InviterBooking")
   class_invites_accepted ClassInvite[]  @relation("InviteeBooking")
+  ratings                ClassRating[]
+
+  @@index([studio_id, created_at]) // speed up query by studio in Admin dashboard
+  @@index([class_id])              // speed up class id look up
+  @@unique([id, user_id])          // enables composite FK: ClassRating(booking_id, user_id) → Booking(id, user_id)
+}
+
+model ClassRating {
+  id                       String         @id @default(uuid())
+  /// Rating fields
+  /// Note: Database-level CHECK constraints ensure values are between 1 and 5
+  /// (see migration 20250922091710_add_class_rating for constraint definitions)
+  class_content_rating     Int            @db.SmallInt
+  studio_experience_rating Int            @db.SmallInt
+  comment                  String?        @db.VarChar(1000)
+  created_at               DateTime       @default(now())
+  updated_at               DateTime       @updatedAt
+
+  /// Foreign Keys
+  booking_id               String
+  user_id                  String
+
+  /// Relations
+  booking                  Booking        @relation(fields: [booking_id], references: [id], onDelete: Cascade)
+  user                     User           @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  /// Indexing
+  @@unique([booking_id, user_id])         // one rating per booking for a user
+  @@index([created_at])                   // speeds up date range queries
+  @@index([user_id, created_at])          // speed up query by user in User profile dashboard
 }
 
 model ClassInvite {
