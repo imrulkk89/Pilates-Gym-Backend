@@ -407,6 +407,7 @@ export class SubscriptionsService {
           scheduled_changes: {
             deleteMany: {},
           },
+          cancelled_at: new Date(),
         },
         include: {
           studio: {
@@ -433,6 +434,17 @@ export class SubscriptionsService {
       // Remove any scheduled changes - handles member initiated cancellations
       await this.prismaService.scheduledSubscriptionChange.deleteMany({
         where: { subscription_id: updatedSubscription.id },
+      });
+
+      await this.prismaService.cancelledSubscriptions.create({
+        data: {
+          user_id: userId,
+          subscription_id: updatedSubscription.id,
+          studio_id: updatedSubscription.studio_id,
+          cancel_category_id: cancelSubscriptionDto.category_id,
+          cancel_option_id: cancelSubscriptionDto.option_id,
+          notes: cancelSubscriptionDto.cancellation_free_text,
+        },
       });
 
       try {

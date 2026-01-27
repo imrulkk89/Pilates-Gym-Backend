@@ -13,6 +13,7 @@ import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { PendingInvoiceGuard } from 'src/invoice/guards/pending-invoice.guard';
 import { StudioLaunchedGuard } from 'src/studio/guards/studio-launched.guard';
+import { CancelReasonService } from './cancel-reason/cancel-reason.service';
 import { CancelScheduledChangeDto } from './dto/cancel-scheduled-change.dto';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { PauseSubscriptionDto } from './dto/pause-subscription.dto';
@@ -38,6 +39,7 @@ export class SubscriptionsController {
     private readonly subscriptionsService: SubscriptionsService,
     private readonly pauseService: PauseService,
     private readonly upgradeService: UpgradeService,
+    private readonly cancelReasonService: CancelReasonService,
   ) {}
 
   @UseGuards(AccessTokenGuard)
@@ -183,5 +185,11 @@ export class SubscriptionsController {
   ) {
     const userId = req.user['sub'];
     return await this.upgradeService.cancelScheduledChanges(userId, body);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Get('cancel-reasons')
+  async getCancelReasons() {
+    return await this.cancelReasonService.getAllCancelReasons();
   }
 }

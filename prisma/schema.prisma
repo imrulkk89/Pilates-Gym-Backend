@@ -24,50 +24,51 @@ model Survey {
 }
 
 model HomeStudio {
-  id                    String              @id @default(uuid())
-  name                  String
-  email                 String
-  phone_number          String
-  kisi_group_id         String?
-  kisi_place_id         String?
-  cms_page_slug         String?
-  cms_waitlist_url      String?
-  facebook              String?
-  instagram             String?
-  website_url           String?
-  city                  String?
-  address_1             String?
-  address_2             String?
-  plan_set_id           String?
-  seat                  Int?
-  occupied              Int?
-  machine               Int?
-  lat                   Float?
-  long                  Float?
-  google_maps_url       String?
-  google_maps_embed_url String?
-  state_id              String?
-  country_id            String?
-  postal_code           String?
-  timezone              String?
-  show_annual_plans     Boolean?            @default(true)
-  description           String?
-  images                String[] // An array of URLs for studio images
-  created_at            DateTime            @default(now())
-  updated_at            DateTime            @updatedAt
-  booking_settings      BookingSettings?
-  capacity_settings     CapacitySettings?
-  country               Country?            @relation(fields: [country_id], references: [id])
-  state                 State?              @relation(fields: [state_id], references: [id])
-  plan_set              PlanSet?            @relation(fields: [plan_set_id], references: [id])
-  opening_hours         OpeningHours?
-  schedules             Schedule[]
-  waitlist              StudioWaitlist[]
-  subscriptions         Subscription[]
-  bookings              Booking[]
-  studioFacilities      StudioFacilities?
-  verkadaDoorIds        String[]            @default([])
-  doorAccessSettings    DoorAccessSettings?
+  id                     String                   @id @default(uuid())
+  name                   String
+  email                  String
+  phone_number           String
+  kisi_group_id          String?
+  kisi_place_id          String?
+  cms_page_slug          String?
+  cms_waitlist_url       String?
+  facebook               String?
+  instagram              String?
+  website_url            String?
+  city                   String?
+  address_1              String?
+  address_2              String?
+  plan_set_id            String?
+  seat                   Int?
+  occupied               Int?
+  machine                Int?
+  lat                    Float?
+  long                   Float?
+  google_maps_url        String?
+  google_maps_embed_url  String?
+  state_id               String?
+  country_id             String?
+  postal_code            String?
+  timezone               String?
+  show_annual_plans      Boolean?                 @default(true)
+  description            String?
+  images                 String[] // An array of URLs for studio images
+  created_at             DateTime                 @default(now())
+  updated_at             DateTime                 @updatedAt
+  booking_settings       BookingSettings?
+  capacity_settings      CapacitySettings?
+  country                Country?                 @relation(fields: [country_id], references: [id])
+  state                  State?                   @relation(fields: [state_id], references: [id])
+  plan_set               PlanSet?                 @relation(fields: [plan_set_id], references: [id])
+  opening_hours          OpeningHours?
+  schedules              Schedule[]
+  waitlist               StudioWaitlist[]
+  subscriptions          Subscription[]
+  bookings               Booking[]
+  studioFacilities       StudioFacilities?
+  verkadaDoorIds         String[]                 @default([])
+  doorAccessSettings     DoorAccessSettings?
+  CancelledSubscriptions CancelledSubscriptions[]
 }
 
 enum AccessControlType {
@@ -207,18 +208,18 @@ model ChargebeeItem {
 }
 
 model User {
-  id                     String               @id @default(uuid())
+  id                     String                   @id @default(uuid())
   first_name             String
   last_name              String?
-  email                  String               @unique
-  chargebee_id           String               @unique
-  kisi_id                Int?                 @unique
-  verkada_id             String?              @unique
+  email                  String                   @unique
+  chargebee_id           String                   @unique
+  kisi_id                Int?                     @unique
+  verkada_id             String?                  @unique
   phone                  String?
   password               String
   refresh_token          String?
   reset_token            String?
-  birth_date             DateTime             @default(now())
+  birth_date             DateTime                 @default(now())
   card_type              String?
   masked_card_number     String?
   card_exp_month         Int?
@@ -230,33 +231,34 @@ model User {
   postcode               String?
   emergency_name         String?
   emergency_phone        String?
-  marketing_email        Boolean              @default(false)
-  marketing_sms          Boolean              @default(false)
-  status                 String               @default("active")
-  regular_credits        Int                  @default(0)
-  non_expiring_credits   Int                  @default(0)
-  has_late_cancellation  Boolean              @default(false)
+  marketing_email        Boolean                  @default(false)
+  marketing_sms          Boolean                  @default(false)
+  status                 String                   @default("active")
+  regular_credits        Int                      @default(0)
+  non_expiring_credits   Int                      @default(0)
+  has_late_cancellation  Boolean                  @default(false)
   tokens                 Json?
-  invite_code            String               @unique @default(dbgenerated("gen_random_uuid()"))
-  created_at             DateTime             @default(now())
-  updated_at             DateTime             @updatedAt
+  invite_code            String                   @unique @default(dbgenerated("gen_random_uuid()"))
+  created_at             DateTime                 @default(now())
+  updated_at             DateTime                 @updatedAt
   deleted_at             DateTime?
   billing_address        Json?
   country_id             String?
   invoice                Invoice[]
   waitlist               StudioWaitlist?
   subscription           Subscription?
-  country                Country?             @relation(fields: [country_id], references: [id])
+  country                Country?                 @relation(fields: [country_id], references: [id])
   Booking                Booking[]
   interactions           Interaction[]
   credit_history         CreditHistory[]
   activity               Activity[]
   notifications          Notification[]
-  inviter                Invite?              @relation("Inviter")
-  invitees               Invite[]             @relation("Invitee")
-  class_invites_made     ClassInvite[]        @relation("InviterUser")
-  class_invites_accepted ClassInvite[]        @relation("InviteeUser")
+  inviter                Invite?                  @relation("Inviter")
+  invitees               Invite[]                 @relation("Invitee")
+  class_invites_made     ClassInvite[]            @relation("InviterUser")
+  class_invites_accepted ClassInvite[]            @relation("InviteeUser")
   documentAcceptances    DocumentAcceptance[]
+  CancelledSubscriptions CancelledSubscriptions[]
 
   @@index([invite_code, deleted_at], map: "idx_user_invite_deleted")
 }
@@ -279,48 +281,50 @@ model Invite {
 }
 
 model Subscription {
-  id                   String                        @id @default(uuid())
-  chargebee_id         String                        @unique
-  survey_id            String
-  studio_id            String
-  user_id              String                        @unique
-  item                 String
-  switch_item          String?
-  switch_date          DateTime?
-  price_ids            String[]
-  all_access           String?
-  start_date           DateTime                      @default(now())
-  end_date             DateTime                      @default(now())
-  activated_date       DateTime?
-  pause_date           DateTime?
-  resume_date          DateTime?
-  next_billing_date    DateTime?
-  credit_start_date    DateTime?                     @default(now())
-  credit_end_date      DateTime?                     @default(now())
-  meta_data            Json?
-  status               String                        @default("active")
-  initial_status       String?                       @default("active")
-  trial_at_signup      Boolean                       @default(false)
-  future_at_signup     Boolean                       @default(false)
-  created_at           DateTime                      @default(now())
-  updated_at           DateTime                      @updatedAt
-  billing_period       String?
-  tax_rate             Decimal?                      @db.Decimal(5, 2)
-  sub_total            Int?
-  total                Int?
-  invoice              Invoice[]
-  chargebee            ChargebeeInfo                 @relation("ChargebeeSubscription", fields: [item], references: [item_id])
-  studio               HomeStudio                    @relation(fields: [studio_id], references: [id])
-  user                 User                          @relation(fields: [user_id], references: [id])
-  scheduled_changes    ScheduledSubscriptionChange[]
-  coupon               String?
-  coupon_applied_at    DateTime?
-  coupon_expire_at     DateTime?
-  coupon_details       Coupon?                       @relation(fields: [coupon], references: [chargebee_id])
-  pause_type           PauseType?
-  pause_period         PausePeriod[]
-  subscription_items   SubscriptionItem[]
-  next_billing_details Json?
+  id                      String                        @id @default(uuid())
+  chargebee_id            String                        @unique
+  survey_id               String
+  studio_id               String
+  user_id                 String                        @unique
+  item                    String
+  switch_item             String?
+  switch_date             DateTime?
+  price_ids               String[]
+  all_access              String?
+  start_date              DateTime                      @default(now())
+  end_date                DateTime                      @default(now())
+  activated_date          DateTime?
+  pause_date              DateTime?
+  resume_date             DateTime?
+  next_billing_date       DateTime?
+  credit_start_date       DateTime?                     @default(now())
+  credit_end_date         DateTime?                     @default(now())
+  meta_data               Json?
+  status                  String                        @default("active")
+  initial_status          String?                       @default("active")
+  trial_at_signup         Boolean                       @default(false)
+  future_at_signup        Boolean                       @default(false)
+  created_at              DateTime                      @default(now())
+  updated_at              DateTime                      @updatedAt
+  billing_period          String?
+  tax_rate                Decimal?                      @db.Decimal(5, 2)
+  sub_total               Int?
+  total                   Int?
+  invoice                 Invoice[]
+  chargebee               ChargebeeInfo                 @relation("ChargebeeSubscription", fields: [item], references: [item_id])
+  studio                  HomeStudio                    @relation(fields: [studio_id], references: [id])
+  user                    User                          @relation(fields: [user_id], references: [id])
+  scheduled_changes       ScheduledSubscriptionChange[]
+  coupon                  String?
+  coupon_applied_at       DateTime?
+  coupon_expire_at        DateTime?
+  coupon_details          Coupon?                       @relation(fields: [coupon], references: [chargebee_id])
+  pause_type              PauseType?
+  pause_period            PausePeriod[]
+  subscription_items      SubscriptionItem[]
+  next_billing_details    Json?
+  cancelled_subscriptions CancelledSubscriptions[]
+  cancelled_at            DateTime?
 
   @@index([user_id, status], map: "idx_subscription_user_status")
 }
@@ -331,15 +335,15 @@ enum PriceType {
 }
 
 model SubscriptionItem {
-  id                   String        @id @default(uuid())
-  price_id             String
-  subscription_id      String
-  type                 PriceType
-  created_at           DateTime      @default(now())
-  updated_at           DateTime      @updatedAt
-  removed_at           DateTime?
-  subscription         Subscription  @relation(fields: [subscription_id], references: [id])
-  price                ChargebeeItem @relation(fields: [price_id], references: [id])
+  id              String        @id @default(uuid())
+  price_id        String
+  subscription_id String
+  type            PriceType
+  created_at      DateTime      @default(now())
+  updated_at      DateTime      @updatedAt
+  removed_at      DateTime?
+  subscription    Subscription  @relation(fields: [subscription_id], references: [id])
+  price           ChargebeeItem @relation(fields: [price_id], references: [id])
 }
 
 model ScheduledSubscriptionChange {
@@ -786,4 +790,55 @@ model DocumentAcceptance {
   user        User              @relation(fields: [user_id], references: [id], onDelete: Cascade)
   created_at  DateTime          @default(now())
   updated_at  DateTime          @updatedAt
+}
+
+enum ResponsibleParty {
+  US
+  THEM
+}
+
+model CancelReasonCategory {
+  id                     String                   @id @default(uuid())
+  sort_order             Int                      @default(0)
+  slug                   String                   @unique
+  name                   String
+  responsible            ResponsibleParty
+  is_active              Boolean                  @default(true)
+  options                CancelReasonOption[]
+  created_at             DateTime                 @default(now())
+  updated_at             DateTime                 @updatedAt
+  CancelledSubscriptions CancelledSubscriptions[]
+
+  @@index([is_active, sort_order])
+}
+
+model CancelReasonOption {
+  id                     String                   @id @default(uuid())
+  category_id            String
+  name                   String
+  is_active              Boolean                  @default(true)
+  category               CancelReasonCategory     @relation(fields: [category_id], references: [id])
+  created_at             DateTime                 @default(now())
+  updated_at             DateTime                 @updatedAt
+  CancelledSubscriptions CancelledSubscriptions[]
+
+  @@unique([category_id, name])
+  @@index([category_id, is_active])
+}
+
+model CancelledSubscriptions {
+  id                 String               @id @default(uuid())
+  user_id            String
+  subscription_id    String
+  studio_id          String
+  cancel_category_id String
+  cancel_option_id   String
+  notes              String?              @db.Text
+  user               User                 @relation(fields: [user_id], references: [id])
+  subscription       Subscription         @relation(fields: [subscription_id], references: [id])
+  studio             HomeStudio           @relation(fields: [studio_id], references: [id])
+  cancel_category    CancelReasonCategory @relation(fields: [cancel_category_id], references: [id])
+  cancel_option      CancelReasonOption   @relation(fields: [cancel_option_id], references: [id])
+  created_at         DateTime             @default(now())
+  updated_at         DateTime             @updatedAt
 }
