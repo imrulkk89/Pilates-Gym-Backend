@@ -42,10 +42,7 @@ export class ClassRatingService {
 
             return this.prismaService.classRating.create({
                 data: {
-                    class_content_rating: dto.class_content_rating,
-                    studio_experience_rating: dto.studio_experience_rating,
-                    comment: dto.comment,
-                    booking_id: dto.booking_id,
+                    ...dto,
                     user_id: userId,
                 }
             });
