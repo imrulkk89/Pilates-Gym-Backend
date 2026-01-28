@@ -1,13 +1,19 @@
 import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateClassRatingDto } from './dto/create-class-rating.dto';
+import { RequestSupportFollowUpDto } from './dto/request-support-follow-up.dto';
 import * as Sentry from '@sentry/nestjs';
 import { Booking, ClassRating } from '@prisma/client';
 import { instanceToPlain } from 'class-transformer';
+import { requestSupportFollowUpEmail } from 'src/common/constants/email';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 
 @Injectable()
 export class ClassRatingService {
-constructor(private readonly prismaService: PrismaService) { }
+constructor(
+    private readonly prismaService: PrismaService,
+    private readonly socketlabsService: SocketlabsService,
+) { }
 
 async create(userId: string, dto: CreateClassRatingDto): Promise<ClassRating> {
     try {
@@ -84,6 +90,97 @@ async create(userId: string, dto: CreateClassRatingDto): Promise<ClassRating> {
 
         throw error;
     }
+}
+
+async requestSupportFollowUp(userId: string, dto: RequestSupportFollowUpDto) {
+    // fetch user here 
+    const user = await this.prismaService.user.findUnique({
+        where: { id: userId },
+    });
+    if (!user) {
+        throw new HttpException(
+            'User not found.',
+            HttpStatus.NOT_FOUND,
+        );
+    }
+    const booking = await this.prismaService.booking.findUnique({
+        where: { id: dto.booking_id },
+        include: {
+            user: {
+                include: {
+                    subscription: {
+                        include: {
+                            studio: {
+                                select: {
+                                    id: true,
+                                    name: true,
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+            ratings: {
+                where: {
+                    user_id: userId,
+                },
+                take: 1,
+            },
+        },
+    });
+
+    //  verify if the user id is matching with the booking user id
+    if (booking.user_id !== userId) {
+        throw new HttpException(
+            'You are not authorized to request support follow-up for this booking.',
+            HttpStatus.FORBIDDEN,
+        );
+    }
+
+    if (!booking) {
+        throw new HttpException(
+            'The requested booking could not be found.',
+            HttpStatus.NOT_FOUND,
+        );
+    }
+
+    if (booking.user_id !== userId) {
+        throw new HttpException(
+            'You are not authorized to request support follow-up for this booking.',
+            HttpStatus.FORBIDDEN,
+        );
+    }
+
+    if (!booking.ratings || booking.ratings.length === 0) {
+        throw new HttpException(
+            'No rating found for this booking.',
+            HttpStatus.NOT_FOUND,
+        );
+    }
+
+    // populate these information to be sent to the email helper
+    const rating = booking.ratings[0];
+    const emailData = {
+        userEmail: booking.user.email,
+        userName: `${booking.user.first_name}${booking.user.last_name ? ` ${booking.user.last_name}` : ''}`,
+        userPhoneNumber: booking.user.phone || null,
+        userHomeStudio: booking.user.subscription?.studio?.name || null,
+        userRating: {
+            class_content_rating: rating.class_content_rating,
+            studio_experience_rating: rating.studio_experience_rating,
+        },
+        userComment: rating.comment || null,
+        dateOfReview: rating.created_at,
+    };
+
+    await this.socketlabsService.sendEmail(requestSupportFollowUpEmail.fromEmail, {
+        subject: `Callback Request from Class Review: ${emailData.userName}`,
+        mergeData: emailData,
+        fromEmail: requestSupportFollowUpEmail.fromEmail,
+        fromName: requestSupportFollowUpEmail.fromName,
+    });
+
+    return true;
 }
 
 private validateRatingRequest(
