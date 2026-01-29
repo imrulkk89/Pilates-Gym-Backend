@@ -407,7 +407,6 @@ export class SubscriptionsService {
           scheduled_changes: {
             deleteMany: {},
           },
-          cancelled_at: new Date(),
         },
         include: {
           studio: {
