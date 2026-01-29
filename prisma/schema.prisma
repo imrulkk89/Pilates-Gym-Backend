@@ -324,7 +324,6 @@ model Subscription {
   subscription_items      SubscriptionItem[]
   next_billing_details    Json?
   cancelled_subscriptions CancelledSubscriptions[]
-  cancelled_at            DateTime?
 
   @@index([user_id, status], map: "idx_subscription_user_status")
 }

@@ -1,9 +1,6 @@
 -- CreateEnum
 CREATE TYPE "ResponsibleParty" AS ENUM ('US', 'THEM');
 
--- AlterTable
-ALTER TABLE "Subscription" ADD COLUMN     "cancelled_at" TIMESTAMP(3);
-
 -- CreateTable
 CREATE TABLE "CancelReasonCategory" (
     "id" TEXT NOT NULL,
