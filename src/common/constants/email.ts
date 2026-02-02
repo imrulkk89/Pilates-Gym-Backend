@@ -248,5 +248,5 @@ export const requestSupportFollowUpEmail = {
   },
   fromEmail: 'team@notifications.prontopilates.com',
   fromName: 'Pronto Pilates Team',
-  bcc: 'franklin.joseph@prontopilates.com',
+  bcc: 'umar.ghouse@prontopilates.com',
 };
