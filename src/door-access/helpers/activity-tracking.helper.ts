@@ -1,6 +1,10 @@
 import { PrismaService } from 'src/prisma/prisma.service';
 import { ActivityService } from 'src/activity/activity.service';
-import { ActivityType, ActivityTypes, ActivityEventNames } from 'src/activity/types/activityTypes';
+import {
+  ActivityType,
+  ActivityTypes,
+  ActivityEventNames,
+} from 'src/activity/types/activityTypes';
 import { DoorAccessProviderType } from '@prisma/client';
 import { UnlockDoorParams } from '../types/unlock-door-params.interface';
 import { mapProviderToActivityType } from './activity-type-mapper.helper';
@@ -61,7 +65,12 @@ export class ActivityTrackingHelper {
       now: Date;
     },
   ): any {
-    const { status = 'success', accessControlType = null, eventLabel = null, now } = options;
+    const {
+      status = 'success',
+      accessControlType = null,
+      eventLabel = null,
+      now,
+    } = options;
     const { userId, studioId, doorId } = params;
     return {
       user_id: user.id,
@@ -88,7 +97,7 @@ export class ActivityTrackingHelper {
    * Records BOOKING_ATTENDED activity before unlock request (only for booking-based access).
    * This ensures booking attendance is recorded even if unlock fails.
    * Also handles referral credits atomically to prevent race conditions.
-   * 
+   *
    * Note: All validations have already been performed in the service layer.
    * This helper follows the Kisi workflow pattern: updates BOOKING_CREATED to BOOKING_ATTENDED.
    *
@@ -142,8 +151,8 @@ export class ActivityTrackingHelper {
 
     // Find the earliest booking (bookings are already validated to be within unlock window)
     // Sort by date ascending - UTC timestamps maintain the same relative order regardless of timezone
-    const sortedBookings = [...bookingsAtStudio].sort((a, b) => 
-      a.date.getTime() - b.date.getTime()
+    const sortedBookings = [...bookingsAtStudio].sort(
+      (a, b) => a.date.getTime() - b.date.getTime(),
     );
     const closestBooking = sortedBookings[0];
 
@@ -152,7 +161,8 @@ export class ActivityTrackingHelper {
     // Check if BOOKING_ATTENDED activity already exists for this booking
     // Use the already-loaded booking.activity relation
     const bookingAttendedActivity = closestBooking.activity?.find(
-      (item: { type: ActivityType }) => item.type === ActivityType.BOOKING_ATTENDED,
+      (item: { type: ActivityType }) =>
+        item.type === ActivityType.BOOKING_ATTENDED,
     );
 
     // If BOOKING_ATTENDED already exists, return already checked in
@@ -190,7 +200,12 @@ export class ActivityTrackingHelper {
         user,
         ActivityType.BOOKING_ATTENDED,
         providerName,
-        { userId: user.id, studioId: studio.id, doorId, coordinates } as UnlockDoorParams,
+        {
+          userId: user.id,
+          studioId: studio.id,
+          doorId,
+          coordinates,
+        } as UnlockDoorParams,
         studio,
         {
           status: 'success',
@@ -218,7 +233,7 @@ export class ActivityTrackingHelper {
           type: ActivityType.BOOKING_ATTENDED,
         },
       });
-                      
+
       const isFirstClassAttendance = attendedBookingsCount === 1;
 
       // Award referral credits if this is user's first class attendance
@@ -244,7 +259,7 @@ export class ActivityTrackingHelper {
   /**
    * Tracks door check-in activity and Segment event after unlock operation.
    * This should be called after the unlock request completes (success or failure).
-   * 
+   *
    * @param user - User object
    * @param studio - Studio object with country.door_access_provider and doorAccessSettings relations
    * @param params - Unlock door parameters
@@ -324,11 +339,15 @@ export class ActivityTrackingHelper {
     providerName: string,
     isSuccess: boolean = true,
     eventLabel: string | null = null,
+    data: any = {},
   ): Promise<void> {
     try {
       // Use UTC time for consistency with booking time checks
       const { nowUtc: now } = getTodayDateRangeInUtc(studio.timezone);
-      const { metrics } = await DoorAccessCommonMetrics(user.email, providerName);
+      const { metrics } = await DoorAccessCommonMetrics(
+        user.email,
+        providerName,
+      );
       const eventName = isSuccess ? 'DOOR_UNLOCK' : 'DOOR_UNLOCK_FAILED';
       const unlockStatus = isSuccess ? 'success' : 'failed';
 
@@ -339,6 +358,7 @@ export class ActivityTrackingHelper {
         studio: studio.name,
         studio_id: studio.id,
         door_id: doorId,
+        ...data,
       };
 
       // Only include failure_reason for failure scenarios when eventLabel is provided
@@ -424,12 +444,21 @@ export class ActivityTrackingHelper {
         providerName,
         false, // isSuccess = false
         eventLabel,
+        {
+          userCoordinates: params.coordinates,
+          studioCoordinates: {
+            latitude: studio.lat,
+            longitude: studio.long,
+          },
+        },
       );
     } catch (activityTrackingError) {
       // No need to throw error if activity tracking fails
       // Log silently to avoid breaking the unlock flow
-      console.error('Validation error activity tracking error:', activityTrackingError);
+      console.error(
+        'Validation error activity tracking error:',
+        activityTrackingError,
+      );
     }
   }
 }
-
