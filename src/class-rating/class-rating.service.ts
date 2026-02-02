@@ -107,6 +107,12 @@ async requestSupportFollowUp(userId: string, dto: RequestSupportFollowUpDto) {
     const booking = await this.prismaService.booking.findUnique({
         where: { id: dto.booking_id },
         include: {
+            studio: {
+                select: {
+                    id: true,
+                    name: true,
+                },
+            },
             user: {
                 include: {
                     subscription: {
@@ -162,7 +168,7 @@ async requestSupportFollowUp(userId: string, dto: RequestSupportFollowUpDto) {
         email_address: booking.user.email,
         name: fullName,
         phone_number: booking.user.phone || null,
-        studio_name: booking.user.subscription?.studio?.name || null,
+        studio_name: booking.studio?.name || booking.user.subscription?.studio?.name || null,
         content_rating: rating.class_content_rating,
         studio_rating: rating.studio_experience_rating,
         comment: rating.comment || null,
