@@ -827,8 +827,8 @@ model CancelReasonOption {
 
 model CancelledSubscriptions {
   id                 String               @id @default(uuid())
-  user_id            String
-  subscription_id    String
+  user_id            String               @unique 
+  subscription_id    String               @unique
   studio_id          String
   cancel_category_id String
   cancel_option_id   String
@@ -840,4 +840,5 @@ model CancelledSubscriptions {
   cancel_option      CancelReasonOption   @relation(fields: [cancel_option_id], references: [id])
   created_at         DateTime             @default(now())
   updated_at         DateTime             @updatedAt
+  deleted_at         DateTime?
 }

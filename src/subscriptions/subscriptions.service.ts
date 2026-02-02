@@ -555,6 +555,11 @@ export class SubscriptionsService {
 
       const isRoaming = !!userSubscription?.all_access;
 
+      await this.prismaService.cancelledSubscriptions.update({
+        where: { subscription_id: userSubscription.id },
+        data: { deleted_at: new Date() },
+      });
+
       try {
         await this.analyticsService.track(
           'UNDO_CANCEL_SUB',
