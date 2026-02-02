@@ -320,6 +320,13 @@ export class ActivityTrackingHelper {
       providerName,
       isSuccess,
       eventLabel,
+      {
+        userCoordinates: params.coordinates,
+        studioCoordinates: {
+          latitude: studio.lat,
+          longitude: studio.long,
+        },
+      },
     );
   }
 
