@@ -242,12 +242,11 @@ export const notifyDeveloperEmail = {
 export const requestSupportFollowUpEmail = {
   subject: 'Callback Request from Class Review',
   templateId: {
-    AU: 118,
-    US: 119,
-    NZ: 120,
+    AU: 121,
+    US: 121,
+    NZ: 121,
   },
-  // fromEmail: 'team@support.prontopilates.com',
-  fromEmail: 'franklin.joseph@prontopilates.com',
+  fromEmail: 'team@notifications.prontopilates.com',
   fromName: 'Pronto Pilates Team',
   bcc: 'franklin.joseph@prontopilates.com',
 };

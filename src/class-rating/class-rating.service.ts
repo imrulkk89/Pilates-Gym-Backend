@@ -7,6 +7,7 @@ import { Booking, ClassRating } from '@prisma/client';
 import { instanceToPlain } from 'class-transformer';
 import { requestSupportFollowUpEmail } from 'src/common/constants/email';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { countryReplyEmailMetrics } from 'src/country/helpers';
 
 @Injectable()
 export class ClassRatingService {
@@ -129,14 +130,6 @@ async requestSupportFollowUp(userId: string, dto: RequestSupportFollowUpDto) {
         },
     });
 
-    //  verify if the user id is matching with the booking user id
-    if (booking.user_id !== userId) {
-        throw new HttpException(
-            'You are not authorized to request support follow-up for this booking.',
-            HttpStatus.FORBIDDEN,
-        );
-    }
-
     if (!booking) {
         throw new HttpException(
             'The requested booking could not be found.',
@@ -144,6 +137,7 @@ async requestSupportFollowUp(userId: string, dto: RequestSupportFollowUpDto) {
         );
     }
 
+    // Verify if the user id is matching with the booking user id
     if (booking.user_id !== userId) {
         throw new HttpException(
             'You are not authorized to request support follow-up for this booking.',
@@ -160,24 +154,30 @@ async requestSupportFollowUp(userId: string, dto: RequestSupportFollowUpDto) {
 
     // populate these information to be sent to the email helper
     const rating = booking.ratings[0];
+    const fullName = `${booking.user.first_name}${booking.user.last_name ? ` ${booking.user.last_name}` : ''}`;
     const emailData = {
-        userEmail: booking.user.email,
-        userName: `${booking.user.first_name}${booking.user.last_name ? ` ${booking.user.last_name}` : ''}`,
-        userPhoneNumber: booking.user.phone || null,
-        userHomeStudio: booking.user.subscription?.studio?.name || null,
-        userRating: {
-            class_content_rating: rating.class_content_rating,
-            studio_experience_rating: rating.studio_experience_rating,
-        },
-        userComment: rating.comment || null,
-        dateOfReview: rating.created_at,
+        user_first_name: booking.user.first_name,
+        user_last_name: booking.user.last_name || null,
+        review_date: rating.created_at,
+        email_address: booking.user.email,
+        name: fullName,
+        phone_number: booking.user.phone || null,
+        studio_name: booking.user.subscription?.studio?.name || null,
+        content_rating: rating.class_content_rating,
+        studio_rating: rating.studio_experience_rating,
+        comment: rating.comment || null,
     };
 
-    await this.socketlabsService.sendEmail(requestSupportFollowUpEmail.fromEmail, {
-        subject: `Callback Request from Class Review: ${emailData.userName}`,
+    // Get user's country to determine the correct support email address
+    const userCountry = await this.socketlabsService.getCountryForUser(booking.user);
+    const supportEmail = countryReplyEmailMetrics[userCountry.country_code.toUpperCase()] || countryReplyEmailMetrics['US'];
+
+    await this.socketlabsService.requestSupportFollowUpEmail(supportEmail, {
+        subject: `Callback Request from Class Review: ${emailData.name}`,
         mergeData: emailData,
         fromEmail: requestSupportFollowUpEmail.fromEmail,
         fromName: requestSupportFollowUpEmail.fromName,
+        user: booking.user,
     });
 
     return true;

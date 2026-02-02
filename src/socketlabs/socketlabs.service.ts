@@ -26,6 +26,7 @@ import {
   watilistSuccessEmail,
   welcomeEmail,
   notifyDeveloperEmail,
+  requestSupportFollowUpEmail,
 } from 'src/common/constants/email';
 import { countryReplyEmailMetrics } from 'src/country/helpers';
 import { RegionalUrls } from 'src/country/types';
@@ -809,6 +810,70 @@ export class SocketlabsService {
       });
     } catch (error) {
       return this.handleError(error, 'SocketLabs: No Credits Email');
+    }
+  }
+
+  async requestSupportFollowUpEmail(
+    recipientEmail: string,
+    options?: {
+      subject?: string;
+      mergeData?: Record<string, any>;
+      templateId?: number;
+      fromEmail?: string;
+      fromName?: string;
+      bcc?: string | null;
+      user?: User | UserWithCountry; // Optional user for country-specific fields
+    },
+  ) {
+    try {
+      const {
+        subject = requestSupportFollowUpEmail.subject,
+        mergeData = {},
+        templateId: providedTemplateId = requestSupportFollowUpEmail.templateId.US, // Default template ID
+        fromEmail = requestSupportFollowUpEmail.fromEmail,
+        fromName = requestSupportFollowUpEmail.fromName,
+        bcc = requestSupportFollowUpEmail.bcc,
+        user,
+      } = options || {};
+
+      // Get country-specific fields if user is provided
+      let countrySpecificFields: CountrySpecificFields = {};
+
+      if (user) {
+        try {
+          const { commonMergeFields, replyTo, templateId } =
+            await this.getCountrySpecificFields(user, requestSupportFollowUpEmail);
+          countrySpecificFields = {
+            commonMergeFields,
+            replyTo,
+            templateId,
+          };
+        } catch (error) {
+          // If country-specific fields fail, log but continue with defaults
+          this.handleError(
+            error,
+            'SocketLabs: Request Support Follow Up Email - Country Fields',
+          );
+        }
+      }
+
+      // Normalize commonMergeFields to an object to prevent TypeError when spreading
+      const commonMergeFields = countrySpecificFields.commonMergeFields || {};
+
+      return await this.sendEmail(recipientEmail, {
+        subject,
+        templateId: countrySpecificFields.templateId || providedTemplateId,
+        mergeData: {
+          ...commonMergeFields,
+          ...mergeData,
+        },
+        fromEmail,
+        fromName,
+        replyTo: countrySpecificFields.replyTo,
+        bcc,
+      });
+    } catch (error) {
+      return this.handleError(error, 'SocketLabs: Request Support Follow Up Email');
     }
   }
 
