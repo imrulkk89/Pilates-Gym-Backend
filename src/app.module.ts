@@ -36,6 +36,7 @@ import { SyncModule } from './sync/sync.module';
 import { UsersModule } from './users/users.module';
 import { WebhookModule } from './webhook/webhook.module';
 import { PublicModule } from './public/public.module';
+import { ClassRatingModule } from './class-rating/class-rating.module';
 
 @Module({
   imports: [
@@ -85,6 +86,7 @@ import { PublicModule } from './public/public.module';
     ChargebeeEstimateModule,
     FeatureFlagModule,
     PublicModule,
+    ClassRatingModule,
   ],
   controllers: [AppController],
   providers: [AppService],
