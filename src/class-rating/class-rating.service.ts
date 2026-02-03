@@ -113,7 +113,11 @@ async requestSupportFollowUp(userId: string, dto: RequestSupportFollowUpDto) {
                     name: true,
                 },
             },
-            user: true,
+            user: {
+                include: {
+                    country: true,
+                },
+            },
             ratings: {
                 where: {
                     user_id: userId,
@@ -161,8 +165,7 @@ async requestSupportFollowUp(userId: string, dto: RequestSupportFollowUpDto) {
         comment: rating.comment || null,
     };
 
-    // Get user's country to determine the correct support email address
-    const userCountry = await this.socketlabsService.getCountryForUser(booking.user);
+    const userCountry = booking.user.country;
     const supportEmail = countryReplyEmailMetrics[userCountry.country_code.toUpperCase()] || countryReplyEmailMetrics['US'];
 
     await this.socketlabsService.requestSupportFollowUpEmail(supportEmail, {
