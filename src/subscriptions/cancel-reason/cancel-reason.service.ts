@@ -7,7 +7,8 @@ export class CancelReasonService {
 
   async getAllCancelReasons() {
     return this.prismaService.cancelReasonCategory.findMany({
-      include: { options: true },
+      where: { is_active: true },
+      include: { options: { where: { is_active: true } } },
       orderBy: { sort_order: 'asc' },
     });
   }

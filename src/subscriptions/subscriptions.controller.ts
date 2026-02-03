@@ -22,6 +22,7 @@ import { ReactivateWithCouponDto } from './dto/reactivate-with-coupon.dto';
 import { UnpauseDto } from './dto/unpause.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { UpgradeSubscriptionDto } from './dto/upgrade-subscription.dto';
+import { CancelCategoryOptionGuard } from './guards/cancel-category.guard';
 import { FutureStatusGuard } from './guards/future-status.guard';
 import { PauseStatusGuard } from './guards/pause-status.guard';
 import { ScheduleChangeGuard } from './guards/schedule-change.guard';
@@ -56,7 +57,7 @@ export class SubscriptionsController {
     return await this.subscriptionsService.getCouponEndDate(userId);
   }
 
-  @UseGuards(AccessTokenGuard)
+  @UseGuards(AccessTokenGuard, CancelCategoryOptionGuard)
   @Post('cancel')
   async cancelSubscription(
     @Req() req: Request,
