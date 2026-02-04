@@ -5,19 +5,11 @@ export class CancelSubscriptionDto {
   @IsString()
   category_id: string;
 
- /*  @IsNotEmpty()
-  @IsString()
-  cancellation_reason: string; */
-
   @IsNotEmpty()
   @IsString()
   option_id: string;
 
- /*  @IsNotEmpty()
-  @IsString()
-  cancellation_sub_reason: string; */
-
   @IsOptional()
   @IsString()
-  notes: string;
+  notes?: string;
 }

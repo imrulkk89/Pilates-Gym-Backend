@@ -114,6 +114,8 @@ async function main() {
       where: { slug: cat.slug },
       update: {
         name: cat.name,
+        responsible: cat.responsible,
+        sort_order: i,
         is_active: true,
       },
       create: {

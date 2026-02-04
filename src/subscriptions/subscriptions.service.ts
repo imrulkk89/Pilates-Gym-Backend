@@ -435,16 +435,24 @@ export class SubscriptionsService {
         where: { subscription_id: updatedSubscription.id },
       });
 
-      await this.prismaService.cancellationReasons.create({
-        data: {
-          subscription_id: updatedSubscription.id,
-          studio_id: updatedSubscription.studio_id,
-          cancel_category_id: cancelSubscriptionDto.category_id,
-          cancel_option_id: cancelSubscriptionDto.option_id,
-          notes: cancelSubscriptionDto.notes,
-        },
-      });
-      
+      try {
+        await this.prismaService.cancellationReasons.create({
+          data: {
+            subscription_id: updatedSubscription.id,
+            studio_id: updatedSubscription.studio_id,
+            cancel_category_id: cancelSubscriptionDto.category_id,
+            cancel_option_id: cancelSubscriptionDto.option_id,
+            notes: cancelSubscriptionDto.notes,
+          },
+        });
+      } catch (error) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Cancel Subscription: Cancellation Reason');
+          scope.setExtras({ subscription_id: updatedSubscription.id });
+          Sentry.captureException(error);
+        });
+      }
+
       try {
         const eventName = isFutureSub
           ? SegmentEventNames.MEMBER_CANCELLED
