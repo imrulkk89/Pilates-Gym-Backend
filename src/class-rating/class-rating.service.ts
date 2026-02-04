@@ -22,7 +22,7 @@ async create(userId: string, dto: CreateClassRatingDto): Promise<ClassRating> {
         const booking = await this.prismaService.booking.findUnique({
             where: { id: dto.booking_id },
             include: {
-                ratings: {
+                rating: {
                     select: { id: true },
                 },
             }
@@ -40,7 +40,7 @@ async create(userId: string, dto: CreateClassRatingDto): Promise<ClassRating> {
         this.validateRatingRequest(bookingForValidation, userId, dto);
 
         // check if user has already submitted a rating for this booking
-        if (booking?.ratings && booking.ratings.length > 0) {
+        if (booking?.rating) {
             throw new HttpException(
                 'You have already submitted a rating for this class.',
                 HttpStatus.CONFLICT,
@@ -118,12 +118,7 @@ async requestSupportFollowUp(userId: string, dto: RequestSupportFollowUpDto) {
                     country: true,
                 },
             },
-            ratings: {
-                where: {
-                    user_id: userId,
-                },
-                take: 1,
-            },
+            rating: true,
         },
     });
 
@@ -142,7 +137,7 @@ async requestSupportFollowUp(userId: string, dto: RequestSupportFollowUpDto) {
         );
     }
 
-    if (!booking.ratings || booking.ratings.length === 0) {
+    if (!booking.rating) {
         throw new HttpException(
             'No rating found for this booking.',
             HttpStatus.NOT_FOUND,
@@ -150,7 +145,7 @@ async requestSupportFollowUp(userId: string, dto: RequestSupportFollowUpDto) {
     }
 
     // populate these information to be sent to the email helper
-    const rating = booking.ratings[0];
+    const rating = booking.rating;
     const fullName = `${booking.user.first_name}${booking.user.last_name ? ` ${booking.user.last_name}` : ''}`;
     const emailData = {
         user_first_name: booking.user.first_name,

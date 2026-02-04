@@ -466,7 +466,7 @@ export class BookingService {
           },
         },
         credit_record: true,
-        ratings: true,
+        rating: true,
       },
     };
 
