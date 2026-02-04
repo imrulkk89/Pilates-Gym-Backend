@@ -562,8 +562,13 @@ export class SubscriptionsService {
 
       const isRoaming = !!userSubscription?.all_access;
 
-      await this.prismaService.cancelledSubscriptions.update({
+      const cancellationReason = await this.prismaService.cancellationReasons.findMany({
         where: { subscription_id: userSubscription.id },
+        orderBy: { created_at: 'desc' },
+      });
+
+      await this.prismaService.cancellationReasons.update({
+        where: { id: cancellationReason[0].id },
         data: { deleted_at: new Date() },
       });
 
