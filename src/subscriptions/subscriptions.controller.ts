@@ -15,7 +15,6 @@ import { PendingInvoiceGuard } from 'src/invoice/guards/pending-invoice.guard';
 import { StudioLaunchedGuard } from 'src/studio/guards/studio-launched.guard';
 import { CancelReasonService } from './cancel-reason/cancel-reason.service';
 import { CancelScheduledChangeDto } from './dto/cancel-scheduled-change.dto';
-import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { PauseSubscriptionDto } from './dto/pause-subscription.dto';
 import { ReactivateSubsDto } from './dto/reactivate-cancel-subs.dto';
 import { ReactivateWithCouponDto } from './dto/reactivate-with-coupon.dto';
@@ -29,7 +28,9 @@ import { PauseAllowedGuard } from './pause/guards/pause-allowed.guard';
 import { UnPauseAllowedGuard } from './pause/guards/unpause-allowed.guard';
 import { PauseService } from './pause/pause.service';
 import { DateValidationPipe } from './pause/pipe/date-validation.pipe';
+import { EnrichCancelSubscriptionPipe } from './pipes/enrich-cancel-subscription.pipe';
 import { SubscriptionsService } from './subscriptions.service';
+import { EnrichedCancelSubscriptionBody } from './types/cancelReasons';
 import { PlanCadenceType } from './types/subscription';
 import { UpgradeService } from './upgrade/upgrade.service';
 
@@ -60,7 +61,7 @@ export class SubscriptionsController {
   @Post('cancel')
   async cancelSubscription(
     @Req() req: Request,
-    @Body() body: CancelSubscriptionDto,
+    @Body(EnrichCancelSubscriptionPipe) body: EnrichedCancelSubscriptionBody,
   ) {
     const userId = req.user['sub'];
     return await this.subscriptionsService.cancelSubscription(userId, body);

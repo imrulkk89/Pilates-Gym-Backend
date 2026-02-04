@@ -110,10 +110,12 @@ async function main() {
   for (let i = 0; i < cancelReasons.length; i++) {
     const cat = cancelReasons[i];
 
-    await prisma.cancelReasonCategory.upsert({
+    const category = await prisma.cancelReasonCategory.upsert({
       where: { slug: cat.slug },
       update: {
         name: cat.name,
+        responsible: cat.responsible,
+        sort_order: i,
         is_active: true,
       },
       create: {
@@ -129,12 +131,6 @@ async function main() {
           })),
         },
       },
-    });
-
-    // Ensure options are up-to-date (handle updates + new options)
-    const category = await prisma.cancelReasonCategory.findUnique({
-      where: { slug: cat.slug },
-      select: { id: true },
     });
 
     if (!category) continue;

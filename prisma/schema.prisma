@@ -68,7 +68,7 @@ model HomeStudio {
   studioFacilities       StudioFacilities?
   verkadaDoorIds         String[]                 @default([])
   doorAccessSettings     DoorAccessSettings?
-  CancelledSubscriptions CancelledSubscriptions[]
+  cancellation_reasons   CancellationReasons[]
 }
 
 enum AccessControlType {
@@ -258,8 +258,8 @@ model User {
   class_invites_made     ClassInvite[]            @relation("InviterUser")
   class_invites_accepted ClassInvite[]            @relation("InviteeUser")
   documentAcceptances    DocumentAcceptance[]
-  CancelledSubscriptions CancelledSubscriptions[]
-
+  ratings                ClassRating[]
+ 
   @@index([invite_code, deleted_at], map: "idx_user_invite_deleted")
 }
 
@@ -323,7 +323,7 @@ model Subscription {
   pause_period            PausePeriod[]
   subscription_items      SubscriptionItem[]
   next_billing_details    Json?
-  cancelled_subscriptions CancelledSubscriptions[]
+  cancellation_reasons   CancellationReasons[]
 
   @@index([user_id, status], map: "idx_subscription_user_status")
 }
@@ -615,6 +615,8 @@ model ClassInstance {
   class_template    ClassTemplate @relation(fields: [class_template_id], references: [id])
   class_type        ClassType     @relation(fields: [class_type_id], references: [id])
   bookings          Booking[]
+
+  @@index([class_type_id])        // speed up class type look up
 }
 
 model Booking {
@@ -638,6 +640,36 @@ model Booking {
   deleted_at             DateTime?
   class_invites_made     ClassInvite[]  @relation("InviterBooking")
   class_invites_accepted ClassInvite[]  @relation("InviteeBooking")
+  ratings                ClassRating[]
+
+  @@index([studio_id, created_at]) // speed up query by studio in Admin dashboard
+  @@index([class_id])              // speed up class id look up
+  @@unique([id, user_id])          // enables composite FK: ClassRating(booking_id, user_id) → Booking(id, user_id)
+}
+
+model ClassRating {
+  id                       String         @id @default(uuid())
+  /// Rating fields
+  /// Note: Database-level CHECK constraints ensure values are between 1 and 5
+  /// (see migration 20250922091710_add_class_rating for constraint definitions)
+  class_content_rating     Int            @db.SmallInt
+  studio_experience_rating Int            @db.SmallInt
+  comment                  String?        @db.VarChar(1000)
+  created_at               DateTime       @default(now())
+  updated_at               DateTime       @updatedAt
+
+  /// Foreign Keys
+  booking_id               String
+  user_id                  String
+
+  /// Relations
+  booking                  Booking        @relation(fields: [booking_id, user_id], references: [id, user_id], onDelete: Cascade)
+  user                     User           @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  /// Indexing
+  @@unique([booking_id, user_id])         // one rating per booking for a user
+  @@index([created_at])                   // speeds up date range queries
+  @@index([user_id, created_at])          // speed up query by user in User profile dashboard
 }
 
 model ClassInvite {
@@ -806,7 +838,7 @@ model CancelReasonCategory {
   options                CancelReasonOption[]
   created_at             DateTime                 @default(now())
   updated_at             DateTime                 @updatedAt
-  CancelledSubscriptions CancelledSubscriptions[]
+  cancellation_reasons   CancellationReasons[]
 
   @@index([is_active, sort_order])
 }
@@ -819,21 +851,19 @@ model CancelReasonOption {
   category               CancelReasonCategory     @relation(fields: [category_id], references: [id])
   created_at             DateTime                 @default(now())
   updated_at             DateTime                 @updatedAt
-  CancelledSubscriptions CancelledSubscriptions[]
+  cancellation_reasons   CancellationReasons[]
 
   @@unique([category_id, name])
   @@index([category_id, is_active])
 }
 
-model CancelledSubscriptions {
+model CancellationReasons {
   id                 String               @id @default(uuid())
-  user_id            String               @unique 
-  subscription_id    String               @unique
+  subscription_id    String               
   studio_id          String
   cancel_category_id String
   cancel_option_id   String
   notes              String?              @db.Text
-  user               User                 @relation(fields: [user_id], references: [id])
   subscription       Subscription         @relation(fields: [subscription_id], references: [id])
   studio             HomeStudio           @relation(fields: [studio_id], references: [id])
   cancel_category    CancelReasonCategory @relation(fields: [cancel_category_id], references: [id])

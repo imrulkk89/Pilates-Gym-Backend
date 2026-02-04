@@ -42,7 +42,6 @@ import { SegmentEventNames } from 'src/segment/common/events';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { planLabelMapper } from './constants';
-import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { ReactivateWithCouponDto } from './dto/reactivate-with-coupon.dto';
 import { NextBillingEstimateDto } from './dto/response/next-billing-estimate.dto';
 import {
@@ -56,6 +55,7 @@ import {
   SUBSCRIPTION_REPOSITORY_INTERFACE,
   SubscriptionRepositoryInterface,
 } from './repository/subscription.repository.interface';
+import { EnrichedCancelSubscriptionBody } from './types/cancelReasons';
 import { PlanSetPriceWithInfo } from './types/subscription';
 import { SubscriptionStatus } from './types/subscriptionStatus';
 
@@ -383,7 +383,7 @@ export class SubscriptionsService {
 
   async cancelSubscription(
     userId: string,
-    cancelSubscriptionDto: CancelSubscriptionDto,
+    cancelSubscriptionDto: EnrichedCancelSubscriptionBody,
   ): Promise<Subscription> {
     try {
       const currentSubscription = await this.findByUserId(userId);
@@ -435,16 +435,23 @@ export class SubscriptionsService {
         where: { subscription_id: updatedSubscription.id },
       });
 
-      await this.prismaService.cancelledSubscriptions.create({
-        data: {
-          user_id: userId,
-          subscription_id: updatedSubscription.id,
-          studio_id: updatedSubscription.studio_id,
-          cancel_category_id: cancelSubscriptionDto.category_id,
-          cancel_option_id: cancelSubscriptionDto.option_id,
-          notes: cancelSubscriptionDto.cancellation_free_text,
-        },
-      });
+      try {
+        await this.prismaService.cancellationReasons.create({
+          data: {
+            subscription_id: updatedSubscription.id,
+            studio_id: updatedSubscription.studio_id,
+            cancel_category_id: cancelSubscriptionDto.category_id,
+            cancel_option_id: cancelSubscriptionDto.option_id,
+            notes: cancelSubscriptionDto.notes,
+          },
+        });
+      } catch (error) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Cancel Subscription: Cancellation Reason');
+          scope.setExtras({ subscription_id: updatedSubscription.id });
+          Sentry.captureException(error);
+        });
+      }
 
       try {
         const eventName = isFutureSub
@@ -469,11 +476,11 @@ export class SubscriptionsService {
             membership_end_date: updatedSubscription.end_date,
             membership_start_date: updatedSubscription.start_date,
             country: updatedSubscription.user.country.name,
-            cancellation_reason: cancelSubscriptionDto.cancellation_reason,
+            cancellation_reason: cancelSubscriptionDto.category_name,
             cancellation_sub_reason:
-              cancelSubscriptionDto.cancellation_sub_reason,
+              cancelSubscriptionDto.option_name,
             cancellation_free_text:
-              cancelSubscriptionDto.cancellation_free_text,
+              cancelSubscriptionDto.notes,
             future_member: isFutureSub,
             is_free_trial:
               currentSubscription.status === SubscriptionStatus.IN_TRIAL,
