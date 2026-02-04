@@ -5,9 +5,8 @@ import { RequestSupportFollowUpDto } from './dto/request-support-follow-up.dto';
 import * as Sentry from '@sentry/nestjs';
 import { Booking, ClassRating } from '@prisma/client';
 import { instanceToPlain } from 'class-transformer';
-import { requestSupportFollowUpEmail } from 'src/common/constants/email';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
-import { countryReplyEmailMetrics } from 'src/country/helpers';
+import { format, toZonedTime } from 'date-fns-tz';
 
 @Injectable()
 export class ClassRatingService {
@@ -111,11 +110,22 @@ async requestSupportFollowUp(userId: string, dto: RequestSupportFollowUpDto) {
                 select: {
                     id: true,
                     name: true,
+                    timezone: true,
                 },
             },
             user: {
                 include: {
                     country: true,
+                },
+            },
+            class: {
+                include: {
+                    class_type: {
+                        select: {
+                            id: true,
+                            name: true,
+                        },
+                    },
                 },
             },
             rating: true,
@@ -147,6 +157,13 @@ async requestSupportFollowUp(userId: string, dto: RequestSupportFollowUpDto) {
     // populate these information to be sent to the email helper
     const rating = booking.rating;
     const fullName = `${booking.user.first_name}${booking.user.last_name ? ` ${booking.user.last_name}` : ''}`;
+    
+    // Format date and time using studio timezone
+    const studioTimezone = booking.studio?.timezone || 'UTC';
+    const bookingDateZoned = toZonedTime(booking.date, studioTimezone);
+    const classDate = format(bookingDateZoned, 'dd-MMM-yyyy');
+    const classTime = `${booking.class.start_time} - ${booking.class.end_time}`;
+    
     const emailData = {
         user_first_name: booking.user.first_name,
         user_last_name: booking.user.last_name || null,
@@ -158,18 +175,13 @@ async requestSupportFollowUp(userId: string, dto: RequestSupportFollowUpDto) {
         content_rating: rating.class_content_rating,
         studio_rating: rating.studio_experience_rating,
         comment: rating.comment || null,
+        class_name: booking.class.class_type.name,
+        class_date: classDate,
+        class_time: classTime,
+        class_studio: booking.studio?.name || null,
     };
 
-    const userCountry = booking.user.country;
-    const supportEmail = countryReplyEmailMetrics[userCountry.country_code.toUpperCase()] || countryReplyEmailMetrics['US'];
-
-    await this.socketlabsService.requestSupportFollowUpEmail(supportEmail, {
-        subject: `Callback Request from Class Review: ${emailData.name}`,
-        mergeData: emailData,
-        fromEmail: requestSupportFollowUpEmail.fromEmail,
-        fromName: requestSupportFollowUpEmail.fromName,
-        user: booking.user,
-    });
+    await this.socketlabsService.sendRequestSupportFollowUpEmail(emailData, booking.user);
 
     return true;
 }
