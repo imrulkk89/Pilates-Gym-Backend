@@ -562,15 +562,24 @@ export class SubscriptionsService {
 
       const isRoaming = !!userSubscription?.all_access;
 
-      const cancellationReason = await this.prismaService.cancellationReasons.findMany({
-        where: { subscription_id: userSubscription.id },
-        orderBy: { created_at: 'desc' },
-      });
+      try {
+        const cancellationReason = await this.prismaService.cancellationReasons.findMany({
+          where: { subscription_id: userSubscription.id },
+          orderBy: { created_at: 'desc' },
+        });
 
-      await this.prismaService.cancellationReasons.update({
-        where: { id: cancellationReason[0].id },
-        data: { deleted_at: new Date() },
-      });
+        await this.prismaService.cancellationReasons.update({
+          where: { id: cancellationReason[0].id },
+          data: { deleted_at: new Date() },
+        });        
+      } catch (error) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Reactivate Cancelled Subscription: Cancellation Reason');
+          scope.setExtras({ subscription_id: userSubscription.id });
+          Sentry.captureException(error);
+        });
+      }
+      
 
       try {
         await this.analyticsService.track(
