@@ -16,6 +16,7 @@ import { CancelReasonModule } from './cancel-reason/cancel-reason.module';
 import { ScheduleChangeGuard } from './guards/schedule-change.guard';
 import { PauseAllowedGuard } from './pause/guards/pause-allowed.guard';
 import { PauseModule } from './pause/pause.module';
+import { EnrichCancelSubscriptionPipe } from './pipes/enrich-cancel-subscription.pipe';
 import { SubscriptionRepository } from './repository/subscription.repository';
 import { SUBSCRIPTION_REPOSITORY_INTERFACE } from './repository/subscription.repository.interface';
 import { SubscriptionsController } from './subscriptions.controller';
@@ -25,6 +26,7 @@ import { UpgradeModule } from './upgrade/upgrade.module';
 @Module({
   providers: [
     SubscriptionsService,
+    EnrichCancelSubscriptionPipe,
     PauseAllowedGuard,
     JwtOrTokenAuthGuard,
     ScheduleChangeGuard,

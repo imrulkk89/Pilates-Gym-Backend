@@ -28,9 +28,8 @@ CREATE TABLE "CancelReasonOption" (
 );
 
 -- CreateTable
-CREATE TABLE "CancelledSubscriptions" (
+CREATE TABLE "CancellationReasons" (
     "id" TEXT NOT NULL,
-    "user_id" TEXT NOT NULL,
     "subscription_id" TEXT NOT NULL,
     "studio_id" TEXT NOT NULL,
     "cancel_category_id" TEXT NOT NULL,
@@ -38,8 +37,9 @@ CREATE TABLE "CancelledSubscriptions" (
     "notes" TEXT,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
+    "deleted_at" TIMESTAMP(3),
 
-    CONSTRAINT "CancelledSubscriptions_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "CancellationReasons_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateIndex
@@ -58,16 +58,13 @@ CREATE UNIQUE INDEX "CancelReasonOption_category_id_name_key" ON "CancelReasonOp
 ALTER TABLE "CancelReasonOption" ADD CONSTRAINT "CancelReasonOption_category_id_fkey" FOREIGN KEY ("category_id") REFERENCES "CancelReasonCategory"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "CancelledSubscriptions" ADD CONSTRAINT "CancelledSubscriptions_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "CancellationReasons" ADD CONSTRAINT "CancellationReasons_subscription_id_fkey" FOREIGN KEY ("subscription_id") REFERENCES "Subscription"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "CancelledSubscriptions" ADD CONSTRAINT "CancelledSubscriptions_subscription_id_fkey" FOREIGN KEY ("subscription_id") REFERENCES "Subscription"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "CancellationReasons" ADD CONSTRAINT "CancellationReasons_studio_id_fkey" FOREIGN KEY ("studio_id") REFERENCES "HomeStudio"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "CancelledSubscriptions" ADD CONSTRAINT "CancelledSubscriptions_studio_id_fkey" FOREIGN KEY ("studio_id") REFERENCES "HomeStudio"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "CancellationReasons" ADD CONSTRAINT "CancellationReasons_cancel_category_id_fkey" FOREIGN KEY ("cancel_category_id") REFERENCES "CancelReasonCategory"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "CancelledSubscriptions" ADD CONSTRAINT "CancelledSubscriptions_cancel_category_id_fkey" FOREIGN KEY ("cancel_category_id") REFERENCES "CancelReasonCategory"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "CancelledSubscriptions" ADD CONSTRAINT "CancelledSubscriptions_cancel_option_id_fkey" FOREIGN KEY ("cancel_option_id") REFERENCES "CancelReasonOption"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "CancellationReasons" ADD CONSTRAINT "CancellationReasons_cancel_option_id_fkey" FOREIGN KEY ("cancel_option_id") REFERENCES "CancelReasonOption"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

@@ -68,7 +68,7 @@ model HomeStudio {
   studioFacilities       StudioFacilities?
   verkadaDoorIds         String[]                 @default([])
   doorAccessSettings     DoorAccessSettings?
-  CancelledSubscriptions CancelledSubscriptions[]
+  cancellation_reasons   CancellationReasons[]
 }
 
 enum AccessControlType {
@@ -258,9 +258,8 @@ model User {
   class_invites_made     ClassInvite[]            @relation("InviterUser")
   class_invites_accepted ClassInvite[]            @relation("InviteeUser")
   documentAcceptances    DocumentAcceptance[]
-  CancelledSubscriptions CancelledSubscriptions[]
   ratings                ClassRating[]
-
+ 
   @@index([invite_code, deleted_at], map: "idx_user_invite_deleted")
 }
 
@@ -324,7 +323,7 @@ model Subscription {
   pause_period            PausePeriod[]
   subscription_items      SubscriptionItem[]
   next_billing_details    Json?
-  cancelled_subscriptions CancelledSubscriptions[]
+  cancellation_reasons   CancellationReasons[]
 
   @@index([user_id, status], map: "idx_subscription_user_status")
 }
@@ -664,7 +663,7 @@ model ClassRating {
   user_id                  String
 
   /// Relations
-  booking                  Booking        @relation(fields: [booking_id], references: [id], onDelete: Cascade)
+  booking                  Booking        @relation(fields: [booking_id, user_id], references: [id, user_id], onDelete: Cascade)
   user                     User           @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   /// Indexing
@@ -839,7 +838,7 @@ model CancelReasonCategory {
   options                CancelReasonOption[]
   created_at             DateTime                 @default(now())
   updated_at             DateTime                 @updatedAt
-  CancelledSubscriptions CancelledSubscriptions[]
+  cancellation_reasons   CancellationReasons[]
 
   @@index([is_active, sort_order])
 }
@@ -852,25 +851,24 @@ model CancelReasonOption {
   category               CancelReasonCategory     @relation(fields: [category_id], references: [id])
   created_at             DateTime                 @default(now())
   updated_at             DateTime                 @updatedAt
-  CancelledSubscriptions CancelledSubscriptions[]
+  cancellation_reasons   CancellationReasons[]
 
   @@unique([category_id, name])
   @@index([category_id, is_active])
 }
 
-model CancelledSubscriptions {
+model CancellationReasons {
   id                 String               @id @default(uuid())
-  user_id            String
-  subscription_id    String
+  subscription_id    String               
   studio_id          String
   cancel_category_id String
   cancel_option_id   String
   notes              String?              @db.Text
-  user               User                 @relation(fields: [user_id], references: [id])
   subscription       Subscription         @relation(fields: [subscription_id], references: [id])
   studio             HomeStudio           @relation(fields: [studio_id], references: [id])
   cancel_category    CancelReasonCategory @relation(fields: [cancel_category_id], references: [id])
   cancel_option      CancelReasonOption   @relation(fields: [cancel_option_id], references: [id])
   created_at         DateTime             @default(now())
   updated_at         DateTime             @updatedAt
+  deleted_at         DateTime?
 }
