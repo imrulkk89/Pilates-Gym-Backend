@@ -639,11 +639,12 @@ model Booking {
   deleted_at             DateTime?
   class_invites_made     ClassInvite[]  @relation("InviterBooking")
   class_invites_accepted ClassInvite[]  @relation("InviteeBooking")
-  ratings                ClassRating[]
+  rating                 ClassRating?
 
   @@unique([id, user_id]) // enables composite FK: ClassRating(booking_id, user_id) → Booking(id, user_id)
   @@index([studio_id, created_at]) // speed up query by studio in Admin dashboard
-  @@index([class_id]) // speed up class id look up
+  @@index([class_id])              // speed up class id look up
+  @@unique([id, user_id])          // enables composite FK for other relations
 }
 
 model ClassRating {
@@ -666,9 +667,9 @@ model ClassRating {
   user    User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   /// Indexing
-  @@unique([booking_id, user_id]) // one rating per booking for a user
-  @@index([created_at]) // speeds up date range queries
-  @@index([user_id, created_at]) // speed up query by user in User profile dashboard
+  @@unique([booking_id])                  // one rating per booking (one-to-one relationship)
+  @@index([created_at])                   // speeds up date range queries
+  @@index([user_id, created_at])          // speed up query by user in User profile dashboard
 }
 
 model ClassInvite {
