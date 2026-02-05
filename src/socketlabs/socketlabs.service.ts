@@ -818,11 +818,11 @@ export class SocketlabsService {
     user: User | UserWithCountry,
   ) {
     try {
-      const { commonMergeFields, replyTo, templateId } =
+      const { commonMergeFields, replyTo: supportEmail, templateId } =
         await this.getCountrySpecificFields(user, requestSupportFollowUpEmail);
 
-      // Use country-specific support email as recipient
-      const recipientEmail = replyTo || countryReplyEmailMetrics['US'];
+      // Use country-specific support email as recipient (ZenDesk)
+      const recipientEmail = supportEmail || countryReplyEmailMetrics['US'];
 
       return await this.sendEmail(recipientEmail, {
         subject: `${requestSupportFollowUpEmail.subject}: ${emailData.full_name}`,
@@ -833,7 +833,7 @@ export class SocketlabsService {
         },
         fromEmail: requestSupportFollowUpEmail.fromEmail,
         fromName: requestSupportFollowUpEmail.fromName,
-        replyTo,
+        replyTo: user.email, // Set replyTo to user's email so ZenDesk replies go to the customer
         bcc: requestSupportFollowUpEmail.bcc,
       });
     } catch (error) {
