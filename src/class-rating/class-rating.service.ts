@@ -1,13 +1,19 @@
 import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateClassRatingDto } from './dto/create-class-rating.dto';
+import { RequestSupportFollowUpDto } from './dto/request-support-follow-up.dto';
 import * as Sentry from '@sentry/nestjs';
 import { Booking, ClassRating } from '@prisma/client';
 import { instanceToPlain } from 'class-transformer';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { format, toZonedTime } from 'date-fns-tz';
 
 @Injectable()
 export class ClassRatingService {
-constructor(private readonly prismaService: PrismaService) { }
+constructor(
+    private readonly prismaService: PrismaService,
+    private readonly socketlabsService: SocketlabsService,
+) { }
 
 async create(userId: string, dto: CreateClassRatingDto): Promise<ClassRating> {
     try {
@@ -15,7 +21,7 @@ async create(userId: string, dto: CreateClassRatingDto): Promise<ClassRating> {
         const booking = await this.prismaService.booking.findUnique({
             where: { id: dto.booking_id },
             include: {
-                ratings: {
+                rating: {
                     select: { id: true },
                 },
             }
@@ -33,7 +39,7 @@ async create(userId: string, dto: CreateClassRatingDto): Promise<ClassRating> {
         this.validateRatingRequest(bookingForValidation, userId, dto);
 
         // check if user has already submitted a rating for this booking
-        if (booking?.ratings && booking.ratings.length > 0) {
+        if (booking?.rating) {
             throw new HttpException(
                 'You have already submitted a rating for this class.',
                 HttpStatus.CONFLICT,
@@ -84,6 +90,100 @@ async create(userId: string, dto: CreateClassRatingDto): Promise<ClassRating> {
 
         throw error;
     }
+}
+
+async requestSupportFollowUp(userId: string, dto: RequestSupportFollowUpDto) {
+    // fetch user here 
+    const user = await this.prismaService.user.findUnique({
+        where: { id: userId },
+    });
+    if (!user) {
+        throw new HttpException(
+            'User not found.',
+            HttpStatus.NOT_FOUND,
+        );
+    }
+    const booking = await this.prismaService.booking.findUnique({
+        where: { id: dto.booking_id },
+        include: {
+            studio: {
+                select: {
+                    id: true,
+                    name: true,
+                    timezone: true,
+                },
+            },
+            user: {
+                include: {
+                    country: true,
+                },
+            },
+            class: {
+                include: {
+                    class_type: {
+                        select: {
+                            id: true,
+                            name: true,
+                        },
+                    },
+                },
+            },
+            rating: true,
+        },
+    });
+
+    if (!booking) {
+        throw new HttpException(
+            'The requested booking could not be found.',
+            HttpStatus.NOT_FOUND,
+        );
+    }
+
+    // Verify if the user id is matching with the booking user id
+    if (booking.user_id !== userId) {
+        throw new HttpException(
+            'You are not authorized to request support follow-up for this booking.',
+            HttpStatus.FORBIDDEN,
+        );
+    }
+
+    if (!booking.rating) {
+        throw new HttpException(
+            'No rating found for this booking.',
+            HttpStatus.NOT_FOUND,
+        );
+    }
+
+    // populate these information to be sent to the email helper
+    const rating = booking.rating;
+    const fullName = `${booking.user.first_name}${booking.user.last_name ? ` ${booking.user.last_name}` : ''}`;
+    
+    // Format date and time using studio timezone
+    const studioTimezone = booking.studio?.timezone || 'UTC';
+    const bookingDateZoned = toZonedTime(booking.date, studioTimezone);
+    const classDate = format(bookingDateZoned, 'dd-MMM-yyyy');
+    const classTime = `${booking.class.start_time} - ${booking.class.end_time}`;
+    
+    const emailData = {
+        user_first_name: booking.user.first_name,
+        user_last_name: booking.user.last_name || null,
+        review_date: rating.created_at,
+        email_address: booking.user.email,
+        name: fullName,
+        phone_number: booking.user.phone || null,
+        studio_name: booking.studio?.name || null,
+        content_rating: rating.class_content_rating,
+        studio_rating: rating.studio_experience_rating,
+        comment: rating.comment || null,
+        class_name: booking.class.class_type.name,
+        class_date: classDate,
+        class_time: classTime,
+        class_studio: booking.studio?.name || null,
+    };
+
+    await this.socketlabsService.sendRequestSupportFollowUpEmail(emailData, booking.user);
+
+    return true;
 }
 
 private validateRatingRequest(
