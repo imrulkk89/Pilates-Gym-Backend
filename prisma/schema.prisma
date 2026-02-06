@@ -641,7 +641,6 @@ model Booking {
   class_invites_accepted ClassInvite[]  @relation("InviteeBooking")
   rating                 ClassRating?
 
-  @@unique([id, user_id]) // enables composite FK: ClassRating(booking_id, user_id) → Booking(id, user_id)
   @@index([studio_id, created_at]) // speed up query by studio in Admin dashboard
   @@index([class_id])              // speed up class id look up
   @@unique([id, user_id])          // enables composite FK for other relations
