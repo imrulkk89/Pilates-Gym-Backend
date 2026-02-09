@@ -324,6 +324,7 @@ model Subscription {
   subscription_items      SubscriptionItem[]
   next_billing_details    Json?
   cancellation_reasons   CancellationReasons[]
+  cancelled_at           DateTime?
 
   @@index([user_id, status], map: "idx_subscription_user_status")
 }
@@ -616,7 +617,7 @@ model ClassInstance {
   class_type        ClassType     @relation(fields: [class_type_id], references: [id])
   bookings          Booking[]
 
-  @@index([class_type_id])        // speed up class type look up
+  @@index([class_type_id]) // speed up class type look up
 }
 
 model Booking {
@@ -648,23 +649,23 @@ model Booking {
 }
 
 model ClassRating {
-  id                       String         @id @default(uuid())
+  id                       String   @id @default(uuid())
   /// Rating fields
   /// Note: Database-level CHECK constraints ensure values are between 1 and 5
   /// (see migration 20250922091710_add_class_rating for constraint definitions)
-  class_content_rating     Int            @db.SmallInt
-  studio_experience_rating Int            @db.SmallInt
-  comment                  String?        @db.VarChar(1000)
-  created_at               DateTime       @default(now())
-  updated_at               DateTime       @updatedAt
+  class_content_rating     Int      @db.SmallInt
+  studio_experience_rating Int      @db.SmallInt
+  comment                  String?  @db.VarChar(1000)
+  created_at               DateTime @default(now())
+  updated_at               DateTime @updatedAt
 
   /// Foreign Keys
-  booking_id               String
-  user_id                  String
+  booking_id String
+  user_id    String
 
   /// Relations
-  booking                  Booking        @relation(fields: [booking_id], references: [id], onDelete: Cascade)
-  user                     User           @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  booking Booking @relation(fields: [booking_id], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   /// Indexing
   @@unique([booking_id])                  // one rating per booking (one-to-one relationship)

@@ -650,6 +650,7 @@ export class WebhookService {
 
       const subData: Partial<Subscription> = {
         status: SubscriptionStatus.CANCELED,
+        cancelled_at: new Date(),
       };
 
       if (initialSubscription.coupon) {
@@ -734,7 +735,7 @@ export class WebhookService {
             plan: subscription.chargebee.name,
             plan_cadence: subscription.billing_period,
             all_access: isRoaming,
-            cancel_date: new Date(),
+            cancel_date: subscription.cancelled_at,
             membership_end_date: subscription.end_date,
             membership_start_date: subscription.start_date,
             country: subscription.user.country.name,
@@ -762,7 +763,7 @@ export class WebhookService {
               studio_id: subscription.studio_id,
               studio: subscription.studio.name,
               all_access: isRoaming,
-              cancel_date: new Date(),
+              cancel_date: subscription.cancelled_at,
               membership_end_date: subscription.end_date,
               membership_start_date: subscription.start_date,
               country: subscription.user.country.name,
