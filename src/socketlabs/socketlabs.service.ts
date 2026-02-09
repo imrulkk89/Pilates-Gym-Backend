@@ -26,6 +26,7 @@ import {
   watilistSuccessEmail,
   welcomeEmail,
   notifyDeveloperEmail,
+  requestSupportFollowUpEmail,
 } from 'src/common/constants/email';
 import { countryReplyEmailMetrics } from 'src/country/helpers';
 import { RegionalUrls } from 'src/country/types';
@@ -809,6 +810,34 @@ export class SocketlabsService {
       });
     } catch (error) {
       return this.handleError(error, 'SocketLabs: No Credits Email');
+    }
+  }
+
+  async sendRequestSupportFollowUpEmail(
+    emailData: Record<string, any>,
+    user: User | UserWithCountry,
+  ) {
+    try {
+      const { commonMergeFields, replyTo: supportEmail, templateId } =
+        await this.getCountrySpecificFields(user, requestSupportFollowUpEmail);
+
+      // Use country-specific support email as recipient (ZenDesk)
+      const recipientEmail = supportEmail || countryReplyEmailMetrics['US'];
+
+      return await this.sendEmail(recipientEmail, {
+        subject: `${requestSupportFollowUpEmail.subject}: ${emailData.full_name}`,
+        templateId: templateId || requestSupportFollowUpEmail.templateId.US,
+        mergeData: {
+          ...commonMergeFields,
+          ...emailData,
+        },
+        fromEmail: requestSupportFollowUpEmail.fromEmail,
+        fromName: requestSupportFollowUpEmail.fromName,
+        replyTo: user.email, // Set replyTo to user's email so ZenDesk replies go to the customer
+        bcc: requestSupportFollowUpEmail.bcc,
+      });
+    } catch (error) {
+      return this.handleError(error, 'SocketLabs: Request Support Follow Up Email');
     }
   }
 
