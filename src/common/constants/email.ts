@@ -238,3 +238,15 @@ export const notifyDeveloperEmail = {
   fromName: 'Pronto Pilates Team',
   bcc: 'umar.ghouse@prontopilates.com',
 };
+
+export const requestSupportFollowUpEmail = {
+  subject: 'Callback Request from Class Review',
+  templateId: {
+    AU: 121,
+    US: 121,
+    NZ: 121,
+  },
+  fromEmail: 'team@notifications.prontopilates.com',
+  fromName: 'Pronto Pilates Team',
+  bcc: 'developer@prontopilates.com',
+};
