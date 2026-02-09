@@ -663,7 +663,7 @@ model ClassRating {
   user_id                  String
 
   /// Relations
-  booking                  Booking        @relation(fields: [booking_id, user_id], references: [id, user_id], onDelete: Cascade)
+  booking                  Booking        @relation(fields: [booking_id], references: [id], onDelete: Cascade)
   user                     User           @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   /// Indexing
