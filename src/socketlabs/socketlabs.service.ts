@@ -825,7 +825,7 @@ export class SocketlabsService {
       const recipientEmail = supportEmail || countryReplyEmailMetrics['US'];
 
       return await this.sendEmail(recipientEmail, {
-        subject: `${requestSupportFollowUpEmail.subject}: ${emailData.full_name}`,
+        subject: `${requestSupportFollowUpEmail.subject}: ${emailData.name}`,
         templateId: templateId || requestSupportFollowUpEmail.templateId.US,
         mergeData: {
           ...commonMergeFields,
