@@ -26,7 +26,12 @@ export type BookingDetails = Prisma.BookingGetPayload<{
     credit_record: true;
     rating: true;
   };
-}>;
+}> & {
+  class: {
+    booked_slots: number;
+    is_class_full: boolean;
+  };
+};
 
 export type BookingWithClassAndStudio = Prisma.BookingGetPayload<{
   include: {
