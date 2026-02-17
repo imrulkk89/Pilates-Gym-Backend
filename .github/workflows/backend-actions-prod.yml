@@ -23,7 +23,7 @@ on:
         type: boolean
 jobs:
   build:
-    runs-on: [self-hosted, prod, backend]
+    runs-on: [self-hosted, prod, backend, ap-southeast-2]
     defaults:
       run:
         shell: bash -leo pipefail {0}
