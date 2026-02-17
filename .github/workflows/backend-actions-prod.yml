@@ -15,6 +15,7 @@ on:
           - seed
           - custom
           - undo
+          - test
       CONFIRMED:
         description: 'Are you sure?'
         required: true
@@ -53,6 +54,10 @@ jobs:
         if: ${{ inputs.COMMAND == 'undo' && inputs.CONFIRMED == 1 }}
         run: |
           ssh -p $TARGET_PORT -o StrictHostKeyChecking=no $TARGET_USER@$TARGET_HOST '~/scripts/actions.sh "npm run script:undo"'
+      - name: Test action
+        if: ${{ inputs.COMMAND == 'test' && inputs.CONFIRMED == 1 }}
+        run: |
+          ssh -p $TARGET_PORT -o StrictHostKeyChecking=no $TARGET_USER@$TARGET_HOST '~/scripts/actions.sh "hostname --fqdn"'
       
 
       
