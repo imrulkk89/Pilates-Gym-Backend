@@ -56,6 +56,12 @@ export class BookingController {
     return this.bookingService.findAll(userId, options);
   }
 
+  @UseGuards(AccessTokenGuard)
+  @Get(':id')
+  findOne(@Param('id') id: string) {
+    return this.bookingService.findById(id);
+  }
+
   @UseGuards(JwtOrTokenAuthGuard)
   @Post('remove-bulk')
   removeAfterDate(

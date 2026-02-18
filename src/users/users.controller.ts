@@ -7,16 +7,19 @@ import {
   Post,
   Query,
   Req,
+  Delete,
   UseGuards,
 } from '@nestjs/common';
-import { User } from '@prisma/client';
+import { User, UserClassPreferences } from '@prisma/client';
 import { plainToInstance } from 'class-transformer';
 import { Request } from 'express';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { UserResponseDto } from './dto/response/user-response.dto';
 import { UpdateUserDTO } from './dto/update-user.dto';
 import { UserTokenDto } from './dto/user-token.dto';
+import { UpsertUserPreferencesDto } from './dto/upsert-user-preferences.dto';
 import { UserInfoResponsePayload } from './types';
+
 import { UsersService } from './users.service';
 
 @Controller('users')
@@ -102,5 +105,30 @@ export class UsersController {
   ): Promise<User> {
     const userId = req.user['sub'];
     return await this.usersService.removePushToken(userId, body.device_id);
+  }
+
+
+  @UseGuards(AccessTokenGuard)
+  @Patch('preferences')
+  async upsertPreferences(
+    @Req() req: Request,
+    @Body() body: UpsertUserPreferencesDto,
+  ): Promise<UserClassPreferences> {
+    const userId = req.user['sub'];
+    return await this.usersService.upsertPreferences(userId, body);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Delete('preferences')
+  async deletePreferences(@Req() req: Request): Promise<UserClassPreferences> {
+    const userId = req.user['sub'];
+    return await this.usersService.deletePreferences(userId);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Get('preferences')
+  async getPreferences(@Req() req: Request): Promise<UserClassPreferences | null> {
+    const userId = req.user['sub'];
+    return await this.usersService.getPreferences(userId);
   }
 }

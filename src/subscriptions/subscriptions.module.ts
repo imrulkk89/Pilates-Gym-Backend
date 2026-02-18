@@ -12,9 +12,11 @@ import { SchedulerModule } from 'src/scheduler/scheduler.module';
 import { AnalyticsModule } from 'src/segment/analytics.module';
 import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 import { StudioModule } from 'src/studio/studio.module';
+import { CancelReasonModule } from './cancel-reason/cancel-reason.module';
 import { ScheduleChangeGuard } from './guards/schedule-change.guard';
 import { PauseAllowedGuard } from './pause/guards/pause-allowed.guard';
 import { PauseModule } from './pause/pause.module';
+import { EnrichCancelSubscriptionPipe } from './pipes/enrich-cancel-subscription.pipe';
 import { SubscriptionRepository } from './repository/subscription.repository';
 import { SUBSCRIPTION_REPOSITORY_INTERFACE } from './repository/subscription.repository.interface';
 import { SubscriptionsController } from './subscriptions.controller';
@@ -24,6 +26,7 @@ import { UpgradeModule } from './upgrade/upgrade.module';
 @Module({
   providers: [
     SubscriptionsService,
+    EnrichCancelSubscriptionPipe,
     PauseAllowedGuard,
     JwtOrTokenAuthGuard,
     ScheduleChangeGuard,
@@ -47,6 +50,7 @@ import { UpgradeModule } from './upgrade/upgrade.module';
     SocketlabsModule,
     SchedulerModule,
     BookingModule,
+    CancelReasonModule,
   ],
   exports: [SubscriptionsService],
   controllers: [SubscriptionsController],

@@ -418,11 +418,39 @@ export class BookingService {
     return booking;
   }
 
-  async findById(id: string) {
+  async findById(id: string): Promise<BookingDetails> {
     try {
-      return await this.prismaService.booking.findUniqueOrThrow({
+      const booking = await this.prismaService.booking.findUniqueOrThrow({
         where: { id },
+        include: {
+        studio: {
+          include: { booking_settings: true },
+        },
+        class: {
+          include: {
+            _count: {
+              select: {
+                bookings: {
+                  where: { deleted_at: null },
+                },
+              },
+            },
+            class_type: { include: { class_level: true } },
+          },
+        },
+        credit_record: true,
+        rating: true,
+      },
       });
+      return {
+      ...booking,
+      class: {
+        ...booking.class,
+        booked_slots: booking.class._count.bookings,
+        is_class_full:
+          booking.class._count.bookings >= booking.class.class_size,
+      },
+    };
     } catch (error) {
       Sentry.getCurrentScope()
         .setTransactionName('Find booking error')
@@ -466,6 +494,7 @@ export class BookingService {
           },
         },
         credit_record: true,
+        rating: true,
       },
     };
 

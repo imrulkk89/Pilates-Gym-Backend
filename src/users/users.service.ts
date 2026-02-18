@@ -12,6 +12,7 @@ import {
   ScheduledJobType,
   Subscription,
   User,
+  UserClassPreferences,
 } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import * as argon2 from 'argon2';
@@ -52,6 +53,7 @@ import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDTO } from './dto/update-user.dto';
 import { UserTokenDto } from './dto/user-token.dto';
+import { UpsertUserPreferencesDto } from './dto/upsert-user-preferences.dto';
 import {
   UserInfoResponsePayload,
   UserWithBookingAndClass,
@@ -1186,5 +1188,63 @@ export class UsersService {
         details,
       },
     });
+  }
+
+  async upsertPreferences(
+    userId: string,
+    data: UpsertUserPreferencesDto,
+  ): Promise<UserClassPreferences> {
+    try {
+      const preferencesData = {
+        ...data,
+        preferred_days: data.preferred_days ?? [],
+        preferences: {
+          ...data.preferences,
+        },
+      };
+
+      return await this.prismaService.userClassPreferences.upsert({
+        where: { user_id: userId },
+        update: preferencesData,
+        create: {
+          ...preferencesData,
+          user_id: userId,
+        },
+      });
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Upsert User Preferences Error');
+        Sentry.captureException(error);
+      });
+      throw new HttpException(error, HttpStatus.NOT_ACCEPTABLE);
+    }
+  }
+
+  async deletePreferences(userId: string): Promise<UserClassPreferences> {
+    try {
+      return await this.prismaService.userClassPreferences.delete({
+        where: { user_id: userId },
+      });
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Delete User Preferences Error');
+        Sentry.captureException(error);
+      });
+      throw new HttpException(error, HttpStatus.NOT_ACCEPTABLE);
+    }
+  }
+
+  async getPreferences(userId: string): Promise<UserClassPreferences | null> {
+    try {
+      return await this.prismaService.userClassPreferences.findUnique({
+        where: { user_id: userId },
+      });
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Get User Preferences Error');
+        Sentry.captureException(error);
+      });
+      throw new HttpException(error, HttpStatus.NOT_ACCEPTABLE);
+    }
   }
 }
