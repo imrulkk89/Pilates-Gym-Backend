@@ -37,3 +37,20 @@ export const ActivityEventNames = {
   [DoorUnlockStatusResponseType.no_booking_today]: 'No Booking Today',
   [DoorUnlockStatusResponseType.not_at_studio]: 'Outside geo radius',
 };
+
+export type UserActivityMetricsClassTypeCount = {
+  class_type_name: string;
+  count: number;
+};
+
+export type UserActivityMetricsFavoriteClassTime = {
+  class_type_name: string;
+  count: number;
+  class_time_start?: string;
+};
+
+export type UserActivityMetrics = {
+  total_attended_classes: number;
+  class_type_counts: UserActivityMetricsClassTypeCount[];
+  favorite_class_time: UserActivityMetricsFavoriteClassTime | null;
+};
