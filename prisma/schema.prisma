@@ -244,6 +244,8 @@ model User {
   deleted_at             DateTime?
   billing_address        Json?
   country_id             String?
+  is_pronto_60_member    Boolean               @default(false)
+  preferences            Json?
   invoice                Invoice[]
   waitlist               StudioWaitlist?
   subscription           Subscription?
