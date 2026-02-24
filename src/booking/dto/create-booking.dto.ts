@@ -52,3 +52,9 @@ export class CreateBookingDto {
   @IsString()
   inviter_booking_id?: string;
 }
+
+export class AdminCreateBookingDto extends CreateBookingDto {
+  @IsNotEmpty()
+  @IsString()
+  user_id: string;
+}

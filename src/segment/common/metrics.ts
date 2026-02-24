@@ -190,7 +190,7 @@ export const kisiCommonMetrics = async (email: string) => {
 
 export const bookingCommonMetrics = (
   user: UserWithSubscription,
-  booking: Partial<BookingWithClassAndStudio>,
+  booking: Partial<BookingWithClassAndStudio> & { is_admin_action?: boolean },
 ) => {
   return {
     member_id: user.id,
@@ -208,6 +208,7 @@ export const bookingCommonMetrics = (
     num_reformers: booking.class.class_size,
     region_code: user.country.country_code,
     region: user.country.name,
+    is_admin_action: booking.is_admin_action,
   };
 };
 
