@@ -1,10 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
+import { addMonths, startOfMonth } from 'date-fns';
+import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { ActivityType } from './types/activityTypes';
+import { ActivityType, UserActivityMetrics } from './types/activityTypes';
 
 @Injectable()
 export class ActivityService {
+  private static readonly EXCLUDED_CLASS_TYPES = ['Orientation'];
+
   constructor(private readonly prismaService: PrismaService) {}
 
   async create(activity: any): Promise<any> {
@@ -64,5 +69,112 @@ export class ActivityService {
 
       console.log('Failed to check if user has attended class: ', error);
     }
+  }
+
+  @CatchWithSentry('Get user activity metrics', { rethrowError: true })
+  async getUserActivityMetrics(userId: string): Promise<UserActivityMetrics> {
+    const excludedClassTypeName = ActivityService.EXCLUDED_CLASS_TYPES;
+
+    const now = new Date();
+    const monthStart = startOfMonth(now);
+    const nextMonthStart = addMonths(monthStart, 1);
+
+    const bookedClassesThisMonth = await this.prismaService.booking.count({
+      where: {
+        user_id: userId,
+        deleted_at: null,
+        date: {
+          gte: monthStart,
+          lt: nextMonthStart,
+        },
+      },
+    });
+
+    const rows = await this.prismaService.$queryRaw<
+      Array<{
+        class_type_name: string;
+        class_count: number;
+        favorite_start_time: string | null;
+      }>
+    >(Prisma.sql`
+      WITH attended AS (
+        SELECT DISTINCT ON (BK.id)
+          BK.id,
+          CT.name AS class_type_name,
+          CI.start_time
+        FROM "Booking" BK
+        INNER JOIN "Activity" ACT
+          ON ACT.booking_id = BK.id
+          AND ACT.type = ${ActivityType.BOOKING_ATTENDED}
+          AND ACT.user_id = ${userId}
+        INNER JOIN "ClassInstance" CI
+          ON CI.id = BK.class_id
+        INNER JOIN "ClassType" CT
+          ON CT.id = CI.class_type_id
+        WHERE BK.user_id = ${userId}
+          AND BK.deleted_at IS NULL
+          AND CT.name NOT IN (${excludedClassTypeName.join(',')})
+        ORDER BY BK.id
+      ),
+      type_counts AS (
+        SELECT
+          class_type_name,
+          COUNT(*)::int AS class_count
+        FROM attended ATT
+        GROUP BY class_type_name
+      ),
+      ranked_times AS (
+        SELECT
+          ATT.class_type_name,
+          ATT.start_time,
+          COUNT(*)::int AS time_count,
+          ROW_NUMBER() OVER (
+            PARTITION BY ATT.class_type_name
+            ORDER BY COUNT(*) DESC, ATT.start_time ASC
+          ) AS rn
+        FROM attended ATT
+        WHERE ATT.start_time IS NOT NULL
+        GROUP BY ATT.class_type_name, ATT.start_time
+      )
+      SELECT
+        TC.class_type_name,
+        TC.class_count,
+        RT.start_time AS favorite_start_time
+      FROM type_counts TC
+      LEFT JOIN ranked_times RT
+        ON RT.class_type_name = TC.class_type_name
+        AND RT.rn = 1
+      ORDER BY TC.class_count DESC;
+    `);
+
+    const totalAttendedClasses = rows.reduce(
+      (sum, row) => sum + row.class_count,
+      0,
+    );
+
+    const favoriteClassType = rows[0];
+
+    const favoriteClassTimeStart = favoriteClassType
+      ? favoriteClassType.favorite_start_time ?? undefined
+      : undefined;
+
+    const totalPilatesTime = (totalAttendedClasses * 45) / 60;
+
+    return {
+      booked_classes_this_month: bookedClassesThisMonth,
+      total_attended_classes: totalAttendedClasses,
+      total_pilates_time: totalPilatesTime,
+      class_type_counts: rows.map((row) => ({
+        class_type_name: row.class_type_name,
+        count: row.class_count,
+      })),
+      favorite_class_time: favoriteClassType
+        ? {
+            class_type_name: favoriteClassType.class_type_name,
+            count: favoriteClassType.class_count,
+            class_time_start: favoriteClassTimeStart,
+          }
+        : null,
+    };
   }
 }
