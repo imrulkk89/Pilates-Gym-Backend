@@ -50,7 +50,9 @@ export type UserActivityMetricsFavoriteClassTime = {
 };
 
 export type UserActivityMetrics = {
+  booked_classes_this_month: number;
   total_attended_classes: number;
+  total_pilates_time: number;
   class_type_counts: UserActivityMetricsClassTypeCount[];
   favorite_class_time: UserActivityMetricsFavoriteClassTime | null;
 };

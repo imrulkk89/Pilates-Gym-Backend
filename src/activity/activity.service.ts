@@ -1,13 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
+import { addMonths, startOfMonth } from 'date-fns';
 import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { ActivityType, UserActivityMetrics } from './types/activityTypes';
 
 @Injectable()
 export class ActivityService {
-  private static readonly EXCLUDED_CLASS_TYPE_NAME = 'Orientation';
+  private static readonly EXCLUDED_CLASS_TYPES = ['Orientation'];
 
   constructor(private readonly prismaService: PrismaService) {}
 
@@ -70,9 +71,24 @@ export class ActivityService {
     }
   }
 
-  @CatchWithSentry('Get user activity metrics')
+  @CatchWithSentry('Get user activity metrics', { rethrowError: true })
   async getUserActivityMetrics(userId: string): Promise<UserActivityMetrics> {
-    const excludedClassTypeName = ActivityService.EXCLUDED_CLASS_TYPE_NAME;
+    const excludedClassTypeName = ActivityService.EXCLUDED_CLASS_TYPES;
+
+    const now = new Date();
+    const monthStart = startOfMonth(now);
+    const nextMonthStart = addMonths(monthStart, 1);
+
+    const bookedClassesThisMonth = await this.prismaService.booking.count({
+      where: {
+        user_id: userId,
+        deleted_at: null,
+        date: {
+          gte: monthStart,
+          lt: nextMonthStart,
+        },
+      },
+    });
 
     const rows = await this.prismaService.$queryRaw<
       Array<{
@@ -97,7 +113,7 @@ export class ActivityService {
           ON CT.id = CI.class_type_id
         WHERE BK.user_id = ${userId}
           AND BK.deleted_at IS NULL
-          AND CT.name <> ${excludedClassTypeName}
+          AND CT.name NOT IN (${excludedClassTypeName.join(',')})
         ORDER BY BK.id
       ),
       type_counts AS (
@@ -142,8 +158,12 @@ export class ActivityService {
       ? favoriteClassType.favorite_start_time ?? undefined
       : undefined;
 
+    const totalPilatesTime = (totalAttendedClasses * 45) / 60;
+
     return {
+      booked_classes_this_month: bookedClassesThisMonth,
       total_attended_classes: totalAttendedClasses,
+      total_pilates_time: totalPilatesTime,
       class_type_counts: rows.map((row) => ({
         class_type_name: row.class_type_name,
         count: row.class_count,

@@ -757,6 +757,7 @@ model Activity {
   user       User      @relation(fields: [user_id], references: [id])
 
   @@index([type, booking_id])
+  @@index([user_id, created_at])
 }
 
 enum ScheduledJobType {
