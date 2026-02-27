@@ -1,4 +1,9 @@
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   Booking,
@@ -36,7 +41,10 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import { bookingCommonMetrics } from 'src/segment/common/metrics';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { BookingHelperService } from './booking-helper.service';
-import { AdminCreateBookingDto, CreateBookingDto } from './dto/create-booking.dto';
+import {
+  AdminCreateBookingDto,
+  CreateBookingDto,
+} from './dto/create-booking.dto';
 import {
   BookingDetails,
   BookingWithUserAndStudioAndState,
@@ -63,7 +71,7 @@ export class BookingService {
     private readonly helperService: HelperService,
     private readonly notificationsService: NotificationsService,
     private readonly studioService: StudioService,
-  ) { }
+  ) {}
 
   async create(
     userId: string,
@@ -180,9 +188,16 @@ export class BookingService {
       },
     });
 
-    this.bookingHelperService.canBookPastClass(
-      { userId, subscription: userInfo.subscription, isAdminAction }
-    );
+    if (!isAdminAction) {
+      await this.bookingHelperService.canUserBookClass(
+        userId,
+        userInfo.subscription,
+      );
+    }
+
+    if (createBookingDto.date < new Date() && !isAdminAction) {
+      throw new ForbiddenException('You can not book a class in the past!');
+    }
 
     const isCreditAvailable: boolean =
       await this.bookingHelperService.isCreditAvailable(
@@ -431,7 +446,9 @@ export class BookingService {
   }
 
   async adminBookingCreate(createBookingDto: AdminCreateBookingDto) {
-    return this.create(createBookingDto.user_id, createBookingDto, { isAdminAction: true })
+    return this.create(createBookingDto.user_id, createBookingDto, {
+      isAdminAction: true,
+    });
   }
 
   async findById(id: string): Promise<BookingDetails> {

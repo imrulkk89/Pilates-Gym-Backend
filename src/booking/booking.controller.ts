@@ -17,7 +17,10 @@ import { BookGuard } from './guards/book.guard';
 import { PastClassGuard } from './guards/past-class.guard';
 import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { RemoveBulkBookingDto } from './dto/remove-bulk-booking.dto';
-import { AdminCreateBookingDto, CreateBookingDto } from './dto/create-booking.dto';
+import {
+  AdminCreateBookingDto,
+  CreateBookingDto,
+} from './dto/create-booking.dto';
 import { AuditTimestampPipe } from './pipes/audit-timestamp.pipe';
 
 @Controller('booking')

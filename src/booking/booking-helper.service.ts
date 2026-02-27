@@ -18,7 +18,7 @@ export class BookingHelperService {
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
     private readonly invoiceService: InvoiceService,
-  ) { }
+  ) {}
 
   async isCreditAvailable(
     userId: string,
@@ -128,41 +128,31 @@ export class BookingHelperService {
     return { dayStart, dayEnd };
   }
 
-  async canBookPastClass(
-    { userId, subscription, isAdminAction }: { userId: string, subscription: any, isAdminAction: boolean }
-  ) {
-    if (isAdminAction) {
-      if (
-        ![
-          SubscriptionStatus.ACTIVE,
-          SubscriptionStatus.SCHEDULED_CANCEL,
-        ].includes(subscription.status)
-      ) {
-        throw new HttpException(
-          'User subscription is not active!',
-          HttpStatus.UNPROCESSABLE_ENTITY,
-        );
-      }
-
-      if (subscription.scheduled_changes?.length > 0) {
-        throw new HttpException(
-          'User has pending scheduled changes!',
-          HttpStatus.UNPROCESSABLE_ENTITY,
-        );
-      }
-
-      const pendingInvoices =
-        await this.invoiceService.findAllPendingTransactions(userId);
-
-      if (pendingInvoices.length > 0) {
-        throw new HttpException(
-          'User has outstanding payments!',
-          HttpStatus.UNPROCESSABLE_ENTITY,
-        );
-      }
-
-      return true;
+  async canUserBookClass(userId: string, subscription: any) {
+    if (subscription.status === SubscriptionStatus.CANCELED) {
+      throw new HttpException(
+        'User subscription is not active!',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
     }
 
+    if (subscription.scheduled_changes?.length > 0) {
+      throw new HttpException(
+        'User has pending scheduled changes!',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
+
+    const pendingInvoices =
+      await this.invoiceService.findAllPendingTransactions(userId);
+
+    if (pendingInvoices.length > 0) {
+      throw new HttpException(
+        'User has outstanding payments!',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
+
+    return true;
   }
 }
