@@ -1,4 +1,9 @@
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   Booking,
@@ -36,7 +41,10 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import { bookingCommonMetrics } from 'src/segment/common/metrics';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { BookingHelperService } from './booking-helper.service';
-import { CreateBookingDto } from './dto/create-booking.dto';
+import {
+  AdminCreateBookingDto,
+  CreateBookingDto,
+} from './dto/create-booking.dto';
 import {
   BookingDetails,
   BookingWithUserAndStudioAndState,
@@ -68,6 +76,7 @@ export class BookingService {
   async create(
     userId: string,
     createBookingDto: CreateBookingDto,
+    { isAdminAction = false }: { isAdminAction?: boolean } = {},
   ): Promise<Booking> {
     const isClassAfterSubscriptionEnd =
       await this.bookingHelperService.isClassAfterSubscriptionEndDate(
@@ -178,6 +187,17 @@ export class BookingService {
         },
       },
     });
+
+    if (!isAdminAction) {
+      await this.bookingHelperService.canUserBookClass(
+        userId,
+        userInfo.subscription,
+      );
+    }
+
+    if (createBookingDto.date < new Date() && !isAdminAction) {
+      throw new ForbiddenException('You can not book a class in the past!');
+    }
 
     const isCreditAvailable: boolean =
       await this.bookingHelperService.isCreditAvailable(
@@ -304,8 +324,10 @@ export class BookingService {
           .captureException(error);
       }
 
-      // Send no credits email
-      await this.socketLabsService.sendNoCreditsEmail(userInfo);
+      if (!isAdminAction) {
+        // Send no credits email
+        await this.socketLabsService.sendNoCreditsEmail(userInfo);
+      }
     }
 
     // Create activity for booking
@@ -337,7 +359,10 @@ export class BookingService {
 
     // Segment call
     try {
-      const metrics: any = bookingCommonMetrics(userInfo, booking);
+      const metrics: any = bookingCommonMetrics(userInfo, {
+        ...booking,
+        is_admin_action: isAdminAction,
+      });
       let eventName = 'BOOK_CLASS';
 
       if (booking.is_waitlist) {
@@ -359,36 +384,38 @@ export class BookingService {
         .captureException(error);
     }
 
-    const formattedDate = `${format(zonedTime, 'iiii do MMMM')} at ${format(zonedTime, 'p')}`;
-    const studioAddress = [
-      booking.studio.address_1,
-      booking.studio.city,
-      booking.studio.state?.name,
-      booking.studio.postal_code,
-    ]
-      .filter(Boolean)
-      .join(', ');
+    if (!isAdminAction) {
+      const formattedDate = `${format(zonedTime, 'iiii do MMMM')} at ${format(zonedTime, 'p')}`;
+      const studioAddress = [
+        booking.studio.address_1,
+        booking.studio.city,
+        booking.studio.state?.name,
+        booking.studio.postal_code,
+      ]
+        .filter(Boolean)
+        .join(', ');
 
-    if (booking.is_waitlist) {
-      // Send waitlist confirm email
-      await this.socketLabsService.sendWaitlistJoinedEmail(userInfo, {
-        event_name: `${booking.class.class_type.name} Class`,
-        event_start: formattedDate,
-        studio_name: booking.studio.name,
-        studio_address: studioAddress,
-        cta_link: `${this.configService.get('CLIENT_URL')}/my-classes?bookingId=${booking.id}`,
-      });
-    } else {
-      // Send booking confirm email
-      await this.socketLabsService.sendBookingSuccessEmail(userInfo, {
-        event_name: `${booking.class.class_type.name} Class`,
-        event_start: formattedDate,
-        studio_name: booking.studio.name,
-        studio_address: studioAddress,
-        cta_link: `${this.configService.get('CLIENT_URL')}/my-classes?bookingId=${booking.id}`,
-        map_url: booking.studio.google_maps_url,
-        cta_studio_details: `${this.configService.get('CLIENT_URL')}/my-classes?bookingId=${booking.id}&openStudioDetails=true`,
-      });
+      if (booking.is_waitlist) {
+        // Send waitlist confirm email
+        await this.socketLabsService.sendWaitlistJoinedEmail(userInfo, {
+          event_name: `${booking.class.class_type.name} Class`,
+          event_start: formattedDate,
+          studio_name: booking.studio.name,
+          studio_address: studioAddress,
+          cta_link: `${this.configService.get('CLIENT_URL')}/my-classes?bookingId=${booking.id}`,
+        });
+      } else {
+        // Send booking confirm email
+        await this.socketLabsService.sendBookingSuccessEmail(userInfo, {
+          event_name: `${booking.class.class_type.name} Class`,
+          event_start: formattedDate,
+          studio_name: booking.studio.name,
+          studio_address: studioAddress,
+          cta_link: `${this.configService.get('CLIENT_URL')}/my-classes?bookingId=${booking.id}`,
+          map_url: booking.studio.google_maps_url,
+          cta_studio_details: `${this.configService.get('CLIENT_URL')}/my-classes?bookingId=${booking.id}&openStudioDetails=true`,
+        });
+      }
     }
 
     // Send notification to inviter
@@ -418,39 +445,45 @@ export class BookingService {
     return booking;
   }
 
+  async adminBookingCreate(createBookingDto: AdminCreateBookingDto) {
+    return this.create(createBookingDto.user_id, createBookingDto, {
+      isAdminAction: true,
+    });
+  }
+
   async findById(id: string): Promise<BookingDetails> {
     try {
       const booking = await this.prismaService.booking.findUniqueOrThrow({
         where: { id },
         include: {
-        studio: {
-          include: { booking_settings: true },
-        },
-        class: {
-          include: {
-            _count: {
-              select: {
-                bookings: {
-                  where: { deleted_at: null },
+          studio: {
+            include: { booking_settings: true },
+          },
+          class: {
+            include: {
+              _count: {
+                select: {
+                  bookings: {
+                    where: { deleted_at: null },
+                  },
                 },
               },
+              class_type: { include: { class_level: true } },
             },
-            class_type: { include: { class_level: true } },
           },
+          credit_record: true,
+          rating: true,
         },
-        credit_record: true,
-        rating: true,
-      },
       });
       return {
-      ...booking,
-      class: {
-        ...booking.class,
-        booked_slots: booking.class._count.bookings,
-        is_class_full:
-          booking.class._count.bookings >= booking.class.class_size,
-      },
-    };
+        ...booking,
+        class: {
+          ...booking.class,
+          booked_slots: booking.class._count.bookings,
+          is_class_full:
+            booking.class._count.bookings >= booking.class.class_size,
+        },
+      };
     } catch (error) {
       Sentry.getCurrentScope()
         .setTransactionName('Find booking error')

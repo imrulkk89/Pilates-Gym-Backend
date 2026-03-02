@@ -128,7 +128,8 @@ class UserDto {
   @Expose() reset_token: string | null;
   // Normalize the birth_date with timezone adjustment to noon (12:00:00) UTC
   @Transform(({ value }) => normalizeDateOnlyToNoon(value))
-  @Expose() birth_date: Date;
+  @Expose()
+  birth_date: Date;
   @Expose() card_type: string;
   @Expose() masked_card_number: string;
   @Expose() card_exp_month: number;
@@ -148,6 +149,7 @@ class UserDto {
   @Expose() regular_credits: number;
   @Expose() non_expiring_credits: number;
   @Expose() has_late_cancellation: boolean;
+  @Expose() is_pronto_60_member: boolean;
   @Expose() created_at: Date;
   @Expose() updated_at: Date;
 
