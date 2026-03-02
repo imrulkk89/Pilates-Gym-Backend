@@ -1,12 +1,13 @@
-Create a pull request for the current changes.
+# Create Pull Request
 
 1. **Analyze**: `git diff` staged/unstaged changes.
-2. **Stage**: `git add .` to index all changes.
+2. **Stage**: If there are no files already staged, review unstaged changes and stage only intended files (prefer `git add -p` or `git add <specific-files>` over `git add .`).
 3. **Commit**: Use Conventional Commits: `PPD-#### <type>: <description>`.
-   - **Ticket**: Parse `PPD-####` from branch name.
+   - **Ticket**: Parse `PPD-####` from current branch.
    - **Types**: `feat` (new feature), `fix` (bug), `refactor` (code change), `docs`, `style`, `test`, `chore`.
-4. **Push**: `git commit -m "<msg>"` and `git push -u origin $(git branch --show-current)`.
-5. **PR**: Execute `gh pr create --base ${1:staging} --body "Addresses [PPD-####](https://prontopilates.atlassian.net/browse/PPD-####)\n\n<summary>"`
-   - Replace `PPD-####` with the actual ticket number.
-   - Replace `<summary>` with a concise bulleted list of changes.
+4. **Sync**: `git commit -m "<msg>"` and `git push -u origin $(git branch --show-current)`.
+5. **PR**: Execute:
+   `gh pr create --base ${1:staging} --assignee "@me" --reviewer "Pronto-Pilates/engineering" --body "Addresses [PPD-####](https://prontopilates.atlassian.net/browse/PPD-####)\n\n### Changes\n- <bulleted_summary>"`
+   - **Replace**: `PPD-####` with the ticket number found in step 3.
+   - **Summary**: Provide a concise bulleted list of technical changes based on step 1.
 6. **Output**: Return the PR URL.
