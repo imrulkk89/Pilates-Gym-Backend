@@ -74,6 +74,7 @@ export class ActivityService {
   @CatchWithSentry('Get user activity metrics', { rethrowError: true })
   async getUserActivityMetrics(userId: string): Promise<UserActivityMetrics> {
     const excludedClassTypeName = ActivityService.EXCLUDED_CLASS_TYPES;
+    const classDurationInMinutes = 45;  // Default duration in minutes
 
     const now = new Date();
     const monthStart = startOfMonth(now);
@@ -158,7 +159,7 @@ export class ActivityService {
       ? favoriteClassType.favorite_start_time ?? undefined
       : undefined;
 
-    const totalPilatesTime = (totalAttendedClasses * 45) / 60;
+    const totalPilatesTime = (totalAttendedClasses * classDurationInMinutes) / 60;
 
     const classTypeCounts = rows.map((row) => ({
       class_type_name: row.class_type_name,
