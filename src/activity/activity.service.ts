@@ -160,21 +160,39 @@ export class ActivityService {
 
     const totalPilatesTime = (totalAttendedClasses * 45) / 60;
 
+    const classTypeCounts = rows.map((row) => ({
+      class_type_name: row.class_type_name,
+      count: row.class_count,
+    }));
+
+    const maxClassTypeCount = classTypeCounts.length
+      ? Math.max(...classTypeCounts.map((c) => c.count))
+      : 0;
+
+    const totalClasses = totalAttendedClasses;
+    const showWholeScreen = totalClasses >= 3;
+    const showDidYouKnow = totalClasses >= 10;
+    const showFavouriteTime =
+      totalClasses >= 5 || (maxClassTypeCount > 1 && totalClasses > 0);
+
     return {
       booked_classes_this_month: bookedClassesThisMonth,
       total_attended_classes: totalAttendedClasses,
       total_pilates_time: totalPilatesTime,
-      class_type_counts: rows.map((row) => ({
-        class_type_name: row.class_type_name,
-        count: row.class_count,
-      })),
+      class_type_counts: classTypeCounts,
       favorite_class_time: favoriteClassType
         ? {
             class_type_name: favoriteClassType.class_type_name,
             count: favoriteClassType.class_count,
-            class_time_start: favoriteClassTimeStart,
+            class_time_start: favoriteClassTimeStart
+              ? favoriteClassTimeStart.slice(0, 5)
+              : favoriteClassTimeStart,
           }
         : null,
+      max_class_type_count: maxClassTypeCount,  
+      show_whole_screen: showWholeScreen,
+      show_did_you_know: showDidYouKnow,
+      show_favorite_time: favoriteClassType ? showFavouriteTime : false,
     };
   }
 }

@@ -55,4 +55,8 @@ export type UserActivityMetrics = {
   total_pilates_time: number;
   class_type_counts: UserActivityMetricsClassTypeCount[];
   favorite_class_time: UserActivityMetricsFavoriteClassTime | null;
+  max_class_type_count: number;
+  show_whole_screen: boolean;
+  show_did_you_know: boolean;
+  show_favorite_time: boolean;
 };
