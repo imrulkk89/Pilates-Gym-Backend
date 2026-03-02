@@ -76,6 +76,10 @@ export class ActivityService {
     const excludedClassTypeName = ActivityService.EXCLUDED_CLASS_TYPES;
     const classDurationInMinutes = 45;  // Default duration in minutes
 
+    const excludedClassTypeClause = excludedClassTypeName.length
+      ? Prisma.sql`AND CT.name NOT IN (${Prisma.join(excludedClassTypeName)})`
+      : Prisma.empty;
+
     const now = new Date();
     const monthStart = startOfMonth(now);
     const nextMonthStart = addMonths(monthStart, 1);
@@ -96,6 +100,7 @@ export class ActivityService {
         class_type_name: string;
         class_count: number;
         favorite_start_time: string | null;
+        favorite_time_count: number | null;
       }>
     >(Prisma.sql`
       WITH attended AS (
@@ -114,7 +119,7 @@ export class ActivityService {
           ON CT.id = CI.class_type_id
         WHERE BK.user_id = ${userId}
           AND BK.deleted_at IS NULL
-          AND CT.name NOT IN (${excludedClassTypeName.join(',')})
+          ${excludedClassTypeClause}
         ORDER BY BK.id
       ),
       type_counts AS (
@@ -140,12 +145,13 @@ export class ActivityService {
       SELECT
         TC.class_type_name,
         TC.class_count,
-        RT.start_time AS favorite_start_time
+        RT.start_time AS favorite_start_time,
+        RT.time_count AS favorite_time_count
       FROM type_counts TC
       LEFT JOIN ranked_times RT
         ON RT.class_type_name = TC.class_type_name
         AND RT.rn = 1
-      ORDER BY TC.class_count DESC;
+      ORDER BY TC.class_count DESC, TC.class_type_name ASC;
     `);
 
     const totalAttendedClasses = rows.reduce(
@@ -158,6 +164,10 @@ export class ActivityService {
     const favoriteClassTimeStart = favoriteClassType
       ? favoriteClassType.favorite_start_time ?? undefined
       : undefined;
+
+    const favouriteTimeCount = favoriteClassType
+      ? favoriteClassType.favorite_time_count ?? 0
+      : 0;
 
     const totalPilatesTime = (totalAttendedClasses * classDurationInMinutes) / 60;
 
@@ -173,8 +183,7 @@ export class ActivityService {
     const totalClasses = totalAttendedClasses;
     const showWholeScreen = totalClasses >= 3;
     const showDidYouKnow = totalClasses >= 10;
-    const showFavouriteTime =
-      totalClasses >= 5 || (maxClassTypeCount > 1 && totalClasses > 0);
+    const showFavouriteTime = totalClasses >= 5 || favouriteTimeCount > 1;
 
     return {
       booked_classes_this_month: bookedClassesThisMonth,
