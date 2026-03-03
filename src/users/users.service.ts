@@ -13,6 +13,7 @@ import {
   Subscription,
   User,
   UserClassPreferences,
+  UserMeta,
 } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import * as argon2 from 'argon2';
@@ -51,6 +52,7 @@ import { PauseService } from 'src/subscriptions/pause/pause.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { CreateUserDto } from './dto/create-user.dto';
+import { UpsertUserMetaDto } from './dto/upsert-user-meta.dto';
 import { UpdateUserDTO } from './dto/update-user.dto';
 import { UserTokenDto } from './dto/user-token.dto';
 import { UpsertUserPreferencesDto } from './dto/upsert-user-preferences.dto';
@@ -1242,6 +1244,25 @@ export class UsersService {
     } catch (error) {
       Sentry.withScope((scope) => {
         scope.setTransactionName('Get User Preferences Error');
+        Sentry.captureException(error);
+      });
+      throw new HttpException(error, HttpStatus.NOT_ACCEPTABLE);
+    }
+  }
+
+  async upsertUserMeta(userId: string, data: UpsertUserMetaDto): Promise<UserMeta> {
+    try {
+      return await this.prismaService.userMeta.upsert({
+        where: { user_id: userId },
+        update: data,
+        create: {
+          user_id: userId,
+          ...data,
+        },
+      });
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Upsert User Meta Error');
         Sentry.captureException(error);
       });
       throw new HttpException(error, HttpStatus.NOT_ACCEPTABLE);

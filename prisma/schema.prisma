@@ -262,6 +262,7 @@ model User {
   documentAcceptances    DocumentAcceptance[]
   ratings                ClassRating[]
   userClassPreferences   UserClassPreferences?
+  userMeta               UserMeta?
 
   @@index([invite_code, deleted_at], map: "idx_user_invite_deleted")
 }
@@ -878,11 +879,28 @@ model CancellationReasons {
 }
 
 model UserClassPreferences {
-  id               String    @id @default(uuid())
-  user_id          String    @unique
-  user             User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  preferred_days   WeekDay[]
-  preferences      Json?
-  created_at       DateTime  @default(now())
-  updated_at       DateTime  @updatedAt
+  id             String    @id @default(uuid())
+  user_id        String    @unique
+  user           User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  preferred_days WeekDay[]
+  preferences    Json?
+  created_at     DateTime  @default(now())
+  updated_at     DateTime  @updatedAt
+}
+
+model UserMeta {
+  id      String @id @default(uuid())
+  user_id String @unique
+  user    User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  // Onboarding fields
+  has_reformer_pilates_experience Boolean   @default(false)
+  fitness_level                   Int? // 1-5
+  onboarding_completed_at         DateTime?
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@index([has_reformer_pilates_experience])
+  @@index([user_id])
 }

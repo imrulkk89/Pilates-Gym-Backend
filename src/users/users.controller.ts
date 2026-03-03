@@ -1,20 +1,21 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
   Post,
   Query,
   Req,
-  Delete,
   UseGuards,
 } from '@nestjs/common';
-import { User, UserClassPreferences } from '@prisma/client';
+import { User, UserClassPreferences, UserMeta } from '@prisma/client';
 import { plainToInstance } from 'class-transformer';
 import { Request } from 'express';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { UserResponseDto } from './dto/response/user-response.dto';
+import { UpsertUserMetaDto } from './dto/upsert-user-meta.dto';
 import { UpdateUserDTO } from './dto/update-user.dto';
 import { UserTokenDto } from './dto/user-token.dto';
 import { UpsertUserPreferencesDto } from './dto/upsert-user-preferences.dto';
@@ -116,6 +117,16 @@ export class UsersController {
   ): Promise<UserClassPreferences> {
     const userId = req.user['sub'];
     return await this.usersService.upsertPreferences(userId, body);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Patch('meta')
+  async upsertUserMeta(
+    @Req() req: Request,
+    @Body() body: UpsertUserMetaDto,
+  ): Promise<UserMeta> {
+    const userId = req.user['sub'];
+    return await this.usersService.upsertUserMeta(userId, body);
   }
 
   @UseGuards(AccessTokenGuard)
