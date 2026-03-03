@@ -760,6 +760,8 @@ model Activity {
 
   @@index([type, booking_id])
   @@index([user_id, created_at])
+  @@index([user_id, type, booking_id], map: "idx_activity_user_type_booking_id") // composite index for query by user and type and booking id
+  
 }
 
 enum ScheduledJobType {

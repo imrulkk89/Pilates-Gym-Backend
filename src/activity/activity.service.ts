@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
-import { addMonths, startOfMonth } from 'date-fns';
+import { endOfMonth, startOfMonth } from 'date-fns';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
+import { UserWithStudio } from 'src/common/pipes/user-studio.pipe';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { ActivityType, UserActivityMetrics } from './types/activityTypes';
 
@@ -72,28 +74,42 @@ export class ActivityService {
   }
 
   @CatchWithSentry('Get user activity metrics', { rethrowError: true })
-  async getUserActivityMetrics(userId: string): Promise<UserActivityMetrics> {
+  async getUserActivityMetrics(
+    userWithStudio: UserWithStudio,
+  ): Promise<UserActivityMetrics> {
     const excludedClassTypeName = ActivityService.EXCLUDED_CLASS_TYPES;
-    const classDurationInMinutes = 45;  // Default duration in minutes
+    const classDurationInMinutes = 45; // Default duration in minutes
+    const userId = userWithStudio.userId;
+    const studioTimezone = userWithStudio.studio.timezone;
 
-    const excludedClassTypeClause = excludedClassTypeName.length
-      ? Prisma.sql`AND CT.name NOT IN (${Prisma.join(excludedClassTypeName)})`
-      : Prisma.empty;
-
+    // Define the range [monthStartUtc, monthEndUtc] for the current month in studio timezone
     const now = new Date();
-    const monthStart = startOfMonth(now);
-    const nextMonthStart = addMonths(monthStart, 1);
+
+    // Get the start of the current month in studio's timezone, then convert to UTC
+    const monthStartUtc = fromZonedTime(
+      startOfMonth(toZonedTime(now, studioTimezone)),
+      studioTimezone,
+    );
+    // Get the end of the current month in studio's timezone, then convert to UTC
+    const monthEndUtc = fromZonedTime(
+      endOfMonth(toZonedTime(now, studioTimezone)),
+      studioTimezone,
+    );
 
     const bookedClassesThisMonth = await this.prismaService.booking.count({
       where: {
         user_id: userId,
         deleted_at: null,
         date: {
-          gte: monthStart,
-          lt: nextMonthStart,
+          gte: monthStartUtc,
+          lt: monthEndUtc,
         },
       },
     });
+
+    const excludedClassTypeClause = excludedClassTypeName.length
+      ? Prisma.sql`AND CT.name NOT IN (${Prisma.join(excludedClassTypeName)})`
+      : Prisma.empty;
 
     const rows = await this.prismaService.$queryRaw<
       Array<{
@@ -129,11 +145,13 @@ export class ActivityService {
         FROM attended ATT
         GROUP BY class_type_name
       ),
+      -- For each class type, rank start times by how often the user attended; rn=1 is the "favorite" time.
       ranked_times AS (
         SELECT
           ATT.class_type_name,
           ATT.start_time,
           COUNT(*)::int AS time_count,
+          -- Assign rank per class type: most-attended time first, then earliest time for ties.
           ROW_NUMBER() OVER (
             PARTITION BY ATT.class_type_name
             ORDER BY COUNT(*) DESC, ATT.start_time ASC
@@ -165,11 +183,13 @@ export class ActivityService {
       ? favoriteClassType.favorite_start_time ?? undefined
       : undefined;
 
-    const favouriteTimeCount = favoriteClassType
+    const favoriteTimeCount = favoriteClassType
       ? favoriteClassType.favorite_time_count ?? 0
-      : 0;
+      : null;
 
-    const totalPilatesTime = (totalAttendedClasses * classDurationInMinutes) / 60;
+    const totalPilatesTime = Math.trunc(
+      (totalAttendedClasses * classDurationInMinutes) / 60,
+    );
 
     const classTypeCounts = rows.map((row) => ({
       class_type_name: row.class_type_name,
@@ -178,12 +198,12 @@ export class ActivityService {
 
     const maxClassTypeCount = classTypeCounts.length
       ? Math.max(...classTypeCounts.map((c) => c.count))
-      : 0;
+      : null;
 
     const totalClasses = totalAttendedClasses;
     const showWholeScreen = totalClasses >= 3;
     const showDidYouKnow = totalClasses >= 10;
-    const showFavouriteTime = totalClasses >= 5 || favouriteTimeCount > 1;
+    const showFavoriteTime = totalClasses >= 5 || favoriteTimeCount > 1;
 
     return {
       booked_classes_this_month: bookedClassesThisMonth,
@@ -199,10 +219,10 @@ export class ActivityService {
               : favoriteClassTimeStart,
           }
         : null,
-      max_class_type_count: maxClassTypeCount,  
+      max_class_type_count: maxClassTypeCount,
       show_whole_screen: showWholeScreen,
       show_did_you_know: showDidYouKnow,
-      show_favorite_time: favoriteClassType ? showFavouriteTime : false,
+      show_favorite_time: favoriteClassType ? showFavoriteTime : false,
     };
   }
 }
