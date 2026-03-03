@@ -17,7 +17,10 @@ import { BookGuard } from './guards/book.guard';
 import { PastClassGuard } from './guards/past-class.guard';
 import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { RemoveBulkBookingDto } from './dto/remove-bulk-booking.dto';
-import { CreateBookingDto } from './dto/create-booking.dto';
+import {
+  AdminCreateBookingDto,
+  CreateBookingDto,
+} from './dto/create-booking.dto';
 import { AuditTimestampPipe } from './pipes/audit-timestamp.pipe';
 
 @Controller('booking')
@@ -30,6 +33,13 @@ export class BookingController {
   create(@Req() req: Request, @Body() createBookingDto: CreateBookingDto) {
     const userId = req.user['sub'];
     return this.bookingService.create(userId, createBookingDto);
+  }
+
+  @UseGuards(JwtOrTokenAuthGuard)
+  @Post('admin-create')
+  @UsePipes(AuditTimestampPipe)
+  adminCreate(@Body() createAdminBookingDto: AdminCreateBookingDto) {
+    return this.bookingService.adminBookingCreate(createAdminBookingDto);
   }
 
   @UseGuards(AccessTokenGuard)

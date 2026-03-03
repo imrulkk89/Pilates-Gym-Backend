@@ -1,8 +1,9 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { endOfDay, isAfter, isWithinInterval, startOfDay } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
 import { CreditRepository } from 'src/credit-history/interfaces/credit-history.interface';
+import { InvoiceService } from 'src/invoice/invoice.service';
 import {
   SUBSCRIPTION_REPOSITORY_INTERFACE,
   SubscriptionRepositoryInterface,
@@ -16,6 +17,7 @@ export class BookingHelperService {
     private readonly creditHistoryRepository: CreditRepository,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)
     private readonly subscriptionRepository: SubscriptionRepositoryInterface,
+    private readonly invoiceService: InvoiceService,
   ) {}
 
   async isCreditAvailable(
@@ -40,16 +42,25 @@ export class BookingHelperService {
         end: new Date(end_date),
       });
 
-      if (isWithinCurrentMonth && remaining_credits) {
+      if (isWithinCurrentMonth && remaining_credits > 0) {
         return true;
       }
 
-      const isAfterCurrentMonth = isAfter(currentDate, new Date(end_date));
+      const isAfterCurrentPeriod = isAfter(currentDate, new Date(end_date));
 
-      if (isAfterCurrentMonth) {
+      if (isAfterCurrentPeriod) {
         const nextMonthCreditStatus =
           await this.creditHistoryRepository.creditStatus(userId, 'next');
-        return nextMonthCreditStatus.remaining_credits > 0;
+
+        const { start_date, end_date, remaining_credits } =
+          nextMonthCreditStatus;
+
+        const isWithinNextPeriod = isWithinInterval(currentDate, {
+          start: new Date(start_date),
+          end: new Date(end_date),
+        });
+
+        return isWithinNextPeriod && remaining_credits > 0;
       }
 
       return false;
@@ -115,5 +126,33 @@ export class BookingHelperService {
     }
 
     return { dayStart, dayEnd };
+  }
+
+  async canUserBookClass(userId: string, subscription: any) {
+    if (subscription.status === SubscriptionStatus.CANCELED) {
+      throw new HttpException(
+        'User subscription is not active!',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
+
+    if (subscription.scheduled_changes?.length > 0) {
+      throw new HttpException(
+        'User has pending scheduled changes!',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
+
+    const pendingInvoices =
+      await this.invoiceService.findAllPendingTransactions(userId);
+
+    if (pendingInvoices.length > 0) {
+      throw new HttpException(
+        'User has outstanding payments!',
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
+
+    return true;
   }
 }
