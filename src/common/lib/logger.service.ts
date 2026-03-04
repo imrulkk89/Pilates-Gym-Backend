@@ -8,6 +8,7 @@ export interface LogContext {
 export interface LogOptions {
   transactionName?: string;
   context?: LogContext;
+  extras?: Record<string, any>;
   level?: 'error' | 'warning' | 'info' | 'debug';
   captureException?: boolean;
   error?: Error | any;
@@ -22,11 +23,11 @@ export class LoggerService {
    * @param options - Logging options
    */
   error(logger: Logger, message: string, options: LogOptions = {}): void {
-    const { transactionName, context: logContext, error } = options;
+    const { transactionName, context: logContext, extras, error } = options;
 
     this.logToNestJS(logger, 'error', message, logContext, error?.stack || '');
 
-    this.logToSentry(transactionName, logContext, () => {
+    this.logToSentry(transactionName, logContext, extras, () => {
       if (error) {
         Sentry.captureException(error);
       } else {
@@ -42,10 +43,10 @@ export class LoggerService {
    * @param options - Logging options
    */
   warn(logger: Logger, message: string, options: LogOptions = {}): void {
-    const { transactionName, context: logContext } = options;
+    const { transactionName, context: logContext, extras } = options;
 
     this.logToNestJS(logger, 'warn', message, logContext);
-    this.logToSentry(transactionName, logContext, () => {
+    this.logToSentry(transactionName, logContext, extras, () => {
       Sentry.captureMessage(message, 'warning');
     });
   }
@@ -57,10 +58,10 @@ export class LoggerService {
    * @param options - Logging options
    */
   log(logger: Logger, message: string, options: LogOptions = {}): void {
-    const { transactionName, context: logContext } = options;
+    const { transactionName, context: logContext, extras } = options;
 
     this.logToNestJS(logger, 'log', message, logContext);
-    this.logToSentry(transactionName, logContext, () => {
+    this.logToSentry(transactionName, logContext, extras, () => {
       Sentry.captureMessage(message, 'info');
     });
   }
@@ -76,12 +77,13 @@ export class LoggerService {
     error: Error | any,
     options: LogOptions = {},
   ): void {
-    const { transactionName, context: logContext } = options;
+    const { transactionName, context: logContext, extras } = options;
     const errorMessage = error?.message || 'Unknown error';
     const errorStack = error?.stack || '';
+    const effectiveTransactionName = transactionName || errorMessage;
 
     this.logToNestJS(logger, 'error', errorMessage, logContext, errorStack);
-    this.logToSentry(transactionName, logContext, () => {
+    this.logToSentry(effectiveTransactionName, logContext, extras, () => {
       Sentry.captureException(error);
     });
   }
@@ -136,13 +138,13 @@ export class LoggerService {
   private logToSentry(
     transactionName?: string,
     logContext?: LogContext,
+    extras?: Record<string, any>,
     captureAction?: () => void,
   ): void {
     Sentry.withScope((scope) => {
       if (transactionName) scope.setTransactionName(transactionName);
-
       if (logContext) scope.setContext('log', logContext);
-
+      if (extras) scope.setExtras(extras);
       if (captureAction) captureAction();
     });
   }

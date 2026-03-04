@@ -1079,9 +1079,22 @@ export class UsersService {
         }
       });
     } catch (error) {
-      Sentry.getCurrentScope()
-        .setTransactionName('Soft-delete user - Kisi error')
-        .captureException(error);
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Soft-delete user - Kisi error');
+        Sentry.captureException(error);
+      });
+    }
+
+    // Revoke Verkada access group membership (fails gracefully)
+    // Update Verkada member email to free up email for a re-signup
+    try {
+      await this.doorAccessService.revokeUser(user);
+      await this.doorAccessService.updateMemberEmail(user, newUserEmail);
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Soft-delete user - Verkada error');
+        Sentry.captureException(error);
+      });
     }
 
     const deletedAt = new Date();
@@ -1107,9 +1120,10 @@ export class UsersService {
         region: user.country.name,
       });
     } catch (error) {
-      Sentry.getCurrentScope()
-        .setTransactionName('Soft-delete user - Segment error')
-        .captureException(error);
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Soft-delete user - Segment error');
+        Sentry.captureException(error);
+      });
     }
 
     const updatedUser = await this.prismaService.user.update({
