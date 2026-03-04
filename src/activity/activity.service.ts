@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import { endOfMonth, startOfMonth } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
+import { DEFAULT_CLASS_DURATION_IN_MINUTES } from 'src/common/constants';
 import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { UserWithStudio } from 'src/common/pipes/user-studio.pipe';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -77,8 +78,7 @@ export class ActivityService {
   async getUserActivityMetrics(
     userWithStudio: UserWithStudio,
   ): Promise<UserActivityMetrics> {
-    const excludedClassTypeName = ActivityService.EXCLUDED_CLASS_TYPES;
-    const classDurationInMinutes = 45; // Default duration in minutes
+    const excludedClassTypesArray = ActivityService.EXCLUDED_CLASS_TYPES;
     const userId = userWithStudio.userId;
     const studioTimezone = userWithStudio.studio.timezone;
 
@@ -107,8 +107,8 @@ export class ActivityService {
       },
     });
 
-    const excludedClassTypeClause = excludedClassTypeName.length
-      ? Prisma.sql`AND CT.name NOT IN (${Prisma.join(excludedClassTypeName)})`
+    const excludedClassTypeClause = excludedClassTypesArray.length
+      ? Prisma.sql`AND CT.name NOT IN (${Prisma.join(excludedClassTypesArray)})`
       : Prisma.empty;
 
     const rows = await this.prismaService.$queryRaw<
@@ -187,8 +187,9 @@ export class ActivityService {
       ? favoriteClassType.favorite_time_count ?? 0
       : null;
 
+    // Calculate the total pilates time in minutes and truncate to nearest integer as we show "40+ hours" in the UI
     const totalPilatesTime = Math.trunc(
-      (totalAttendedClasses * classDurationInMinutes) / 60,
+      (totalAttendedClasses * DEFAULT_CLASS_DURATION_IN_MINUTES) / 60,
     );
 
     const classTypeCounts = rows.map((row) => ({
