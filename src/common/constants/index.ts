@@ -1,0 +1,1 @@
+export const DEFAULT_CLASS_DURATION_IN_MINUTES = 45;
