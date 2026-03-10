@@ -2,12 +2,12 @@ import { CreditType } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsDate,
+  IsEnum,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
-  IsEnum,
-  IsDate,
 } from 'class-validator';
 
 export class CreateBookingDto {
@@ -51,6 +51,10 @@ export class CreateBookingDto {
   @IsOptional()
   @IsString()
   inviter_booking_id?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  is_rescheduled?: boolean;
 }
 
 export class AdminCreateBookingDto extends CreateBookingDto {

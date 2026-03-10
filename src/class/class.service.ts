@@ -1,15 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, WeekDay } from '@prisma/client';
-import { PrismaService } from 'src/prisma/prisma.service';
 import { endOfDay, startOfDay } from 'date-fns';
 import { fromZonedTime } from 'date-fns-tz';
-import { LogExecutionTime } from 'src/decorators/performance.decorator';
+import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
 export class ClassService {
   constructor(private readonly prismaService: PrismaService) {}
 
-  @LogExecutionTime()
   async getOfferedClass(
     studioId: string,
     weekDay: WeekDay,
@@ -124,7 +122,6 @@ export class ClassService {
     return result.filter((item) => !!item);
   }
 
-  @LogExecutionTime()
   async getClassInstances(
     classTemplateIds: string[],
     startDate: Date,

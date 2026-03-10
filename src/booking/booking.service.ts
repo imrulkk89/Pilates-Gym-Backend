@@ -35,11 +35,13 @@ import { CreditHistoryService } from 'src/credit-history/credit-history.service'
 import { getTimeDifference } from 'src/helpers/get-time-difference';
 import { HelperService } from 'src/helpers/helper.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
+import { NotificationsService } from 'src/notifications/notifications.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { bookingCommonMetrics } from 'src/segment/common/metrics';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { StudioService } from 'src/studio/studio.service';
 import { BookingHelperService } from './booking-helper.service';
 import {
   AdminCreateBookingDto,
@@ -51,8 +53,6 @@ import {
   WaitlistInfo,
 } from './types';
 import { WaitlistService } from './waitlist.service';
-import { NotificationsService } from 'src/notifications/notifications.service';
-import { StudioService } from 'src/studio/studio.service';
 
 @Injectable()
 export class BookingService {
@@ -262,7 +262,7 @@ export class BookingService {
 
       creditTransaction = await this.creditHistoryService.create({
         user_id: userId,
-        reason: 'booking',
+        reason: createBookingDto.is_rescheduled ? 'rescheduled' : 'booking',
         credit_type: creditTypeEnum,
       });
     }
