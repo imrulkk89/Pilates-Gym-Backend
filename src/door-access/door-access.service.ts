@@ -3,7 +3,10 @@ import { UserWithDoorAccessProvider } from 'src/users/types';
 import { DoorAccessProviderFactory } from './factory/door-access-provider.factory';
 import { DoorAccessProvider } from './interfaces/door-access-provider.interface';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { UnlockDoorParams, UnlockDoorRequestParams } from './types/unlock-door-params.interface';
+import {
+  UnlockDoorParams,
+  UnlockDoorRequestParams,
+} from './types/unlock-door-params.interface';
 import { DoorUnlockStatusResponseType } from './types/door-unlock-status-response-type.enum';
 import { UnlockDoorResponseWithHttpStatus } from './types/unlock-door-response.interface';
 import { LoggerService } from 'src/common/lib/logger.service';
@@ -71,6 +74,25 @@ export class DoorAccessService {
     }
 
     return await provider.revokeUser(user);
+  }
+
+  /**
+   * Updates a member email in the resolved door access provider.
+   * Returns false when the provider doesn't support member email updates.
+   *
+   * @param user - User object with country and door_access_provider relation
+   * @param newEmail - New email to set for the provider member
+   * @returns Promise resolving to true if successful, false if unsupported/no provider
+   * @throws Error if provider update fails
+   */
+  async updateMemberEmail(
+    user: UserWithDoorAccessProvider,
+    newEmail: string,
+  ): Promise<boolean> {
+    const provider = await this.resolveProvider(user);
+    if (!provider?.updateMemberEmail) return false;
+
+    return await provider.updateMemberEmail(user, newEmail);
   }
 
   /**
@@ -217,14 +239,21 @@ export class DoorAccessService {
     const bookingsToday = await dataFetcher.fetchBookingsToday(
       user,
       studio,
-      false
+      false,
     );
 
     if (isStudioInBookingControlAccessMode) {
       // Validation scenario 3 - no bookings today - check if user has any bookings today
-      const noBookingError = validator.validateNoBookingToday(bookingsToday, user, studio);
+      const noBookingError = validator.validateNoBookingToday(
+        bookingsToday,
+        user,
+        studio,
+      );
       if (noBookingError) {
-        if (noBookingError.status === DoorUnlockStatusResponseType.no_booking_today) {
+        if (
+          noBookingError.status ===
+          DoorUnlockStatusResponseType.no_booking_today
+        ) {
           await activityTrackingHelper.trackValidationErrorActivity(
             noBookingError,
             DoorUnlockStatusResponseType.no_booking_today,
@@ -263,7 +292,8 @@ export class DoorAccessService {
       );
       if (bookingAccessControlError) {
         if (
-          bookingAccessControlError.status === DoorUnlockStatusResponseType.early_check_in
+          bookingAccessControlError.status ===
+          DoorUnlockStatusResponseType.early_check_in
         ) {
           await activityTrackingHelper.trackValidationErrorActivity(
             bookingAccessControlError,
@@ -282,7 +312,7 @@ export class DoorAccessService {
     // Note: doorAccessProvider existence is already validated in fetchStudio (line 171 returns early if missing)
     // This try-catch only handles the case where provider exists in DB but isn't registered in factory
     const doorAccessProvider = studio.country?.door_access_provider;
-    
+
     // Defensive check (should never happen, but protects against edge cases)
     if (!doorAccessProvider) {
       this.loggerService.error(
@@ -298,12 +328,10 @@ export class DoorAccessService {
           },
         },
       );
-      return mapStatusToResponse(
-        DoorUnlockStatusResponseType.error,
-        {
-          message: 'Door access is not configured for this studio. Please contact support for assistance.',
-        },
-      );
+      return mapStatusToResponse(DoorUnlockStatusResponseType.error, {
+        message:
+          'Door access is not configured for this studio. Please contact support for assistance.',
+      });
     }
 
     let provider: DoorAccessProvider;
@@ -324,12 +352,9 @@ export class DoorAccessService {
           },
         },
       });
-      return mapStatusToResponse(
-        DoorUnlockStatusResponseType.error,
-        {
-          message: `Door access provider '${doorAccessProvider.name}' is not available`,
-        },
-      );
+      return mapStatusToResponse(DoorUnlockStatusResponseType.error, {
+        message: `Door access provider '${doorAccessProvider.name}' is not available`,
+      });
     }
 
     // Provider-specific validations and unlock
@@ -340,11 +365,16 @@ export class DoorAccessService {
       // This ensures booking attendance is recorded even if unlock fails, regardless of access mode
       // This prevents users from being incorrectly charged No Show Fees when they visit the studio
       // Also handles referral credits atomically to prevent race conditions
-      const bookingAttendedResult = await activityTrackingHelper.recordBookingAttendedActivity(user, studio, {
-        doorId,
-        coordinates,
-        bookingsToday,
-      });
+      const bookingAttendedResult =
+        await activityTrackingHelper.recordBookingAttendedActivity(
+          user,
+          studio,
+          {
+            doorId,
+            coordinates,
+            bookingsToday,
+          },
+        );
 
       // Trigger door unlock operation
       await provider.unlockDoor({
@@ -362,17 +392,20 @@ export class DoorAccessService {
       );
 
       // If booking was already checked in, return already_checked_in response
-      if (!bookingAttendedResult.isError && !bookingAttendedResult.isFirstCheckin) {
-        return mapStatusToResponse(DoorUnlockStatusResponseType.already_checked_in);
+      if (
+        !bookingAttendedResult.isError &&
+        !bookingAttendedResult.isFirstCheckin
+      ) {
+        return mapStatusToResponse(
+          DoorUnlockStatusResponseType.already_checked_in,
+        );
       }
 
-      return mapStatusToResponse(
-        DoorUnlockStatusResponseType.opened,
-        {
-          message: 'The door is unlocked. Enjoy your session, have a great class!',
-          title: `Welcome ${user.first_name}`,
-        },
-      );
+      return mapStatusToResponse(DoorUnlockStatusResponseType.opened, {
+        message:
+          'The door is unlocked. Enjoy your session, have a great class!',
+        title: `Welcome ${user.first_name}`,
+      });
     } catch (error: any) {
       this.loggerService.exception(this.logger, error, {
         transactionName: 'DoorAccess - unlockDoor error',
@@ -389,12 +422,9 @@ export class DoorAccessService {
       const errorResponse = mapProviderErrorToResponse(error);
       const finalResponse =
         errorResponse ||
-        mapStatusToResponse(
-          DoorUnlockStatusResponseType.error,
-          {
-            message: error?.message || 'Failed to unlock door',
-          },
-        );
+        mapStatusToResponse(DoorUnlockStatusResponseType.error, {
+          message: error?.message || 'Failed to unlock door',
+        });
 
       // Track door check-in activity and Segment event after failed unlock
       await activityTrackingHelper.trackDoorUnlockActivity(

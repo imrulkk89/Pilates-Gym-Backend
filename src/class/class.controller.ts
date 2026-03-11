@@ -27,6 +27,12 @@ export class ClassController {
     );
   }
 
+  @UseGuards(AccessTokenGuard)
+  @Get('/orientation/:studio_id')
+  async findOrientationClasses(@Param('studio_id') studio_id: string) {
+    return this.classService.getOrientationClasses(studio_id);
+  }
+
   @Get('/types')
   async findClassTypes() {
     return this.classService.getVisibleClassTypes();

@@ -1,0 +1,2 @@
+export const DEFAULT_CLASS_DURATION_IN_MINUTES = 45;
+export const ORIENTATION_CLASS_TYPE_NAME = 'Orientation';

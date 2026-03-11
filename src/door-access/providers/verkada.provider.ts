@@ -105,6 +105,44 @@ export class VerkadaProvider implements DoorAccessProvider {
   }
 
   /**
+   * Updates the Verkada member email using external_id lookup.
+   * Unlike revoke, this does not require a local verkada_id because the upstream
+   * member is resolved by Pronto user id (external_id).
+   *
+   * @param user - User object with country and door_access_provider relation
+   * @param newEmail - New email to set on the Verkada member
+   * @returns Promise resolving to true if successful, false if provider doesn't handle this user
+   * @throws Error when update fails
+   */
+  async updateMemberEmail(
+    user: UserWithDoorAccessProvider,
+    newEmail: string,
+  ): Promise<boolean> {
+    const doorAccessProvider = user.country?.door_access_provider;
+    if (!doorAccessProvider) {
+      throw new Error(
+        `No door access provider found for country - ${user.country?.name || '-'} for user id - ${user.id}`,
+      );
+    }
+
+    if (doorAccessProvider?.name !== DoorAccessProviderType.VERKADA) {
+      return false;
+    }
+
+    try {
+      await this.verkadaService.updateVerkadaMember(user.id, {
+        email: newEmail,
+      });
+      return true;
+    } catch (error) {
+      this.loggerService.exception(this.logger, error, {
+        transactionName: 'Verkada - updateMemberEmail error',
+      });
+      throw error;
+    }
+  }
+
+  /**
    * Unlocks a door via Verkada API.
    * Performs Verkada-specific validations before calling the unlock API.
    *

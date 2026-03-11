@@ -9,3 +9,4 @@ export { default as createTransaction } from './transaction';
 export { default as createKisiMember } from './kisi';
 export { default as createAdmin } from './admin-user';
 export { default as createClassTypes } from './class-types';
+export { default as createSchedule } from './schedule';

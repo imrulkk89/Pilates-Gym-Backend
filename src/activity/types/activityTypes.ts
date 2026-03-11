@@ -37,3 +37,26 @@ export const ActivityEventNames = {
   [DoorUnlockStatusResponseType.no_booking_today]: 'No Booking Today',
   [DoorUnlockStatusResponseType.not_at_studio]: 'Outside geo radius',
 };
+
+export type UserActivityMetricsClassTypeCount = {
+  class_type_name: string;
+  count: number;
+};
+
+export type UserActivityMetricsFavoriteClassTime = {
+  class_type_name: string;
+  count: number;
+  class_time_start?: string;
+};
+
+export type UserActivityMetrics = {
+  booked_classes_this_month: number;
+  total_attended_classes: number;
+  total_pilates_time: number;
+  class_type_counts: UserActivityMetricsClassTypeCount[];
+  favorite_class_time: UserActivityMetricsFavoriteClassTime | null;
+  max_class_type_count: number;
+  show_whole_screen: boolean;
+  show_did_you_know: boolean;
+  show_favorite_time: boolean;
+};

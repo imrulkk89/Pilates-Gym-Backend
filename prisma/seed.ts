@@ -18,6 +18,7 @@ import {
   createKisiMember,
   createAdmin,
   createClassTypes,
+  createSchedule,
 } from './seeds';
 import chargebeeSync from '../helpers/chargebee-sync';
 
@@ -180,6 +181,10 @@ const main = async () => {
   // Create class types
   await createClassTypes(prisma);
   console.log('Created Class Types');
+
+  // Create schedule template and studio schedules
+  await createSchedule(prisma);
+  console.log('Created Ongoing Schedules');
 
   console.log('Seeding done!');
 };
