@@ -1,154 +1,417 @@
+import { HttpException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
-import { mockDeep, DeepMockProxy } from 'jest-mock-extended';
-import { ConfigModule } from '@nestjs/config';
+import { DeepMockProxy } from 'jest-mock-extended';
+import { BookingHelperService } from './booking-helper.service';
 import { BookingService } from './booking.service';
 import { WaitlistService } from './waitlist.service';
-import { BookingHelperService } from './booking-helper.service';
-import { PrismaModule } from 'src/prisma/prisma.module';
-import { CreditHistoryModule } from 'src/credit-history/credit-history.module';
-import { ChargebeeModule } from 'src/chargebee/chargebee.module';
-import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
-import { ActivityModule } from 'src/activity/activity.module';
-import { AnalyticsModule } from 'src/segment/analytics.module';
-import { InvoiceModule } from 'src/invoice/invoice.module';
-import { SchedulerModule } from 'src/scheduler/scheduler.module';
+import {
+  buildBooking,
+  buildBookingSettings,
+  buildClassInstance,
+  buildCreateBookingDto,
+  buildCreditTransaction,
+  buildFullBooking,
+  buildStudio,
+  buildSubscription,
+  buildUser,
+  buildUserWithSubscription,
+} from 'test/factories';
+import {
+  mockActivityService,
+  mockAnalyticsService,
+  mockChargebeeService,
+  mockConfigService,
+  mockCreditHistoryService,
+  mockHelperService,
+  mockInvoiceService,
+  mockNotificationsService,
+  mockPrismaService,
+  mockSchedulerService,
+  mockSocketlabsService,
+  mockStudioService,
+} from 'test/utils/mock-providers';
+import { freezeTime } from 'test/utils/freeze-time';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { CreditHistoryService } from 'src/credit-history/credit-history.service';
+import { ActivityService } from 'src/activity/activity.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
-import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
-import { NewCreditHistoryRepository } from 'src/credit-history/credit-history-new.repository';
-import {
-  mockBooking,
-  mockFullBooking,
-  mockNewBooking,
-} from 'test/mocks/booking';
-import { mockInstance, mockDeletedInstance } from 'test/mocks/class-instance';
-import { mockUserWithSubscription } from 'test/mocks/user';
-import { mockCreditStatus, mockCreditTransaction } from 'test/mocks/credits';
-import { mockActivity } from 'test/mocks/activity';
-import { mockScheduledJob } from 'test/mocks/scheduled-job';
 
 describe('BookingService', () => {
   let service: BookingService;
-  let prisma: DeepMockProxy<PrismaClient>;
-  let socketLabs: SocketlabsService;
-  let scheduler: SchedulerService;
-  let analyticsService: AnalyticsService;
+  let prismaService: DeepMockProxy<PrismaClient>;
+  let socketlabsService: jest.Mocked<SocketlabsService>;
+  let bookingHelperService: {
+    isClassAfterSubscriptionEndDate: jest.Mock;
+    canUserBookClass: jest.Mock;
+    isCreditAvailable: jest.Mock;
+    getAdjustedDateRange: jest.Mock;
+  };
+  let creditHistoryService: jest.Mocked<CreditHistoryService>;
+  let activityService: jest.Mocked<ActivityService>;
+  let analyticsService: jest.Mocked<AnalyticsService>;
+  let schedulerService: jest.Mocked<SchedulerService>;
+
+  freezeTime();
 
   beforeEach(async () => {
+    bookingHelperService = {
+      isClassAfterSubscriptionEndDate: jest.fn(),
+      canUserBookClass: jest.fn(),
+      isCreditAvailable: jest.fn(),
+      getAdjustedDateRange: jest.fn(),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
-      imports: [
-        PrismaModule,
-        CreditHistoryModule,
-        ChargebeeModule,
-        SocketlabsModule,
-        ActivityModule,
-        AnalyticsModule,
-        InvoiceModule,
-        ConfigModule,
-        SchedulerModule,
-      ],
       providers: [
         BookingService,
-        PrismaService,
-        WaitlistService,
-        BookingHelperService,
+        mockPrismaService(),
+        mockSocketlabsService(),
+        mockConfigService({
+          get: jest.fn().mockReturnValue('https://client.example.com'),
+        }),
+        mockCreditHistoryService(),
+        mockChargebeeService(),
         {
-          provide: CREDIT_HISTORY_REPOSITORY,
-          useClass: NewCreditHistoryRepository,
+          provide: WaitlistService,
+          useValue: {
+            addWaitlistBooking: jest.fn(),
+            getInOrderedWaitlist: jest.fn(),
+            emptyWaitlistStack: jest.fn(),
+            getCurrentWaitlist: jest.fn(),
+          },
         },
+        mockActivityService(),
+        mockAnalyticsService(),
+        {
+          provide: BookingHelperService,
+          useValue: bookingHelperService,
+        },
+        mockInvoiceService(),
+        mockSchedulerService(),
+        mockHelperService(),
+        mockNotificationsService(),
+        mockStudioService(),
       ],
-    })
-      .overrideProvider(PrismaService)
-      .useValue(mockDeep<PrismaClient>())
-      .compile();
+    }).compile();
 
-    service = module.get<BookingService>(BookingService);
-    prisma = module.get<DeepMockProxy<PrismaClient>>(PrismaService);
-    socketLabs = module.get<SocketlabsService>(SocketlabsService);
-    scheduler = module.get<SchedulerService>(SchedulerService);
-    analyticsService = module.get<AnalyticsService>(AnalyticsService);
-  });
-
-  it('should be defined', () => {
-    expect(service).toBeDefined();
+    service = module.get(BookingService);
+    prismaService = module.get(PrismaService);
+    socketlabsService = module.get(SocketlabsService);
+    creditHistoryService = module.get(CreditHistoryService);
+    activityService = module.get(ActivityService);
+    analyticsService = module.get(AnalyticsService);
+    schedulerService = module.get(SchedulerService);
   });
 
   describe('create', () => {
-    it('should throw if unable to determine class template', async () => {
-      await expect(async () => {
-        await service.create(mockNewBooking.user_id, {
-          ...mockNewBooking,
-          instance: false,
-        });
-      }).rejects.toThrow('No Class Template found. Cannot create booking');
+    it('creates booking when class has capacity and credits are available', async () => {
+      const dto = buildCreateBookingDto({
+        date: new Date('2030-01-10T00:00:00.000Z'),
+      });
+      const classInstance = buildClassInstance({
+        id: dto.class_id,
+        is_deleted: false,
+      });
+      const user = buildUserWithSubscription({
+        id: 'user-1',
+        subscription: buildSubscription() as any,
+      });
+      const createdBooking: any = {
+        ...buildFullBooking({
+          id: 'booking-1',
+          class_id: dto.class_id,
+          studio_id: dto.studio_id,
+          user_id: 'user-1',
+          date: dto.date,
+          credit_history_id: 'credit-history-1',
+          is_waitlist: false,
+        }),
+        user,
+      };
+
+      bookingHelperService.isClassAfterSubscriptionEndDate.mockResolvedValue(
+        false,
+      );
+      prismaService.classInstance.findUnique.mockResolvedValue(classInstance);
+      prismaService.booking.findFirst.mockResolvedValue(null);
+      prismaService.$queryRaw.mockResolvedValue([]);
+      prismaService.user.findUnique.mockResolvedValue(user as any);
+      bookingHelperService.canUserBookClass.mockResolvedValue(true);
+      bookingHelperService.isCreditAvailable.mockResolvedValue(true);
+      creditHistoryService.create.mockResolvedValue(
+        buildCreditTransaction({ id: 'credit-history-1' }),
+      );
+      prismaService.booking.create.mockResolvedValue(createdBooking);
+      activityService.create.mockResolvedValue({ id: 'activity-1' } as any);
+      analyticsService.track.mockResolvedValue(undefined);
+      schedulerService.createOrUpdateSchedule.mockResolvedValue({
+        id: 'job-1',
+      } as any);
+      socketlabsService.sendBookingSuccessEmail.mockResolvedValue(undefined);
+
+      const result = await service.create('user-1', dto);
+
+      expect(result).toEqual(createdBooking);
+      expect(prismaService.booking.create).toHaveBeenCalled();
+      expect(creditHistoryService.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          user_id: 'user-1',
+          reason: 'booking',
+        }),
+      );
     });
 
-    it('should throw if class instance is deleted', async () => {
-      prisma.classInstance.findUnique.mockResolvedValueOnce(
-        mockDeletedInstance,
+    it('throws when class is after subscription end date', async () => {
+      bookingHelperService.isClassAfterSubscriptionEndDate.mockResolvedValue(
+        true,
       );
 
-      await expect(async () => {
-        await service.create(mockNewBooking.user_id, mockNewBooking);
-      }).rejects.toThrow('This class has been deleted!');
+      await expect(
+        service.create('user-1', buildCreateBookingDto()),
+      ).rejects.toThrow(
+        'Unable to Book: Class is after your subscription ends!',
+      );
     });
 
-    it('should throw if class already booked', async () => {
-      prisma.classInstance.findUnique.mockResolvedValueOnce(mockInstance);
-      prisma.booking.findFirst.mockResolvedValueOnce(mockBooking);
+    it('throws when class instance is deleted', async () => {
+      bookingHelperService.isClassAfterSubscriptionEndDate.mockResolvedValue(
+        false,
+      );
+      prismaService.classInstance.findUnique.mockResolvedValue(
+        buildClassInstance({ is_deleted: true }),
+      );
 
-      await expect(async () => {
-        await service.create(mockNewBooking.user_id, mockNewBooking);
-      }).rejects.toThrow('You are already booked into this class!');
+      await expect(
+        service.create('user-1', buildCreateBookingDto()),
+      ).rejects.toThrow('This class has been deleted!');
     });
 
-    it('should throw if class is fully booked', async () => {
-      prisma.classInstance.findUnique.mockResolvedValueOnce(mockInstance);
-      prisma.$queryRaw.mockResolvedValueOnce([
+    it('throws when user is already booked into class', async () => {
+      bookingHelperService.isClassAfterSubscriptionEndDate.mockResolvedValue(
+        false,
+      );
+      prismaService.classInstance.findUnique.mockResolvedValue(
+        buildClassInstance({ is_deleted: false }),
+      );
+      prismaService.booking.findFirst.mockResolvedValue(buildBooking());
+
+      await expect(
+        service.create('user-1', buildCreateBookingDto()),
+      ).rejects.toThrow('You are already booked into this class!');
+    });
+
+    it('throws when class is full and booking is not waitlist', async () => {
+      bookingHelperService.isClassAfterSubscriptionEndDate.mockResolvedValue(
+        false,
+      );
+      prismaService.classInstance.findUnique.mockResolvedValue(
+        buildClassInstance({ is_deleted: false }),
+      );
+      prismaService.booking.findFirst.mockResolvedValue(null);
+      prismaService.$queryRaw.mockResolvedValue([
         {
-          booked_slots: 1,
-          class_size: 1,
+          booked_slots: 10,
+          class_size: 10,
         },
       ]);
 
-      await expect(async () => {
-        await service.create(mockNewBooking.user_id, mockNewBooking);
-      }).rejects.toThrow('Class no longer has any open slots');
-    });
-
-    it('should throw if user has insufficient credits', async () => {
-      prisma.classInstance.findUnique.mockResolvedValueOnce(mockInstance);
-      prisma.$queryRaw.mockResolvedValueOnce([]);
-      prisma.user.findUnique.mockResolvedValueOnce(mockUserWithSubscription);
-      prisma.$queryRaw.mockResolvedValueOnce([
-        { ...mockCreditStatus, remaining_credits: 0 },
-      ]);
-
-      await expect(async () => {
-        await service.create(mockNewBooking.user_id, mockNewBooking);
-      }).rejects.toThrow('Insufficient credits!');
-    });
-
-    it('should return a created booking', async () => {
-      prisma.classInstance.findUnique.mockResolvedValueOnce(mockInstance);
-      prisma.$queryRaw.mockResolvedValueOnce([]);
-      prisma.user.findUnique.mockResolvedValueOnce(mockUserWithSubscription);
-      prisma.$queryRaw.mockResolvedValue([mockCreditStatus]);
-      prisma.creditHistory.create.mockResolvedValueOnce(mockCreditTransaction);
-      prisma.booking.create.mockResolvedValueOnce(mockFullBooking);
-      prisma.activity.create.mockResolvedValueOnce(mockActivity);
-      socketLabs.sendEmail = jest.fn().mockResolvedValueOnce({});
-      analyticsService.track = jest.fn().mockResolvedValueOnce({});
-      scheduler.createOrUpdateSchedule = jest
-        .fn()
-        .mockResolvedValueOnce(mockScheduledJob);
-
       await expect(
-        service.create(mockNewBooking.user_id, mockNewBooking),
-      ).resolves.toEqual(mockFullBooking);
+        service.create('user-1', buildCreateBookingDto({ is_waitlist: false })),
+      ).rejects.toThrow('Class no longer has any open slots');
+    });
+
+    it('throws when credits are insufficient for non-purchased booking', async () => {
+      const dto = buildCreateBookingDto({ credit_type: 'REGULAR' as any });
+      const user = buildUserWithSubscription({
+        id: 'user-1',
+        subscription: buildSubscription() as any,
+      });
+
+      bookingHelperService.isClassAfterSubscriptionEndDate.mockResolvedValue(
+        false,
+      );
+      prismaService.classInstance.findUnique.mockResolvedValue(
+        buildClassInstance({ is_deleted: false }),
+      );
+      prismaService.booking.findFirst.mockResolvedValue(null);
+      prismaService.$queryRaw.mockResolvedValue([]);
+      prismaService.user.findUnique.mockResolvedValue(user as any);
+      bookingHelperService.canUserBookClass.mockResolvedValue(true);
+      bookingHelperService.isCreditAvailable.mockResolvedValue(false);
+
+      await expect(service.create('user-1', dto)).rejects.toThrow(
+        'Insufficient credits!',
+      );
+    });
+
+    it('creates waitlist booking and assigns next waitlist position', async () => {
+      const dto = buildCreateBookingDto({
+        is_waitlist: true,
+        date: new Date('2030-01-10T00:00:00.000Z'),
+      });
+      const user = buildUserWithSubscription({
+        id: 'user-1',
+        subscription: buildSubscription() as any,
+      });
+      const waitlistBooking: any = {
+        ...buildFullBooking({
+          id: 'booking-waitlist-1',
+          class_id: dto.class_id,
+          studio_id: dto.studio_id,
+          user_id: 'user-1',
+          date: dto.date,
+          is_waitlist: true,
+          waitlist_position: 3,
+          credit_history_id: null,
+        }),
+        user,
+      };
+
+      bookingHelperService.isClassAfterSubscriptionEndDate.mockResolvedValue(
+        false,
+      );
+      prismaService.classInstance.findUnique.mockResolvedValue(
+        buildClassInstance({ id: dto.class_id, is_deleted: false }),
+      );
+      prismaService.booking.findFirst.mockResolvedValue(null);
+      prismaService.$queryRaw.mockResolvedValue([
+        {
+          is_wait_list_enabled: true,
+          wait_list_spaces: 4,
+          waitlist_position: 2,
+          class_size: 10,
+          booked_slots: 10,
+        },
+      ]);
+      prismaService.user.findUnique.mockResolvedValue(user as any);
+      bookingHelperService.canUserBookClass.mockResolvedValue(true);
+      bookingHelperService.isCreditAvailable.mockResolvedValue(true);
+      prismaService.booking.create.mockResolvedValue(waitlistBooking);
+      activityService.create.mockResolvedValue({ id: 'activity-1' } as any);
+      analyticsService.track.mockResolvedValue(undefined);
+      socketlabsService.sendWaitlistJoinedEmail.mockResolvedValue(undefined);
+
+      const result = await service.create('user-1', dto);
+
+      expect(result.is_waitlist).toBe(true);
+      expect(result.waitlist_position).toBe(3);
+      expect(prismaService.booking.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            waitlist_position: 3,
+          }),
+        }),
+      );
+      expect(creditHistoryService.create).not.toHaveBeenCalled();
+      expect(schedulerService.createOrUpdateSchedule).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findById', () => {
+    it('returns booking with computed booked_slots and is_class_full', async () => {
+      prismaService.booking.findUniqueOrThrow.mockResolvedValue({
+        ...buildFullBooking(),
+        class: {
+          ...buildClassInstance({ class_size: 10 }),
+          _count: {
+            bookings: 10,
+          },
+          class_type: {
+            id: 'class-type-1',
+            class_level_id: null,
+            name: 'Foundation',
+            description: 'Foundation',
+            image_url: 'https://example.com/class.jpg',
+            is_visible: true,
+            created_at: new Date(),
+            updated_at: new Date(),
+            deleted_at: null,
+            class_level: null,
+          },
+        },
+        credit_record: null,
+        rating: null,
+      } as any);
+
+      const result = await service.findById('booking-1');
+
+      expect(result.class.booked_slots).toBe(10);
+      expect(result.class.is_class_full).toBe(true);
+    });
+  });
+
+  describe('findAll', () => {
+    it('applies date, limit, and order filters', async () => {
+      prismaService.subscription.findFirst.mockResolvedValue({
+        studio: { timezone: 'Australia/Sydney' },
+      } as any);
+      prismaService.booking.findMany.mockResolvedValue([]);
+
+      await service.findAll('user-1', {
+        startDate: '2030-01-01',
+        endDate: '2030-01-31',
+        limit: 5,
+        order: 'desc',
+      });
+
+      const query = prismaService.booking.findMany.mock.calls[0][0] as any;
+      expect(query.take).toBe(5);
+      expect(query.orderBy).toEqual({ date: 'desc' });
+      expect(query.where.date.gte).toBeInstanceOf(Date);
+      expect(query.where.date.lte).toBeInstanceOf(Date);
+    });
+
+    it('applies active=false filter to include only past classes', async () => {
+      prismaService.booking.findMany.mockResolvedValue([]);
+
+      await service.findAll('user-1', { active: false });
+
+      const query = prismaService.booking.findMany.mock.calls[0][0] as any;
+      expect(query.where.date.lt).toBeInstanceOf(Date);
+    });
+  });
+
+  describe('removeSingleBooking', () => {
+    it('removes booking and sends cancellation email', async () => {
+      const removedBooking: any = {
+        ...buildFullBooking({
+          date: new Date('2030-01-12T12:00:00.000Z'),
+        }),
+        user: buildUser(),
+        studio: {
+          ...buildStudio({ timezone: 'Australia/Sydney' }),
+          booking_settings: buildBookingSettings(),
+        },
+      };
+
+      const removeBookingSpy = jest
+        .spyOn(service as any, 'removeBooking')
+        .mockResolvedValue(removedBooking);
+      socketlabsService.sendBookingCancelEmail.mockResolvedValue(undefined);
+
+      const result = await service.removeSingleBooking('booking-1');
+
+      expect(removeBookingSpy).toHaveBeenCalledWith('booking-1');
+      expect(socketlabsService.sendBookingCancelEmail).toHaveBeenCalledWith(
+        removedBooking.user,
+        expect.objectContaining({
+          studio_name: removedBooking.studio.name,
+        }),
+      );
+      expect(result).toBe(removedBooking);
+    });
+
+    it('wraps internal remove errors in HttpException', async () => {
+      jest
+        .spyOn(service as any, 'removeBooking')
+        .mockRejectedValue(new Error('remove failure'));
+
+      const removePromise = service.removeSingleBooking('booking-1');
+      await expect(removePromise).rejects.toBeInstanceOf(HttpException);
+      await expect(removePromise).rejects.toThrow('remove failure');
     });
   });
 });

@@ -3,7 +3,10 @@ import { Prisma } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import { endOfMonth, startOfMonth } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import { DEFAULT_CLASS_DURATION_IN_MINUTES } from 'src/common/constants';
+import {
+  DEFAULT_CLASS_DURATION_IN_MINUTES,
+  ORIENTATION_CLASS_TYPE_NAME,
+} from 'src/common/constants';
 import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { UserWithStudio } from 'src/common/pipes/user-studio.pipe';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -11,7 +14,7 @@ import { ActivityType, UserActivityMetrics } from './types/activityTypes';
 
 @Injectable()
 export class ActivityService {
-  private static readonly EXCLUDED_CLASS_TYPES = ['Orientation'];
+  private static readonly EXCLUDED_CLASS_TYPES = [ORIENTATION_CLASS_TYPE_NAME];
 
   constructor(private readonly prismaService: PrismaService) {}
 

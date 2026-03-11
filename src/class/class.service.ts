@@ -1,7 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, WeekDay } from '@prisma/client';
-import { endOfDay, startOfDay } from 'date-fns';
-import { fromZonedTime } from 'date-fns-tz';
+import { addDays, endOfDay, format, startOfDay } from 'date-fns';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
+import { ORIENTATION_CLASS_TYPE_NAME } from 'src/common/constants';
+import { LogExecutionTime } from 'src/decorators/performance.decorator';
 import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
@@ -167,6 +169,131 @@ export class ClassService {
       image_url: ci.class_type.image_url,
       booked_slots: ci.bookings.length,
     }));
+  }
+
+  @LogExecutionTime()
+  async getOrientationClasses(studioId: string) {
+    const studio = await this.prismaService.homeStudio.findUnique({
+      where: { id: studioId },
+    });
+
+    if (!studio) {
+      throw new NotFoundException(`Studio with id "${studioId}" not found`);
+    }
+
+    const studioToday = format(
+      toZonedTime(new Date(), studio.timezone),
+      'yyyy-MM-dd',
+    );
+
+    const queryString: Prisma.Sql = Prisma.sql`
+      WITH dates AS (
+        SELECT d::DATE AS class_date,
+               UPPER(TO_CHAR(d, 'FMDAY')) AS day_name
+        FROM generate_series(${studioToday}::DATE, ${studioToday}::DATE + INTERVAL '20 days', '1 day') AS d
+      )
+      SELECT
+        BS.class_size,
+        BS.wait_list_spaces AS waitlist_seats,
+        BS.is_wait_list_enabled,
+        0 AS booked_slots,
+        CTE.id AS class_id,
+        CTE.schedule_id,
+        CTE.week_day,
+        CTE.start_time,
+        CTE.end_time,
+        CTE.is_peak_class,
+        CT.id AS class_type_id,
+        CT.name,
+        CT.description,
+        CT.image_url,
+        CL.name AS class_level,
+        (dates.class_date + CTE.start_time::TIME) AT TIME ZONE ${studio.timezone} AS start_date,
+        (dates.class_date + CTE.end_time::TIME) AT TIME ZONE ${studio.timezone} AS end_date
+      FROM public."ClassTemplate" AS CTE
+      JOIN public."Schedule" AS SCH ON CTE.schedule_id = SCH.id
+      JOIN public."ClassType" AS CT ON CTE.class_type_id = CT.id
+      JOIN public."ClassLevel" AS CL ON CT.class_level_id = CL.id
+      JOIN public."BookingSettings" AS BS ON BS.studio_id = SCH.studio_id
+      JOIN dates ON dates.day_name = CTE.week_day::TEXT
+      WHERE SCH.studio_id = ${studioId}
+        AND SCH.start_date <= dates.class_date
+        AND (SCH.end_date >= dates.class_date OR SCH.end_date IS NULL)
+        AND LOWER(CT.name) = ${ORIENTATION_CLASS_TYPE_NAME.toLowerCase()}
+        AND dates.class_date > ${studioToday}::DATE
+      ORDER BY dates.class_date, CTE.start_time;
+    `;
+
+    const classTemplateList: any[] =
+      await this.prismaService.$queryRaw(queryString);
+
+    if (classTemplateList.length === 0) {
+      return [];
+    }
+
+    const nowInStudioTz = toZonedTime(new Date(), studio.timezone);
+    const startDate = fromZonedTime(startOfDay(nowInStudioTz), studio.timezone);
+    const endDate = fromZonedTime(
+      endOfDay(addDays(nowInStudioTz, 20)),
+      studio.timezone,
+    );
+
+    const classTemplateIds = classTemplateList.map(
+      (template) => template.class_id,
+    );
+    const classInstances = await this.getClassInstances(
+      classTemplateIds,
+      startDate,
+      endDate,
+    );
+
+    const classInstancesMap = new Map<string, any>();
+    classInstances.forEach((instance) => {
+      const dateKey = format(
+        toZonedTime(instance.start_date, studio.timezone),
+        'yyyy-MM-dd',
+      );
+      classInstancesMap.set(
+        `${instance.class_template_id}_${dateKey}`,
+        instance,
+      );
+    });
+
+    const result = classTemplateList.map((classTemplate) => {
+      const templateDateKey = format(
+        toZonedTime(classTemplate.start_date, studio.timezone),
+        'yyyy-MM-dd',
+      );
+      const key = `${classTemplate.class_id}_${templateDateKey}`;
+      const classInstance = classInstancesMap.get(key);
+
+      if (!classInstance || classInstance.is_deleted) {
+        return classInstance?.is_deleted
+          ? null
+          : {
+              ...classTemplate,
+              is_class_full:
+                classTemplate.booked_slots >= classTemplate.class_size,
+              is_waitlist_full:
+                classTemplate.booked_slots >=
+                classTemplate.class_size + classTemplate.waitlist_seats,
+              instance: false,
+            };
+      }
+
+      return {
+        ...classTemplate,
+        ...classInstance,
+        class_template_id: classTemplate.class_id,
+        is_class_full: classInstance.booked_slots >= classInstance.class_size,
+        is_waitlist_full:
+          classInstance.booked_slots >=
+          classInstance.class_size + classTemplate.waitlist_seats,
+        instance: true,
+      };
+    });
+
+    return result.filter((item) => !!item);
   }
 
   async getVisibleClassTypes() {

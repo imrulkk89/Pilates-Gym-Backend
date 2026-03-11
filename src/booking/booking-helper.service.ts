@@ -51,16 +51,7 @@ export class BookingHelperService {
       if (isAfterCurrentPeriod) {
         const nextMonthCreditStatus =
           await this.creditHistoryRepository.creditStatus(userId, 'next');
-
-        const { start_date, end_date, remaining_credits } =
-          nextMonthCreditStatus;
-
-        const isWithinNextPeriod = isWithinInterval(currentDate, {
-          start: new Date(start_date),
-          end: new Date(end_date),
-        });
-
-        return isWithinNextPeriod && remaining_credits > 0;
+        return nextMonthCreditStatus.remaining_credits > 0;
       }
 
       return false;
