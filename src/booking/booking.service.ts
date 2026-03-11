@@ -47,6 +47,7 @@ import {
   AdminCreateBookingDto,
   CreateBookingDto,
 } from './dto/create-booking.dto';
+import { RescheduleBookingDto } from './dto/reschedule-booking.dto';
 import {
   BookingDetails,
   BookingWithUserAndStudioAndState,
@@ -1424,6 +1425,27 @@ export class BookingService {
         });
         Sentry.captureException(error);
       });
+    }
+  }
+
+  async rescheduleBooking(
+    userId: string,
+    rescheduleBookingDto: RescheduleBookingDto,
+  ) {
+    try {
+      await this.removeSingleBooking(rescheduleBookingDto.old_booking_id);
+      return await this.create(userId, rescheduleBookingDto);
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Failed to reschedule booking');
+        scope.setExtras({
+          userId,
+          rescheduleBookingDto,
+        });
+        Sentry.captureException(error);
+      });
+
+      throw new HttpException(error.message, HttpStatus.UNPROCESSABLE_ENTITY);
     }
   }
 }
