@@ -51,10 +51,6 @@ export class CreateBookingDto {
   @IsOptional()
   @IsString()
   inviter_booking_id?: string;
-
-  @IsOptional()
-  @IsBoolean()
-  is_rescheduled?: boolean;
 }
 
 export class AdminCreateBookingDto extends CreateBookingDto {

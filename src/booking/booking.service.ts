@@ -4,6 +4,7 @@ import {
   HttpStatus,
   Injectable,
 } from '@nestjs/common';
+import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { ConfigService } from '@nestjs/config';
 import {
   Booking,
@@ -77,7 +78,10 @@ export class BookingService {
   async create(
     userId: string,
     createBookingDto: CreateBookingDto,
-    { isAdminAction = false }: { isAdminAction?: boolean } = {},
+    {
+      isAdminAction = false,
+      isRescheduled = false,
+    }: { isAdminAction?: boolean; isRescheduled?: boolean } = {},
   ): Promise<Booking> {
     const isClassAfterSubscriptionEnd =
       await this.bookingHelperService.isClassAfterSubscriptionEndDate(
@@ -263,7 +267,7 @@ export class BookingService {
 
       creditTransaction = await this.creditHistoryService.create({
         user_id: userId,
-        reason: createBookingDto.is_rescheduled ? 'rescheduled' : 'booking',
+        reason: isRescheduled ? 'rescheduled' : 'booking',
         credit_type: creditTypeEnum,
       });
     }
@@ -1428,24 +1432,28 @@ export class BookingService {
     }
   }
 
+  @CatchWithSentry('Failed to reschedule booking', {
+    rethrowError: true,
+    rethrowStatusCode: HttpStatus.UNPROCESSABLE_ENTITY,
+  })
   async rescheduleBooking(
     userId: string,
     rescheduleBookingDto: RescheduleBookingDto,
   ) {
-    try {
-      await this.removeSingleBooking(rescheduleBookingDto.old_booking_id);
-      return await this.create(userId, rescheduleBookingDto);
-    } catch (error) {
-      Sentry.withScope((scope) => {
-        scope.setTransactionName('Failed to reschedule booking');
-        scope.setExtras({
-          userId,
-          rescheduleBookingDto,
-        });
-        Sentry.captureException(error);
-      });
+    const oldBooking = await this.prismaService.booking.findUniqueOrThrow({
+      where: { id: rescheduleBookingDto.old_booking_id },
+      select: { user_id: true },
+    });
 
-      throw new HttpException(error.message, HttpStatus.UNPROCESSABLE_ENTITY);
+    if (oldBooking.user_id !== userId) {
+      throw new ForbiddenException(
+        'You are not authorized to cancel this booking.',
+      );
     }
+
+    await this.removeSingleBooking(rescheduleBookingDto.old_booking_id);
+    return await this.create(userId, rescheduleBookingDto, {
+      isRescheduled: true,
+    });
   }
 }
