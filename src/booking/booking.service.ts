@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   HttpException,
   HttpStatus,
@@ -31,28 +32,30 @@ import {
   bookingCancelDueToAccountDeletionEmail,
   bookingCancelDueToDowngradeEmail,
 } from 'src/common/constants/email';
+import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { CreditHistoryService } from 'src/credit-history/credit-history.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
 import { HelperService } from 'src/helpers/helper.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
+import { NotificationsService } from 'src/notifications/notifications.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { bookingCommonMetrics } from 'src/segment/common/metrics';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { StudioService } from 'src/studio/studio.service';
 import { BookingHelperService } from './booking-helper.service';
 import {
   AdminCreateBookingDto,
   CreateBookingDto,
 } from './dto/create-booking.dto';
+import { RescheduleBookingDto } from './dto/reschedule-booking.dto';
 import {
   BookingDetails,
   BookingWithUserAndStudioAndState,
   WaitlistInfo,
 } from './types';
 import { WaitlistService } from './waitlist.service';
-import { NotificationsService } from 'src/notifications/notifications.service';
-import { StudioService } from 'src/studio/studio.service';
 
 @Injectable()
 export class BookingService {
@@ -656,9 +659,14 @@ export class BookingService {
     }
   }
 
-  async removeSingleBooking(id: string) {
+  async removeSingleBooking(
+    id: string,
+    { isRescheduled = false }: { isRescheduled?: boolean } = {},
+  ) {
     try {
-      const removedBooking: any = await this.removeBooking(id);
+      const removedBooking: any = await this.removeBooking(id, {
+        isRescheduled,
+      });
 
       // Send booking cancellation email
       const removedBookingZonedDate = toZonedTime(
@@ -823,7 +831,10 @@ export class BookingService {
     return removedBookings;
   }
 
-  private async removeBooking(id: string) {
+  private async removeBooking(
+    id: string,
+    { isRescheduled = false }: { isRescheduled?: boolean } = {},
+  ) {
     try {
       const removedBooking = await this.prismaService.booking.update({
         where: { id },
@@ -929,7 +940,7 @@ export class BookingService {
         await this.creditHistoryService.update(
           removedBooking.credit_history_id,
           {
-            reason: 'booking_cancelled',
+            reason: isRescheduled ? 'booking_rescheduled' : 'booking_cancelled',
           },
         );
 
@@ -1425,5 +1436,35 @@ export class BookingService {
         Sentry.captureException(error);
       });
     }
+  }
+
+  @CatchWithSentry('Failed to reschedule booking', {
+    rethrowError: true,
+    rethrowStatusCode: HttpStatus.UNPROCESSABLE_ENTITY,
+  })
+  async rescheduleBooking(
+    userId: string,
+    rescheduleBookingDto: RescheduleBookingDto,
+  ) {
+    const oldBooking = await this.prismaService.booking.findUniqueOrThrow({
+      where: { id: rescheduleBookingDto.old_booking_id },
+      select: { user_id: true, deleted_at: true },
+    });
+
+    if (oldBooking.user_id !== userId) {
+      throw new ForbiddenException(
+        'You are not authorized to cancel this booking.',
+      );
+    }
+
+    if (oldBooking.deleted_at) {
+      throw new BadRequestException('This booking has already been cancelled.');
+    }
+
+    const newBooking = await this.create(userId, rescheduleBookingDto);
+    await this.removeBooking(rescheduleBookingDto.old_booking_id, {
+      isRescheduled: true,
+    });
+    return newBooking;
   }
 }

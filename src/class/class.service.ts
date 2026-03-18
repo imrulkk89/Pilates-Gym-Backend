@@ -1,16 +1,15 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, WeekDay } from '@prisma/client';
-import { PrismaService } from 'src/prisma/prisma.service';
 import { addDays, endOfDay, format, startOfDay } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import { LogExecutionTime } from 'src/decorators/performance.decorator';
 import { ORIENTATION_CLASS_TYPE_NAME } from 'src/common/constants';
+import { LogExecutionTime } from 'src/decorators/performance.decorator';
+import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
 export class ClassService {
   constructor(private readonly prismaService: PrismaService) {}
 
-  @LogExecutionTime()
   async getOfferedClass(
     studioId: string,
     weekDay: WeekDay,
@@ -125,7 +124,6 @@ export class ClassService {
     return result.filter((item) => !!item);
   }
 
-  @LogExecutionTime()
   async getClassInstances(
     classTemplateIds: string[],
     startDate: Date,
@@ -183,7 +181,10 @@ export class ClassService {
       throw new NotFoundException(`Studio with id "${studioId}" not found`);
     }
 
-    const studioToday = format(toZonedTime(new Date(), studio.timezone), 'yyyy-MM-dd');
+    const studioToday = format(
+      toZonedTime(new Date(), studio.timezone),
+      'yyyy-MM-dd',
+    );
 
     const queryString: Prisma.Sql = Prisma.sql`
       WITH dates AS (
@@ -232,7 +233,10 @@ export class ClassService {
 
     const nowInStudioTz = toZonedTime(new Date(), studio.timezone);
     const startDate = fromZonedTime(startOfDay(nowInStudioTz), studio.timezone);
-    const endDate = fromZonedTime(endOfDay(addDays(nowInStudioTz, 20)), studio.timezone);
+    const endDate = fromZonedTime(
+      endOfDay(addDays(nowInStudioTz, 20)),
+      studio.timezone,
+    );
 
     const classTemplateIds = classTemplateList.map(
       (template) => template.class_id,
@@ -249,7 +253,10 @@ export class ClassService {
         toZonedTime(instance.start_date, studio.timezone),
         'yyyy-MM-dd',
       );
-      classInstancesMap.set(`${instance.class_template_id}_${dateKey}`, instance);
+      classInstancesMap.set(
+        `${instance.class_template_id}_${dateKey}`,
+        instance,
+      );
     });
 
     const result = classTemplateList.map((classTemplate) => {
