@@ -66,7 +66,7 @@ export class NewCreditHistoryRepository implements CreditRepository {
             COALESCE(
               ABS(SUM(
                 CASE
-                  WHEN CH.credit_type = 'REGULAR' AND CH.reason IN ('booking', 'late_cancellation', 'class_deleted', 'rescheduled') THEN -1                                      
+                  WHEN CH.credit_type = 'REGULAR' AND CH.reason IN ('booking', 'late_cancellation', 'class_deleted') THEN -1                                      
                   WHEN CH.credit_type = 'REGULAR' AND CH.reason = 'return'  THEN  1
                   ELSE 0
                 END
@@ -77,7 +77,7 @@ export class NewCreditHistoryRepository implements CreditRepository {
             COALESCE(
               ABS(SUM(
                 CASE
-                  WHEN CH.credit_type = 'REGULAR' AND CH.reason IN ('booking', 'late_cancellation', 'class_deleted', 'rescheduled') THEN -1                                      
+                  WHEN CH.credit_type = 'REGULAR' AND CH.reason IN ('booking', 'late_cancellation', 'class_deleted') THEN -1                                      
                   WHEN CH.credit_type = 'REGULAR' AND CH.reason = 'return'  THEN  1
                   ELSE 0
                 END
@@ -246,7 +246,7 @@ export class NewCreditHistoryRepository implements CreditRepository {
                 COALESCE(
                     ABS(SUM(
                         CASE
-                        WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason IN ('booking', 'late_cancellation', 'class_deleted', 'rescheduled') THEN -1
+                        WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason IN ('booking', 'late_cancellation', 'class_deleted') THEN -1
                         ELSE 0
                     END
                     )), 0) AS INTEGER
@@ -256,7 +256,7 @@ export class NewCreditHistoryRepository implements CreditRepository {
                 COALESCE(
                     ABS(SUM(
                         CASE
-                            WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason IN ('booking', 'late_cancellation', 'class_deleted', 'rescheduled') THEN -1
+                            WHEN CH.credit_type = 'NONEXPIRING' AND CH.reason IN ('booking', 'late_cancellation', 'class_deleted') THEN -1
                             ELSE 0
                         END
                     )), 0) AS INTEGER

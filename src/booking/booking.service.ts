@@ -1,10 +1,10 @@
 import {
+  BadRequestException,
   ForbiddenException,
   HttpException,
   HttpStatus,
   Injectable,
 } from '@nestjs/common';
-import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { ConfigService } from '@nestjs/config';
 import {
   Booking,
@@ -32,6 +32,7 @@ import {
   bookingCancelDueToAccountDeletionEmail,
   bookingCancelDueToDowngradeEmail,
 } from 'src/common/constants/email';
+import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { CreditHistoryService } from 'src/credit-history/credit-history.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
 import { HelperService } from 'src/helpers/helper.service';
@@ -78,10 +79,7 @@ export class BookingService {
   async create(
     userId: string,
     createBookingDto: CreateBookingDto,
-    {
-      isAdminAction = false,
-      isRescheduled = false,
-    }: { isAdminAction?: boolean; isRescheduled?: boolean } = {},
+    { isAdminAction = false }: { isAdminAction?: boolean } = {},
   ): Promise<Booking> {
     const isClassAfterSubscriptionEnd =
       await this.bookingHelperService.isClassAfterSubscriptionEndDate(
@@ -267,7 +265,7 @@ export class BookingService {
 
       creditTransaction = await this.creditHistoryService.create({
         user_id: userId,
-        reason: isRescheduled ? 'rescheduled' : 'booking',
+        reason: 'booking',
         credit_type: creditTypeEnum,
       });
     }
@@ -661,9 +659,14 @@ export class BookingService {
     }
   }
 
-  async removeSingleBooking(id: string) {
+  async removeSingleBooking(
+    id: string,
+    { isRescheduled = false }: { isRescheduled?: boolean } = {},
+  ) {
     try {
-      const removedBooking: any = await this.removeBooking(id);
+      const removedBooking: any = await this.removeBooking(id, {
+        isRescheduled,
+      });
 
       // Send booking cancellation email
       const removedBookingZonedDate = toZonedTime(
@@ -828,7 +831,10 @@ export class BookingService {
     return removedBookings;
   }
 
-  private async removeBooking(id: string) {
+  private async removeBooking(
+    id: string,
+    { isRescheduled = false }: { isRescheduled?: boolean } = {},
+  ) {
     try {
       const removedBooking = await this.prismaService.booking.update({
         where: { id },
@@ -934,7 +940,7 @@ export class BookingService {
         await this.creditHistoryService.update(
           removedBooking.credit_history_id,
           {
-            reason: 'booking_cancelled',
+            reason: isRescheduled ? 'booking_rescheduled' : 'booking_cancelled',
           },
         );
 
@@ -1442,7 +1448,7 @@ export class BookingService {
   ) {
     const oldBooking = await this.prismaService.booking.findUniqueOrThrow({
       where: { id: rescheduleBookingDto.old_booking_id },
-      select: { user_id: true },
+      select: { user_id: true, deleted_at: true },
     });
 
     if (oldBooking.user_id !== userId) {
@@ -1451,9 +1457,14 @@ export class BookingService {
       );
     }
 
-    await this.removeSingleBooking(rescheduleBookingDto.old_booking_id);
-    return await this.create(userId, rescheduleBookingDto, {
+    if (oldBooking.deleted_at) {
+      throw new BadRequestException('This booking has already been cancelled.');
+    }
+
+    const newBooking = await this.create(userId, rescheduleBookingDto);
+    await this.removeSingleBooking(rescheduleBookingDto.old_booking_id, {
       isRescheduled: true,
     });
+    return newBooking;
   }
 }
