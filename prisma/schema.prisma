@@ -369,6 +369,7 @@ model Country {
   country_code            String              @unique
   currency                String
   require_billing_address Boolean             @default(false)
+  show_sales_tax          Boolean             @default(false)
   enable_all_access       Boolean             @default(false)
   language                String?
   date_format             String?

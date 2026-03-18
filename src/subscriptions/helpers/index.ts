@@ -240,7 +240,7 @@ export const getNextBillingAmount = (
   const isRoamingBillable =
     currentlyHasRoaming && subscription.all_access === 'purchased';
 
-  const isTaxExclusive = subscription.user.country.require_billing_address;
+  const isTaxExclusive = subscription.user.country.show_sales_tax;
   const hasTaxRate =
     isTaxExclusive &&
     subscription.tax_rate !== null &&
@@ -400,7 +400,7 @@ export const getCreditEndDate = (
 
 export const chargebeeEstimateAmount = (
   estimate: ChargebeeEstimate,
-  isBillingAddressRequired: boolean,
+  showSalesTax: boolean,
 ): Partial<NextBillingEstimateDto> => {
   if (!estimate) {
     return {
@@ -441,16 +441,11 @@ export const chargebeeEstimateAmount = (
 
   // Keep all calculations in cents, convert to units only at return
   const totalCents = Number(inv?.total) || 0;
-  const subTotalCents = isBillingAddressRequired
-    ? Number(inv?.sub_total) || 0
-    : totalCents;
+  const subTotalCents = showSalesTax ? Number(inv?.sub_total) || 0 : totalCents;
 
   const lineItemCostCents = (inv?.line_items ?? []).reduce(
     (sum, li) =>
-      sum +
-      (isBillingAddressRequired
-        ? li.amount
-        : priceWithTax(li.amount, li.tax_rate)),
+      sum + (showSalesTax ? li.amount : priceWithTax(li.amount, li.tax_rate)),
     0,
   );
 
@@ -483,7 +478,7 @@ export const chargebeeEstimateAmount = (
       discountedPriceCents = lineItemCostCents;
     }
 
-    if (isBillingAddressRequired) {
+    if (showSalesTax) {
       discountedPriceCents -= salesTaxCents;
     }
 
@@ -511,7 +506,7 @@ export const chargebeeEstimateAmount = (
     if (roamingItem) {
       is_roaming_enable = true;
       // For tax-inclusive regions, include tax in roaming price (use plan's tax_rate)
-      roaming_price = !isBillingAddressRequired
+      roaming_price = !showSalesTax
         ? priceWithTax(roamingItem.amount || 0, tax_rate)
         : roamingItem.amount || 0;
     }

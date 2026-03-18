@@ -227,12 +227,12 @@ export class UpgradeService {
       }
     }
 
-    const isBillingAddressRequired =
-      subscriptionWithChanges?.user?.country?.require_billing_address ?? false;
+    const showSalesTax =
+      subscriptionWithChanges?.user?.country?.show_sales_tax ?? false;
 
     await this.subscriptionsService.createNextBillingEstimate(
       subscriptionData.chargebee_id,
-      isBillingAddressRequired,
+      showSalesTax,
     );
 
     await this.scheduledCancelEmail(subscriptionWithChanges);

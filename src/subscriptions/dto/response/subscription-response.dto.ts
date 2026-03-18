@@ -108,6 +108,7 @@ export class CountryDto {
   @Expose() date_format: string;
   @Expose() language: string;
   @Expose() require_billing_address: boolean;
+  @Expose() show_sales_tax: boolean;
   @Expose() enable_all_access: boolean;
   @Expose() time_format: string;
   @Expose() regional_urls: RegionalUrls | null;
