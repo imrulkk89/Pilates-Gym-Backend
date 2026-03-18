@@ -1462,7 +1462,7 @@ export class BookingService {
     }
 
     const newBooking = await this.create(userId, rescheduleBookingDto);
-    await this.removeSingleBooking(rescheduleBookingDto.old_booking_id, {
+    await this.removeBooking(rescheduleBookingDto.old_booking_id, {
       isRescheduled: true,
     });
     return newBooking;
