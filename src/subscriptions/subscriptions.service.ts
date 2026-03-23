@@ -146,12 +146,11 @@ export class SubscriptionsService {
         },
       });
 
-      const isBillingAddressRequired =
-        country?.require_billing_address ?? false;
+      const showSalesTax = country?.show_sales_tax ?? false;
 
       const nextBillingDetails = await this.createNextBillingEstimate(
         subscription.chargebee_id,
-        isBillingAddressRequired,
+        showSalesTax,
       );
 
       await this.prismaService.subscription.update({
@@ -300,11 +299,10 @@ export class SubscriptionsService {
       result?.next_billing_details;
 
     if (!nextBill) {
-      const isBillingAddressRequired =
-        result?.user?.country?.require_billing_address ?? false;
+      const showSalesTax = result?.user?.country?.show_sales_tax ?? false;
       nextBill = await this.createNextBillingEstimate(
         result.chargebee_id,
-        isBillingAddressRequired,
+        showSalesTax,
         result?.all_access || result?.coupon
           ? { subscription: result }
           : undefined,
@@ -974,11 +972,11 @@ export class SubscriptionsService {
 
       //Estimate Next billing and save
       try {
-        const isBillingAddressRequired =
-          userSubscription.user.country?.require_billing_address ?? false;
+        const showSalesTax =
+          userSubscription.user.country?.show_sales_tax ?? false;
         await this.createNextBillingEstimate(
           userSubscription.chargebee_id,
-          isBillingAddressRequired,
+          showSalesTax,
           { subscription: userSubscription },
         );
       } catch (error) {
@@ -1528,11 +1526,11 @@ export class SubscriptionsService {
 
     try {
       const subscriptionChargebeeId = userSubscription.chargebee_id;
-      const isBillingAddressRequired =
-        userSubscription?.user?.country?.require_billing_address ?? false;
+      const showSalesTax =
+        userSubscription?.user?.country?.show_sales_tax ?? false;
       await this.createNextBillingEstimate(
         subscriptionChargebeeId,
-        isBillingAddressRequired,
+        showSalesTax,
         { subscription: userSubscription },
       );
     } catch (error) {
@@ -1903,7 +1901,7 @@ export class SubscriptionsService {
   @CatchWithSentry('Create Next Billing Details')
   async createNextBillingEstimate(
     chargebeeSubId: string,
-    isBillingAddressRequired: boolean = false,
+    showSalesTax: boolean = false,
     options?: { subscription?: SubscriptionResponseDto },
   ): Promise<Partial<NextBillingEstimateDto>> {
     // getSubscriptionEstimate is likely to already use plan set price,
@@ -1911,7 +1909,7 @@ export class SubscriptionsService {
     const res: ChargebeeEstimate =
       await this.chargebeeService.getSubscriptionEstimate(chargebeeSubId);
     let nextBillingDetails: Partial<NextBillingEstimateDto> =
-      chargebeeEstimateAmount(res, isBillingAddressRequired);
+      chargebeeEstimateAmount(res, showSalesTax);
 
     if (options?.subscription) {
       const {
