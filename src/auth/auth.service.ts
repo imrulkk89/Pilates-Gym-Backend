@@ -8,12 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { randomUUID } from 'crypto';
-import {
-  LegalDocumentType,
-  PriceType,
-  Subscription,
-  User,
-} from '@prisma/client';
+import { LegalDocumentType, PriceType, User } from '@prisma/client';
 import * as argon2 from 'argon2';
 import * as Sentry from '@sentry/nestjs';
 import { format } from 'date-fns';
@@ -33,7 +28,6 @@ import {
   SubscriptionResponseDto,
 } from 'src/subscriptions/dto/response/subscription-response.dto';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
-
 
 type Token = {
   accessToken: string;
@@ -62,6 +56,26 @@ export class AuthService {
           ...createUserDto,
           password: hashedPassword,
         });
+
+      if (createUserDto.accept_terms_privacy) {
+        try {
+          await this.usersService.acceptLegalDocument(
+            newUser.id,
+            LegalDocumentType.TERMS_CONDITIONS,
+          );
+        } catch (error) {
+          Sentry.withScope((scope) => {
+            scope.setTransactionName(
+              'Signup - Accept legal document DB update',
+            );
+            scope.setExtras({
+              userId: newUser.id,
+              type: LegalDocumentType.TERMS_CONDITIONS,
+            });
+            Sentry.captureException(error);
+          });
+        }
+      }
 
       // Alias (i.e. merge) Segment IDs from CMS site
       // Alias MUST be called before Identify
@@ -205,15 +219,6 @@ export class AuthService {
       await this.socketlabsService.sendWelcomeEmail(newUser, {
         studio_name: subscription.studio.name,
       });
-
-      if (createUserDto.accept_terms_privacy) {
-        this.usersService.acceptLegalDocument(
-          newUser.id,
-          LegalDocumentType.TERMS_CONDITIONS,
-        ).catch((error) => {
-          console.log('Error accepting legal document DB update:', error);
-        });
-      }
 
       return {
         ...token,
