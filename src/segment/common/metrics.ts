@@ -128,9 +128,14 @@ export const getIdentifyMetrics = async (
   return traits;
 };
 
-export const DoorAccessCommonMetrics = async (email: string, providerName: string) => {
+export const DoorAccessCommonMetrics = async (
+  email: string,
+  providerName: string,
+) => {
   if (!email)
-    throw new Error(`${providerName}: No email specified to get Segment metrics`);
+    throw new Error(
+      `${providerName}: No email specified to get Segment metrics`,
+    );
 
   const prismaService = new PrismaService();
 

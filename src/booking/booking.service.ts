@@ -42,6 +42,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { bookingCommonMetrics } from 'src/segment/common/metrics';
+import { prefixKeys } from 'src/segment/common/utils';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { StudioService } from 'src/studio/studio.service';
 import { BookingHelperService } from './booking-helper.service';
@@ -1446,9 +1447,13 @@ export class BookingService {
     userId: string,
     rescheduleBookingDto: RescheduleBookingDto,
   ) {
+    // Add related fields for analytics
     const oldBooking = await this.prismaService.booking.findUniqueOrThrow({
       where: { id: rescheduleBookingDto.old_booking_id },
-      select: { user_id: true, deleted_at: true },
+      include: {
+        class: { include: { class_type: true } },
+        studio: { include: { booking_settings: true } },
+      },
     });
 
     if (oldBooking.user_id !== userId) {
@@ -1465,6 +1470,39 @@ export class BookingService {
     await this.removeBooking(rescheduleBookingDto.old_booking_id, {
       isRescheduled: true,
     });
+
+    // Segment call
+    try {
+      const user = await this.prismaService.user.findUniqueOrThrow({
+        where: { id: newBooking.user_id },
+        include: {
+          subscription: { include: { chargebee: true } },
+          country: { include: { door_access_provider: true } },
+        },
+      });
+
+      const metrics = bookingCommonMetrics(user, newBooking);
+      const oldBookingMetrics = bookingCommonMetrics(user, oldBooking);
+
+      await this.analyticsService.track(
+        'Class_Rescheduled',
+        { userId: newBooking.user_id },
+        {
+          ...prefixKeys('new', metrics),
+          ...prefixKeys('old', oldBookingMetrics),
+        },
+      );
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Reschedule booking - Segment error');
+        scope.setExtras({
+          oldBookingId: rescheduleBookingDto.old_booking_id,
+          newBookingId: newBooking.id,
+        });
+        Sentry.captureException(error);
+      });
+    }
+
     return newBooking;
   }
 }
