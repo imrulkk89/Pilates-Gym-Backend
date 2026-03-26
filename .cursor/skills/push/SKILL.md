@@ -1,3 +1,9 @@
+---
+name: push
+description: Update Pull Request
+disable-model-invocation: true
+---
+
 # Update Pull Request
 
 1. **Analyze**: `git diff` staged/unstaged changes.

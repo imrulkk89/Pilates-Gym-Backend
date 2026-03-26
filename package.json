@@ -26,7 +26,7 @@
     "migrate:reset:dev": "npx prisma migrate reset --skip-seed --force",
     "migrate:dev": "npx prisma migrate dev",
     "migrate:deploy": "npx prisma migrate deploy",
-    "script:custom": "node dist/scripts/cancel-reasons.js",
+    "script:custom": "node dist/scripts/backfill-terms-and-conditions.js",
     "script:undo": "echo \"No undo script\"  && exit 1"
   },
   "dependencies": {
