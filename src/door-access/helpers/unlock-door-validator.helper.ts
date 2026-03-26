@@ -385,7 +385,7 @@ export class UnlockDoorValidator {
     }
 
     // Check if current time is within unlock window for bookings at this studio
-    const bookingsHelper = new BookingsHelper(this.bookingService);
+    const bookingsHelper = new BookingsHelper();
 
     // Filter bookings by studio for error message context
     const bookingsAtStudio = bookingsToday.filter(

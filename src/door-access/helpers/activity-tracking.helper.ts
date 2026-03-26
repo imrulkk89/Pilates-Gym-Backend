@@ -13,6 +13,7 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import { DoorAccessCommonMetrics } from 'src/segment/common/metrics';
 import { UnlockDoorResponseWithHttpStatus } from '../types/unlock-door-response.interface';
 import { DoorUnlockStatusResponseType } from '../types/door-unlock-status-response-type.enum';
+import { BookingsHelper } from './bookings.helper';
 
 /**
  * Result of recording booking attended activity
@@ -34,9 +35,8 @@ export class ActivityTrackingHelper {
     private readonly prismaService: PrismaService,
     private readonly activityService: ActivityService,
     private readonly analyticsService: AnalyticsService,
-  ) {
-    // Constructor with dependencies
-  }
+    private readonly bookingsHelper?: BookingsHelper,
+  ) {}
 
   /**
    * Builds an activity object for door unlock events
@@ -103,7 +103,7 @@ export class ActivityTrackingHelper {
    *
    * Logic:
    * - Only runs for booking-based access mode
-   * - Checks if BOOKING_ATTENDED already exists for the booking
+   * - Identifies qualifying bookings (within unlock window + consecutive chain) and marks all as attended
    * - If not exists: Finds BOOKING_CREATED activity and updates it to BOOKING_ATTENDED
    * - If BOOKING_CREATED not found: Does nothing (no activity created)
    * - If already exists: Does nothing (no duplicates)
@@ -149,110 +149,119 @@ export class ActivityTrackingHelper {
       return { isError: true, isFirstCheckin: false };
     }
 
-    // Find the earliest booking (bookings are already validated to be within unlock window)
-    // Sort by date ascending - UTC timestamps maintain the same relative order regardless of timezone
-    const sortedBookings = [...bookingsAtStudio].sort(
-      (a, b) => a.date.getTime() - b.date.getTime(),
+    // As bookingsHelper is optional, we need to check if it is available
+    // and use it if it is
+    const qualifyingBookings = this.bookingsHelper
+      ? this.bookingsHelper.filterConsecutiveBookings(
+          bookingsAtStudio,
+          studio.timezone,
+        )
+      : (() => {
+          const sorted = [...bookingsAtStudio].sort(
+            (a, b) => a.date.getTime() - b.date.getTime(),
+          );
+          return sorted.length > 0 ? [sorted[0]] : [];
+        })();
+
+    if (qualifyingBookings.length === 0) {
+      return { isError: true, isFirstCheckin: false };
+    }
+
+    const allAlreadyAttended = qualifyingBookings.every((booking) =>
+      booking.activity?.some(
+        (item: { type: ActivityType }) =>
+          item.type === ActivityType.BOOKING_ATTENDED,
+      ),
     );
-    const closestBooking = sortedBookings[0];
 
-    const bookingId = closestBooking.id;
-
-    // Check if BOOKING_ATTENDED activity already exists for this booking
-    // Use the already-loaded booking.activity relation
-    const bookingAttendedActivity = closestBooking.activity?.find(
-      (item: { type: ActivityType }) =>
-        item.type === ActivityType.BOOKING_ATTENDED,
-    );
-
-    // If BOOKING_ATTENDED already exists, return already checked in
-    if (bookingAttendedActivity) {
+    if (allAlreadyAttended) {
       return { isError: false, isFirstCheckin: false };
     }
 
-    // Atomically find, update activity, and grant referral credits if needed
-    // This prevents race conditions where concurrent requests could grant credits multiple times
-    let wasUpdated = false;
+    let updatedCount = 0;
     await this.prismaService.$transaction(async (tx) => {
-      // Find the BOOKING_CREATED activity for this booking
-      const bookingCreatedActivity = await tx.activity.findFirst({
-        where: {
-          booking_id: bookingId,
-          user_id: user.id,
-          type: ActivityType.BOOKING_CREATED,
-        },
-      });
-
-      // If no BOOKING_CREATED activity found, do nothing (similar to Kisi workflow)
-      // This is an error case - booking exists but no BOOKING_CREATED activity
-      if (!bookingCreatedActivity) {
-        return;
-      }
-
-      // Update the BOOKING_CREATED activity to BOOKING_ATTENDED
       const accessControlType =
         providerName === DoorAccessProviderType.VERKADA
           ? studio.doorAccessSettings?.accessControlType
           : null;
       const { nowUtc: now } = getTodayDateRangeInUtc(studio.timezone);
 
-      const activityUpdate = this.buildActivityObject(
-        user,
-        ActivityType.BOOKING_ATTENDED,
-        providerName,
-        {
-          userId: user.id,
-          studioId: studio.id,
-          doorId,
-          coordinates,
-        } as UnlockDoorParams,
-        studio,
-        {
-          status: 'success',
-          accessControlType,
-          now,
-        },
-      );
+      for (const booking of qualifyingBookings) {
+        const alreadyAttended = booking.activity?.some(
+          (item: { type: ActivityType }) =>
+            item.type === ActivityType.BOOKING_ATTENDED,
+        );
+        if (alreadyAttended) {
+          continue;
+        }
 
-      await tx.activity.update({
-        where: { id: bookingCreatedActivity.id },
-        data: {
-          ...activityUpdate,
-          event_name: ActivityTypes[ActivityType.BOOKING_ATTENDED],
-          type: ActivityType.BOOKING_ATTENDED,
-        },
-      });
-
-      wasUpdated = true;
-
-      // Check if this was user's first class attendance AFTER updating the activity
-      // Count should now be 1 if this was the first attendance
-      const attendedBookingsCount = await tx.activity.count({
-        where: {
-          user_id: user.id,
-          type: ActivityType.BOOKING_ATTENDED,
-        },
-      });
-
-      const isFirstClassAttendance = attendedBookingsCount === 1;
-
-      // Award referral credits if this is user's first class attendance
-      if (user.inviter?.inviter_id && isFirstClassAttendance) {
-        await tx.user.update({
-          where: { id: user.inviter.inviter_id },
-          data: {
-            non_expiring_credits: { increment: 3 },
+        const bookingCreatedActivity = await tx.activity.findFirst({
+          where: {
+            booking_id: booking.id,
+            user_id: user.id,
+            type: ActivityType.BOOKING_CREATED,
           },
         });
+
+        if (!bookingCreatedActivity) {
+          continue;
+        }
+
+        const activityUpdate = this.buildActivityObject(
+          user,
+          ActivityType.BOOKING_ATTENDED,
+          providerName,
+          {
+            userId: user.id,
+            studioId: studio.id,
+            doorId,
+            coordinates,
+          } as UnlockDoorParams,
+          studio,
+          {
+            status: 'success',
+            accessControlType,
+            now,
+          },
+        );
+
+        await tx.activity.update({
+          where: { id: bookingCreatedActivity.id },
+          data: {
+            ...activityUpdate,
+            event_name: ActivityTypes[ActivityType.BOOKING_ATTENDED],
+            type: ActivityType.BOOKING_ATTENDED,
+          },
+        });
+
+        updatedCount++;
+      }
+
+      if (updatedCount > 0 && user.inviter?.inviter_id) {
+        const attendedBookingsCount = await tx.activity.count({
+          where: {
+            user_id: user.id,
+            type: ActivityType.BOOKING_ATTENDED,
+          },
+        });
+
+        const isFirstClassAttendance = attendedBookingsCount === updatedCount;
+
+        if (isFirstClassAttendance) {
+          await tx.user.update({
+            where: { id: user.inviter.inviter_id },
+            data: {
+              non_expiring_credits: { increment: 3 },
+            },
+          });
+        }
       }
     });
 
-    // If we didn't update, it means no BOOKING_CREATED activity was found (error case)
-    if (!wasUpdated) {
+    if (updatedCount === 0) {
       return { isError: true, isFirstCheckin: false };
     }
 
-    // Successfully updated - first time check-in
     return { isError: false, isFirstCheckin: true };
   }
 
