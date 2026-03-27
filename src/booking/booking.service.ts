@@ -210,7 +210,10 @@ export class BookingService {
         createBookingDto.date,
       );
 
-    if (!isCreditAvailable && createBookingDto.credit_type !== 'PURCHASED') {
+    if (
+      !isCreditAvailable &&
+      createBookingDto.credit_type !== CreditType.PURCHASED
+    ) {
       throw new HttpException(
         'Insufficient credits!',
         HttpStatus.UNPROCESSABLE_ENTITY,
@@ -218,7 +221,7 @@ export class BookingService {
     }
 
     let purchaseClassInvoiceId = null;
-    if (createBookingDto.credit_type === 'PURCHASED') {
+    if (createBookingDto.credit_type === CreditType.PURCHASED) {
       try {
         const [singleClassPriceId, studioShippingAddress] = await Promise.all([
           this.helperService.getPriceIdFromUserPlanSet(
@@ -261,13 +264,10 @@ export class BookingService {
     // Record credit history record, if not waitlist:
     let creditTransaction = null;
     if (!createBookingDto.is_waitlist) {
-      const creditTypeEnum: CreditType =
-        CreditType[createBookingDto.credit_type as keyof typeof CreditType];
-
       creditTransaction = await this.creditHistoryService.create({
         user_id: userId,
         reason: 'booking',
-        credit_type: creditTypeEnum,
+        credit_type: createBookingDto.credit_type,
       });
     }
 
@@ -293,6 +293,7 @@ export class BookingService {
           include: { booking_settings: true, state: true },
         },
         user: true,
+        credit_record: true,
       },
     });
 
@@ -300,7 +301,7 @@ export class BookingService {
 
     // Send email + call segment for no credits if needed
     if (
-      createBookingDto.credit_type !== 'PURCHASED' &&
+      createBookingDto.credit_type !== CreditType.PURCHASED &&
       !(await this.bookingHelperService.isCreditAvailable(
         userId,
         createBookingDto.credit_type,
@@ -374,7 +375,7 @@ export class BookingService {
         metrics.join_waitinglist_date = booking.created_at;
       }
 
-      if (createBookingDto.credit_type === 'PURCHASED') {
+      if (createBookingDto.credit_type === CreditType.PURCHASED) {
         eventName = 'BUYS_SINGLE_CLASS';
         metrics.purchase_date = booking.created_at;
       }
@@ -945,7 +946,7 @@ export class BookingService {
           },
         );
 
-        if (removedBooking.credit_record.credit_type === 'PURCHASED') {
+        if (removedBooking.credit_record.credit_type === CreditType.PURCHASED) {
           const { invoice, transaction, credit_note } =
             await this.chargebeeService.refundSingleClassPurchase(
               removedBooking.invoice.chargebee_id,
@@ -998,7 +999,7 @@ export class BookingService {
             const isCreditAvailable: boolean =
               await this.bookingHelperService.isCreditAvailable(
                 deqeueWaitList[index].user_id,
-                'REGULAR',
+                CreditType.REGULAR,
                 removedBooking.date,
               );
 
@@ -1008,14 +1009,11 @@ export class BookingService {
           }
 
           if (index < deqeueWaitList.length) {
-            const creditTypeEnum: CreditType =
-              CreditType['REGULAR' as keyof typeof CreditType];
-
             // Charge credit when promotion from waitlist
             const creditTransaction = await this.creditHistoryService.create({
               user_id: deqeueWaitList[index].user_id,
               reason: 'booking',
-              credit_type: creditTypeEnum,
+              credit_type: CreditType.REGULAR,
             });
 
             // Promote booking
@@ -1453,6 +1451,7 @@ export class BookingService {
       include: {
         class: { include: { class_type: true } },
         studio: { include: { booking_settings: true } },
+        credit_record: true,
       },
     });
 
@@ -1466,11 +1465,22 @@ export class BookingService {
       throw new BadRequestException('This booking has already been cancelled.');
     }
 
+    const creditType = oldBooking.credit_record?.credit_type;
+
+    if (creditType === CreditType.PURCHASED) {
+      throw new BadRequestException(
+        'Purchased bookings cannot be rescheduled.',
+      );
+    }
+
     // First remove old booking to free up credits
     await this.removeBooking(rescheduleBookingDto.old_booking_id, {
       isRescheduled: true,
     });
-    const newBooking = await this.create(userId, rescheduleBookingDto);
+    const newBooking = await this.create(userId, {
+      ...rescheduleBookingDto,
+      credit_type: creditType ?? CreditType.REGULAR,
+    });
 
     // Segment call
     try {

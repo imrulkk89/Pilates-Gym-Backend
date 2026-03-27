@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { CreditType } from '@prisma/client';
 import { endOfDay, startOfDay } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
@@ -45,7 +46,7 @@ describe('BookingHelperService', () => {
   describe('isCreditAvailable', () => {
     it('returns false when class date is null', async () => {
       await expect(
-        service.isCreditAvailable('user-1', 'REGULAR', null),
+        service.isCreditAvailable('user-1', CreditType.REGULAR, null),
       ).resolves.toBe(false);
       expect(creditRepository.creditStatus).not.toHaveBeenCalled();
     });
@@ -61,7 +62,7 @@ describe('BookingHelperService', () => {
 
       const result = await service.isCreditAvailable(
         'user-1',
-        'REGULAR',
+        CreditType.REGULAR,
         new Date('2030-01-15T10:00:00.000Z'),
       );
 
@@ -91,7 +92,7 @@ describe('BookingHelperService', () => {
 
       const result = await service.isCreditAvailable(
         'user-1',
-        'REGULAR',
+        CreditType.REGULAR,
         new Date('2030-02-10T10:00:00.000Z'),
       );
 
@@ -115,7 +116,7 @@ describe('BookingHelperService', () => {
       await expect(
         service.isCreditAvailable(
           'user-1',
-          'REGULAR',
+          CreditType.REGULAR,
           new Date('2030-01-15T10:00:00.000Z'),
         ),
       ).resolves.toBe(false);
@@ -137,7 +138,7 @@ describe('BookingHelperService', () => {
       await expect(
         service.isCreditAvailable(
           'user-1',
-          'NONEXPIRING',
+          CreditType.NONEXPIRING,
           new Date('2030-01-15T10:00:00.000Z'),
         ),
       ).resolves.toBe(true);
@@ -145,7 +146,7 @@ describe('BookingHelperService', () => {
       await expect(
         service.isCreditAvailable(
           'user-1',
-          'NONEXPIRING',
+          CreditType.NONEXPIRING,
           new Date('2030-01-15T10:00:00.000Z'),
         ),
       ).resolves.toBe(false);

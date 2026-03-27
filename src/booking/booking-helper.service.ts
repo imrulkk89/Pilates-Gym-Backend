@@ -1,4 +1,5 @@
 import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { CreditType } from '@prisma/client';
 import { endOfDay, isAfter, isWithinInterval, startOfDay } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
@@ -22,7 +23,7 @@ export class BookingHelperService {
 
   async isCreditAvailable(
     userId: string,
-    creditType: string = 'REGULAR',
+    creditType: CreditType = CreditType.REGULAR,
     date: Date | null,
   ): Promise<boolean> {
     if (!date) {
@@ -63,9 +64,9 @@ export class BookingHelperService {
       return nonExpCreditStatus.remaining_credits > 0;
     };
 
-    if (creditType === 'REGULAR') {
+    if (creditType === CreditType.REGULAR) {
       return await checkRegularCredits();
-    } else if (creditType === 'NONEXPIRING') {
+    } else if (creditType === CreditType.NONEXPIRING) {
       return await checkNonExpiringCredits();
     }
 

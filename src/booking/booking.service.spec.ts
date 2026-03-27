@@ -1,6 +1,6 @@
-import { HttpException } from '@nestjs/common';
+import { BadRequestException, HttpException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { PrismaClient } from '@prisma/client';
+import { CreditType, PrismaClient } from '@prisma/client';
 import { DeepMockProxy } from 'jest-mock-extended';
 import { BookingHelperService } from './booking-helper.service';
 import { BookingService } from './booking.service';
@@ -224,7 +224,7 @@ describe('BookingService', () => {
     });
 
     it('throws when credits are insufficient for non-purchased booking', async () => {
-      const dto = buildCreateBookingDto({ credit_type: 'REGULAR' as any });
+      const dto = buildCreateBookingDto({ credit_type: CreditType.REGULAR });
       const user = buildUserWithSubscription({
         id: 'user-1',
         subscription: buildSubscription() as any,
@@ -412,6 +412,92 @@ describe('BookingService', () => {
       const removePromise = service.removeSingleBooking('booking-1');
       await expect(removePromise).rejects.toBeInstanceOf(HttpException);
       await expect(removePromise).rejects.toThrow('remove failure');
+    });
+  });
+
+  describe('rescheduleBooking', () => {
+    const rescheduleDto = {
+      old_booking_id: 'booking-old',
+      class_id: 'class-instance-2',
+      studio_id: 'studio-1',
+      date: new Date('2030-01-15T00:00:00.000Z'),
+      is_waitlist: false,
+      instance: true,
+    };
+
+    it('throws BadRequestException when old booking credit type is PURCHASED', async () => {
+      prismaService.booking.findUniqueOrThrow.mockResolvedValue({
+        ...buildFullBooking({ id: 'booking-old', user_id: 'user-1' }),
+        credit_record: buildCreditTransaction({
+          credit_type: CreditType.PURCHASED,
+        }),
+      } as any);
+
+      await expect(
+        service.rescheduleBooking('user-1', rescheduleDto),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.rescheduleBooking('user-1', rescheduleDto),
+      ).rejects.toThrow('Purchased bookings cannot be rescheduled.');
+    });
+
+    it('preserves NONEXPIRING credit type when rescheduling', async () => {
+      prismaService.booking.findUniqueOrThrow.mockResolvedValue({
+        ...buildFullBooking({ id: 'booking-old', user_id: 'user-1' }),
+        credit_record: buildCreditTransaction({
+          credit_type: CreditType.NONEXPIRING,
+        }),
+      } as any);
+
+      const removeBookingSpy = jest
+        .spyOn(service as any, 'removeBooking')
+        .mockResolvedValue(buildFullBooking({ id: 'booking-old' }));
+      const createSpy = jest
+        .spyOn(service, 'create')
+        .mockResolvedValue(buildFullBooking({ id: 'booking-new' }) as any);
+
+      analyticsService.track.mockResolvedValue(undefined);
+      prismaService.user.findUniqueOrThrow.mockResolvedValue(
+        buildUser() as any,
+      );
+
+      await service.rescheduleBooking('user-1', rescheduleDto);
+
+      expect(removeBookingSpy).toHaveBeenCalledWith('booking-old', {
+        isRescheduled: true,
+      });
+      expect(createSpy).toHaveBeenCalledWith(
+        'user-1',
+        expect.objectContaining({ credit_type: CreditType.NONEXPIRING }),
+      );
+    });
+
+    it('passes REGULAR credit type when rescheduling a REGULAR booking', async () => {
+      prismaService.booking.findUniqueOrThrow.mockResolvedValue({
+        ...buildFullBooking({ id: 'booking-old', user_id: 'user-1' }),
+        credit_record: buildCreditTransaction({
+          credit_type: CreditType.REGULAR,
+        }),
+      } as any);
+
+      jest
+        .spyOn(service as any, 'removeBooking')
+        .mockResolvedValue(buildFullBooking({ id: 'booking-old' }));
+      const createSpy = jest
+        .spyOn(service, 'create')
+        .mockResolvedValue(buildFullBooking({ id: 'booking-new' }) as any);
+
+      analyticsService.track.mockResolvedValue(undefined);
+      prismaService.user.findUniqueOrThrow.mockResolvedValue(
+        buildUser() as any,
+      );
+
+      await service.rescheduleBooking('user-1', rescheduleDto);
+
+      expect(createSpy).toHaveBeenCalledWith(
+        'user-1',
+        expect.objectContaining({ credit_type: CreditType.REGULAR }),
+      );
     });
   });
 });
