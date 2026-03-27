@@ -1466,10 +1466,11 @@ export class BookingService {
       throw new BadRequestException('This booking has already been cancelled.');
     }
 
-    const newBooking = await this.create(userId, rescheduleBookingDto);
+    // First remove old booking to free up credits
     await this.removeBooking(rescheduleBookingDto.old_booking_id, {
       isRescheduled: true,
     });
+    const newBooking = await this.create(userId, rescheduleBookingDto);
 
     // Segment call
     try {
