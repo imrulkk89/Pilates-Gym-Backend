@@ -2,12 +2,12 @@ import { CreditType } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsDate,
+  IsEnum,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
-  IsEnum,
-  IsDate,
 } from 'class-validator';
 
 export class CreateBookingDto {

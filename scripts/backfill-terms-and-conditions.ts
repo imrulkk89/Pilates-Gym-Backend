@@ -51,14 +51,11 @@ async function main() {
         user_id: { in: userIds },
         type: LegalDocumentType.TERMS_CONDITIONS,
       },
-      select: { user_id: true, accepted_at: true },
+      select: { user_id: true },
     });
 
-    // Create a Set for fast lookup
-    const existingAcceptanceKeys = new Set(
-      existingAcceptances.map(
-        (a) => `${a.user_id}_${a.accepted_at.getTime()}`,
-      ),
+    const usersWithAcceptance = new Set(
+      existingAcceptances.map((a) => a.user_id),
     );
 
     // Process users here (e.g., backfill terms and conditions)
@@ -72,13 +69,18 @@ async function main() {
     for (const user of users) {
       console.log(`Processing user ${user.id}`);
 
-      if (!user.country?.terms_url) {
+      const regionalUrls = user.country?.regional_urls as
+        | Record<string, string>
+        | null
+        | undefined;
+      const termsUrl = regionalUrls?.terms_url;
+
+      if (!termsUrl) {
         console.warn(`User ${user.id} has no country or terms_url, skipping`);
         continue;
       }
 
-      const acceptanceKey = `${user.id}_${user.created_at.getTime()}`;
-      if (existingAcceptanceKeys.has(acceptanceKey)) {
+      if (usersWithAcceptance.has(user.id)) {
         console.log(`User ${user.id} already has acceptance record, skipping`);
         continue;
       }
@@ -87,7 +89,7 @@ async function main() {
         user_id: user.id,
         type: LegalDocumentType.TERMS_CONDITIONS,
         accepted_at: user.created_at,
-        details: user.country.terms_url,
+        details: termsUrl,
       });
     }
 
@@ -101,7 +103,9 @@ async function main() {
     totalCount += users.length;
     lastId = users[users.length - 1].id;
 
-    console.log(`Processed batch of ${users.length} users (total: ${totalCount})`);
+    console.log(
+      `Processed batch of ${users.length} users (total: ${totalCount})`,
+    );
   }
 
   console.log(`Finished processing ${totalCount} users`);
@@ -119,8 +123,8 @@ main()
   })
   .catch(async (e) => {
     recordError(e, 'Backfill Terms and Conditions script');
-     await prisma.$disconnect();
-     await Sentry.close(1000);
+    await prisma.$disconnect();
+    await Sentry.close(1000);
 
     console.log('Close Sentry');
     console.log('Prisma disconnected');

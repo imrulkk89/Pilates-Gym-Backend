@@ -1,3 +1,9 @@
+---
+name: create-branch
+description: Create Branch
+disable-model-invocation: true
+---
+
 # Create Branch
 
 Args: `base` (default: `staging`), `name` (required, e.g. `feat/PPD-####-description`)

@@ -381,13 +381,13 @@ export class WebhookService {
       }
 
       try {
-        const isBillingAddressRequired =
-          subscription.user?.country?.require_billing_address ?? false;
+        const showSalesTax =
+          subscription.user?.country?.show_sales_tax ?? false;
         const estimateBillDetails =
           await this.subscriptionService.createNextBillingEstimate(
             subscription.chargebee_id,
-            isBillingAddressRequired,
-            { subscription: subscription },
+            showSalesTax,
+            { subscription },
           );
 
         await this.analyticsService.track(

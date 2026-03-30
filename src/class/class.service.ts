@@ -1,16 +1,15 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, WeekDay } from '@prisma/client';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { addDays, endOfDay, format, startOfDay } from 'date-fns';
+import { addDays, endOfDay, format, isAfter, startOfDay } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import { LogExecutionTime } from 'src/decorators/performance.decorator';
 import { ORIENTATION_CLASS_TYPE_NAME } from 'src/common/constants';
+import { LogExecutionTime } from 'src/decorators/performance.decorator';
+import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
 export class ClassService {
   constructor(private readonly prismaService: PrismaService) {}
 
-  @LogExecutionTime()
   async getOfferedClass(
     studioId: string,
     weekDay: WeekDay,
@@ -125,7 +124,6 @@ export class ClassService {
     return result.filter((item) => !!item);
   }
 
-  @LogExecutionTime()
   async getClassInstances(
     classTemplateIds: string[],
     startDate: Date,
@@ -177,19 +175,30 @@ export class ClassService {
   async getOrientationClasses(studioId: string) {
     const studio = await this.prismaService.homeStudio.findUnique({
       where: { id: studioId },
+      include: {
+        capacity_settings: true,
+      },
     });
 
     if (!studio) {
       throw new NotFoundException(`Studio with id "${studioId}" not found`);
     }
 
-    const studioToday = format(toZonedTime(new Date(), studio.timezone), 'yyyy-MM-dd');
+    const studioLaunchDate = studio.capacity_settings.launch_date;
+    const rangeStartDate = isAfter(studioLaunchDate, new Date())
+      ? studioLaunchDate
+      : new Date();
+
+    const rangeStartDateFormatted = format(
+      toZonedTime(rangeStartDate, studio.timezone),
+      'yyyy-MM-dd',
+    );
 
     const queryString: Prisma.Sql = Prisma.sql`
       WITH dates AS (
         SELECT d::DATE AS class_date,
                UPPER(TO_CHAR(d, 'FMDAY')) AS day_name
-        FROM generate_series(${studioToday}::DATE, ${studioToday}::DATE + INTERVAL '20 days', '1 day') AS d
+        FROM generate_series(${rangeStartDateFormatted}::DATE, ${rangeStartDateFormatted}::DATE + INTERVAL '20 days', '1 day') AS d
       )
       SELECT
         BS.class_size,
@@ -219,7 +228,7 @@ export class ClassService {
         AND SCH.start_date <= dates.class_date
         AND (SCH.end_date >= dates.class_date OR SCH.end_date IS NULL)
         AND LOWER(CT.name) = ${ORIENTATION_CLASS_TYPE_NAME.toLowerCase()}
-        AND dates.class_date > ${studioToday}::DATE
+        AND dates.class_date > ${rangeStartDateFormatted}::DATE
       ORDER BY dates.class_date, CTE.start_time;
     `;
 
@@ -230,9 +239,15 @@ export class ClassService {
       return [];
     }
 
-    const nowInStudioTz = toZonedTime(new Date(), studio.timezone);
-    const startDate = fromZonedTime(startOfDay(nowInStudioTz), studio.timezone);
-    const endDate = fromZonedTime(endOfDay(addDays(nowInStudioTz, 20)), studio.timezone);
+    const rangeStartInStudioTz = toZonedTime(rangeStartDate, studio.timezone);
+    const startDate = fromZonedTime(
+      startOfDay(rangeStartInStudioTz),
+      studio.timezone,
+    );
+    const endDate = fromZonedTime(
+      endOfDay(addDays(rangeStartInStudioTz, 20)),
+      studio.timezone,
+    );
 
     const classTemplateIds = classTemplateList.map(
       (template) => template.class_id,
@@ -249,7 +264,10 @@ export class ClassService {
         toZonedTime(instance.start_date, studio.timezone),
         'yyyy-MM-dd',
       );
-      classInstancesMap.set(`${instance.class_template_id}_${dateKey}`, instance);
+      classInstancesMap.set(
+        `${instance.class_template_id}_${dateKey}`,
+        instance,
+      );
     });
 
     const result = classTemplateList.map((classTemplate) => {

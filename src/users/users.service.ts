@@ -1264,7 +1264,10 @@ export class UsersService {
     }
   }
 
-  async upsertUserMeta(userId: string, data: UpsertUserMetaDto): Promise<UserMeta> {
+  async upsertUserMeta(
+    userId: string,
+    data: UpsertUserMetaDto,
+  ): Promise<UserMeta> {
     try {
       return await this.prismaService.userMeta.upsert({
         where: { user_id: userId },

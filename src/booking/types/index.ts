@@ -61,7 +61,7 @@ export type BookingWithUserAndStudio = Prisma.BookingGetPayload<{
 
 export type BookingWithUserAndStudioAndState = Prisma.BookingGetPayload<{
   include: {
-    user: true,
-    studio: { include: { booking_settings: true, state: true } };
+    user: true;
+    studio: { include: { booking_settings: true; state: true } };
   };
 }>;

@@ -1,26 +1,27 @@
 import {
-  Controller,
-  Get,
-  Post,
   Body,
-  Param,
-  Query,
+  Controller,
   Delete,
+  Get,
+  Param,
+  Post,
+  Query,
   Req,
   UseGuards,
   UsePipes,
 } from '@nestjs/common';
 import { Request } from 'express';
-import { BookingService } from './booking.service';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
-import { BookGuard } from './guards/book.guard';
-import { PastClassGuard } from './guards/past-class.guard';
 import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
-import { RemoveBulkBookingDto } from './dto/remove-bulk-booking.dto';
+import { BookingService } from './booking.service';
 import {
   AdminCreateBookingDto,
   CreateBookingDto,
 } from './dto/create-booking.dto';
+import { RemoveBulkBookingDto } from './dto/remove-bulk-booking.dto';
+import { RescheduleBookingDto } from './dto/reschedule-booking.dto';
+import { BookGuard } from './guards/book.guard';
+import { PastClassGuard } from './guards/past-class.guard';
 import { AuditTimestampPipe } from './pipes/audit-timestamp.pipe';
 
 @Controller('booking')
@@ -92,5 +93,16 @@ export class BookingController {
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.bookingService.removeSingleBooking(id);
+  }
+
+  @UseGuards(AccessTokenGuard, BookGuard)
+  @Post('reschedule')
+  @UsePipes(AuditTimestampPipe)
+  reschedule(
+    @Req() req: Request,
+    @Body() rescheduleBookingDto: RescheduleBookingDto,
+  ) {
+    const userId = req.user['sub'];
+    return this.bookingService.rescheduleBooking(userId, rescheduleBookingDto);
   }
 }

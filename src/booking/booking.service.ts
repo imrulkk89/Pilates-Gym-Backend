@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   HttpException,
   HttpStatus,
@@ -31,28 +32,31 @@ import {
   bookingCancelDueToAccountDeletionEmail,
   bookingCancelDueToDowngradeEmail,
 } from 'src/common/constants/email';
+import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorator';
 import { CreditHistoryService } from 'src/credit-history/credit-history.service';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
 import { HelperService } from 'src/helpers/helper.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
+import { NotificationsService } from 'src/notifications/notifications.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { bookingCommonMetrics } from 'src/segment/common/metrics';
+import { prefixKeys } from 'src/segment/common/utils';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { StudioService } from 'src/studio/studio.service';
 import { BookingHelperService } from './booking-helper.service';
 import {
   AdminCreateBookingDto,
   CreateBookingDto,
 } from './dto/create-booking.dto';
+import { RescheduleBookingDto } from './dto/reschedule-booking.dto';
 import {
   BookingDetails,
   BookingWithUserAndStudioAndState,
   WaitlistInfo,
 } from './types';
 import { WaitlistService } from './waitlist.service';
-import { NotificationsService } from 'src/notifications/notifications.service';
-import { StudioService } from 'src/studio/studio.service';
 
 @Injectable()
 export class BookingService {
@@ -206,7 +210,10 @@ export class BookingService {
         createBookingDto.date,
       );
 
-    if (!isCreditAvailable && createBookingDto.credit_type !== 'PURCHASED') {
+    if (
+      !isCreditAvailable &&
+      createBookingDto.credit_type !== CreditType.PURCHASED
+    ) {
       throw new HttpException(
         'Insufficient credits!',
         HttpStatus.UNPROCESSABLE_ENTITY,
@@ -214,7 +221,7 @@ export class BookingService {
     }
 
     let purchaseClassInvoiceId = null;
-    if (createBookingDto.credit_type === 'PURCHASED') {
+    if (createBookingDto.credit_type === CreditType.PURCHASED) {
       try {
         const [singleClassPriceId, studioShippingAddress] = await Promise.all([
           this.helperService.getPriceIdFromUserPlanSet(
@@ -257,13 +264,10 @@ export class BookingService {
     // Record credit history record, if not waitlist:
     let creditTransaction = null;
     if (!createBookingDto.is_waitlist) {
-      const creditTypeEnum: CreditType =
-        CreditType[createBookingDto.credit_type as keyof typeof CreditType];
-
       creditTransaction = await this.creditHistoryService.create({
         user_id: userId,
         reason: 'booking',
-        credit_type: creditTypeEnum,
+        credit_type: createBookingDto.credit_type,
       });
     }
 
@@ -289,6 +293,7 @@ export class BookingService {
           include: { booking_settings: true, state: true },
         },
         user: true,
+        credit_record: true,
       },
     });
 
@@ -296,7 +301,7 @@ export class BookingService {
 
     // Send email + call segment for no credits if needed
     if (
-      createBookingDto.credit_type !== 'PURCHASED' &&
+      createBookingDto.credit_type !== CreditType.PURCHASED &&
       !(await this.bookingHelperService.isCreditAvailable(
         userId,
         createBookingDto.credit_type,
@@ -370,7 +375,7 @@ export class BookingService {
         metrics.join_waitinglist_date = booking.created_at;
       }
 
-      if (createBookingDto.credit_type === 'PURCHASED') {
+      if (createBookingDto.credit_type === CreditType.PURCHASED) {
         eventName = 'BUYS_SINGLE_CLASS';
         metrics.purchase_date = booking.created_at;
       }
@@ -656,9 +661,14 @@ export class BookingService {
     }
   }
 
-  async removeSingleBooking(id: string) {
+  async removeSingleBooking(
+    id: string,
+    { isRescheduled = false }: { isRescheduled?: boolean } = {},
+  ) {
     try {
-      const removedBooking: any = await this.removeBooking(id);
+      const removedBooking: any = await this.removeBooking(id, {
+        isRescheduled,
+      });
 
       // Send booking cancellation email
       const removedBookingZonedDate = toZonedTime(
@@ -823,7 +833,10 @@ export class BookingService {
     return removedBookings;
   }
 
-  private async removeBooking(id: string) {
+  private async removeBooking(
+    id: string,
+    { isRescheduled = false }: { isRescheduled?: boolean } = {},
+  ) {
     try {
       const removedBooking = await this.prismaService.booking.update({
         where: { id },
@@ -929,11 +942,11 @@ export class BookingService {
         await this.creditHistoryService.update(
           removedBooking.credit_history_id,
           {
-            reason: 'booking_cancelled',
+            reason: isRescheduled ? 'booking_rescheduled' : 'booking_cancelled',
           },
         );
 
-        if (removedBooking.credit_record.credit_type === 'PURCHASED') {
+        if (removedBooking.credit_record.credit_type === CreditType.PURCHASED) {
           const { invoice, transaction, credit_note } =
             await this.chargebeeService.refundSingleClassPurchase(
               removedBooking.invoice.chargebee_id,
@@ -986,7 +999,7 @@ export class BookingService {
             const isCreditAvailable: boolean =
               await this.bookingHelperService.isCreditAvailable(
                 deqeueWaitList[index].user_id,
-                'REGULAR',
+                CreditType.REGULAR,
                 removedBooking.date,
               );
 
@@ -996,14 +1009,11 @@ export class BookingService {
           }
 
           if (index < deqeueWaitList.length) {
-            const creditTypeEnum: CreditType =
-              CreditType['REGULAR' as keyof typeof CreditType];
-
             // Charge credit when promotion from waitlist
             const creditTransaction = await this.creditHistoryService.create({
               user_id: deqeueWaitList[index].user_id,
               reason: 'booking',
-              credit_type: creditTypeEnum,
+              credit_type: CreditType.REGULAR,
             });
 
             // Promote booking
@@ -1425,5 +1435,85 @@ export class BookingService {
         Sentry.captureException(error);
       });
     }
+  }
+
+  @CatchWithSentry('Failed to reschedule booking', {
+    rethrowError: true,
+    rethrowStatusCode: HttpStatus.UNPROCESSABLE_ENTITY,
+  })
+  async rescheduleBooking(
+    userId: string,
+    rescheduleBookingDto: RescheduleBookingDto,
+  ) {
+    // Add related fields for analytics
+    const oldBooking = await this.prismaService.booking.findUniqueOrThrow({
+      where: { id: rescheduleBookingDto.old_booking_id },
+      include: {
+        class: { include: { class_type: true } },
+        studio: { include: { booking_settings: true } },
+        credit_record: true,
+      },
+    });
+
+    if (oldBooking.user_id !== userId) {
+      throw new ForbiddenException(
+        'You are not authorized to cancel this booking.',
+      );
+    }
+
+    if (oldBooking.deleted_at) {
+      throw new BadRequestException('This booking has already been cancelled.');
+    }
+
+    const creditType = oldBooking.credit_record?.credit_type;
+
+    if (creditType === CreditType.PURCHASED) {
+      throw new BadRequestException(
+        'Purchased bookings cannot be rescheduled.',
+      );
+    }
+
+    // First remove old booking to free up credits
+    await this.removeBooking(rescheduleBookingDto.old_booking_id, {
+      isRescheduled: true,
+    });
+    const newBooking = await this.create(userId, {
+      ...rescheduleBookingDto,
+      credit_type: creditType ?? CreditType.REGULAR,
+    });
+
+    // Segment call
+    try {
+      const user = await this.prismaService.user.findUniqueOrThrow({
+        where: { id: newBooking.user_id },
+        include: {
+          subscription: { include: { chargebee: true } },
+          country: { include: { door_access_provider: true } },
+        },
+      });
+
+      const metrics = bookingCommonMetrics(user, newBooking);
+      const oldBookingMetrics = bookingCommonMetrics(user, oldBooking);
+
+      await this.analyticsService.track(
+        'Class_Rescheduled',
+        { userId: newBooking.user_id },
+        {
+          ...prefixKeys('new', metrics),
+          ...prefixKeys('old', oldBookingMetrics),
+        },
+      );
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Reschedule booking - Segment error');
+        scope.setExtras({
+          oldBookingId: rescheduleBookingDto.old_booking_id,
+          newBookingId: newBooking.id,
+        });
+        Sentry.captureException(error);
+      });
+    }
+
+    return newBooking;
   }
 }

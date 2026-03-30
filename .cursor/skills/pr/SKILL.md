@@ -1,3 +1,9 @@
+---
+name: pr
+description: Create Pull Request
+disable-model-invocation: true
+---
+
 # Create Pull Request
 
 1. **Analyze**: `git diff` staged/unstaged changes.

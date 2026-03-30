@@ -1,15 +1,14 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { LogExecutionTime } from 'src/decorators/performance.decorator';
+import { Address } from 'src/chargebee/types';
+import { formatStudioShippingAddressForChargebee } from 'src/helpers/shipping-address';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { getAddressString } from 'src/studio/helpers/get-address-string';
+import getStudioFacilities from 'src/studio/helpers/get-studio-facilities';
+import getStudioSocials from 'src/studio/helpers/get-studio-socials';
+import { getHoursStrings } from 'src/studio/helpers/get-working-hours-string';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { CreateWaitlistDto } from './dto/create-waitlist.dto';
 import { StudioWithDetailsAndMemberStats } from './types';
-import { getHoursStrings } from 'src/studio/helpers/get-working-hours-string';
-import getStudioFacilities from 'src/studio/helpers/get-studio-facilities';
-import getStudioSocials from 'src/studio/helpers/get-studio-socials';
-import { getAddressString } from 'src/studio/helpers/get-address-string';
-import { formatStudioShippingAddressForChargebee } from 'src/helpers/shipping-address';
-import { Address } from 'src/chargebee/types';
 
 @Injectable()
 export class StudioService {
@@ -102,7 +101,7 @@ export class StudioService {
       result.map((r) => [r.studio_id, r._count._all]),
     );
 
-    return isArray ? countMap : (countMap.get(studioIds[0]) ?? 0);
+    return isArray ? countMap : countMap.get(studioIds[0]) ?? 0;
   }
 
   async getPeakSubsCount(studioId: string): Promise<number>;
@@ -156,7 +155,6 @@ export class StudioService {
     return studio;
   }
 
-  @LogExecutionTime()
   async findAllByState(stateId: string) {
     const allStudiosInState = await this.prismaService.homeStudio.findMany({
       where: {
