@@ -1,5 +1,5 @@
-import { UNLOCK_WINDOW_MINUTES_BEFORE_START } from "src/door-access/helpers/door-access.constants";
-import { DoorUnlockStatusResponseType } from "src/door-access/types/door-unlock-status-response-type.enum";
+import { UNLOCK_WINDOW_MINUTES_BEFORE_START } from 'src/door-access/helpers/door-access.constants';
+import { DoorUnlockStatusResponseType } from 'src/door-access/types/door-unlock-status-response-type.enum';
 
 export enum ActivityType {
   LOCK_UNLOCK_SUCCESS = 'lock.unlock.success',
@@ -22,7 +22,7 @@ export const ActivityTypes = {
 };
 
 /**
- * Event labels for activity tracking `event_data.event_label` field. 
+ * Event labels for activity tracking `event_data.event_label` field.
  * @example
  * {
  *   event_data: {
@@ -50,7 +50,7 @@ export type UserActivityMetricsFavoriteClassTime = {
 };
 
 export type UserActivityMetrics = {
-  booked_classes_this_month: number;
+  attended_classes_this_month: number;
   total_attended_classes: number;
   total_pilates_time: number;
   class_type_counts: UserActivityMetricsClassTypeCount[];
