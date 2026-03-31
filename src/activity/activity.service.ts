@@ -99,13 +99,18 @@ export class ActivityService {
       studioTimezone,
     );
 
-    const bookedClassesThisMonth = await this.prismaService.booking.count({
+    const attendedClassesThisMonth = await this.prismaService.booking.count({
       where: {
         user_id: userId,
         deleted_at: null,
         date: {
           gte: monthStartUtc,
           lt: monthEndUtc,
+        },
+        activity: {
+          some: {
+            type: ActivityType.BOOKING_ATTENDED,
+          },
         },
       },
     });
@@ -210,7 +215,7 @@ export class ActivityService {
     const showFavoriteTime = totalClasses >= 5 || favoriteTimeCount > 1;
 
     return {
-      booked_classes_this_month: bookedClassesThisMonth,
+      attended_classes_this_month: attendedClassesThisMonth,
       total_attended_classes: totalAttendedClasses,
       total_pilates_time: totalPilatesTime,
       class_type_counts: classTypeCounts,
