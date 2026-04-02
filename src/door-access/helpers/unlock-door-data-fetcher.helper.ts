@@ -25,7 +25,7 @@ export class UnlockDoorDataFetcher {
     private readonly bookingService: BookingService,
     private readonly invoiceService: InvoiceService,
   ) {
-    this.bookingsHelper = new BookingsHelper(this.bookingService);
+    this.bookingsHelper = new BookingsHelper();
   }
 
   /**

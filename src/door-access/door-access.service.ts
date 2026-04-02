@@ -20,6 +20,7 @@ import { BookingService } from 'src/booking/booking.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { AccessControlType } from '@prisma/client';
 import { ActivityTrackingHelper } from './helpers/activity-tracking.helper';
+import { BookingsHelper } from './helpers/bookings.helper';
 
 /**
  * Service that provides a clean, provider-agnostic interface for door access operations.
@@ -196,10 +197,12 @@ export class DoorAccessService {
     if (studioError) return studioError;
 
     // Create activity tracking helper once and reuse it for all validation errors and unlock tracking
+    const bookingsHelper = new BookingsHelper();
     const activityTrackingHelper = new ActivityTrackingHelper(
       this.prismaService,
       this.activityService,
       this.analyticsService,
+      bookingsHelper,
     );
 
     // Validation scenarios
