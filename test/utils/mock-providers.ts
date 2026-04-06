@@ -15,6 +15,7 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { StudioService } from 'src/studio/studio.service';
 import { SUBSCRIPTION_REPOSITORY_INTERFACE } from 'src/subscriptions/repository/subscription.repository.interface';
+import { StreakService } from 'src/streak/streak.service';
 
 const providerWithValue = (
   provide: any,
@@ -178,6 +179,20 @@ export const mockCreditHistoryRepository = (
       creditHistory: jest.fn(),
       nonExpiringCreditStatus: jest.fn(),
       nonExpiringCreditHistory: jest.fn(),
+    },
+    overrides,
+  );
+
+export const mockStreakService = (
+  overrides: Record<string, any> = {},
+): Provider =>
+  providerWithValue(
+    StreakService,
+    {
+      getStreakData: jest.fn(),
+      handleClassAttended: jest.fn(),
+      processWeeklyStreakCheck: jest.fn(),
+      getAtRiskUsers: jest.fn(),
     },
     overrides,
   );

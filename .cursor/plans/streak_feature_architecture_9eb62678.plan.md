@@ -4,7 +4,7 @@ overview: Design and implement a "Weekly Streak" feature that tracks consecutive
 todos:
   - id: ppd-2727-data-model-logic-api
     content: 'PPD-2727: Data model, calculation logic & API endpoint. Create Prisma schema (UserStreak model only), run migration, create StreakModule/StreakService/StreakController/DTOs, implement getStreakData(), handleClassAttended(), processWeeklyStreakCheck(), getAtRiskUsers(). Register StreakModule in AppModule.'
-    status: pending
+    status: in_progress
   - id: ppd-2728-checkin-trigger
     content: 'PPD-2728: Centralised check-in trigger. Integrate StreakService into DoorAccessModule and pass to ActivityTrackingHelper for Verkada path. Add streakService.handleClassAttended() to Kisi webhook path in webhook.service.ts. Both paths call the same StreakService method.'
     status: pending
