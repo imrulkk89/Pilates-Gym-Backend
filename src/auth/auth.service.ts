@@ -1,9 +1,13 @@
+import * as crypto from 'crypto';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   HttpException,
   HttpStatus,
   Injectable,
+  NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -15,6 +19,7 @@ import { format } from 'date-fns';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { UsersService } from 'src/users/users.service';
 import { AuthDto } from './dto/auth.dto';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
@@ -40,6 +45,7 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly prisma: PrismaService,
     private readonly subscriptionService: SubscriptionsService,
     private readonly socketlabsService: SocketlabsService,
     private readonly analyticsService: AnalyticsService,
@@ -516,6 +522,206 @@ export class AuthService {
       throw new HttpException(
         error?.error_msg ?? 'Error deleting user',
         HttpStatus.BAD_REQUEST,
+      );
+    }
+  }
+
+  async registerDevice(userId: string, deviceId: string) {
+    try {
+      const secret = crypto.randomBytes(32).toString('base64');
+
+      await this.prisma.$transaction(async (tx) => {
+        const existing = await tx.deviceKey.findUnique({
+          where: { deviceId },
+        });
+
+        if (existing && existing.userId !== userId) {
+          throw new ConflictException(
+            'Device is already registered to another user',
+          );
+        }
+
+        if (existing) {
+          await tx.deviceKey.update({
+            where: { deviceId },
+            data: { secretKey: secret },
+          });
+        } else {
+          await tx.deviceKey.create({
+            data: { userId, deviceId, secretKey: secret },
+          });
+        }
+      });
+
+      return { secret };
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Biometric register device');
+        scope.setExtras({ userId, deviceId });
+        Sentry.captureException(error);
+      });
+      throw new HttpException(
+        'Biometric registration failed',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  async createBiometricChallenge(deviceId: string) {
+    try {
+      const device = await this.prisma.deviceKey.findUnique({
+        where: { deviceId },
+      });
+
+      if (!device) {
+        throw new NotFoundException('Device not registered');
+      }
+
+      const nonce = crypto.randomBytes(32).toString('base64url');
+
+      const challenge = await this.prisma.biometricChallenge.create({
+        data: {
+          deviceId,
+          nonce,
+          used: false,
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      });
+
+      return { challengeId: challenge.id, challenge: nonce };
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Biometric challenge');
+        scope.setExtras({ deviceId });
+        Sentry.captureException(error);
+      });
+      throw new HttpException(
+        'Biometric challenge failed',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  async verifyBiometricChallenge(
+    challengeId: string,
+    signature: string,
+    deviceId: string,
+  ) {
+    try {
+      const claimed = await this.prisma.biometricChallenge.updateMany({
+        where: {
+          id: challengeId,
+          deviceId,
+          used: false,
+          expiresAt: { gte: new Date() },
+        },
+        data: { used: true },
+      });
+
+      if (claimed.count === 0) {
+        const ch = await this.prisma.biometricChallenge.findUnique({
+          where: { id: challengeId },
+        });
+
+        if (!ch || ch.deviceId !== deviceId) {
+          throw new BadRequestException('Invalid challenge');
+        }
+        if (ch.used) {
+          throw new BadRequestException('Challenge already used');
+        }
+        throw new BadRequestException('Challenge expired');
+      }
+
+      const updated = await this.prisma.biometricChallenge.findUnique({
+        where: { id: challengeId },
+      });
+
+      const device = await this.prisma.deviceKey.findUnique({
+        where: { deviceId },
+        include: { user: true },
+      });
+
+      if (!device) {
+        throw new BadRequestException('Device not registered');
+      }
+
+      const expected = crypto
+        .createHmac('sha256', new Uint8Array(Buffer.from(device.secretKey, 'base64')))
+        .update(new Uint8Array(Buffer.from(updated.nonce, 'base64url')))
+        .digest('base64');
+
+      const expectedBuf = new Uint8Array(Buffer.from(expected));
+      const signatureBuf = new Uint8Array(Buffer.from(signature));
+
+      if (expectedBuf.length !== signatureBuf.length) {
+        throw new UnauthorizedException('Invalid signature');
+      }
+
+      const valid = crypto.timingSafeEqual(expectedBuf, signatureBuf);
+
+      if (!valid) {
+        throw new UnauthorizedException('Invalid signature');
+      }
+
+      const token = await this.getTokens(device.userId, device.user.email);
+      await this.updateRefreshToken(device.userId, token.refreshToken);
+      const subscription = await this.subscriptionService.findByUserId(
+        device.userId,
+      );
+
+      this.cleanupExpiredChallenges();
+
+      return { ...token, subscription };
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Biometric verify');
+        scope.setExtras({ challengeId, deviceId });
+        Sentry.captureException(error);
+      });
+      throw new HttpException(
+        'Biometric verification failed',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  private async cleanupExpiredChallenges() {
+    await this.prisma.biometricChallenge.deleteMany({
+      where: {
+        OR: [{ used: true }, { expiresAt: { lt: new Date() } }],
+      },
+    }).catch((error) => {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Biometric cleanup expired challenges');
+        Sentry.captureException(error);
+      });
+    });
+  }
+
+  async revokeDevice(userId: string, deviceId: string) {
+    try {
+      const result = await this.prisma.deviceKey.deleteMany({
+        where: { deviceId, userId },
+      });
+
+      if (result.count === 0) {
+        throw new NotFoundException('Device not found');
+      }
+
+      return { success: true };
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Biometric revoke device');
+        scope.setExtras({ userId, deviceId });
+        Sentry.captureException(error);
+      });
+      throw new HttpException(
+        'Biometric revocation failed',
+        HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
   }

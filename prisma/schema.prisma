@@ -263,8 +263,30 @@ model User {
   ratings                ClassRating[]
   userClassPreferences   UserClassPreferences?
   userMeta               UserMeta?
+  deviceKeys             DeviceKey[]
 
   @@index([invite_code, deleted_at], map: "idx_user_invite_deleted")
+}
+
+model DeviceKey {
+  id        String   @id @default(uuid())
+  userId    String
+  deviceId  String   @unique
+  secretKey String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model BiometricChallenge {
+  id        String   @id @default(uuid())
+  deviceId  String
+  nonce     String
+  used      Boolean  @default(false)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([deviceId])
+  @@index([expiresAt])
 }
 
 enum InviteFlowType {
