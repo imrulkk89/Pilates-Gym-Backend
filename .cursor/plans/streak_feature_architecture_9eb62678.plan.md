@@ -3,13 +3,8 @@ name: Streak Feature Architecture
 overview: Design and implement a "Weekly Streak" feature that tracks consecutive weeks of class attendance, updates streaks on check-in, runs weekly cron jobs for streak loss detection and push notifications, and exposes an API for the mobile app.
 todos:
   - id: ppd-2727-data-model-logic-api
-<<<<<<< HEAD
-    content: 'PPD-2727: Data model, calculation logic & API endpoint. Create Prisma schema (UserStreak model only), run migration, create StreakModule/StreakService/StreakController/DTOs, implement getStreakData(), handleClassAttended(), processWeeklyStreakCheck(), getAtRiskUsers(). Register StreakModule in AppModule.'
-    status: in_progress
-=======
     content: 'PPD-2727: Data model, calculation logic & API endpoint. Create Prisma schema (UserStreak model), run migration, create StreakModule/StreakService/StreakController/DTOs, implement getStreakData(), handleClassAttended(), processWeeklyStreakCheck(), getAtRiskUsers(). Register StreakModule in AppModule. Unit tests for StreakService written (21 passing). tsconfig.json updated to include test/**/*.'
     status: completed
->>>>>>> PPD-2724/streaks-architecture
   - id: ppd-2728-checkin-trigger
     content: 'PPD-2728: Centralised check-in trigger. Inject StreakService into DoorAccessService; call streakService.handleClassAttended() after bookingAttendedResult.isFirstCheckin === true in door-access.service.ts. Add the same call to Kisi webhook path in webhook.service.ts. Import StreakModule in DoorAccessModule and WebhookModule.'
     status: pending
