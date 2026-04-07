@@ -3,10 +3,15 @@ name: Streak Feature Architecture
 overview: Design and implement a "Weekly Streak" feature that tracks consecutive weeks of class attendance, updates streaks on check-in, runs weekly cron jobs for streak loss detection and push notifications, and exposes an API for the mobile app.
 todos:
   - id: ppd-2727-data-model-logic-api
+<<<<<<< HEAD
     content: 'PPD-2727: Data model, calculation logic & API endpoint. Create Prisma schema (UserStreak model only), run migration, create StreakModule/StreakService/StreakController/DTOs, implement getStreakData(), handleClassAttended(), processWeeklyStreakCheck(), getAtRiskUsers(). Register StreakModule in AppModule.'
     status: in_progress
+=======
+    content: 'PPD-2727: Data model, calculation logic & API endpoint. Create Prisma schema (UserStreak model), run migration, create StreakModule/StreakService/StreakController/DTOs, implement getStreakData(), handleClassAttended(), processWeeklyStreakCheck(), getAtRiskUsers(). Register StreakModule in AppModule. Unit tests for StreakService written (21 passing). tsconfig.json updated to include test/**/*.'
+    status: completed
+>>>>>>> PPD-2724/streaks-architecture
   - id: ppd-2728-checkin-trigger
-    content: 'PPD-2728: Centralised check-in trigger. Integrate StreakService into DoorAccessModule and pass to ActivityTrackingHelper for Verkada path. Add streakService.handleClassAttended() to Kisi webhook path in webhook.service.ts. Both paths call the same StreakService method.'
+    content: 'PPD-2728: Centralised check-in trigger. Inject StreakService into DoorAccessService; call streakService.handleClassAttended() after bookingAttendedResult.isFirstCheckin === true in door-access.service.ts. Add the same call to Kisi webhook path in webhook.service.ts. Import StreakModule in DoorAccessModule and WebhookModule.'
     status: pending
   - id: ppd-2729-active-streak-api
     content: "PPD-2729: Widget on Activity page and Home page (active streak state). Frontend task -- backend support already covered by StreakResponseDto state='active' from PPD-2727."
@@ -15,22 +20,22 @@ todos:
     content: "PPD-2730: Empty states (no streak + lost streak). Frontend task -- backend support covered by StreakResponseDto state='empty'|'ended' with message.title/subtitle from PPD-2727."
     status: pending
   - id: ppd-2731-weekly-cron-freeze-loss
-    content: 'PPD-2731: Weekly cron for freeze and loss logic. Implement the streak check cron in StreakCronService (dynamic schedule from DB/env). Handles grace period (weeksAbsent=1 -> is_at_risk=true) and streak loss (weeksAbsent>=2 -> reset). weeksAbsent is computed from last_attended_week, not stored. Batch SQL updates for performance.'
+    content: 'PPD-2731: Weekly cron for freeze and loss logic. Create StreakCronService with @Cron() decorators (STREAK_CHECK_CRON env var, default Monday 00:05). Monday cron calls processWeeklyStreakCheck() and enqueues first-notify BullMQ jobs. Create StreakNotificationProcessor for BullMQ streak-notifications queue. Guard by RUN_CRONS env var (same pattern as SchedulerService). Add BullModule.registerQueue to StreakModule.'
     status: pending
   - id: ppd-2732-freeze-state-ui
     content: "PPD-2732: Freeze state UI. Frontend task -- backend support covered by StreakResponseDto state='at_risk' with is_at_risk flag from PPD-2727."
     status: pending
   - id: ppd-2733-push-notification-cron
-    content: "PPD-2733: Push notification cron for freeze nudge. Implement first/second notification crons in StreakCronService (dynamic schedules from DB/env). First notify: at-risk users not yet notified. Second notify: at-risk users who got first but still haven't attended. Uses NotificationsService + PushService (Expo)."
+    content: "PPD-2733: Push notification cron for freeze nudge. Implement Thursday second-notify cron in StreakCronService (STREAK_SECOND_NOTIFY_CRON env var, default Thursday 00:05). Calls getAtRiskUsers('second'), sends push via NotificationsService, sets second_notified_at=now(). StreakNotificationProcessor handles first-notify jobs: sends push, sets first_notified_at=now()."
     status: pending
   - id: ppd-2632-did-you-know-streaks
-    content: 'PPD-2632: Did You Know: Streaks. Add streak-related facts to ActivityService.getUserActivityMetrics() or StreakResponseDto (e.g. streak milestones, personal records). Follows existing show_did_you_know pattern in activityTypes.ts.'
+    content: 'PPD-2632: Did You Know: Streaks. Extend ActivityService.getUserActivityMetrics() to read UserStreak via PrismaService (already injected). Add streak_did_you_know: { show: boolean; message: string } | null to the return type. show=true when current_streak >= 2. Messages keyed on streak milestones (2, 5, 10, 20 weeks). Follows existing show_did_you_know pattern in activityTypes.ts.'
     status: pending
   - id: backfill-migration
-    content: 'Extra: Write one-time migration/seed script to backfill UserStreak for existing users from Activity history (scan BOOKING_ATTENDED records, compute current/longest streaks).'
+    content: 'Extra: Write one-time migration/seed script (scripts/backfill-user-streaks.ts) to backfill UserStreak for existing users from Activity history. Scan BOOKING_ATTENDED records, compute current_streak, longest_streak, last_attended_week, streak_start_date, and is_at_risk for users whose last_attended_week falls in the grace window at run time. Follows pattern of scripts/backfill-signup-booleans.ts.'
     status: pending
-  - id: unit-tests
-    content: 'Extra: Write unit tests for StreakService (streak extension, loss, grace period, edge cases) and StreakCronService (batch processing, notification gating) following booking module test conventions.'
+  - id: unit-tests-cron
+    content: 'Extra: Write unit tests for StreakCronService (batch processing, notification gating, RUN_CRONS guard) following booking module test conventions.'
     status: pending
 isProject: false
 ---
@@ -40,6 +45,7 @@ isProject: false
 ## 1. Business Rules Summary
 
 - **Calendar week** = Monday 00:01 to Sunday 23:59 (in studio timezone).
+- **Week storage timezone**: `last_attended_week` is stored as Monday 00:00:00 **UTC** (the result of converting the studio-local Monday to UTC via `getMonday(now, studioTimezone)`). The cron also computes `previousMonday` in UTC using the same helper with a single reference timezone. This guarantees consistent date comparisons regardless of the user's studio timezone -- no per-user timezone grouping is needed in the cron.
 - **Minimum streak** = 1 week with at least one `BOOKING_ATTENDED` activity.
 - **Forgiveness**: 1 week grace period. Missing 1 week does not break the streak, but missing 2 consecutive weeks does.
 - **Streak update trigger**: First check-in of the week (door access) immediately extends the streak.
@@ -64,8 +70,8 @@ model UserStreak {
   streak_start_date      DateTime?                    // Monday of the week the current streak started
   last_attended_week     DateTime?                    // Monday of the most recent week the user attended
   is_at_risk             Boolean   @default(false)    // true when 1 week missed (grace period active)
-  first_notified_at      DateTime?                    // timestamp of first reminder push (null = not sent)
-  second_notified_at     DateTime?                    // timestamp of second reminder push (null = not sent)
+  first_notified_at      DateTime?                    // cron idempotency guard: null = first push not yet sent this grace cycle
+  second_notified_at     DateTime?                    // cron idempotency guard: null = second push not yet sent this grace cycle
   created_at             DateTime  @default(now())
   updated_at             DateTime  @updatedAt
 
@@ -75,6 +81,38 @@ model UserStreak {
   @@index([last_attended_week])
 }
 ```
+
+### New `UserStreakEvent` Model (audit log)
+
+A lightweight append-only event log alongside `UserStreak`. Written on every significant state transition. Enables analytics queries (`how often do at-risk users recover?`, `distribution of streak lengths`, `when did a user first hit 4 weeks?`) and allows Segment reports to be reconstructed from the DB.
+
+```prisma
+model UserStreakEvent {
+  id           String    @id @default(uuid())
+  user_id      String
+  event_type   UserStreakEventType
+  streak_value Int                  // current_streak at the time of the event
+  week_date    DateTime             // Monday (UTC) of the week this event relates to
+  created_at   DateTime  @default(now())
+
+  user         User      @relation(fields: [user_id], references: [id])
+
+  @@index([user_id])
+  @@index([event_type])
+}
+
+enum UserStreakEventType {
+  STREAK_STARTED
+  STREAK_EXTENDED
+  STREAK_FROZEN      // grace period entered
+  STREAK_RESTORED    // attended during grace period
+  STREAK_LOST
+}
+```
+
+Events are written by `StreakService` on every state change -- never updated or deleted. `UserStreak` remains the fast read-path; `UserStreakEvent` is the historical record.
+
+---
 
 ### Cron schedule configuration (env vars)
 
@@ -173,6 +211,10 @@ if (last_attended_week is null  OR  gap > 2 weeks  OR  (gap === 2 weeks AND is_a
 
 update longest_streak = max(current_streak, longest_streak)
 update last_attended_week = currentWeekMonday
+
+// Write UserStreakEvent:
+if extending -> INSERT { event_type: STREAK_EXTENDED (or STREAK_RESTORED if is_at_risk was true), streak_value: new current_streak, week_date: currentWeekMonday }
+if new streak -> INSERT { event_type: STREAK_STARTED, streak_value: 1, week_date: currentWeekMonday }
 ```
 
 > **Why `is_at_risk` replaces `missed_weeks` here**: `missed_weeks` was removed from the schema as it is fully derivable and created a drift risk. `is_at_risk` is the stored indicator for grace-period status and is set by the weekly cron. A gap of 2 weeks while `is_at_risk = true` means the user is in their grace window and attending now extends the streak. A gap of 2 weeks while `is_at_risk = false` means the cron has not yet run (edge case) or the streak was already reset -- treat as new streak to be safe.
@@ -230,8 +272,8 @@ A `StreakNotificationProcessor` (`@Processor('streak-notifications')`) handles `
 
 1. Find all `UserStreak` rows where `last_attended_week < previousMonday` (user did NOT attend last week).
 2. Compute `weeksAbsent = floor((currentMonday - last_attended_week) / 7) - 1` for each row.
-3. If `weeksAbsent === 1` -> set `is_at_risk = true`, clear `first_notified_at` and `second_notified_at`. Collect this user into `atRiskUsers`.
-4. If `weeksAbsent >= 2` -> streak is lost: set `current_streak = 0`, `is_at_risk = false`, clear `streak_start_date`.
+3. If `weeksAbsent === 1` -> set `is_at_risk = true`, clear `first_notified_at` and `second_notified_at`. Collect into `atRiskUsers`. Write `UserStreakEvent { event_type: STREAK_FROZEN, streak_value: current_streak, week_date: previousMonday }`.
+4. If `weeksAbsent >= 2` -> streak is lost: set `current_streak = 0`, `is_at_risk = false`, clear `streak_start_date`. Write `UserStreakEvent { event_type: STREAK_LOST, streak_value: 0, week_date: previousMonday }`.
 5. Return `atRiskUsers`. Cron enqueues a `first-notify` BullMQ job per user via `notifyQueue.addBulk(...)`.
 
 **First notify BullMQ processor (`StreakNotificationProcessor`):**
@@ -247,6 +289,9 @@ A `StreakNotificationProcessor` (`@Processor('streak-notifications')`) handles `
 2. These are users who were warned but still haven't attended (because `handleClassAttended` would have cleared `is_at_risk` if they had).
 3. Send push: "Your streak is about to end! Book now to keep going."
 4. Set `second_notified_at = now()`.
+
+**Why `first_notified_at` and `second_notified_at` live on `UserStreak`:**
+These are cron idempotency guards, not streak data. They answer "has this push already been sent during the current grace cycle?" so the Thursday cron and BullMQ processor never double-send. They are cleared at the start of each grace cycle (Monday cron, step 3) and when the user attends (`handleClassAttended` clears both). A separate `UserStreakNotification` table would add a join to every cron query for no analytical benefit -- the existing `Notification` table (written by `NotificationsService`) already serves as the audit log for push delivery. These two fields are purely operational.
 
 **Why `is_at_risk` check is sufficient to skip users who attended after first notification:**
 When a user checks in, `handleClassAttended()` sets `is_at_risk = false` and clears both `first_notified_at` and `second_notified_at`. So the second cron's query `WHERE is_at_risk = true` naturally excludes them.
@@ -401,11 +446,20 @@ sequenceDiagram
 
 ## 7. Migration Strategy for Existing Users
 
-A one-time migration script (or Prisma seed addition) will backfill `UserStreak` for all existing users by scanning their `Activity` records with `type = 'booking.attended'`. This runs once during deployment:
+A one-time backfill script scans `Activity` records to build `UserStreak` and `UserStreakEvent` rows for all existing users. It must compute **all** fields, not just streak counts -- otherwise users whose `last_attended_week` is 7-14 days ago at script run time would start with `is_at_risk = false` and require two cron cycles before being correctly handled.
+
+Steps:
 
 1. Query all users who have at least one `BOOKING_ATTENDED` activity.
-2. For each user, order attended weeks, compute current streak / longest streak / last attended week.
+2. For each user, order attended weeks chronologically and compute:
+
+- `current_streak` and `longest_streak` from consecutive week sequences
+- `last_attended_week` (most recent attended Monday in UTC)
+- `streak_start_date` (Monday of the week the current streak started)
+- `is_at_risk`: set to `true` if `last_attended_week` is exactly 1 week before the script's run-time Monday (user missed last week but is still in grace); `false` otherwise
+
 3. Bulk insert `UserStreak` rows.
+4. For each user, also insert a `UserStreakEvent` row for each significant transition reconstructed from their attendance history (`STREAK_STARTED`, `STREAK_EXTENDED`, `STREAK_LOST` events).
 
 This is implemented as a standalone script in [scripts/](scripts/), following the same pattern as existing backfill scripts (e.g. `scripts/backfill-signup-booleans.ts`, `scripts/backfill-terms-and-conditions.ts`).
 
@@ -455,7 +509,7 @@ No additional DB queries needed beyond the `UserStreak` row read (single indexed
 
 ### Modified Files
 
-- [prisma/schema.prisma](prisma/schema.prisma) -- Add `UserStreak` model, update `User` relation
+- [prisma/schema.prisma](prisma/schema.prisma) -- Add `UserStreak` + `UserStreakEvent` models and `UserStreakEventType` enum, update `User` relation
 - [src/app.module.ts](src/app.module.ts) -- Import `StreakModule`
 - [src/door-access/door-access.module.ts](src/door-access/door-access.module.ts) -- Import `StreakModule`
 - [src/door-access/door-access.service.ts](src/door-access/door-access.service.ts) -- Inject `StreakService`, call `handleClassAttended()` after `bookingAttendedResult.isFirstCheckin === true`
