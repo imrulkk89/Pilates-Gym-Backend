@@ -927,7 +927,7 @@ model UserStreak {
   created_at         DateTime  @default(now())
   updated_at         DateTime  @updatedAt
 
-  user User @relation(fields: [user_id], references: [id])
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@index([is_at_risk])
   @@index([last_attended_week])

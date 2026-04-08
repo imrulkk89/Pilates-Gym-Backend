@@ -25,4 +25,4 @@ CREATE INDEX "UserStreak_is_at_risk_idx" ON "UserStreak"("is_at_risk");
 CREATE INDEX "UserStreak_last_attended_week_idx" ON "UserStreak"("last_attended_week");
 
 -- AddForeignKey
-ALTER TABLE "UserStreak" ADD CONSTRAINT "UserStreak_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "UserStreak" ADD CONSTRAINT "UserStreak_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;

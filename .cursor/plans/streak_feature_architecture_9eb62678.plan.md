@@ -9,7 +9,7 @@ todos:
     content: 'PPD-2728: Centralised check-in trigger. Inject StreakService into DoorAccessService; call streakService.handleClassAttended() after bookingAttendedResult.isFirstCheckin === true in door-access.service.ts. Add the same call to Kisi webhook path in webhook.service.ts. Import StreakModule in DoorAccessModule and WebhookModule.'
     status: pending
   - id: ppd-2729-active-streak-api
-    content: "PPD-2729: Widget on Activity page and Home page (v3 Figma weekly streak + tier strip). Frontend maps icons to StreakResponseDto.achievement_tier; optional milestone_subtitle or client-built copy from next_tier + weeks_until_next_tier (see plan §3.5)."
+    content: 'PPD-2729: Widget on Activity page and Home page (v3 Figma weekly streak + tier strip). Frontend maps icons to StreakResponseDto.achievement_tier; optional milestone_subtitle or client-built copy from next_tier + weeks_until_next_tier (see plan §3.5).'
     status: pending
   - id: ppd-2730-empty-states-api
     content: "PPD-2730: Empty states (no streak + lost streak). Frontend task -- backend support covered by StreakResponseDto state='empty'|'ended' with message.title/subtitle from PPD-2727."
@@ -54,7 +54,7 @@ isProject: false
   - **Habit** — weeks 5–9
   - **Ritual** — weeks 10–19
   - **Lifestyle** — week 20 and above
-  When `current_streak === 0`, treat tier as **none** for the strip (all inactive / empty-state variants per design).
+    When `current_streak === 0`, treat tier as **none** for the strip (all inactive / empty-state variants per design).
 - **Tier icons**: **Client-owned** static assets keyed by tier id (or by `current_streak` using the same bands). The API returns **tier identity and numbers**, not Figma asset URLs, unless product later adds a CMS.
 - **Milestone copy (e.g. “3 more weeks to … Habit”)**: Either expose **structured fields** (`next_tier`, `weeks_until_next_tier`) and let the app compose the sentence, or have the backend return an optional **`milestone_subtitle`** (or extend `message`) for copy consistency and future i18n. Bands and thresholds must match the table above in one place (server recommended).
 
@@ -270,7 +270,9 @@ export class StreakCronService {
     });
     for (const studio of studios) {
       // if local Mon 00:05 in studio.timezone && !alreadyRanMonday(studio.id)
-      const atRisk = await this.streakService.processWeeklyStreakCheck(studio.id);
+      const atRisk = await this.streakService.processWeeklyStreakCheck(
+        studio.id,
+      );
       await this.notifyQueue.addBulk(
         atRisk.map((u) => ({
           name: 'first-notify',
@@ -278,7 +280,10 @@ export class StreakCronService {
         })),
       );
       // if local Thu 00:05 && !alreadyRanThursday(studio.id)
-      const secondRound = await this.streakService.getAtRiskUsers('second', studio.id);
+      const secondRound = await this.streakService.getAtRiskUsers(
+        'second',
+        studio.id,
+      );
       // send pushes + update second_notified_at
     }
   }
@@ -344,7 +349,12 @@ export class StreakController {
 **Target shape (v3 / Figma — Pronto Pilates v3 weekly streak widget)** aligns tier strip + dynamic milestone line with §1.
 
 ```typescript
-type StreakAchievementTier = 'none' | 'spark' | 'habit' | 'ritual' | 'lifestyle';
+type StreakAchievementTier =
+  | 'none'
+  | 'spark'
+  | 'habit'
+  | 'ritual'
+  | 'lifestyle';
 
 interface StreakResponseDto {
   current_streak: number; // 0 if no active streak
