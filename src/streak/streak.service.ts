@@ -31,6 +31,7 @@ export class StreakService {
         longest_streak: 0,
         streak_start_date: null,
         is_at_risk: false,
+        show_streak: false,
         achievement_tier: 'none',
         next_tier: null,
         weeks_until_next_tier: null,
@@ -43,9 +44,9 @@ export class StreakService {
       };
     }
 
-    const current_streak = userStreak?.current_streak ?? 0;
-    const longest_streak = userStreak?.longest_streak ?? 0;
-    const is_at_risk = userStreak?.is_at_risk ?? false;
+    const current_streak = userStreak.current_streak;
+    const longest_streak = userStreak.longest_streak;
+    const is_at_risk = userStreak.is_at_risk;
     const achievement_tier = this.tierForStreak(current_streak);
     const { next_tier, weeks_until_next_tier } =
       this.nextTierAndWeeks(current_streak);
@@ -54,17 +55,19 @@ export class StreakService {
       next_tier,
       weeks_until_next_tier,
     );
+    const state = this.deriveState(current_streak, longest_streak, is_at_risk);
 
     return {
       current_streak,
       longest_streak,
-      streak_start_date: userStreak?.streak_start_date?.toISOString() ?? null,
+      streak_start_date: userStreak.streak_start_date?.toISOString() ?? null,
       is_at_risk,
+      show_streak: state !== 'empty',
       achievement_tier,
       next_tier,
       weeks_until_next_tier,
       milestone_subtitle,
-      state: this.deriveState(current_streak, longest_streak, is_at_risk),
+      state,
       message: this.deriveMessage(current_streak, longest_streak, is_at_risk),
     };
   }

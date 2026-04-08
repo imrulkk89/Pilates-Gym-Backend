@@ -57,6 +57,7 @@ describe('StreakService', () => {
       const result = await service.getStreakData('user-1');
 
       expect(result.state).toBe('empty');
+      expect(result.show_streak).toBe(false);
       expect(result.current_streak).toBe(0);
       expect(result.longest_streak).toBe(0);
       expect(result.is_at_risk).toBe(false);
@@ -74,6 +75,7 @@ describe('StreakService', () => {
       const result = await service.getStreakData('user-1');
 
       expect(result.state).toBe('active');
+      expect(result.show_streak).toBe(true);
       expect(result.current_streak).toBe(4);
       expect(result.achievement_tier).toBe('spark');
       expect(result.next_tier).toBe('habit');
@@ -113,6 +115,7 @@ describe('StreakService', () => {
       const result = await service.getStreakData('user-1');
 
       expect(result.state).toBe('at_risk');
+      expect(result.show_streak).toBe(true);
       expect(result.is_at_risk).toBe(true);
       expect(result.achievement_tier).toBe('spark');
       expect(result.next_tier).toBe('habit');
@@ -134,6 +137,7 @@ describe('StreakService', () => {
       const result = await service.getStreakData('user-1');
 
       expect(result.state).toBe('ended');
+      expect(result.show_streak).toBe(true);
       expect(result.current_streak).toBe(0);
       expect(result.longest_streak).toBe(5);
       expect(result.achievement_tier).toBe('none');
