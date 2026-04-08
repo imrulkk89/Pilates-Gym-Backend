@@ -264,6 +264,7 @@ model User {
   userClassPreferences   UserClassPreferences?
   userMeta               UserMeta?
   streak                 UserStreak?
+  streak_events          UserStreakEvent[]
 
   @@index([invite_code, deleted_at], map: "idx_user_invite_deleted")
 }
@@ -930,4 +931,26 @@ model UserStreak {
 
   @@index([is_at_risk])
   @@index([last_attended_week])
+}
+
+enum UserStreakEventType {
+  STREAK_STARTED
+  STREAK_EXTENDED
+  STREAK_FROZEN
+  STREAK_RESTORED
+  STREAK_LOST
+}
+
+model UserStreakEvent {
+  id           String              @id @default(uuid())
+  user_id      String
+  event_type   UserStreakEventType
+  streak_value Int
+  week_date    DateTime
+  created_at   DateTime            @default(now())
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([event_type])
 }

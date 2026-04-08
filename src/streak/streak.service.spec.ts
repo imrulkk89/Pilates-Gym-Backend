@@ -1,10 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, UserStreakEventType } from '@prisma/client';
 import { DeepMockProxy } from 'jest-mock-extended';
 import { buildUserStreak } from 'test/factories';
 import { mockPrismaService } from 'test/utils/mock-providers';
 import { freezeTime } from 'test/utils/freeze-time';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { StreakService } from './streak.service';
 
 // Frozen to a Monday so ISO week math is predictable
@@ -19,6 +20,16 @@ const TWO_WEEKS_AGO_MONDAY = new Date('2029-12-24T00:00:00.000Z');
 const THREE_WEEKS_AGO_MONDAY = new Date('2029-12-17T00:00:00.000Z');
 
 const STUDIO_TIMEZONE = 'UTC';
+const COHORT_STUDIO_ID = 'studio-cohort-1';
+
+const cohortWhere = {
+  user: {
+    subscription: {
+      studio_id: COHORT_STUDIO_ID,
+      status: { not: SubscriptionStatus.CANCELED },
+    },
+  },
+};
 
 describe('StreakService', () => {
   let service: StreakService;
@@ -33,6 +44,10 @@ describe('StreakService', () => {
 
     service = module.get(StreakService);
     prismaService = module.get(PrismaService);
+
+    (prismaService.$transaction as unknown as jest.Mock).mockImplementation(
+      (ops: Promise<unknown>[]) => Promise.all(ops),
+    );
   });
 
   describe('getStreakData', () => {
@@ -47,8 +62,10 @@ describe('StreakService', () => {
       expect(result.longest_streak).toBe(0);
       expect(result.is_at_risk).toBe(false);
       expect(result.show_streak).toBe(false);
-      expect(result.progress_segments).toBe(0);
-      expect(result.progress_total).toBe(10);
+      expect(result.achievement_tier).toBe('none');
+      expect(result.next_tier).toBe('spark');
+      expect(result.weeks_until_next_tier).toBe(1);
+      expect(result.milestone_subtitle).toBeNull();
     });
 
     it('returns active state when current_streak >= 1 and not at_risk', async () => {
@@ -62,7 +79,35 @@ describe('StreakService', () => {
       expect(result.state).toBe('active');
       expect(result.current_streak).toBe(4);
       expect(result.show_streak).toBe(true);
-      expect(result.progress_segments).toBe(4);
+      expect(result.achievement_tier).toBe('spark');
+      expect(result.next_tier).toBe('habit');
+      expect(result.weeks_until_next_tier).toBe(1);
+      expect(result.milestone_subtitle).toBe(
+        '1 more week to build Pilates into a life-changing Habit.',
+      );
+      expect(result.message.title).toBe("You're on a 4-week streak");
+      expect(result.message.subtitle).toBe('Great consistency.');
+    });
+
+    it('uses starter message copy when current_streak is 1 (first week of run)', async () => {
+      prismaService.userStreak.findUnique.mockResolvedValue(
+        buildUserStreak({ current_streak: 1, is_at_risk: false }),
+      );
+      prismaService.activity.count.mockResolvedValue(5);
+
+      const result = await service.getStreakData('user-1');
+
+      expect(result.state).toBe('active');
+      expect(result.achievement_tier).toBe('spark');
+      expect(result.next_tier).toBe('habit');
+      expect(result.weeks_until_next_tier).toBe(4);
+      expect(result.milestone_subtitle).toBe(
+        '4 more weeks to build Pilates into a life-changing Habit.',
+      );
+      expect(result.message.title).toBe("You've started a streak!");
+      expect(result.message.subtitle).toBe(
+        'One class this week keeps it going.',
+      );
     });
 
     it('returns at_risk state when is_at_risk is true', async () => {
@@ -75,6 +120,12 @@ describe('StreakService', () => {
 
       expect(result.state).toBe('at_risk');
       expect(result.is_at_risk).toBe(true);
+      expect(result.achievement_tier).toBe('spark');
+      expect(result.next_tier).toBe('habit');
+      expect(result.weeks_until_next_tier).toBe(2);
+      expect(result.milestone_subtitle).toBe(
+        '2 more weeks to build Pilates into a life-changing Habit.',
+      );
     });
 
     it('returns ended state when current_streak is 0 but longest_streak > 0', async () => {
@@ -92,17 +143,76 @@ describe('StreakService', () => {
       expect(result.state).toBe('ended');
       expect(result.current_streak).toBe(0);
       expect(result.longest_streak).toBe(5);
+      expect(result.achievement_tier).toBe('none');
+      expect(result.next_tier).toBe('spark');
+      expect(result.weeks_until_next_tier).toBe(1);
+      expect(result.milestone_subtitle).toBeNull();
+      expect(result.message.subtitle).toBe('Your longest streak was 5 weeks.');
     });
 
-    it('caps progress_segments at 10 for long streaks', async () => {
+    it('uses singular week in ended subtitle when longest_streak is 1', async () => {
       prismaService.userStreak.findUnique.mockResolvedValue(
-        buildUserStreak({ current_streak: 15 }),
+        buildUserStreak({
+          current_streak: 0,
+          longest_streak: 1,
+          is_at_risk: false,
+        }),
+      );
+      prismaService.activity.count.mockResolvedValue(5);
+
+      const result = await service.getStreakData('user-1');
+
+      expect(result.state).toBe('ended');
+      expect(result.message.subtitle).toBe('Your longest streak was 1 week.');
+      expect(result.achievement_tier).toBe('none');
+      expect(result.next_tier).toBe('spark');
+      expect(result.milestone_subtitle).toBeNull();
+    });
+
+    it('returns ritual tier and milestone toward Lifestyle for long active streak', async () => {
+      prismaService.userStreak.findUnique.mockResolvedValue(
+        buildUserStreak({ current_streak: 15, is_at_risk: false }),
       );
       prismaService.activity.count.mockResolvedValue(15);
 
       const result = await service.getStreakData('user-1');
 
-      expect(result.progress_segments).toBe(10);
+      expect(result.achievement_tier).toBe('ritual');
+      expect(result.next_tier).toBe('lifestyle');
+      expect(result.weeks_until_next_tier).toBe(5);
+      expect(result.milestone_subtitle).toBe(
+        '5 more weeks to build Pilates into a life-changing Lifestyle.',
+      );
+    });
+
+    it('returns lifestyle tier with no next milestone at max tier', async () => {
+      prismaService.userStreak.findUnique.mockResolvedValue(
+        buildUserStreak({ current_streak: 22, is_at_risk: false }),
+      );
+      prismaService.activity.count.mockResolvedValue(22);
+
+      const result = await service.getStreakData('user-1');
+
+      expect(result.achievement_tier).toBe('lifestyle');
+      expect(result.next_tier).toBeNull();
+      expect(result.weeks_until_next_tier).toBeNull();
+      expect(result.milestone_subtitle).toBeNull();
+    });
+
+    it('returns habit tier with milestone toward Ritual', async () => {
+      prismaService.userStreak.findUnique.mockResolvedValue(
+        buildUserStreak({ current_streak: 7, is_at_risk: false }),
+      );
+      prismaService.activity.count.mockResolvedValue(10);
+
+      const result = await service.getStreakData('user-1');
+
+      expect(result.achievement_tier).toBe('habit');
+      expect(result.next_tier).toBe('ritual');
+      expect(result.weeks_until_next_tier).toBe(3);
+      expect(result.milestone_subtitle).toBe(
+        '3 more weeks to build Pilates into a life-changing Ritual.',
+      );
     });
 
     it('sets show_streak false when fewer than 3 BOOKING_ATTENDED activities', async () => {
@@ -150,6 +260,7 @@ describe('StreakService', () => {
         last_attended_week: CURRENT_MONDAY,
       });
       prismaService.userStreak.create.mockResolvedValue(created);
+      prismaService.userStreakEvent.create.mockResolvedValue({} as any);
 
       await service.handleClassAttended('user-1', STUDIO_TIMEZONE);
 
@@ -160,6 +271,14 @@ describe('StreakService', () => {
           longest_streak: 1,
           is_at_risk: false,
         }),
+      });
+      expect(prismaService.userStreakEvent.create).toHaveBeenCalledWith({
+        data: {
+          user_id: 'user-1',
+          event_type: UserStreakEventType.STREAK_STARTED,
+          streak_value: 1,
+          week_date: CURRENT_MONDAY,
+        },
       });
     });
 
@@ -186,6 +305,7 @@ describe('StreakService', () => {
       prismaService.userStreak.update.mockResolvedValue(
         buildUserStreak({ current_streak: 4 }),
       );
+      prismaService.userStreakEvent.create.mockResolvedValue({} as any);
 
       await service.handleClassAttended('user-1', STUDIO_TIMEZONE);
 
@@ -199,6 +319,14 @@ describe('StreakService', () => {
           first_notified_at: null,
           second_notified_at: null,
         }),
+      });
+      expect(prismaService.userStreakEvent.create).toHaveBeenCalledWith({
+        data: {
+          user_id: 'user-1',
+          event_type: UserStreakEventType.STREAK_EXTENDED,
+          streak_value: 4,
+          week_date: CURRENT_MONDAY,
+        },
       });
     });
 
@@ -214,6 +342,7 @@ describe('StreakService', () => {
       prismaService.userStreak.update.mockResolvedValue(
         buildUserStreak({ current_streak: 4 }),
       );
+      prismaService.userStreakEvent.create.mockResolvedValue({} as any);
 
       await service.handleClassAttended('user-1', STUDIO_TIMEZONE);
 
@@ -225,6 +354,14 @@ describe('StreakService', () => {
           first_notified_at: null,
           second_notified_at: null,
         }),
+      });
+      expect(prismaService.userStreakEvent.create).toHaveBeenCalledWith({
+        data: {
+          user_id: 'user-1',
+          event_type: UserStreakEventType.STREAK_RESTORED,
+          streak_value: 4,
+          week_date: CURRENT_MONDAY,
+        },
       });
     });
 
@@ -240,6 +377,7 @@ describe('StreakService', () => {
       prismaService.userStreak.update.mockResolvedValue(
         buildUserStreak({ current_streak: 1 }),
       );
+      prismaService.userStreakEvent.create.mockResolvedValue({} as any);
 
       await service.handleClassAttended('user-1', STUDIO_TIMEZONE);
 
@@ -250,6 +388,14 @@ describe('StreakService', () => {
           streak_start_date: CURRENT_MONDAY,
           is_at_risk: false,
         }),
+      });
+      expect(prismaService.userStreakEvent.create).toHaveBeenCalledWith({
+        data: {
+          user_id: 'user-1',
+          event_type: UserStreakEventType.STREAK_STARTED,
+          streak_value: 1,
+          week_date: CURRENT_MONDAY,
+        },
       });
     });
 
@@ -265,6 +411,7 @@ describe('StreakService', () => {
       prismaService.userStreak.update.mockResolvedValue(
         buildUserStreak({ current_streak: 1 }),
       );
+      prismaService.userStreakEvent.create.mockResolvedValue({} as any);
 
       await service.handleClassAttended('user-1', STUDIO_TIMEZONE);
 
@@ -275,6 +422,14 @@ describe('StreakService', () => {
           longest_streak: 8,
           streak_start_date: CURRENT_MONDAY,
         }),
+      });
+      expect(prismaService.userStreakEvent.create).toHaveBeenCalledWith({
+        data: {
+          user_id: 'user-1',
+          event_type: UserStreakEventType.STREAK_STARTED,
+          streak_value: 1,
+          week_date: CURRENT_MONDAY,
+        },
       });
     });
 
@@ -290,6 +445,7 @@ describe('StreakService', () => {
       prismaService.userStreak.update.mockResolvedValue(
         buildUserStreak({ current_streak: 5, longest_streak: 5 }),
       );
+      prismaService.userStreakEvent.create.mockResolvedValue({} as any);
 
       await service.handleClassAttended('user-1', STUDIO_TIMEZONE);
 
@@ -300,14 +456,31 @@ describe('StreakService', () => {
           longest_streak: 5,
         }),
       });
+      expect(prismaService.userStreakEvent.create).toHaveBeenCalledWith({
+        data: {
+          user_id: 'user-1',
+          event_type: UserStreakEventType.STREAK_EXTENDED,
+          streak_value: 5,
+          week_date: CURRENT_MONDAY,
+        },
+      });
     });
   });
 
   describe('processWeeklyStreakCheck', () => {
     beforeEach(() => {
-      prismaService.homeStudio.findFirst.mockResolvedValue({
+      prismaService.homeStudio.findUnique.mockResolvedValue({
         timezone: STUDIO_TIMEZONE,
       } as any);
+    });
+
+    it('returns empty and skips streak query when studio id is unknown', async () => {
+      prismaService.homeStudio.findUnique.mockResolvedValue(null);
+
+      const result = await service.processWeeklyStreakCheck('unknown-studio');
+
+      expect(result).toEqual([]);
+      expect(prismaService.userStreak.findMany).not.toHaveBeenCalled();
     });
 
     it('marks users at_risk when they missed exactly 1 week', async () => {
@@ -320,9 +493,21 @@ describe('StreakService', () => {
       });
       prismaService.userStreak.findMany.mockResolvedValue([atRiskUser]);
       prismaService.userStreak.updateMany.mockResolvedValue({ count: 1 });
+      prismaService.userStreakEvent.createMany.mockResolvedValue({ count: 1 });
 
-      const result = await service.processWeeklyStreakCheck();
+      const result = await service.processWeeklyStreakCheck(COHORT_STUDIO_ID);
 
+      expect(prismaService.homeStudio.findUnique).toHaveBeenCalledWith({
+        where: { id: COHORT_STUDIO_ID },
+        select: { timezone: true },
+      });
+      expect(prismaService.userStreak.findMany).toHaveBeenCalledWith({
+        where: {
+          ...cohortWhere,
+          last_attended_week: { lt: PREVIOUS_MONDAY },
+          current_streak: { gt: 0 },
+        },
+      });
       expect(prismaService.userStreak.updateMany).toHaveBeenCalledWith({
         where: { id: { in: ['streak-at-risk'] } },
         data: {
@@ -330,6 +515,16 @@ describe('StreakService', () => {
           first_notified_at: null,
           second_notified_at: null,
         },
+      });
+      expect(prismaService.userStreakEvent.createMany).toHaveBeenCalledWith({
+        data: [
+          {
+            user_id: 'user-2',
+            event_type: UserStreakEventType.STREAK_FROZEN,
+            streak_value: 3,
+            week_date: PREVIOUS_MONDAY,
+          },
+        ],
       });
       expect(result).toHaveLength(1);
       expect(result[0].id).toBe('streak-at-risk');
@@ -345,8 +540,9 @@ describe('StreakService', () => {
       });
       prismaService.userStreak.findMany.mockResolvedValue([lostUser]);
       prismaService.userStreak.updateMany.mockResolvedValue({ count: 1 });
+      prismaService.userStreakEvent.createMany.mockResolvedValue({ count: 1 });
 
-      const result = await service.processWeeklyStreakCheck();
+      const result = await service.processWeeklyStreakCheck(COHORT_STUDIO_ID);
 
       expect(prismaService.userStreak.updateMany).toHaveBeenCalledWith({
         where: { id: { in: ['streak-lost'] } },
@@ -355,6 +551,16 @@ describe('StreakService', () => {
           is_at_risk: false,
           streak_start_date: null,
         },
+      });
+      expect(prismaService.userStreakEvent.createMany).toHaveBeenCalledWith({
+        data: [
+          {
+            user_id: 'user-3',
+            event_type: UserStreakEventType.STREAK_LOST,
+            streak_value: 0,
+            week_date: PREVIOUS_MONDAY,
+          },
+        ],
       });
       expect(result).toHaveLength(0);
     });
@@ -376,8 +582,9 @@ describe('StreakService', () => {
         lostUser,
       ]);
       prismaService.userStreak.updateMany.mockResolvedValue({ count: 1 });
+      prismaService.userStreakEvent.createMany.mockResolvedValue({ count: 1 });
 
-      const result = await service.processWeeklyStreakCheck();
+      const result = await service.processWeeklyStreakCheck(COHORT_STUDIO_ID);
 
       expect(result).toHaveLength(1);
       expect(result[0].id).toBe('streak-at-risk');
@@ -386,9 +593,10 @@ describe('StreakService', () => {
     it('skips updateMany calls when no affected users', async () => {
       prismaService.userStreak.findMany.mockResolvedValue([]);
 
-      const result = await service.processWeeklyStreakCheck();
+      const result = await service.processWeeklyStreakCheck(COHORT_STUDIO_ID);
 
       expect(prismaService.userStreak.updateMany).not.toHaveBeenCalled();
+      expect(prismaService.userStreakEvent.createMany).not.toHaveBeenCalled();
       expect(result).toHaveLength(0);
     });
   });
@@ -398,10 +606,14 @@ describe('StreakService', () => {
       const atRiskUser = buildUserStreak({ is_at_risk: true, first_notified_at: null });
       prismaService.userStreak.findMany.mockResolvedValue([atRiskUser]);
 
-      const result = await service.getAtRiskUsers('first');
+      const result = await service.getAtRiskUsers('first', COHORT_STUDIO_ID);
 
       expect(prismaService.userStreak.findMany).toHaveBeenCalledWith({
-        where: { is_at_risk: true, first_notified_at: null },
+        where: {
+          ...cohortWhere,
+          is_at_risk: true,
+          first_notified_at: null,
+        },
       });
       expect(result).toHaveLength(1);
     });
@@ -414,10 +626,11 @@ describe('StreakService', () => {
       });
       prismaService.userStreak.findMany.mockResolvedValue([atRiskUser]);
 
-      const result = await service.getAtRiskUsers('second');
+      const result = await service.getAtRiskUsers('second', COHORT_STUDIO_ID);
 
       expect(prismaService.userStreak.findMany).toHaveBeenCalledWith({
         where: {
+          ...cohortWhere,
           is_at_risk: true,
           first_notified_at: { not: null },
           second_notified_at: null,

@@ -5,3 +5,4 @@ export * from './studio.factory';
 export * from './subscription.factory';
 export * from './user.factory';
 export * from './user-streak.factory';
+export * from './user-streak-event.factory';

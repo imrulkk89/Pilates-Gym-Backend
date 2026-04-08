@@ -1,14 +1,23 @@
 import { Injectable } from '@nestjs/common';
-import { UserStreak } from '@prisma/client';
-import { startOfISOWeek, subDays } from 'date-fns';
+import { Prisma, UserStreak, UserStreakEventType } from '@prisma/client';
+import { differenceInWeeks, startOfISOWeek, subDays } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
+import { ActivityType } from 'src/activity/types/activityTypes';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { StreakResponseDto } from './dto/streak-response.dto';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import {
+  StreakAchievementTier,
+  StreakResponseDto,
+} from './dto/streak-response.dto';
 
-const BOOKING_ATTENDED_TYPE = 'booking.attended';
 const SHOW_STREAK_MIN_ATTENDED = 3;
-const PROGRESS_TOTAL = 10;
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+const TIER_LABEL: Record<Exclude<StreakAchievementTier, 'none'>, string> = {
+  spark: 'Spark',
+  habit: 'Habit',
+  ritual: 'Ritual',
+  lifestyle: 'Lifestyle',
+};
 
 @Injectable()
 export class StreakService {
@@ -18,7 +27,7 @@ export class StreakService {
     const [userStreak, totalAttended] = await Promise.all([
       this.prisma.userStreak.findUnique({ where: { user_id: userId } }),
       this.prisma.activity.count({
-        where: { user_id: userId, type: BOOKING_ATTENDED_TYPE },
+        where: { user_id: userId, type: ActivityType.BOOKING_ATTENDED },
       }),
     ]);
 
@@ -26,7 +35,14 @@ export class StreakService {
     const longest_streak = userStreak?.longest_streak ?? 0;
     const is_at_risk = userStreak?.is_at_risk ?? false;
     const show_streak = totalAttended >= SHOW_STREAK_MIN_ATTENDED;
-    const progress_segments = Math.min(current_streak, PROGRESS_TOTAL);
+    const achievement_tier = this.tierForStreak(current_streak);
+    const { next_tier, weeks_until_next_tier } =
+      this.nextTierAndWeeks(current_streak);
+    const milestone_subtitle = this.buildMilestoneSubtitle(
+      current_streak,
+      next_tier,
+      weeks_until_next_tier,
+    );
 
     return {
       current_streak,
@@ -34,8 +50,10 @@ export class StreakService {
       streak_start_date: userStreak?.streak_start_date?.toISOString() ?? null,
       is_at_risk,
       show_streak,
-      progress_segments,
-      progress_total: PROGRESS_TOTAL,
+      achievement_tier,
+      next_tier,
+      weeks_until_next_tier,
+      milestone_subtitle,
       state: this.deriveState(current_streak, longest_streak, is_at_risk),
       message: this.deriveMessage(current_streak, longest_streak, is_at_risk),
     };
@@ -53,22 +71,32 @@ export class StreakService {
     });
 
     if (!existing) {
-      return this.prisma.userStreak.create({
-        data: {
-          user_id: userId,
-          current_streak: 1,
-          longest_streak: 1,
-          streak_start_date: currentWeekMonday,
-          last_attended_week: currentWeekMonday,
-          is_at_risk: false,
-        },
-      });
+      const [created] = await this.prisma.$transaction([
+        this.prisma.userStreak.create({
+          data: {
+            user_id: userId,
+            current_streak: 1,
+            longest_streak: 1,
+            streak_start_date: currentWeekMonday,
+            last_attended_week: currentWeekMonday,
+            is_at_risk: false,
+          },
+        }),
+        this.prisma.userStreakEvent.create({
+          data: {
+            user_id: userId,
+            event_type: UserStreakEventType.STREAK_STARTED,
+            streak_value: 1,
+            week_date: currentWeekMonday,
+          },
+        }),
+      ]);
+      return created;
     }
 
     const { last_attended_week, current_streak, longest_streak, is_at_risk } =
       existing;
 
-    // Already attended this week – no-op
     if (
       last_attended_week &&
       last_attended_week.getTime() === currentWeekMonday.getTime()
@@ -78,48 +106,79 @@ export class StreakService {
 
     let newStreak: number;
     let newStreakStartDate: Date | null;
+    let eventType: UserStreakEventType;
 
     if (!last_attended_week) {
       newStreak = 1;
       newStreakStartDate = currentWeekMonday;
+      eventType = UserStreakEventType.STREAK_STARTED;
     } else {
-      const gapWeeks = Math.round(
-        (currentWeekMonday.getTime() - last_attended_week.getTime()) / WEEK_MS,
-      );
+      const gapWeeks = differenceInWeeks(currentWeekMonday, last_attended_week);
 
       if (gapWeeks === 1 || (gapWeeks === 2 && is_at_risk)) {
         newStreak = current_streak + 1;
         newStreakStartDate = existing.streak_start_date;
+        eventType = is_at_risk
+          ? UserStreakEventType.STREAK_RESTORED
+          : UserStreakEventType.STREAK_EXTENDED;
       } else {
         newStreak = 1;
         newStreakStartDate = currentWeekMonday;
+        eventType = UserStreakEventType.STREAK_STARTED;
       }
     }
 
     const newLongestStreak = Math.max(newStreak, longest_streak);
 
-    return this.prisma.userStreak.update({
-      where: { user_id: userId },
-      data: {
-        current_streak: newStreak,
-        longest_streak: newLongestStreak,
-        streak_start_date: newStreakStartDate,
-        last_attended_week: currentWeekMonday,
-        is_at_risk: false,
-        first_notified_at: null,
-        second_notified_at: null,
-      },
-    });
+    const [updated] = await this.prisma.$transaction([
+      this.prisma.userStreak.update({
+        where: { user_id: userId },
+        data: {
+          current_streak: newStreak,
+          longest_streak: newLongestStreak,
+          streak_start_date: newStreakStartDate,
+          last_attended_week: currentWeekMonday,
+          is_at_risk: false,
+          first_notified_at: null,
+          second_notified_at: null,
+        },
+      }),
+      this.prisma.userStreakEvent.create({
+        data: {
+          user_id: userId,
+          event_type: eventType,
+          streak_value: newStreak,
+          week_date: currentWeekMonday,
+        },
+      }),
+    ]);
+
+    return updated;
   }
 
-  async processWeeklyStreakCheck(): Promise<UserStreak[]> {
-    const timezone = await this.getStudioTimezone();
+  /**
+   * Weekly freeze/loss evaluation for one studio. Uses `HomeStudio.timezone` for
+   * `currentMonday` / `previousMonday`. Only includes users whose **subscription**
+   * is for `studioId` and is not canceled (authoritative studio = subscription studio,
+   * aligned with `UserStudioPipe`).
+   */
+  async processWeeklyStreakCheck(studioId: string): Promise<UserStreak[]> {
+    const studio = await this.prisma.homeStudio.findUnique({
+      where: { id: studioId },
+      select: { timezone: true },
+    });
+    if (!studio) {
+      return [];
+    }
+
+    const timezone = studio.timezone ?? 'UTC';
     const now = new Date();
     const currentMonday = this.getWeekMonday(now, timezone);
     const previousMonday = subDays(currentMonday, 7);
 
     const users = await this.prisma.userStreak.findMany({
       where: {
+        ...this.streakCohortWhere(studioId),
         last_attended_week: { lt: previousMonday },
         current_streak: { gt: 0 },
       },
@@ -128,41 +187,79 @@ export class StreakService {
     const atRiskIds: string[] = [];
     const resetIds: string[] = [];
     const atRiskUsers: UserStreak[] = [];
+    const frozenEventRows: { user_id: string; streak_value: number }[] = [];
+    const lostEventRows: { user_id: string }[] = [];
 
     for (const user of users) {
-      const gapMs =
-        currentMonday.getTime() - user.last_attended_week!.getTime();
-      const weeksSinceAttended = Math.round(gapMs / WEEK_MS);
+      const weeksSinceAttended = differenceInWeeks(
+        currentMonday,
+        user.last_attended_week!,
+      );
       const weeksAbsent = weeksSinceAttended - 1;
 
       if (weeksAbsent === 1) {
         atRiskIds.push(user.id);
         atRiskUsers.push(user);
+        frozenEventRows.push({
+          user_id: user.user_id,
+          streak_value: user.current_streak,
+        });
       } else if (weeksAbsent >= 2) {
         resetIds.push(user.id);
+        lostEventRows.push({ user_id: user.user_id });
       }
     }
 
+    const txOps: Prisma.PrismaPromise<unknown>[] = [];
+
     if (atRiskIds.length > 0) {
-      await this.prisma.userStreak.updateMany({
-        where: { id: { in: atRiskIds } },
-        data: {
-          is_at_risk: true,
-          first_notified_at: null,
-          second_notified_at: null,
-        },
-      });
+      txOps.push(
+        this.prisma.userStreak.updateMany({
+          where: { id: { in: atRiskIds } },
+          data: {
+            is_at_risk: true,
+            first_notified_at: null,
+            second_notified_at: null,
+          },
+        }),
+      );
+      txOps.push(
+        this.prisma.userStreakEvent.createMany({
+          data: frozenEventRows.map((row) => ({
+            user_id: row.user_id,
+            event_type: UserStreakEventType.STREAK_FROZEN,
+            streak_value: row.streak_value,
+            week_date: previousMonday,
+          })),
+        }),
+      );
     }
 
     if (resetIds.length > 0) {
-      await this.prisma.userStreak.updateMany({
-        where: { id: { in: resetIds } },
-        data: {
-          current_streak: 0,
-          is_at_risk: false,
-          streak_start_date: null,
-        },
-      });
+      txOps.push(
+        this.prisma.userStreak.updateMany({
+          where: { id: { in: resetIds } },
+          data: {
+            current_streak: 0,
+            is_at_risk: false,
+            streak_start_date: null,
+          },
+        }),
+      );
+      txOps.push(
+        this.prisma.userStreakEvent.createMany({
+          data: lostEventRows.map((row) => ({
+            user_id: row.user_id,
+            event_type: UserStreakEventType.STREAK_LOST,
+            streak_value: 0,
+            week_date: previousMonday,
+          })),
+        }),
+      );
+    }
+
+    if (txOps.length > 0) {
+      await this.prisma.$transaction(txOps);
     }
 
     return atRiskUsers;
@@ -170,20 +267,72 @@ export class StreakService {
 
   async getAtRiskUsers(
     notificationLevel: 'first' | 'second',
+    studioId: string,
   ): Promise<UserStreak[]> {
     if (notificationLevel === 'first') {
       return this.prisma.userStreak.findMany({
-        where: { is_at_risk: true, first_notified_at: null },
+        where: {
+          ...this.streakCohortWhere(studioId),
+          is_at_risk: true,
+          first_notified_at: null,
+        },
       });
     }
 
     return this.prisma.userStreak.findMany({
       where: {
+        ...this.streakCohortWhere(studioId),
         is_at_risk: true,
         first_notified_at: { not: null },
         second_notified_at: null,
       },
     });
+  }
+
+  private tierForStreak(current: number): StreakAchievementTier {
+    if (current <= 0) return 'none';
+    if (current <= 4) return 'spark';
+    if (current <= 9) return 'habit';
+    if (current <= 19) return 'ritual';
+    return 'lifestyle';
+  }
+
+  private nextTierAndWeeks(current: number): {
+    next_tier: StreakAchievementTier | null;
+    weeks_until_next_tier: number | null;
+  } {
+    if (current <= 0) {
+      return { next_tier: 'spark', weeks_until_next_tier: 1 };
+    }
+    if (current < 5) {
+      return { next_tier: 'habit', weeks_until_next_tier: 5 - current };
+    }
+    if (current < 10) {
+      return { next_tier: 'ritual', weeks_until_next_tier: 10 - current };
+    }
+    if (current < 20) {
+      return { next_tier: 'lifestyle', weeks_until_next_tier: 20 - current };
+    }
+    return { next_tier: null, weeks_until_next_tier: null };
+  }
+
+  private buildMilestoneSubtitle(
+    currentStreak: number,
+    nextTier: StreakAchievementTier | null,
+    weeksUntil: number | null,
+  ): string | null {
+    if (
+      currentStreak < 1 ||
+      nextTier === null ||
+      weeksUntil === null ||
+      nextTier === 'none' ||
+      nextTier === 'spark'
+    ) {
+      return null;
+    }
+    const label = TIER_LABEL[nextTier];
+    const weekWord = weeksUntil === 1 ? 'week' : 'weeks';
+    return `${weeksUntil} more ${weekWord} to build Pilates into a life-changing ${label}.`;
   }
 
   private getWeekMonday(date: Date, timezone: string): Date {
@@ -192,11 +341,16 @@ export class StreakService {
     return fromZonedTime(mondayInZone, timezone);
   }
 
-  private async getStudioTimezone(): Promise<string> {
-    const studio = await this.prisma.homeStudio.findFirst({
-      select: { timezone: true },
-    });
-    return studio?.timezone ?? 'UTC';
+  /** Users with a non-canceled subscription at this studio (cron / notify cohort). */
+  private streakCohortWhere(studioId: string): Prisma.UserStreakWhereInput {
+    return {
+      user: {
+        subscription: {
+          studio_id: studioId,
+          status: { not: SubscriptionStatus.CANCELED },
+        },
+      },
+    };
   }
 
   private deriveState(
@@ -223,23 +377,26 @@ export class StreakService {
     }
 
     if (currentStreak >= 1) {
+      if (currentStreak === 1) {
+        return {
+          title: "You've started a streak!",
+          subtitle: 'One class this week keeps it going.',
+        };
+      }
       return {
         title: `You're on a ${currentStreak}-week streak`,
-        subtitle:
-          currentStreak === 1
-            ? 'One class this week keeps it going.'
-            : 'Great consistency.',
+        subtitle: 'Great consistency.',
       };
     }
 
     if (longestStreak > 0) {
-      const longestDesc =
+      const subtitle =
         longestStreak === 1
-          ? 'You attended for 1 week before. Ready to keep going?'
+          ? 'Your longest streak was 1 week.'
           : `Your longest streak was ${longestStreak} weeks.`;
       return {
         title: 'Ready to start a new run?',
-        subtitle: longestDesc,
+        subtitle,
       };
     }
 
