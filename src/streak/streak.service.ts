@@ -2,15 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, UserStreak, UserStreakEventType } from '@prisma/client';
 import { differenceInWeeks, startOfISOWeek, subDays } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
-import { ActivityType } from 'src/activity/types/activityTypes';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import {
   StreakAchievementTier,
   StreakResponseDto,
 } from './dto/streak-response.dto';
-
-const SHOW_STREAK_MIN_ATTENDED = 3;
 
 const TIER_LABEL: Record<Exclude<StreakAchievementTier, 'none'>, string> = {
   spark: 'Spark',
@@ -24,17 +21,31 @@ export class StreakService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getStreakData(userId: string): Promise<StreakResponseDto> {
-    const [userStreak, totalAttended] = await Promise.all([
-      this.prisma.userStreak.findUnique({ where: { user_id: userId } }),
-      this.prisma.activity.count({
-        where: { user_id: userId, type: ActivityType.BOOKING_ATTENDED },
-      }),
-    ]);
+    const userStreak = await this.prisma.userStreak.findUnique({
+      where: { user_id: userId },
+    });
+
+    if (!userStreak) {
+      return {
+        current_streak: 0,
+        longest_streak: 0,
+        streak_start_date: null,
+        is_at_risk: false,
+        achievement_tier: 'none',
+        next_tier: null,
+        weeks_until_next_tier: null,
+        milestone_subtitle: null,
+        state: 'empty',
+        message: {
+          title: 'No streak yet',
+          subtitle: 'Attend a class to start your first streak.',
+        },
+      };
+    }
 
     const current_streak = userStreak?.current_streak ?? 0;
     const longest_streak = userStreak?.longest_streak ?? 0;
     const is_at_risk = userStreak?.is_at_risk ?? false;
-    const show_streak = totalAttended >= SHOW_STREAK_MIN_ATTENDED;
     const achievement_tier = this.tierForStreak(current_streak);
     const { next_tier, weeks_until_next_tier } =
       this.nextTierAndWeeks(current_streak);
@@ -49,7 +60,6 @@ export class StreakService {
       longest_streak,
       streak_start_date: userStreak?.streak_start_date?.toISOString() ?? null,
       is_at_risk,
-      show_streak,
       achievement_tier,
       next_tier,
       weeks_until_next_tier,
