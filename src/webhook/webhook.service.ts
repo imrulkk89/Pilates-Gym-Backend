@@ -26,6 +26,7 @@ import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
 import { BookingService } from 'src/booking/booking.service';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { DoorAccessService } from 'src/door-access/door-access.service';
+import { StreakService } from 'src/streak/streak.service';
 import { fromTimestampInSeconds } from 'src/helpers/date-converters';
 import delay from 'src/helpers/delay';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
@@ -93,6 +94,7 @@ export class WebhookService {
     private readonly notificationService: NotificationsService,
     private readonly doorAccessService: DoorAccessService,
     private readonly subscriptionService: SubscriptionsService,
+    private readonly streakService: StreakService,
   ) {
     this.init();
   }
@@ -1259,6 +1261,21 @@ export class WebhookService {
         // Provide non expiry credits to the referrer if invited user attended class for the first time
         if (user.inviter && classAttended && !classAttendedBefore) {
           await this.giveCreditsToReferrer(user);
+        }
+
+        // Update the user's weekly streak on first check-in.
+        // Wrapped in try-catch so a streak failure never breaks webhook processing.
+        if (classAttended) {
+          try {
+            await this.streakService.handleClassAttended(
+              user.id,
+              studio?.timezone ?? 'UTC',
+            );
+          } catch (streakError) {
+            Sentry.getCurrentScope()
+              .setTransactionName('Kisi Webhook - streak update error')
+              .captureException(streakError);
+          }
         }
       } else {
         // Create new activity, without booking

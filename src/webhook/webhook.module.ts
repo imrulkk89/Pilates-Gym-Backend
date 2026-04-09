@@ -19,6 +19,7 @@ import { SUBSCRIPTION_REPOSITORY_INTERFACE } from 'src/subscriptions/repository/
 import { SubscriptionsModule } from 'src/subscriptions/subscriptions.module';
 import { UpgradeModule } from 'src/subscriptions/upgrade/upgrade.module';
 import { UsersModule } from 'src/users/users.module';
+import { StreakModule } from 'src/streak/streak.module';
 import { WebhookController } from './webhook.controller';
 import { WebhookService } from './webhook.service';
 
@@ -50,6 +51,7 @@ import { WebhookService } from './webhook.service';
     UpgradeModule,
     DoorAccessModule,
     SubscriptionsModule,
+    StreakModule,
   ],
 })
 export class WebhookModule {}
