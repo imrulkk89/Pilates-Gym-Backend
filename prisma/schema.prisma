@@ -55,6 +55,7 @@ model HomeStudio {
   images                String[] // An array of URLs for studio images
   created_at            DateTime              @default(now())
   updated_at            DateTime              @updatedAt
+  archived_at           DateTime?
   booking_settings      BookingSettings?
   capacity_settings     CapacitySettings?
   country               Country?              @relation(fields: [country_id], references: [id])

@@ -3,7 +3,9 @@ import {
   Controller,
   Get,
   Param,
+  ParseBoolPipe,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -18,8 +20,11 @@ export class StudioController {
   constructor(private readonly studioService: StudioService) {}
 
   @Get()
-  findAll() {
-    return this.studioService.findAll();
+  findAll(
+    @Query('includeArchived', new ParseBoolPipe({ optional: true }))
+    includeArchived?: boolean,
+  ) {
+    return this.studioService.findAll({ includeArchived });
   }
 
   @Get(':id')

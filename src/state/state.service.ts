@@ -39,7 +39,7 @@ export class StateService {
           include: {
             _count: {
               select: {
-                studio: true,
+                studio: { where: { archived_at: null } },
               },
             },
           },

@@ -378,9 +378,9 @@
       res.json(),
     );
 
-    const allStudios = await fetch(`${baseUrl}/studio`).then((res) =>
-      res.json(),
-    );
+    const allStudios = await fetch(
+      `${baseUrl}/studio?includeArchived=true`,
+    ).then((res) => res.json());
 
     // Find Studio
     const studio = allStudios.find(
