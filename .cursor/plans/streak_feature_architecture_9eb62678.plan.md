@@ -16,13 +16,13 @@ todos:
     status: pending
   - id: ppd-2731-weekly-cron-freeze-loss
     content: 'PPD-2731: Per-studio freeze/loss + first notify. Create StreakCronService with a tick @Cron (e.g. STREAK_CRON_TICK every minute or hourly—see plan §3.3). For each HomeStudio, when local time is Monday 00:05 (1-min window) and not already run that studio-day, call processWeeklyStreakCheck(studioId) and enqueue first-notify BullMQ jobs for that studio only. Idempotency via in-memory flag or persisted studioId+date key. StreakNotificationProcessor for streak-notifications queue. RUN_CRONS guard. BullModule.registerQueue on StreakModule. (StreakService per-studio API lives in PPD-2727.)'
-    status: pending
+    status: completed
   - id: ppd-2732-freeze-state-ui
     content: "PPD-2732: Freeze state UI. Frontend task -- backend support covered by StreakResponseDto state='at_risk' with is_at_risk flag from PPD-2727."
     status: pending
   - id: ppd-2733-push-notification-cron
     content: "PPD-2733: Per-studio second notify. Same tick pattern as PPD-2731: for each HomeStudio, when local time is Thursday 00:05 (1-min window) and not already run that studio-day, call getAtRiskUsers('second', studioId), send pushes via NotificationsService, set second_notified_at=now() per user. StreakNotificationProcessor unchanged for first-notify jobs (first_notified_at)."
-    status: pending
+    status: completed
   - id: ppd-2632-did-you-know-streaks
     content: 'PPD-2632: Did You Know: Streaks. Extend ActivityService.getUserActivityMetrics() to read UserStreak via PrismaService (already injected). Add streak_did_you_know: { show: boolean; message: string } | null to the return type. show=true when current_streak >= 2. Messages keyed on streak milestones (2, 5, 10, 20 weeks). Follows existing show_did_you_know pattern in activityTypes.ts.'
     status: pending
@@ -31,7 +31,7 @@ todos:
     status: pending
   - id: unit-tests-cron
     content: 'Extra: Write unit tests for StreakCronService (per-studio Monday/Thursday windows, idempotency per studio+day, RUN_CRONS guard, notification gating) following booking module test conventions.'
-    status: pending
+    status: completed
 isProject: false
 ---
 
