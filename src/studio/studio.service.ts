@@ -14,8 +14,9 @@ import { StudioWithDetailsAndMemberStats } from './types';
 export class StudioService {
   constructor(private readonly prismaService: PrismaService) {}
 
-  async findAll() {
+  async findAll(options: { includeArchived?: boolean } = {}) {
     const allStudios = await this.prismaService.homeStudio.findMany({
+      where: options.includeArchived ? {} : { archived_at: null },
       include: {
         country: true,
         state: true,
@@ -159,6 +160,7 @@ export class StudioService {
     const allStudiosInState = await this.prismaService.homeStudio.findMany({
       where: {
         state_id: stateId,
+        archived_at: null,
         capacity_settings: {
           OR: [
             {
@@ -257,7 +259,7 @@ export class StudioService {
     }
 
     const allStudios = await this.prismaService.homeStudio.findMany({
-      where: { country_id: userDetails.country_id },
+      where: { country_id: userDetails.country_id, archived_at: null },
       include: {
         country: true,
         state: true,

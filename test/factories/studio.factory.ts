@@ -38,6 +38,7 @@ export const buildStudio = (
     images: ['https://cdn.prontopilates.com/studios/richmond-1.jpg'],
     created_at: now,
     updated_at: now,
+    archived_at: null,
     verkadaDoorIds: [],
     ...overrides,
   };
