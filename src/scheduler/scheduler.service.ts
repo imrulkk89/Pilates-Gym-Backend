@@ -108,6 +108,20 @@ export class SchedulerService implements OnModuleInit {
             `Annual Subscription Credit Renew Job executed for subscription id: ${data.subscription_id}`,
           );
           break;
+        case ScheduledJobType.POST_CLASS_CELEBRATION:
+          await this.cronQueue.add(
+            ScheduledJobType.POST_CLASS_CELEBRATION,
+            data,
+            {
+              jobId: schedule_id,
+              attempts: 3,
+              backoff: { type: 'exponential', delay: 1000 },
+            },
+          );
+          console.log(
+            `Post Class Celebration Job executed for booking id: ${data.booking_id}`,
+          );
+          break;
       }
 
       if (persist) {

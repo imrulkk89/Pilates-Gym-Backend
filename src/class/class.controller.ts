@@ -1,7 +1,9 @@
-import { Controller, UseGuards, Get, Param, Query } from '@nestjs/common';
+import { Controller, UseGuards, Get, Param, Query, Req } from '@nestjs/common';
+import { Request } from 'express';
 import { ClassService } from './class.service';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { WeekDay } from '@prisma/client';
+import { UpcomingSlotsQueryDto } from './dto/upcoming-slots-query.dto';
 
 @Controller('class')
 export class ClassController {
@@ -42,5 +44,21 @@ export class ClassController {
   @Get('/booking/:booking_id')
   async getClassByBookingId(@Param('booking_id') booking_id: string) {
     return this.classService.getClassByBookingId(booking_id);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Get('/upcoming-slots')
+  async getUpcomingSlots(
+    @Query() query: UpcomingSlotsQueryDto,
+    @Req() req: Request,
+  ) {
+    const userId = req.user['sub'];
+    return this.classService.getUpcomingSlots(
+      query.studio_id,
+      query.start_time,
+      query.class_type_id,
+      query.week_day,
+      userId,
+    );
   }
 }

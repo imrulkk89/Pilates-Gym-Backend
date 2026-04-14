@@ -18,6 +18,7 @@ import {
   AdminCreateBookingDto,
   CreateBookingDto,
 } from './dto/create-booking.dto';
+import { BulkCreateBookingDto } from './dto/bulk-create-booking.dto';
 import { RemoveBulkBookingDto } from './dto/remove-bulk-booking.dto';
 import { RescheduleBookingDto } from './dto/reschedule-booking.dto';
 import { BookGuard } from './guards/book.guard';
@@ -93,6 +94,19 @@ export class BookingController {
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.bookingService.removeSingleBooking(id);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Post('bulk-create')
+  async bulkCreate(
+    @Req() req: Request,
+    @Body() bulkCreateBookingDto: BulkCreateBookingDto,
+  ) {
+    const userId = req.user['sub'];
+    return this.bookingService.bulkCreate(
+      userId,
+      bulkCreateBookingDto.bookings,
+    );
   }
 
   @UseGuards(AccessTokenGuard, BookGuard)

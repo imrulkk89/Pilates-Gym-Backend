@@ -394,7 +394,9 @@ describe('BookingService', () => {
 
       const result = await service.removeSingleBooking('booking-1');
 
-      expect(removeBookingSpy).toHaveBeenCalledWith('booking-1');
+      expect(removeBookingSpy).toHaveBeenCalledWith('booking-1', {
+        isRescheduled: false,
+      });
       expect(socketlabsService.sendBookingCancelEmail).toHaveBeenCalledWith(
         removedBooking.user,
         expect.objectContaining({
@@ -498,6 +500,115 @@ describe('BookingService', () => {
         'user-1',
         expect.objectContaining({ credit_type: CreditType.REGULAR }),
       );
+    });
+  });
+
+  describe('bulkCreate', () => {
+    beforeEach(() => {
+      prismaService.subscription.findFirst.mockResolvedValue(
+        buildSubscription() as any,
+      );
+    });
+
+    it('returns success for each booking when all succeed', async () => {
+      const dto1 = buildCreateBookingDto({ class_id: 'class-1' });
+      const dto2 = buildCreateBookingDto({ class_id: 'class-2' });
+      const booking1 = buildBooking({ id: 'b-1' });
+      const booking2 = buildBooking({ id: 'b-2' });
+
+      const createSpy = jest
+        .spyOn(service, 'create')
+        .mockResolvedValueOnce(booking1 as any)
+        .mockResolvedValueOnce(booking2 as any);
+
+      const results = await service.bulkCreate('user-1', [dto1, dto2]);
+
+      expect(results).toHaveLength(2);
+      expect(results[0]).toEqual({
+        class_id: 'class-1',
+        success: true,
+        booking: booking1,
+      });
+      expect(results[1]).toEqual({
+        class_id: 'class-2',
+        success: true,
+        booking: booking2,
+      });
+      expect(createSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('returns failure with HttpException message for known errors', async () => {
+      const dto1 = buildCreateBookingDto({ class_id: 'class-1' });
+      const dto2 = buildCreateBookingDto({ class_id: 'class-2' });
+      const booking2 = buildBooking({ id: 'b-2' });
+
+      jest
+        .spyOn(service, 'create')
+        .mockRejectedValueOnce(
+          new HttpException('Class no longer has any open slots', 417),
+        )
+        .mockResolvedValueOnce(booking2 as any);
+
+      const results = await service.bulkCreate('user-1', [dto1, dto2]);
+
+      expect(results).toHaveLength(2);
+      expect(results[0]).toEqual({
+        class_id: 'class-1',
+        success: false,
+        error: 'Class no longer has any open slots',
+      });
+      expect(results[1]).toEqual({
+        class_id: 'class-2',
+        success: true,
+        booking: booking2,
+      });
+    });
+
+    it('returns generic message for non-HttpException errors', async () => {
+      const dto1 = buildCreateBookingDto({ class_id: 'class-1' });
+
+      jest
+        .spyOn(service, 'create')
+        .mockRejectedValueOnce(new Error('Internal DB error'));
+
+      const results = await service.bulkCreate('user-1', [dto1]);
+
+      expect(results[0]).toEqual({
+        class_id: 'class-1',
+        success: false,
+        error: 'Failed to create booking',
+      });
+    });
+
+    it('rejects bookings during pause period without calling create', async () => {
+      prismaService.subscription.findFirst.mockResolvedValue(
+        buildSubscription({
+          pause_date: new Date('2030-01-01T00:00:00.000Z'),
+          resume_date: new Date('2030-02-01T00:00:00.000Z'),
+        }) as any,
+      );
+
+      const dto = buildCreateBookingDto({
+        class_id: 'class-1',
+        date: new Date('2030-01-15T10:00:00.000Z'),
+      });
+
+      const createSpy = jest.spyOn(service, 'create');
+
+      const results = await service.bulkCreate('user-1', [dto]);
+
+      expect(results[0]).toEqual({
+        class_id: 'class-1',
+        success: false,
+        error: 'Booking during pause period is not allowed',
+      });
+      expect(createSpy).not.toHaveBeenCalled();
+    });
+
+    it('returns empty array when given no bookings', async () => {
+      const results = await service.bulkCreate('user-1', []);
+
+      expect(results).toEqual([]);
     });
   });
 });

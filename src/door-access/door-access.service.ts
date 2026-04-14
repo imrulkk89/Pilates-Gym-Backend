@@ -18,9 +18,14 @@ import { ActivityService } from 'src/activity/activity.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { BookingService } from 'src/booking/booking.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
-import { AccessControlType } from '@prisma/client';
-import { ActivityTrackingHelper } from './helpers/activity-tracking.helper';
+import { AccessControlType, ScheduledJobType } from '@prisma/client';
+import {
+  ActivityTrackingHelper,
+  BookingWithClassAndActivity,
+} from './helpers/activity-tracking.helper';
 import { BookingsHelper } from './helpers/bookings.helper';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
+import { addMinutes } from 'date-fns';
 
 /**
  * Service that provides a clean, provider-agnostic interface for door access operations.
@@ -41,6 +46,7 @@ export class DoorAccessService {
     private readonly analyticsService: AnalyticsService,
     private readonly bookingService: BookingService,
     private readonly invoiceService: InvoiceService,
+    private readonly schedulerService: SchedulerService,
   ) {}
 
   /**
@@ -404,12 +410,28 @@ export class DoorAccessService {
         );
       }
 
+      // Schedule post-class celebration notification for newly attended bookings
+      if (
+        bookingAttendedResult.isFirstCheckin &&
+        bookingAttendedResult.attendedBookings?.length
+      ) {
+        this.schedulePostClassCelebrations(
+          user,
+          studio,
+          [bookingAttendedResult.attendedBookings[0]],
+        ).catch((err) =>
+          this.logger.error(
+            `Failed to schedule celebrations: ${err instanceof Error ? err.message : String(err)}`,
+          ),
+        );
+      }
+
       return mapStatusToResponse(DoorUnlockStatusResponseType.opened, {
         message:
           'The door is unlocked. Enjoy your session, have a great class!',
         title: `Welcome ${user.first_name}`,
       });
-    } catch (error: any) {
+    } catch (error) {
       this.loggerService.exception(this.logger, error, {
         transactionName: 'DoorAccess - unlockDoor error',
         context: {
@@ -423,11 +445,11 @@ export class DoorAccessService {
 
       // Map provider error to appropriate response
       const errorResponse = mapProviderErrorToResponse(error);
+      const message =
+        error instanceof Error ? error.message : 'Failed to unlock door';
       const finalResponse =
         errorResponse ||
-        mapStatusToResponse(DoorUnlockStatusResponseType.error, {
-          message: error?.message || 'Failed to unlock door',
-        });
+        mapStatusToResponse(DoorUnlockStatusResponseType.error, { message });
 
       // Track door check-in activity and Segment event after failed unlock
       await activityTrackingHelper.trackDoorUnlockActivity(
@@ -439,6 +461,46 @@ export class DoorAccessService {
       );
 
       return finalResponse;
+    }
+  }
+
+  /**
+   * Schedules a POST_CLASS_CELEBRATION notification for each attended booking,
+   * firing 60 minutes after the class ends.
+   */
+  private async schedulePostClassCelebrations(
+    user: { id: string },
+    studio: { id: string },
+    attendedBookings: BookingWithClassAndActivity[],
+  ): Promise<void> {
+    for (const booking of attendedBookings) {
+      try {
+        const classInstance = booking.class;
+        if (!classInstance?.end_date) continue;
+
+        const executeAt = addMinutes(new Date(classInstance.end_date), 60);
+
+        await this.schedulerService.createOrUpdateSchedule(
+          executeAt,
+          ScheduledJobType.POST_CLASS_CELEBRATION,
+          true,
+          {
+            user_id: user.id,
+            booking_id: booking.id,
+            studio_id: studio.id,
+            class_type_id: classInstance.class_type_id,
+            class_template_id: classInstance.class_template_id,
+            start_time: classInstance.start_time,
+            class_end_date: classInstance.end_date,
+          },
+        );
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : String(error);
+        this.logger.error(
+          `Failed to schedule post-class celebration for booking ${booking.id}: ${message}`,
+        );
+      }
     }
   }
 }

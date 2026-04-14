@@ -33,13 +33,21 @@ export class PushService {
       notificationId: notification.id,
     }));
 
-    await this.send(recipients, notification.title, notification.description);
+    const metaData = this.parsePlainObject(notification.meta_data);
+
+    await this.send(
+      recipients,
+      notification.title,
+      notification.description,
+      metaData,
+    );
   }
 
   private async send(
     recipients: Recipient[],
     title: string,
     body: string,
+    metaData?: Record<string, any>,
   ): Promise<void> {
     const messages: ExpoPushMessage[] = [];
 
@@ -62,6 +70,7 @@ export class PushService {
         title,
         body,
         data: {
+          ...(metaData ?? {}),
           notification_id: notificationId,
         },
       });
@@ -82,5 +91,14 @@ export class PushService {
           .captureException(error);
       }
     }
+  }
+
+  private parsePlainObject(
+    value: unknown,
+  ): Record<string, any> | undefined {
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      return value as Record<string, any>;
+    }
+    return undefined;
   }
 }

@@ -5,7 +5,7 @@ import {
   ActivityTypes,
   ActivityEventNames,
 } from 'src/activity/types/activityTypes';
-import { DoorAccessProviderType } from '@prisma/client';
+import { DoorAccessProviderType, Prisma } from '@prisma/client';
 import { UnlockDoorParams } from '../types/unlock-door-params.interface';
 import { mapProviderToActivityType } from './activity-type-mapper.helper';
 import { getTodayDateRangeInUtc } from 'src/helpers/date-converters';
@@ -15,6 +15,10 @@ import { UnlockDoorResponseWithHttpStatus } from '../types/unlock-door-response.
 import { DoorUnlockStatusResponseType } from '../types/door-unlock-status-response-type.enum';
 import { BookingsHelper } from './bookings.helper';
 
+export type BookingWithClassAndActivity = Prisma.BookingGetPayload<{
+  include: { class: true; activity: true };
+}>;
+
 /**
  * Result of recording booking attended activity
  */
@@ -23,6 +27,8 @@ export interface RecordBookingAttendedResult {
   isError: boolean;
   /** Whether this is the first time check-in (false if already checked in, only meaningful when isError is false) */
   isFirstCheckin: boolean;
+  /** The bookings that were marked as attended (empty if isError or already checked in) */
+  attendedBookings?: BookingWithClassAndActivity[];
 }
 
 /**
@@ -179,6 +185,7 @@ export class ActivityTrackingHelper {
     }
 
     let updatedCount = 0;
+    const newlyAttendedBookings: BookingWithClassAndActivity[] = [];
     await this.prismaService.$transaction(async (tx) => {
       const accessControlType =
         providerName === DoorAccessProviderType.VERKADA
@@ -235,6 +242,7 @@ export class ActivityTrackingHelper {
         });
 
         updatedCount++;
+        newlyAttendedBookings.push(booking);
       }
 
       if (updatedCount > 0 && user.inviter?.inviter_id) {
@@ -262,7 +270,11 @@ export class ActivityTrackingHelper {
       return { isError: true, isFirstCheckin: false };
     }
 
-    return { isError: false, isFirstCheckin: true };
+    return {
+      isError: false,
+      isFirstCheckin: true,
+      attendedBookings: newlyAttendedBookings,
+    };
   }
 
   /**

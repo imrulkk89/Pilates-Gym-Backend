@@ -14,6 +14,7 @@ describe('BookingController', () => {
     removeSingleBooking: jest.Mock;
     adminBookingCreate: jest.Mock;
     removeBookingsBetweenDates: jest.Mock;
+    bulkCreate: jest.Mock;
   };
 
   freezeTime();
@@ -26,6 +27,7 @@ describe('BookingController', () => {
       removeSingleBooking: jest.fn(),
       adminBookingCreate: jest.fn(),
       removeBookingsBetweenDates: jest.fn(),
+      bulkCreate: jest.fn(),
     };
 
     controller = new BookingController(bookingService as any);
@@ -91,6 +93,23 @@ describe('BookingController', () => {
       dto.start_date,
       dto.end_date,
       dto.timezone,
+    );
+  });
+
+  it('bulkCreate extracts userId and delegates bookings array to service', async () => {
+    const req = { user: { sub: 'user-1' } } as any;
+    const dto = {
+      bookings: [
+        buildCreateBookingDto({ class_id: 'class-1' }),
+        buildCreateBookingDto({ class_id: 'class-2' }),
+      ],
+    };
+
+    await controller.bulkCreate(req, dto as any);
+
+    expect(bookingService.bulkCreate).toHaveBeenCalledWith(
+      'user-1',
+      dto.bookings,
     );
   });
 });

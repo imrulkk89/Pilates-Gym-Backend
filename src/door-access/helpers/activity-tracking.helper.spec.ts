@@ -102,7 +102,10 @@ describe('ActivityTrackingHelper', () => {
         bookingsToday: [bookingA],
       });
 
-      expect(result).toEqual({ isError: false, isFirstCheckin: true });
+      expect(result).toEqual(
+        expect.objectContaining({ isError: false, isFirstCheckin: true }),
+      );
+      expect(result.attendedBookings).toEqual([bookingA]);
       expect(mockPrisma.activity.update).toHaveBeenCalledTimes(1);
     });
 
@@ -139,7 +142,10 @@ describe('ActivityTrackingHelper', () => {
         bookingsToday: [bookingA, bookingB],
       });
 
-      expect(result).toEqual({ isError: false, isFirstCheckin: true });
+      expect(result).toEqual(
+        expect.objectContaining({ isError: false, isFirstCheckin: true }),
+      );
+      expect(result.attendedBookings).toEqual([bookingA, bookingB]);
       expect(mockPrisma.activity.update).toHaveBeenCalledTimes(2);
     });
 
@@ -209,7 +215,10 @@ describe('ActivityTrackingHelper', () => {
         bookingsToday: [bookingA, bookingB],
       });
 
-      expect(result).toEqual({ isError: false, isFirstCheckin: true });
+      expect(result).toEqual(
+        expect.objectContaining({ isError: false, isFirstCheckin: true }),
+      );
+      expect(result.attendedBookings).toEqual([bookingB]);
       expect(mockPrisma.activity.update).toHaveBeenCalledTimes(1);
     });
 

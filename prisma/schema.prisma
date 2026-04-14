@@ -793,6 +793,7 @@ enum ScheduledJobType {
   DEFAULT
   ANNUAL_SUBS_CREDIT_RENEW
   BOOKING_NO_SHOW
+  POST_CLASS_CELEBRATION
 }
 
 model ScheduledJob {
@@ -826,6 +827,7 @@ model Notification {
   title       String
   description String
   is_read     Boolean  @default(false)
+  meta_data   Json?
   created_at  DateTime @default(now())
   user        User     @relation(fields: [user_id], references: [id])
 }
