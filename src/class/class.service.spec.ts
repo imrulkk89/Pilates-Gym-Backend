@@ -1,6 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import { DeepMockProxy } from 'jest-mock-extended';
+import { addDays, format } from 'date-fns';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import {
   SUBSCRIPTION_REPOSITORY_INTERFACE,
   SubscriptionRepositoryInterface,
@@ -14,6 +16,7 @@ import {
 } from 'test/utils/mock-providers';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { ClassEntry, ClassService } from './class.service';
+import type { ClassInstanceData, ClassTemplateRow } from './types';
 
 describe('ClassService', () => {
   let service: ClassService;
@@ -70,7 +73,7 @@ describe('ClassService', () => {
       prismaService.invoice.count.mockResolvedValue(0);
     };
 
-    it('returns bookable class when all checks pass', async () => {
+    it('should return a bookable class when all checks pass', async () => {
       setupDefaults();
 
       const result = await service.enrichWithAvailability(
@@ -84,7 +87,7 @@ describe('ClassService', () => {
       expect(result[0].is_already_booked).toBe(false);
     });
 
-    it('excludes past class from results', async () => {
+    it('should exclude past classes from results', async () => {
       setupDefaults();
 
       const result = await service.enrichWithAvailability(
@@ -95,7 +98,7 @@ describe('ClassService', () => {
       expect(result).toHaveLength(0);
     });
 
-    it('excludes class during subscription pause from results', async () => {
+    it('should exclude classes during subscription pause from results', async () => {
       subscriptionRepository.getSubscriptionByUserId.mockResolvedValue(
         buildSubscription({
           status: SubscriptionStatus.PAUSED,
@@ -114,7 +117,7 @@ describe('ClassService', () => {
       expect(result).toHaveLength(0);
     });
 
-    it('excludes class when subscription is canceled', async () => {
+    it('should exclude classes when subscription is canceled', async () => {
       subscriptionRepository.getSubscriptionByUserId.mockResolvedValue(
         buildSubscription({ status: SubscriptionStatus.CANCELED }),
       );
@@ -129,7 +132,7 @@ describe('ClassService', () => {
       expect(result).toHaveLength(0);
     });
 
-    it('excludes class when non-renewing and class is after end date', async () => {
+    it('should exclude classes when non-renewing and class is after end date', async () => {
       subscriptionRepository.getSubscriptionByUserId.mockResolvedValue(
         buildSubscription({
           status: SubscriptionStatus.NON_RENEWING,
@@ -147,7 +150,7 @@ describe('ClassService', () => {
       expect(result).toHaveLength(0);
     });
 
-    it('returns bookable class for non-renewing when class is before end date', async () => {
+    it('should return a bookable class for non-renewing when class is before end date', async () => {
       subscriptionRepository.getSubscriptionByUserId.mockResolvedValue(
         buildSubscription({
           status: SubscriptionStatus.NON_RENEWING,
@@ -167,7 +170,7 @@ describe('ClassService', () => {
       expect(result[0].unbookable_reason).toBeNull();
     });
 
-    it('excludes class when subscription has pending changes', async () => {
+    it('should exclude classes when subscription has pending changes', async () => {
       subscriptionRepository.getSubscriptionByUserId.mockResolvedValue({
         ...buildSubscription({ status: SubscriptionStatus.ACTIVE }),
         scheduled_changes: [{ id: 'change-1' }],
@@ -183,7 +186,7 @@ describe('ClassService', () => {
       expect(result).toHaveLength(0);
     });
 
-    it('excludes class when user has outstanding payments', async () => {
+    it('should exclude classes when user has outstanding payments', async () => {
       subscriptionRepository.getSubscriptionByUserId.mockResolvedValue(
         buildSubscription({ status: SubscriptionStatus.ACTIVE }),
       );
@@ -198,7 +201,7 @@ describe('ClassService', () => {
       expect(result).toHaveLength(0);
     });
 
-    it('keeps already-booked class in results even though unbookable', async () => {
+    it('should keep already-booked classes in results even when unbookable', async () => {
       setupDefaults();
       (prismaService.booking.findMany as jest.Mock).mockResolvedValue([
         { class_id: 'class-instance-1' },
@@ -215,7 +218,7 @@ describe('ClassService', () => {
       expect(result[0].is_already_booked).toBe(true);
     });
 
-    it('excludes class when class and waitlist are full', async () => {
+    it('should exclude classes when class and waitlist are full', async () => {
       setupDefaults();
 
       const result = await service.enrichWithAvailability(
@@ -231,7 +234,7 @@ describe('ClassService', () => {
       expect(result).toHaveLength(0);
     });
 
-    it('returns bookable class when class is full but waitlist has space', async () => {
+    it('should return a bookable class when class is full but waitlist has space', async () => {
       setupDefaults();
 
       const result = await service.enrichWithAvailability(
@@ -239,6 +242,7 @@ describe('ClassService', () => {
           buildClassEntry({
             is_class_full: true,
             is_waitlist_full: false,
+            is_wait_list_enabled: true,
           }),
         ],
         'user-1',
@@ -249,7 +253,24 @@ describe('ClassService', () => {
       expect(result[0].unbookable_reason).toBeNull();
     });
 
-    it('does not flag is_already_booked for template-only classes without instance', async () => {
+    it('should exclude classes when class is full and waitlist is disabled', async () => {
+      setupDefaults();
+
+      const result = await service.enrichWithAvailability(
+        [
+          buildClassEntry({
+            is_class_full: true,
+            is_wait_list_enabled: false,
+            is_waitlist_full: false,
+          }),
+        ],
+        'user-1',
+      );
+
+      expect(result).toHaveLength(0);
+    });
+
+    it('should not flag is_already_booked for template-only classes without an instance', async () => {
       setupDefaults();
       (prismaService.booking.findMany as jest.Mock).mockResolvedValue([
         { class_id: 'some-other-instance' },
@@ -264,7 +285,7 @@ describe('ClassService', () => {
       expect(result[0].is_already_booked).toBe(false);
     });
 
-    it('scopes booking query to candidate class instance IDs', async () => {
+    it('should scope booking query to candidate class instance IDs', async () => {
       setupDefaults();
 
       await service.enrichWithAvailability(
@@ -292,7 +313,7 @@ describe('ClassService', () => {
       });
     });
 
-    it('returns empty array when subscription is null', async () => {
+    it('should return an empty array when subscription is null', async () => {
       subscriptionRepository.getSubscriptionByUserId.mockResolvedValue(null);
       prismaService.booking.findMany.mockResolvedValue([]);
       prismaService.invoice.count.mockResolvedValue(0);
@@ -305,7 +326,7 @@ describe('ClassService', () => {
       expect(result).toHaveLength(0);
     });
 
-    it('excludes class when SCHEDULED_CANCEL and class is after end date', async () => {
+    it('should exclude classes when SCHEDULED_CANCEL and class is after end date', async () => {
       subscriptionRepository.getSubscriptionByUserId.mockResolvedValue(
         buildSubscription({
           status: SubscriptionStatus.SCHEDULED_CANCEL,
@@ -323,7 +344,7 @@ describe('ClassService', () => {
       expect(result).toHaveLength(0);
     });
 
-    it('treats NON_RENEWING with null end_date as bookable', async () => {
+    it('should treat NON_RENEWING with null end_date as bookable', async () => {
       subscriptionRepository.getSubscriptionByUserId.mockResolvedValue(
         buildSubscription({
           status: SubscriptionStatus.NON_RENEWING,
@@ -343,7 +364,7 @@ describe('ClassService', () => {
       expect(result[0].unbookable_reason).toBeNull();
     });
 
-    it('skips booking query when no candidate class instance IDs', async () => {
+    it('should skip booking query when there are no candidate class instance IDs', async () => {
       setupDefaults();
 
       await service.enrichWithAvailability(
@@ -354,7 +375,7 @@ describe('ClassService', () => {
       expect(prismaService.booking.findMany).not.toHaveBeenCalled();
     });
 
-    it('filters mixed list to only bookable and already-booked classes', async () => {
+    it('should filter mixed list to only bookable and already-booked classes', async () => {
       setupDefaults();
       (prismaService.booking.findMany as jest.Mock).mockResolvedValue([
         { class_id: 'booked-instance' },
@@ -382,6 +403,202 @@ describe('ClassService', () => {
       expect(result[0].bookable).toBe(true);
       expect(result[1].class_instance_id).toBe('booked-instance');
       expect(result[1].is_already_booked).toBe(true);
+    });
+  });
+
+  describe('overlayClassInstances', () => {
+    const invokeOverlay = (
+      templates: ClassTemplateRow[],
+      instances: ClassInstanceData[],
+      timezone: string,
+    ) =>
+      (
+        service as unknown as {
+          overlayClassInstances: (
+            t: ClassTemplateRow[],
+            i: ClassInstanceData[],
+            tz: string,
+          ) => ClassEntry[];
+        }
+      ).overlayClassInstances(templates, instances, timezone);
+
+    const buildTemplateRow = (
+      overrides: Partial<ClassTemplateRow> = {},
+    ): ClassTemplateRow => ({
+      class_size: 10,
+      waitlist_seats: 2,
+      is_wait_list_enabled: true,
+      booked_slots: 0,
+      class_id: 'tmpl-1',
+      schedule_id: 'sch-1',
+      week_day: 'WEDNESDAY',
+      start_time: '10:00',
+      end_time: '10:45',
+      is_peak_class: false,
+      class_type_id: 'ct-1',
+      name: 'Reformer',
+      description: 'd',
+      image_url: null,
+      class_level: 'Beginner',
+      start_date: new Date('2030-01-22T12:00:00.000Z'),
+      end_date: new Date('2030-01-22T12:45:00.000Z'),
+      ...overrides,
+    });
+
+    const buildInstance = (
+      overrides: Partial<ClassInstanceData> = {},
+    ): ClassInstanceData => ({
+      class_id: 'inst-1',
+      start_time: '10:00',
+      end_time: '10:45',
+      start_date: new Date('2030-01-22T12:00:00.000Z'),
+      end_date: new Date('2030-01-22T12:45:00.000Z'),
+      class_size: 10,
+      is_deleted: false,
+      class_template_id: 'tmpl-1',
+      class_type_id: 'ct-1',
+      name: 'Reformer',
+      description: 'd',
+      image_url: null,
+      booked_slots: 3,
+      ...overrides,
+    });
+
+    it('should prefer a non-deleted instance when multiple rows share template and date', () => {
+      const template = buildTemplateRow();
+      const instances = [
+        buildInstance({
+          class_id: 'inst-deleted',
+          is_deleted: true,
+          booked_slots: 10,
+        }),
+        buildInstance({
+          class_id: 'inst-live',
+          is_deleted: false,
+          booked_slots: 4,
+        }),
+      ];
+
+      const result = invokeOverlay([template], instances, 'UTC');
+
+      expect(result).toHaveLength(1);
+      expect(result[0].class_instance_id).toBe('inst-live');
+      expect(result[0].booked_slots).toBe(4);
+    });
+
+    it('should drop the slot when only deleted instances exist for template and date', () => {
+      const template = buildTemplateRow();
+      const instances = [
+        buildInstance({ class_id: 'inst-deleted', is_deleted: true }),
+      ];
+
+      const result = invokeOverlay([template], instances, 'UTC');
+
+      expect(result).toHaveLength(0);
+    });
+  });
+
+  describe('getUpcomingSlots', () => {
+    it('should pass studio-local day bounds to getClassInstances', async () => {
+      const timezone = 'America/New_York';
+      const anchorDate = new Date('2030-01-15T12:00:00.000Z');
+
+      prismaService.booking.findUnique.mockResolvedValue({
+        class: {
+          id: 'class-1',
+          start_time: '10:00',
+          end_time: '10:45',
+          start_date: anchorDate,
+          end_date: anchorDate,
+          class_size: 10,
+          is_deleted: false,
+          class_template_id: 'tmpl-1',
+          class_type_id: 'ct-1',
+          class_type: {
+            id: 'ct-1',
+            name: 'Reformer',
+            description: 'd',
+            image_url: null,
+            class_level: { name: 'Beginner' },
+          },
+          class_template: {
+            week_day: 'WEDNESDAY',
+            schedule_id: 'sch-1',
+            is_peak_class: false,
+          },
+          bookings: [],
+        },
+        studio: {
+          id: 'studio-1',
+          name: 'Studio',
+          city: 'NYC',
+          timezone,
+          booking_settings: {
+            is_wait_list_enabled: true,
+            wait_list_spaces: 2,
+            time_table_weeks: 4,
+            is_late_cancellation_charged: false,
+            is_no_show_charged: false,
+            cancel_limit: 60,
+          },
+        },
+      } as never);
+
+      prismaService.$queryRaw.mockResolvedValue([
+        {
+          class_size: 10,
+          waitlist_seats: 2,
+          is_wait_list_enabled: true,
+          booked_slots: 0,
+          class_id: 'template-1',
+          schedule_id: 'sch-1',
+          week_day: 'WEDNESDAY',
+          start_time: '10:00',
+          end_time: '10:45',
+          is_peak_class: false,
+          class_type_id: 'ct-1',
+          name: 'Reformer',
+          description: 'd',
+          image_url: null,
+          class_level: 'Beginner',
+          start_date: new Date('2030-01-22T15:00:00.000Z'),
+          end_date: new Date('2030-01-22T15:45:00.000Z'),
+        },
+      ]);
+
+      const getClassInstancesSpy = jest
+        .spyOn(service, 'getClassInstances')
+        .mockResolvedValue([]);
+      const enrichSpy = jest
+        .spyOn(service, 'enrichWithAvailability')
+        .mockResolvedValue([]);
+
+      await service.getUpcomingSlots('booking-1', 'user-1');
+
+      const localAnchor = toZonedTime(anchorDate, timezone);
+      const targetDates = [0, 1, 2].map((index) =>
+        format(addDays(localAnchor, (index + 1) * 7), 'yyyy-MM-dd'),
+      );
+      const expectedFirst = fromZonedTime(
+        `${targetDates[0]}T00:00:00.000`,
+        timezone,
+      );
+      const expectedLast = fromZonedTime(
+        `${targetDates[2]}T23:59:59.999`,
+        timezone,
+      );
+
+      expect(getClassInstancesSpy).toHaveBeenCalledWith(
+        ['template-1'],
+        expect.any(Date),
+        expect.any(Date),
+      );
+      const [, start, end] = getClassInstancesSpy.mock.calls[0];
+      expect(start.toISOString()).toBe(expectedFirst.toISOString());
+      expect(end.toISOString()).toBe(expectedLast.toISOString());
+
+      getClassInstancesSpy.mockRestore();
+      enrichSpy.mockRestore();
     });
   });
 });

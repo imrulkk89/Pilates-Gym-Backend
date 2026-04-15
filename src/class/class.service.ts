@@ -249,16 +249,16 @@ export class ClassService {
     instances: ClassInstanceData[],
     timezone: string,
   ): ClassEntry[] {
-    const instancesMap = new Map<string, ClassInstanceData>();
+    const instancesMap = new Map<string, ClassInstanceData[]>();
     instances.forEach((instance) => {
       const dateKey = format(
         toZonedTime(instance.start_date, timezone),
         'yyyy-MM-dd',
       );
-      instancesMap.set(
-        `${instance.class_template_id}_${dateKey}`,
-        instance,
-      );
+      const key = `${instance.class_template_id}_${dateKey}`;
+      const bucket = instancesMap.get(key) ?? [];
+      bucket.push(instance);
+      instancesMap.set(key, bucket);
     });
 
     return templates
@@ -268,9 +268,10 @@ export class ClassService {
           'yyyy-MM-dd',
         );
         const key = `${template.class_id}_${dateKey}`;
-        const instance = instancesMap.get(key);
+        const candidates = instancesMap.get(key) ?? [];
+        const instance = candidates.find((candidate) => !candidate.is_deleted);
 
-        if (instance?.is_deleted) {
+        if (!instance && candidates.length > 0) {
           return null;
         }
 
@@ -445,11 +446,11 @@ export class ClassService {
     }
 
     const firstDate = fromZonedTime(
-      startOfDay(new Date(targetDates[0])),
+      `${targetDates[0]}T00:00:00.000`,
       studio.timezone,
     );
     const lastDate = fromZonedTime(
-      endOfDay(new Date(targetDates[targetDates.length - 1])),
+      `${targetDates[targetDates.length - 1]}T23:59:59.999`,
       studio.timezone,
     );
 
@@ -553,7 +554,10 @@ export class ClassService {
           unbookableReason = 'outstanding_payments';
         } else if (isAlreadyBooked) {
           unbookableReason = 'already_booked';
-        } else if (cls.is_class_full && cls.is_waitlist_full) {
+        } else if (
+          cls.is_class_full &&
+          (!cls.is_wait_list_enabled || cls.is_waitlist_full)
+        ) {
           unbookableReason = 'class_full';
         }
 
