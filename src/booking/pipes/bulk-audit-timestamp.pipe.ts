@@ -6,7 +6,7 @@ import { AuditTimestampPipe } from './audit-timestamp.pipe';
 export class BulkAuditTimestampPipe
   implements PipeTransform<BulkCreateBookingDto, BulkCreateBookingDto>
 {
-  private readonly auditPipe = new AuditTimestampPipe();
+  constructor(private readonly auditPipe: AuditTimestampPipe) {}
 
   transform(value: BulkCreateBookingDto): BulkCreateBookingDto {
     return {

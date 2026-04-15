@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   PriceType,
@@ -70,6 +70,7 @@ import { KisiWebhookEvent } from './types/kisi';
 @Injectable()
 export class WebhookService {
   private static isProd: boolean = true;
+  private readonly logger = new Logger(WebhookService.name);
 
   constructor(
     private readonly prismaService: PrismaService,
@@ -1286,7 +1287,7 @@ export class WebhookService {
                 },
               )
               .catch((err) =>
-                console.error(
+                this.logger.error(
                   `Failed to schedule Kisi post-class celebration: ${err instanceof Error ? err.message : String(err)}`,
                 ),
               );
