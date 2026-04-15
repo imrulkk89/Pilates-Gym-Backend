@@ -394,7 +394,9 @@ describe('BookingService', () => {
 
       const result = await service.removeSingleBooking('booking-1');
 
-      expect(removeBookingSpy).toHaveBeenCalledWith('booking-1');
+      expect(removeBookingSpy).toHaveBeenCalledWith('booking-1', {
+        isRescheduled: false,
+      });
       expect(socketlabsService.sendBookingCancelEmail).toHaveBeenCalledWith(
         removedBooking.user,
         expect.objectContaining({

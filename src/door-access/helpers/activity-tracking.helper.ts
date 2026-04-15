@@ -262,6 +262,8 @@ export class ActivityTrackingHelper {
       return { isError: true, isFirstCheckin: false };
     }
 
+    await this.activityService.syncAttendanceSegmentTraits(user.id);
+
     return { isError: false, isFirstCheckin: true };
   }
 

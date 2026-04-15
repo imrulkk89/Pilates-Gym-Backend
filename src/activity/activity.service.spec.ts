@@ -1,18 +1,138 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { getQueueToken } from '@nestjs/bullmq';
+import { ORIENTATION_CLASS_TYPE_NAME } from 'src/common/constants';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { AnalyticsService } from 'src/segment/analytics.service';
+import { buildStudio } from 'test/factories';
+import { mockAnalyticsService, mockPrismaService } from 'test/utils/mock-providers';
+import { freezeTime } from 'test/utils/freeze-time';
 import { ActivityService } from './activity.service';
+import {
+  SEGMENT_ATTENDANCE_QUEUE,
+  SEGMENT_ATTENDANCE_SYNC_JOB,
+} from './segment-attendance.constants';
 
 describe('ActivityService', () => {
   let service: ActivityService;
+  let prismaService: PrismaService;
+  let analyticsService: AnalyticsService;
+  let segmentAttendanceQueue: {
+    add: jest.Mock;
+    getJob: jest.Mock;
+  };
 
   beforeEach(async () => {
+    const queueMock = {
+      add: jest.fn().mockResolvedValue(undefined),
+      getJob: jest.fn().mockResolvedValue(null),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
-      providers: [ActivityService],
+      providers: [
+        ActivityService,
+        mockPrismaService(),
+        mockAnalyticsService(),
+        {
+          provide: getQueueToken(SEGMENT_ATTENDANCE_QUEUE),
+          useValue: queueMock,
+        },
+      ],
     }).compile();
 
-    service = module.get<ActivityService>(ActivityService);
+    service = module.get(ActivityService);
+    prismaService = module.get(PrismaService);
+    analyticsService = module.get(AnalyticsService);
+    segmentAttendanceQueue = queueMock;
   });
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  describe('syncAttendanceSegmentTraits', () => {
+    freezeTime('2030-01-15T12:00:00.000Z');
+
+    it('enqueues a job with default excluded class types', async () => {
+      await service.syncAttendanceSegmentTraits('user-1');
+
+      expect(segmentAttendanceQueue.add).toHaveBeenCalledWith(
+        SEGMENT_ATTENDANCE_SYNC_JOB,
+        {
+          userId: 'user-1',
+          excludedClassTypes: [ORIENTATION_CLASS_TYPE_NAME],
+        },
+        expect.objectContaining({
+          jobId: 'segment-attendance-sync-user-1',
+          removeOnComplete: true,
+          removeOnFail: true,
+          attempts: 3,
+        }),
+      );
+    });
+
+    it('enqueues a job with custom excluded class types', async () => {
+      await service.syncAttendanceSegmentTraits('user-1', ['CustomType']);
+
+      expect(segmentAttendanceQueue.add).toHaveBeenCalledWith(
+        SEGMENT_ATTENDANCE_SYNC_JOB,
+        {
+          userId: 'user-1',
+          excludedClassTypes: ['CustomType'],
+        },
+        expect.objectContaining({
+          jobId: 'segment-attendance-sync-user-1',
+        }),
+      );
+    });
+
+    it('does not enqueue when a job for the user is already waiting', async () => {
+      segmentAttendanceQueue.getJob.mockResolvedValue({
+        getState: jest.fn().mockResolvedValue('waiting'),
+        remove: jest.fn(),
+      });
+
+      await service.syncAttendanceSegmentTraits('user-1');
+
+      expect(segmentAttendanceQueue.add).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('executeSyncAttendanceSegmentTraits', () => {
+    freezeTime('2030-01-15T12:00:00.000Z');
+
+    const defaultExcluded = [ORIENTATION_CLASS_TYPE_NAME];
+
+    it('returns without calling identify when user has no subscription', async () => {
+      prismaService.subscription.findUnique.mockResolvedValue(null);
+
+      await service.executeSyncAttendanceSegmentTraits('user-1', defaultExcluded);
+
+      expect(analyticsService.identify).not.toHaveBeenCalled();
+    });
+
+    it('returns without calling identify when subscription has no studio', async () => {
+      prismaService.subscription.findUnique.mockResolvedValue({
+        studio: null,
+      } as any);
+
+      await service.executeSyncAttendanceSegmentTraits('user-1', defaultExcluded);
+
+      expect(analyticsService.identify).not.toHaveBeenCalled();
+    });
+
+    it('identifies user with attended class counts when subscription exists', async () => {
+      prismaService.subscription.findUnique.mockResolvedValue({
+        studio: buildStudio({ id: 'studio-1', timezone: 'Australia/Sydney' }),
+      } as any);
+      prismaService.booking.count.mockResolvedValue(2);
+      prismaService.$queryRaw.mockResolvedValue([{ count: 7 }] as any);
+
+      await service.executeSyncAttendanceSegmentTraits('user-1', defaultExcluded);
+
+      expect(analyticsService.identify).toHaveBeenCalledWith('user-1', {
+        total_attended_classes: 7,
+        attended_classes_this_month: 2,
+      });
+    });
   });
 });
