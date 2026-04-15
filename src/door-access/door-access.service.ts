@@ -415,13 +415,13 @@ export class DoorAccessService {
         bookingAttendedResult.isFirstCheckin &&
         bookingAttendedResult.attendedBookings?.length
       ) {
-        this.schedulePostClassCelebrations(
+        this.schedulePostClassCelebration(
           user,
           studio,
-          [bookingAttendedResult.attendedBookings[0]],
+          bookingAttendedResult.attendedBookings[bookingAttendedResult.attendedBookings.length - 1],
         ).catch((err) =>
           this.logger.error(
-            `Failed to schedule celebrations: ${err instanceof Error ? err.message : String(err)}`,
+            `Failed to schedule celebration: ${err instanceof Error ? err.message : String(err)}`,
           ),
         );
       }
@@ -465,42 +465,40 @@ export class DoorAccessService {
   }
 
   /**
-   * Schedules a POST_CLASS_CELEBRATION notification for each attended booking,
+   * Schedules a POST_CLASS_CELEBRATION notification for a single attended booking,
    * firing 60 minutes after the class ends.
    */
-  private async schedulePostClassCelebrations(
+  private async schedulePostClassCelebration(
     user: { id: string },
     studio: { id: string },
-    attendedBookings: BookingWithClassAndActivity[],
+    booking: BookingWithClassAndActivity,
   ): Promise<void> {
-    for (const booking of attendedBookings) {
-      try {
-        const classInstance = booking.class;
-        if (!classInstance?.end_date) continue;
+    try {
+      const classInstance = booking.class;
+      if (!classInstance?.end_date) return;
 
-        const executeAt = addMinutes(new Date(classInstance.end_date), 60);
+      const executeAt = addMinutes(new Date(classInstance.end_date), 60);
 
-        await this.schedulerService.createOrUpdateSchedule(
-          executeAt,
-          ScheduledJobType.POST_CLASS_CELEBRATION,
-          true,
-          {
-            user_id: user.id,
-            booking_id: booking.id,
-            studio_id: studio.id,
-            class_type_id: classInstance.class_type_id,
-            class_template_id: classInstance.class_template_id,
-            start_time: classInstance.start_time,
-            class_end_date: classInstance.end_date,
-          },
-        );
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : String(error);
-        this.logger.error(
-          `Failed to schedule post-class celebration for booking ${booking.id}: ${message}`,
-        );
-      }
+      await this.schedulerService.createOrUpdateSchedule(
+        executeAt,
+        ScheduledJobType.POST_CLASS_CELEBRATION,
+        false,
+        {
+          user_id: user.id,
+          booking_id: booking.id,
+          studio_id: studio.id,
+          class_type_id: classInstance.class_type_id,
+          class_template_id: classInstance.class_template_id,
+          start_time: classInstance.start_time,
+          class_end_date: classInstance.end_date,
+        },
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : String(error);
+      this.logger.error(
+        `Failed to schedule post-class celebration for booking ${booking.id}: ${message}`,
+      );
     }
   }
 }

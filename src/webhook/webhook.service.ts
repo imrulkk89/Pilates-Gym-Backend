@@ -1260,6 +1260,38 @@ export class WebhookService {
         if (user.inviter && classAttended && !classAttendedBefore) {
           await this.giveCreditsToReferrer(user);
         }
+
+        // TODO: Centralize check-in side-effects in ActivityService to avoid duplication with DoorAccessService
+        if (classAttended && filteredBookings.length > 0) {
+          const lastBooking = filteredBookings[filteredBookings.length - 1];
+          const classInstance = lastBooking.class;
+          if (classInstance?.end_date) {
+            const celebrationAt = addMinutes(
+              new Date(classInstance.end_date),
+              60,
+            );
+            this.schedulerService
+              .createOrUpdateSchedule(
+                celebrationAt,
+                ScheduledJobType.POST_CLASS_CELEBRATION,
+                false,
+                {
+                  user_id: user.id,
+                  booking_id: lastBooking.id,
+                  studio_id: studio?.id,
+                  class_type_id: classInstance.class_type_id,
+                  class_template_id: classInstance.class_template_id,
+                  start_time: classInstance.start_time,
+                  class_end_date: classInstance.end_date,
+                },
+              )
+              .catch((err) =>
+                console.error(
+                  `Failed to schedule Kisi post-class celebration: ${err instanceof Error ? err.message : String(err)}`,
+                ),
+              );
+          }
+        }
       } else {
         // Create new activity, without booking
         await this.activityService.create(activity);

@@ -96,7 +96,7 @@ describe('BookingController', () => {
     );
   });
 
-  it('bulkCreate extracts userId and delegates bookings array to service', async () => {
+  it('should extract userId and delegate bookings array to bulkCreate', async () => {
     const req = { user: { sub: 'user-1' } } as any;
     const dto = {
       bookings: [

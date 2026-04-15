@@ -24,6 +24,7 @@ import { RescheduleBookingDto } from './dto/reschedule-booking.dto';
 import { BookGuard } from './guards/book.guard';
 import { PastClassGuard } from './guards/past-class.guard';
 import { AuditTimestampPipe } from './pipes/audit-timestamp.pipe';
+import { BulkAuditTimestampPipe } from './pipes/bulk-audit-timestamp.pipe';
 
 @Controller('booking')
 export class BookingController {
@@ -98,6 +99,7 @@ export class BookingController {
 
   @UseGuards(AccessTokenGuard)
   @Post('bulk-create')
+  @UsePipes(BulkAuditTimestampPipe)
   async bulkCreate(
     @Req() req: Request,
     @Body() bulkCreateBookingDto: BulkCreateBookingDto,

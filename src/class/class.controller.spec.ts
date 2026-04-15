@@ -27,7 +27,7 @@ describe('ClassController', () => {
     controller = new ClassController(classService as unknown as ClassService);
   });
 
-  it('findOfferedClass delegates to service with parsed weekday and date', () => {
+  it('should delegate findOfferedClass to service with parsed weekday and date', () => {
     controller.findOfferedClass('studio-1', 'MONDAY', '2030-01-07', 'ct-1,ct-2');
 
     expect(classService.getOfferedClass).toHaveBeenCalledWith(
@@ -38,40 +38,34 @@ describe('ClassController', () => {
     );
   });
 
-  it('findOrientationClasses delegates to service', () => {
+  it('should delegate findOrientationClasses to service', () => {
     controller.findOrientationClasses('studio-1');
 
     expect(classService.getOrientationClasses).toHaveBeenCalledWith('studio-1');
   });
 
-  it('findClassTypes delegates to service', () => {
+  it('should delegate findClassTypes to service', () => {
     controller.findClassTypes();
 
     expect(classService.getVisibleClassTypes).toHaveBeenCalled();
   });
 
-  it('getClassByBookingId delegates to service', () => {
+  it('should delegate getClassByBookingId to service', () => {
     controller.getClassByBookingId('booking-1');
 
     expect(classService.getClassByBookingId).toHaveBeenCalledWith('booking-1');
   });
 
-  it('getUpcomingSlots extracts userId and delegates query to service', () => {
+  it('should extract userId and delegate getUpcomingSlots with booking_id', () => {
     const req = { user: { sub: 'user-1' } } as unknown as Request;
     const query: UpcomingSlotsQueryDto = {
-      studio_id: 'studio-1',
-      start_time: '09:00',
-      class_type_id: 'ct-1',
-      week_day: 'MONDAY',
+      booking_id: 'booking-1',
     };
 
     controller.getUpcomingSlots(query, req);
 
     expect(classService.getUpcomingSlots).toHaveBeenCalledWith(
-      'studio-1',
-      '09:00',
-      'ct-1',
-      'MONDAY',
+      'booking-1',
       'user-1',
     );
   });

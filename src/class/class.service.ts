@@ -384,37 +384,44 @@ export class ClassService {
     });
   }
 
-  @LogExecutionTime()
-  async getUpcomingSlots(
-    studioId: string,
-    startTime: string,
-    classTypeId: string,
-    weekDay: WeekDay,
-    userId: string,
-  ) {
-    const studio = await this.prismaService.homeStudio.findUnique({
-      where: { id: studioId },
-      include: { booking_settings: true },
-    });
+  private getNextWeeklyDates(
+    anchorDate: Date,
+    timezone: string,
+    count = 3,
+  ): string[] {
+    const localAnchor = toZonedTime(anchorDate, timezone);
+    return Array.from({ length: count }, (_, index) =>
+      format(addDays(localAnchor, (index + 1) * 7), 'yyyy-MM-dd'),
+    );
+  }
 
-    if (!studio) {
-      throw new NotFoundException(`Studio with id "${studioId}" not found`);
+  @LogExecutionTime()
+  async getUpcomingSlots(bookingId: string, userId: string) {
+    const bookingData = await this.getClassByBookingId(bookingId);
+    if (!bookingData) {
+      throw new NotFoundException('Booking not found');
     }
 
-    const todayInStudioTz = toZonedTime(new Date(), studio.timezone);
-    const todayFormatted = format(todayInStudioTz, 'yyyy-MM-dd');
+    const { class: bookedClass, studio } = bookingData;
+    const studioId = studio.id;
+    const startTime = bookedClass.start_time;
+    const classTypeId = bookedClass.class_type_id;
+
+    const targetDates = this.getNextWeeklyDates(
+      bookedClass.start_date,
+      studio.timezone,
+    );
 
     const datesCte = Prisma.sql`
       WITH dates AS (
-        SELECT d::DATE AS class_date,
-               UPPER(TO_CHAR(d, 'FMDAY')) AS day_name
-        FROM generate_series(
-          (${todayFormatted}::DATE + INTERVAL '1 day'),
-          (${todayFormatted}::DATE + INTERVAL '28 days'),
-          '1 day'
-        ) AS d
-        WHERE UPPER(TO_CHAR(d, 'FMDAY')) = ${weekDay}::TEXT
-        LIMIT 3
+        SELECT v.class_date::DATE AS class_date,
+               UPPER(TO_CHAR(v.class_date::DATE, 'FMDAY')) AS day_name
+        FROM (
+          VALUES
+            (${targetDates[0]}::DATE),
+            (${targetDates[1]}::DATE),
+            (${targetDates[2]}::DATE)
+        ) AS v(class_date)
       )
     `;
 
@@ -437,12 +444,12 @@ export class ClassService {
       return [];
     }
 
-    const rangeStart = fromZonedTime(
-      startOfDay(addDays(todayInStudioTz, 1)),
+    const firstDate = fromZonedTime(
+      startOfDay(new Date(targetDates[0])),
       studio.timezone,
     );
-    const rangeEnd = fromZonedTime(
-      endOfDay(addDays(todayInStudioTz, 28)),
+    const lastDate = fromZonedTime(
+      endOfDay(new Date(targetDates[targetDates.length - 1])),
       studio.timezone,
     );
 
@@ -451,8 +458,8 @@ export class ClassService {
     ];
     const classInstances = await this.getClassInstances(
       classTemplateIds,
-      rangeStart,
-      rangeEnd,
+      firstDate,
+      lastDate,
     );
 
     const classes = this.overlayClassInstances(

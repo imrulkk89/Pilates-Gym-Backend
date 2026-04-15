@@ -461,9 +461,14 @@ export class BookingService {
     userId: string,
     bookings: CreateBookingDto[],
   ): Promise<
-    { class_id: string; success: boolean; booking?: any; error?: string }[]
+    { class_id: string; success: boolean; booking?: Booking; error?: string }[]
   > {
-    const results = [];
+    const results: {
+      class_id: string;
+      success: boolean;
+      booking?: Booking;
+      error?: string;
+    }[] = [];
 
     const subscription = await this.prismaService.subscription.findFirst({
       where: { user_id: userId },
@@ -489,7 +494,7 @@ export class BookingService {
       try {
         const booking = await this.create(userId, bookingDto);
         results.push({
-          class_id: bookingDto.class_id,
+          class_id: booking.class_id,
           success: true,
           booking,
         });

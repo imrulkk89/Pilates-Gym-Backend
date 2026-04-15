@@ -1,4 +1,4 @@
-import { BadRequestException, HttpException } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CreditType, PrismaClient } from '@prisma/client';
 import { DeepMockProxy } from 'jest-mock-extended';
@@ -513,8 +513,8 @@ describe('BookingService', () => {
     it('returns success for each booking when all succeed', async () => {
       const dto1 = buildCreateBookingDto({ class_id: 'class-1' });
       const dto2 = buildCreateBookingDto({ class_id: 'class-2' });
-      const booking1 = buildBooking({ id: 'b-1' });
-      const booking2 = buildBooking({ id: 'b-2' });
+      const booking1 = buildBooking({ id: 'b-1', class_id: 'ci-1' });
+      const booking2 = buildBooking({ id: 'b-2', class_id: 'ci-2' });
 
       const createSpy = jest
         .spyOn(service, 'create')
@@ -525,12 +525,12 @@ describe('BookingService', () => {
 
       expect(results).toHaveLength(2);
       expect(results[0]).toEqual({
-        class_id: 'class-1',
+        class_id: 'ci-1',
         success: true,
         booking: booking1,
       });
       expect(results[1]).toEqual({
-        class_id: 'class-2',
+        class_id: 'ci-2',
         success: true,
         booking: booking2,
       });
@@ -540,7 +540,7 @@ describe('BookingService', () => {
     it('returns failure with HttpException message for known errors', async () => {
       const dto1 = buildCreateBookingDto({ class_id: 'class-1' });
       const dto2 = buildCreateBookingDto({ class_id: 'class-2' });
-      const booking2 = buildBooking({ id: 'b-2' });
+      const booking2 = buildBooking({ id: 'b-2', class_id: 'ci-2' });
 
       jest
         .spyOn(service, 'create')
@@ -558,7 +558,7 @@ describe('BookingService', () => {
         error: 'Class no longer has any open slots',
       });
       expect(results[1]).toEqual({
-        class_id: 'class-2',
+        class_id: 'ci-2',
         success: true,
         booking: booking2,
       });
@@ -609,6 +609,89 @@ describe('BookingService', () => {
       const results = await service.bulkCreate('user-1', []);
 
       expect(results).toEqual([]);
+    });
+
+    it('propagates subscription-ended error from create as failure', async () => {
+      const dto = buildCreateBookingDto({ class_id: 'class-1' });
+
+      jest
+        .spyOn(service, 'create')
+        .mockRejectedValueOnce(
+          new HttpException(
+            'Booking outside subscription period is not allowed',
+            HttpStatus.FORBIDDEN,
+          ),
+        );
+
+      const results = await service.bulkCreate('user-1', [dto]);
+
+      expect(results[0]).toEqual({
+        class_id: 'class-1',
+        success: false,
+        error: 'Booking outside subscription period is not allowed',
+      });
+    });
+
+    it('propagates subscription-canceled error from create as failure', async () => {
+      const dto = buildCreateBookingDto({ class_id: 'class-1' });
+
+      jest
+        .spyOn(service, 'create')
+        .mockRejectedValueOnce(
+          new HttpException(
+            'Your subscription is canceled',
+            HttpStatus.FORBIDDEN,
+          ),
+        );
+
+      const results = await service.bulkCreate('user-1', [dto]);
+
+      expect(results[0]).toEqual({
+        class_id: 'class-1',
+        success: false,
+        error: 'Your subscription is canceled',
+      });
+    });
+
+    it('handles mixed successes and failures across multiple bookings', async () => {
+      const dto1 = buildCreateBookingDto({
+        class_id: 'class-1',
+        date: new Date('2030-01-15T10:00:00.000Z'),
+      });
+      const dto2 = buildCreateBookingDto({
+        class_id: 'class-2',
+        date: new Date('2030-03-01T10:00:00.000Z'),
+      });
+      const dto3 = buildCreateBookingDto({
+        class_id: 'class-3',
+        date: new Date('2030-03-02T10:00:00.000Z'),
+      });
+
+      const booking2 = buildBooking({ id: 'b-2', class_id: 'ci-2' });
+
+      prismaService.subscription.findFirst.mockResolvedValue(
+        buildSubscription({
+          pause_date: new Date('2030-01-01T00:00:00.000Z'),
+          resume_date: new Date('2030-02-01T00:00:00.000Z'),
+        }) as any,
+      );
+
+      jest
+        .spyOn(service, 'create')
+        .mockResolvedValueOnce(booking2 as any)
+        .mockRejectedValueOnce(new Error('Unexpected'));
+
+      const results = await service.bulkCreate('user-1', [dto1, dto2, dto3]);
+
+      expect(results).toHaveLength(3);
+      expect(results[0].success).toBe(false);
+      expect(results[0].error).toBe(
+        'Booking during pause period is not allowed',
+      );
+      expect(results[1].success).toBe(true);
+      expect(results[1].class_id).toBe('ci-2');
+      expect(results[2].success).toBe(false);
+      expect(results[2].error).toBe('Failed to create booking');
     });
   });
 });

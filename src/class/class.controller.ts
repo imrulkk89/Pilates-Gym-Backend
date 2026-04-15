@@ -53,12 +53,6 @@ export class ClassController {
     @Req() req: Request,
   ) {
     const userId = req.user['sub'];
-    return this.classService.getUpcomingSlots(
-      query.studio_id,
-      query.start_time,
-      query.class_type_id,
-      query.week_day,
-      userId,
-    );
+    return this.classService.getUpcomingSlots(query.booking_id, userId);
   }
 }

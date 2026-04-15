@@ -199,8 +199,8 @@ export class TaskService extends WorkerHost {
 
     await this.notificationsService.create({
       user_id: booking.user_id,
-      title: 'Great work, keep going! ',
-      description: `Hope you enjoyed your ${className} class today! \n let's book you into the next one!`,
+      title: 'Great work, keep going!',
+      description: `Hope you enjoyed your ${className} class today!\nLet's book you into the next one!`,
       meta_data: {
         type: 'post_class_celebration',
         studio_id: booking.studio_id,
