@@ -1,11 +1,16 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
+import { Test, TestingModule } from '@nestjs/testing';
+import { PrismaClient } from '@prisma/client';
+import { DeepMockProxy } from 'jest-mock-extended';
 import { ORIENTATION_CLASS_TYPE_NAME } from 'src/common/constants';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { buildStudio } from 'test/factories';
-import { mockAnalyticsService, mockPrismaService } from 'test/utils/mock-providers';
 import { freezeTime } from 'test/utils/freeze-time';
+import {
+  mockAnalyticsService,
+  mockPrismaService,
+} from 'test/utils/mock-providers';
 import { ActivityService } from './activity.service';
 import {
   SEGMENT_ATTENDANCE_QUEUE,
@@ -14,7 +19,7 @@ import {
 
 describe('ActivityService', () => {
   let service: ActivityService;
-  let prismaService: PrismaService;
+  let prismaService: DeepMockProxy<PrismaClient>;
   let analyticsService: AnalyticsService;
   let segmentAttendanceQueue: {
     add: jest.Mock;
@@ -105,7 +110,10 @@ describe('ActivityService', () => {
     it('returns without calling identify when user has no subscription', async () => {
       prismaService.subscription.findUnique.mockResolvedValue(null);
 
-      await service.executeSyncAttendanceSegmentTraits('user-1', defaultExcluded);
+      await service.executeSyncAttendanceSegmentTraits(
+        'user-1',
+        defaultExcluded,
+      );
 
       expect(analyticsService.identify).not.toHaveBeenCalled();
     });
@@ -115,7 +123,10 @@ describe('ActivityService', () => {
         studio: null,
       } as any);
 
-      await service.executeSyncAttendanceSegmentTraits('user-1', defaultExcluded);
+      await service.executeSyncAttendanceSegmentTraits(
+        'user-1',
+        defaultExcluded,
+      );
 
       expect(analyticsService.identify).not.toHaveBeenCalled();
     });
@@ -127,7 +138,10 @@ describe('ActivityService', () => {
       prismaService.booking.count.mockResolvedValue(2);
       prismaService.$queryRaw.mockResolvedValue([{ count: 7 }] as any);
 
-      await service.executeSyncAttendanceSegmentTraits('user-1', defaultExcluded);
+      await service.executeSyncAttendanceSegmentTraits(
+        'user-1',
+        defaultExcluded,
+      );
 
       expect(analyticsService.identify).toHaveBeenCalledWith('user-1', {
         total_attended_classes: 7,
