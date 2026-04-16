@@ -17,6 +17,10 @@ import { RefreshTokenGuard } from 'src/common/guard/refreshToken.guard';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
 import { UserExistsGuard } from './guards/user-exists.guard';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
+import { DeviceIdDto } from './dto/device-id.dto';
+import { RegisterDeviceDto } from './dto/register-device.dto';
+import { RequestChallengeDto } from './dto/request-challenge.dto';
+import { VerifyChallengeDto } from './dto/verify-challenge.dto';
 import { EmailDto } from 'src/users/dto/email.dto';
 import * as Sentry from '@sentry/node';
 
@@ -83,5 +87,37 @@ export class AuthController {
   @HttpCode(HttpStatus.ACCEPTED)
   async removeUser(@Req() req: Request) {
     return this.authService.removeUser(req.user['sub']);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Post('biometric/register')
+  @HttpCode(HttpStatus.OK)
+  async biometricRegister(@Req() req: Request, @Body() dto: RegisterDeviceDto) {
+    const userId = req.user['sub'];
+    return this.authService.registerDevice(userId, dto.deviceId);
+  }
+
+  @Post('biometric/challenge')
+  @HttpCode(HttpStatus.OK)
+  async biometricChallenge(@Body() dto: RequestChallengeDto) {
+    return this.authService.createBiometricChallenge(dto.deviceId);
+  }
+
+  @Post('biometric/verify')
+  @HttpCode(HttpStatus.OK)
+  async biometricVerify(@Body() dto: VerifyChallengeDto) {
+    return this.authService.verifyBiometricChallenge(
+      dto.challengeId,
+      dto.signature,
+      dto.deviceId,
+    );
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Post('biometric/revoke')
+  @HttpCode(HttpStatus.OK)
+  async biometricRevoke(@Req() req: Request, @Body() dto: DeviceIdDto) {
+    const userId = req.user['sub'];
+    return this.authService.revokeDevice(userId, dto.deviceId);
   }
 }

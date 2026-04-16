@@ -475,10 +475,8 @@ export class SubscriptionsService {
             membership_start_date: updatedSubscription.start_date,
             country: updatedSubscription.user.country.name,
             cancellation_reason: cancelSubscriptionDto.category_name,
-            cancellation_sub_reason:
-              cancelSubscriptionDto.option_name,
-            cancellation_free_text:
-              cancelSubscriptionDto.notes,
+            cancellation_sub_reason: cancelSubscriptionDto.option_name,
+            cancellation_free_text: cancelSubscriptionDto.notes,
             future_member: isFutureSub,
             is_free_trial:
               currentSubscription.status === SubscriptionStatus.IN_TRIAL,
@@ -561,23 +559,25 @@ export class SubscriptionsService {
       const isRoaming = !!userSubscription?.all_access;
 
       try {
-        const cancellationReason = await this.prismaService.cancellationReasons.findMany({
-          where: { subscription_id: userSubscription.id },
-          orderBy: { created_at: 'desc' },
-        });
+        const cancellationReason =
+          await this.prismaService.cancellationReasons.findMany({
+            where: { subscription_id: userSubscription.id },
+            orderBy: { created_at: 'desc' },
+          });
 
         await this.prismaService.cancellationReasons.update({
           where: { id: cancellationReason[0].id },
           data: { deleted_at: new Date() },
-        });        
+        });
       } catch (error) {
         Sentry.withScope((scope) => {
-          scope.setTransactionName('Reactivate Cancelled Subscription: Cancellation Reason');
+          scope.setTransactionName(
+            'Reactivate Cancelled Subscription: Cancellation Reason',
+          );
           scope.setExtras({ subscription_id: userSubscription.id });
           Sentry.captureException(error);
         });
       }
-      
 
       try {
         await this.analyticsService.track(
@@ -635,6 +635,13 @@ export class SubscriptionsService {
 
     if (!newStudio) {
       throw new HttpException('Studio not found', HttpStatus.NOT_FOUND);
+    }
+
+    if (newStudio.archived_at) {
+      throw new HttpException(
+        'Studio is no longer available',
+        HttpStatus.BAD_REQUEST,
+      );
     }
 
     // Find original subscription to get original studio details

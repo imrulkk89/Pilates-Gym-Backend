@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  DoorAccessProviderType,
   InviteFlowType,
   LegalDocumentType,
   ScheduledJobType,
@@ -794,9 +795,10 @@ export class UsersService {
     });
 
     // If email has changed,
-    // create new Kisi account with same access and update user
+    // create new Kisi account with same access and update user (Kisi regions)
+    // or update Verkada member email (Verkada regions)
     // Update chargebee email
-    // Send user email about Kisi update
+    // Send user email about email update
     if (updateUserDto.email && originalUser.email !== updateUserDto.email) {
       try {
         await withRegionalKisiGuard(
@@ -831,9 +833,26 @@ export class UsersService {
           },
         );
       } catch (error) {
-        Sentry.getCurrentScope()
-          .setTransactionName('Update user email - Kisi error')
-          .captureException(error);
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Update user email - Kisi error');
+          Sentry.captureException(error);
+        });
+      }
+
+      // Update Verkada member email if country uses Verkada
+      try {
+        const doorAccessProvider = originalUser.country?.door_access_provider;
+        if (doorAccessProvider?.name === DoorAccessProviderType.VERKADA) {
+          await this.doorAccessService.updateMemberEmail(
+            originalUser,
+            updateUserDto.email,
+          );
+        }
+      } catch (error) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Update user email - Verkada error');
+          Sentry.captureException(error);
+        });
       }
 
       // Update chargebee email
@@ -844,9 +863,10 @@ export class UsersService {
           last_name: updatedUser.last_name,
         });
       } catch (error) {
-        Sentry.getCurrentScope()
-          .setTransactionName('Update user email - Chargebee error')
-          .captureException(error);
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Update user email - Chargebee error');
+          Sentry.captureException(error);
+        });
       }
 
       // Send email about new Kisi account
@@ -855,9 +875,10 @@ export class UsersService {
           new_email_address: updatedUser.email,
         });
       } catch (error) {
-        Sentry.getCurrentScope()
-          .setTransactionName('Update user email - SocketLabs error')
-          .captureException(error);
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Update user email - SocketLabs error');
+          Sentry.captureException(error);
+        });
       }
     }
 
@@ -872,9 +893,10 @@ export class UsersService {
         sms_consent: updatedUser.marketing_sms,
       });
     } catch (error) {
-      Sentry.getCurrentScope()
-        .setTransactionName('Update user - Segment error')
-        .captureException(error);
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Update user - Segment error');
+        Sentry.captureException(error);
+      });
     }
 
     return updatedUser;
