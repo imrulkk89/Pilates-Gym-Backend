@@ -6,14 +6,13 @@ import * as Sentry from '@sentry/nestjs';
 import * as batchPromises from 'batch-promises';
 import { ActivityService } from 'src/activity/activity.service';
 import { SEGMENT_ATTENDANCE_QUEUE } from 'src/activity/segment-attendance.constants';
-import { ORIENTATION_CLASS_TYPE_NAME } from 'src/common/constants';
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsModule } from 'src/segment/analytics.module';
 
 /**
  * Minimal module: ActivityService + Prisma + Segment, without Bull workers or Redis.
- * The queue token is a no-op; only executeSyncAttendanceSegmentTraits runs in this script.
+ * The queue token is a no-op; only executeSyncAttendanceSegmentTraitsStrict runs in this script.
  */
 @Module({
   imports: [
@@ -47,7 +46,7 @@ Sentry.getCurrentScope().setTransactionName(
   'Backfill Segment attendance traits',
 );
 
-const DEFAULT_EXCLUDED_CLASS_TYPES = [ORIENTATION_CLASS_TYPE_NAME] as const;
+//const DEFAULT_EXCLUDED_CLASS_TYPES = [ORIENTATION_CLASS_TYPE_NAME] as const;
 
 const runBatch = batchPromises as unknown as (
   batchSize: number,
@@ -64,34 +63,56 @@ async function main() {
   const prisma = app.get(PrismaService);
   const activityService = app.get(ActivityService);
 
-  console.log('Loading non-deleted user ids...');
-  const users = await prisma.user.findMany({
+  const PAGE_SIZE = 1000;
+  const totalUsers = await prisma.user.count({
     where: { deleted_at: null },
-    select: { id: true },
   });
 
   console.log(
-    `Backfilling Segment traits (total_attended_classes, attended_classes_this_month) for ${users.length} users, 10 concurrent...`,
+    `Backfilling Segment traits for ${totalUsers} users (cursor pages of ${PAGE_SIZE} ids, 10 concurrent per page)...`,
   );
 
-  let processed = 0;
-  await runBatch(10, users, async (user) => {
-    try {
-      await activityService.executeSyncAttendanceSegmentTraits(
-        user.id,
-        DEFAULT_EXCLUDED_CLASS_TYPES,
-      );
-      processed += 1;
-      if (processed % 100 === 0) {
-        console.log(`Progress: ${processed}/${users.length}`);
-      }
-    } catch (error) {
-      console.log(`Error for user ${user.id}:`, error);
-      Sentry.captureException(error);
-    }
-  });
+  let attempted = 0;
+  let succeeded = 0;
+  let failed = 0;
+  let cursor: string | undefined;
 
-  console.log(`Finished processing ${processed} users.`);
+  while (true) {
+    const users = await prisma.user.findMany({
+      where: { deleted_at: null },
+      select: { id: true },
+      take: PAGE_SIZE,
+      orderBy: { id: 'asc' },
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    });
+
+    if (users.length === 0) {
+      break;
+    }
+
+    await runBatch(10, users, async (user) => {
+      attempted += 1;
+      if (attempted % 100 === 0) {
+        console.log(
+          `Progress: attempted ${attempted}/${totalUsers} (ok ${succeeded}, failed ${failed})`,
+        );
+      }
+      try {
+        await activityService.executeSyncAttendanceSegmentTraitsStrict(user.id); //counting all type of class attendance
+        succeeded += 1;
+      } catch (error) {
+        failed += 1;
+        console.log(`Error for user ${user.id}:`, error);
+        Sentry.captureException(error);
+      }
+    });
+
+    cursor = users[users.length - 1].id;
+  }
+
+  console.log(
+    `Finished: attempted ${attempted}, succeeded ${succeeded}, failed ${failed}.`,
+  );
   await app.close();
 }
 

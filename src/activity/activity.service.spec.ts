@@ -153,4 +153,36 @@ describe('ActivityService', () => {
       });
     });
   });
+
+  describe('executeSyncAttendanceSegmentTraitsStrict', () => {
+    freezeTime('2030-01-15T12:00:00.000Z');
+
+    it('rethrows when identify fails', async () => {
+      prismaService.subscription.findUnique.mockResolvedValue({
+        studio: buildStudio({ id: 'studio-1', timezone: 'Australia/Sydney' }),
+      } as any);
+      (prismaService.$queryRaw as jest.Mock).mockResolvedValue([{ count: 1 }]);
+      (analyticsService.identify as jest.Mock).mockRejectedValueOnce(
+        new Error('segment down'),
+      );
+
+      await expect(
+        service.executeSyncAttendanceSegmentTraitsStrict('user-1', []),
+      ).rejects.toThrow('segment down');
+    });
+
+    it('does not rethrow when wrapped method swallows the same failure', async () => {
+      prismaService.subscription.findUnique.mockResolvedValue({
+        studio: buildStudio({ id: 'studio-1', timezone: 'Australia/Sydney' }),
+      } as any);
+      (prismaService.$queryRaw as jest.Mock).mockResolvedValue([{ count: 1 }]);
+      (analyticsService.identify as jest.Mock).mockRejectedValueOnce(
+        new Error('segment down'),
+      );
+
+      await expect(
+        service.executeSyncAttendanceSegmentTraits('user-1', []),
+      ).resolves.toBeUndefined();
+    });
+  });
 });
