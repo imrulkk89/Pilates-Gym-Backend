@@ -34,9 +34,9 @@ export class AnalyticsService {
 
       return { message: 'Segment: User identify successful.' };
     } catch (error) {
-      // log error
       console.log(error);
       Sentry.captureException(error);
+      throw error;
     }
   }
 

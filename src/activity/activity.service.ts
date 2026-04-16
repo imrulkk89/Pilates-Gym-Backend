@@ -157,6 +157,7 @@ export class ActivityService {
 
   /**
    * Runs DB aggregation and Segment identify. Invoked by {@link SegmentAttendanceSyncProcessor} only.
+   * Errors are reported to Sentry then rethrown so BullMQ can apply attempts/backoff.
    *
    * When `excludedClassTypes` is omitted or `undefined`, no class types are excluded (all bookings count).
    */
@@ -204,6 +205,7 @@ export class ActivityService {
         scope.setTransactionName('Activity - Segment attendance traits');
         Sentry.captureException(error);
       });
+      throw error;
     }
   }
 
