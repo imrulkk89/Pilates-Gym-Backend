@@ -270,4 +270,8 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
   @IsNotEmpty()
   @IsBoolean()
   accept_terms_privacy: boolean = false;
+
+  @IsOptional()
+  @IsString()
+  deviceName?: string;
 }

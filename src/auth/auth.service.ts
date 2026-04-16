@@ -6,13 +6,15 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import { Cron } from '@nestjs/schedule';
 import { randomUUID } from 'crypto';
-import { LegalDocumentType, PriceType, User } from '@prisma/client';
+import { LegalDocumentType, Prisma, PriceType, User } from '@prisma/client';
 import * as argon2 from 'argon2';
 import * as Sentry from '@sentry/nestjs';
 import { format } from 'date-fns';
@@ -28,6 +30,7 @@ import { getIdentifyMetrics } from 'src/segment/common/metrics';
 import { UserWithSubscriptionCountry } from 'src/users/types';
 import { EmailDto } from 'src/users/dto/email.dto';
 import { SegmentEventNames } from 'src/segment/common/events';
+import { parseConfigInt } from 'src/helpers/config-parser';
 import {
   SubscriptionItemDto,
   SubscriptionResponseDto,
@@ -68,6 +71,10 @@ function sanitizeTrackingIds(raw: object | undefined): Record<string, string> {
 
 @Injectable()
 export class AuthService {
+  private static readonly MAX_SESSIONS_PER_USER = 25;
+  private static readonly TOKEN_GRACE_PERIOD_MS = 60_000;
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
@@ -78,7 +85,117 @@ export class AuthService {
     private readonly analyticsService: AnalyticsService,
   ) {}
 
-  async register(createUserDto: CreateUserDto) {
+  // ── Session CRUD ───────────────────────────────────────────────────
+
+  async createSession(
+    userId: string,
+    email: string,
+    options?: {
+      deviceName?: string;
+      ipAddress?: string;
+      tx?: Prisma.TransactionClient;
+    },
+  ): Promise<Token> {
+    const client = options?.tx ?? this.prisma;
+    const sessionId = randomUUID();
+    const tokens = await this.getTokens(userId, email, sessionId);
+    const hashedToken = await this.hashData(tokens.refreshToken);
+    const refreshTokenExpiryDays = parseConfigInt(
+      this.configService.get<string>('JWT_REFRESH_TOKEN_EXPIRES_IN', '90d'),
+      90,
+    );
+    const expiresAt = new Date(
+      Date.now() + refreshTokenExpiryDays * 24 * 60 * 60 * 1000,
+    );
+
+    const sessionCount = await client.userSessions.count({
+      where: { user_id: userId },
+    });
+    if (sessionCount >= AuthService.MAX_SESSIONS_PER_USER) {
+      const oldest = await client.userSessions.findFirst({
+        where: { user_id: userId },
+        orderBy: { last_active_at: 'asc' },
+      });
+      if (oldest) {
+        await client.userSessions.delete({ where: { id: oldest.id } });
+      }
+    }
+
+    await client.userSessions.create({
+      data: {
+        id: sessionId,
+        user_id: userId,
+        refresh_token: hashedToken,
+        device_name: options?.deviceName,
+        ip_address: options?.ipAddress,
+        expires_at: expiresAt,
+        last_active_at: new Date(),
+        created_at: new Date(),
+      },
+    });
+
+    return tokens;
+  }
+
+  async rotateSessionToken(
+    sessionId: string,
+    newRefreshToken: string,
+    options?: { tx?: Prisma.TransactionClient },
+  ): Promise<void> {
+    const client = options?.tx ?? this.prisma;
+    const session = await client.userSessions.findUnique({
+      where: { id: sessionId },
+    });
+
+    if (!session) {
+      throw new ForbiddenException('Access Denied!');
+    }
+
+    const hashedToken = await this.hashData(newRefreshToken);
+
+    await client.userSessions.update({
+      where: { id: sessionId },
+      data: {
+        previous_refresh_token: session.refresh_token,
+        refresh_token: hashedToken,
+        token_rotated_at: new Date(),
+        last_active_at: new Date(),
+      },
+    });
+  }
+
+  async deleteSession(
+    sessionId: string,
+    userId: string,
+    options?: { tx?: Prisma.TransactionClient },
+  ): Promise<void> {
+    const client = options?.tx ?? this.prisma;
+    try {
+      await client.userSessions.delete({
+        where: { id: sessionId, user_id: userId },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        return;
+      }
+      throw error;
+    }
+  }
+
+  async deleteAllSessions(
+    userId: string,
+    options?: { tx?: Prisma.TransactionClient },
+  ): Promise<void> {
+    const client = options?.tx ?? this.prisma;
+    await client.userSessions.deleteMany({ where: { user_id: userId } });
+  }
+
+  // ── Auth flows ─────────────────────────────────────────────────────
+
+  async register(createUserDto: CreateUserDto, meta?: { deviceName?: string; ipAddress?: string }) {
     try {
       //Hash password
       const hashedPassword: string = await this.hashData(
@@ -160,8 +277,7 @@ export class AuthService {
           .captureException(error);
       }
 
-      const token: Token = await this.getTokens(newUser.id, newUser.email);
-      await this.updateRefreshToken(newUser.id, token.refreshToken);
+      const token: Token = await this.createSession(newUser.id, newUser.email, meta);
 
       const subscription = await this.subscriptionService.findByUserId(
         newUser.id,
@@ -312,8 +428,7 @@ export class AuthService {
     }
   }
 
-  async login(data: AuthDto) {
-    //check if user exist or not
+  async login(data: AuthDto, meta?: { deviceName?: string; ipAddress?: string }) {
     const user: User = await this.usersService.findUserByEmail(data.email);
     if (!user)
       throw new BadRequestException(
@@ -323,12 +438,13 @@ export class AuthService {
     const passwordMatch = await argon2.verify(user.password, data.password);
     if (!passwordMatch) throw new BadRequestException('Password is incorrect!');
 
-    const token: Token = await this.getTokens(user.id, user.email);
-    await this.updateRefreshToken(user.id, token.refreshToken);
+    const token: Token = await this.createSession(user.id, user.email, {
+      deviceName: meta?.deviceName,
+      ipAddress: meta?.ipAddress,
+    });
     const subscription: SubscriptionResponseDto =
       await this.subscriptionService.findByUserId(user.id);
 
-    // Identify user on login
     try {
       const userDetails = await getIdentifyMetrics(user.id);
       await this.analyticsService.identify(user.id, userDetails);
@@ -344,48 +460,117 @@ export class AuthService {
     };
   }
 
-  async logout(userId: string) {
-    await this.usersService.update(userId, { refresh_token: null });
+  async logout(userId: string, sessionId?: string) {
+    if (sessionId) {
+      await this.deleteSession(sessionId, userId);
+    } else {
+      await this.deleteAllSessions(userId);
+    }
     return { message: 'Logout successful' };
   }
 
-  async refreshTokens(userId: string, refreshToken: string) {
-    const user = await this.usersService.findUserById(userId);
-    if (!user || !user.refresh_token) {
-      Sentry.captureEvent({
-        transaction: 'Refresh token request',
-        type: 'feedback',
-        level: 'error',
-        message: 'no user or no refresh token provided',
-        extra: {
-          user,
-        },
+  async refreshTokens(
+    userId: string,
+    sessionId: string | undefined,
+    refreshToken: string,
+  ) {
+    let session: Prisma.UserSessionsGetPayload<{
+      include: { user: { select: { email: true } } };
+    }> | null = null;
+
+    if (sessionId) {
+      session = await this.prisma.userSessions.findFirst({
+        where: { id: sessionId, user_id: userId, expires_at: { gt: new Date() } },
+        include: { user: { select: { email: true } } },
       });
-      throw new ForbiddenException('Access Denied!');
+
+      if (!session) {
+        Sentry.captureEvent({
+          transaction: 'Refresh token request',
+          level: 'error',
+          message: 'Session not found for sessionId + userId',
+          extra: { sessionId, userId },
+        });
+        throw new ForbiddenException('Access Denied!');
+      }
+
+      const tokenMatches = await argon2.verify(
+        session.refresh_token,
+        refreshToken,
+      );
+
+      if (!tokenMatches) {
+        const withinGracePeriod =
+          session.previous_refresh_token &&
+          session.token_rotated_at &&
+          Date.now() - session.token_rotated_at.getTime() <
+            AuthService.TOKEN_GRACE_PERIOD_MS;
+
+        if (withinGracePeriod) {
+          const previousMatches = await argon2.verify(
+            session.previous_refresh_token,
+            refreshToken,
+          );
+          if (!previousMatches) {
+            await this.deleteSession(sessionId, userId);
+            throw new ForbiddenException('Access Denied!');
+          }
+
+          // Idempotent: mint a fresh access token but keep the current refresh
+          // token as-is so concurrent retries don't invalidate each other.
+          const payload = {
+            sub: userId,
+            email: session.user.email,
+            sid: session.id,
+          };
+          const accessToken = await this.signJwt(
+            payload,
+            this.configService.get<string>('JWT_ACCESS_SECRET'),
+            this.configService.get<string>(
+              'JWT_ACCESS_TOKEN_EXPIRES_IN',
+              '8h',
+            ),
+          );
+          return { accessToken, refreshToken };
+        } else {
+          Sentry.captureEvent({
+            transaction: 'Refresh token request',
+            level: 'warning',
+            message: 'Token reuse detected — session revoked',
+            extra: { sessionId, userId },
+          });
+          await this.deleteSession(sessionId, userId);
+          throw new ForbiddenException('Access Denied!');
+        }
+      }
+    } else {
+      // Legacy fallback: token signed before multi-session migration (no sid claim).
+      const sessions = await this.prisma.userSessions.findMany({
+        where: { user_id: userId, expires_at: { gt: new Date() } },
+        include: { user: { select: { email: true } } },
+      });
+
+      for (const s of sessions) {
+        const matches = await argon2.verify(s.refresh_token, refreshToken);
+        if (matches) {
+          session = s;
+          break;
+        }
+      }
+
+      if (!session) {
+        Sentry.captureEvent({
+          transaction: 'Refresh token request',
+          level: 'error',
+          message: 'Legacy refresh — no matching session found',
+          extra: { userId, sessionCount: sessions.length },
+        });
+        throw new ForbiddenException('Access Denied!');
+      }
     }
 
-    const refreshTokenMatches = await argon2.verify(
-      user.refresh_token,
-      refreshToken,
-    );
-    if (!refreshTokenMatches) {
-      Sentry.captureEvent({
-        transaction: 'Refresh token request',
-        type: 'feedback',
-        level: 'error',
-        message: 'user refresh token and db refresh token does not match',
-        extra: {
-          user,
-          refreshTokenMatches,
-          refreshToken,
-          userRefreshToken: user.refresh_token,
-        },
-      });
-      throw new ForbiddenException('Access Denied!');
-    }
-
-    const token: Token = await this.getTokens(user.id, user.email);
-    await this.updateRefreshToken(user.id, token.refreshToken);
+    const token = await this.getTokens(userId, session.user.email, session.id);
+    await this.rotateSessionToken(session.id, token.refreshToken);
     return token;
   }
 
@@ -393,47 +578,31 @@ export class AuthService {
     return argon2.hash(data);
   }
 
-  async getTokens(userId: string, email: string) {
+  private signJwt(
+    payload: object,
+    secret: string,
+    expiresIn: string,
+  ): Promise<string> {
+    return this.jwtService.signAsync(payload, { secret, expiresIn });
+  }
+
+  async getTokens(userId: string, email: string, sessionId?: string) {
+    const payload = { sub: userId, email, sid: sessionId };
+
     const [accessToken, refreshToken] = await Promise.all([
-      this.jwtService.signAsync(
-        {
-          sub: userId,
-          email,
-        },
-        {
-          secret: this.configService.get<string>('JWT_ACCESS_SECRET'),
-          expiresIn: this.configService.get<string>(
-            'JWT_ACCESS_TOKEN_EXPIRES_IN',
-            '8h',
-          ),
-        },
+      this.signJwt(
+        payload,
+        this.configService.get<string>('JWT_ACCESS_SECRET'),
+        this.configService.get<string>('JWT_ACCESS_TOKEN_EXPIRES_IN', '8h'),
       ),
-      this.jwtService.signAsync(
-        {
-          sub: userId,
-          email,
-        },
-        {
-          secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
-          expiresIn: this.configService.get<string>(
-            'JWT_REFRESH_TOKEN_EXPIRES_IN',
-            '90d',
-          ),
-        },
+      this.signJwt(
+        payload,
+        this.configService.get<string>('JWT_REFRESH_SECRET'),
+        this.configService.get<string>('JWT_REFRESH_TOKEN_EXPIRES_IN', '90d'),
       ),
     ]);
 
-    return {
-      accessToken,
-      refreshToken,
-    };
-  }
-
-  async updateRefreshToken(userId: string, refreshToken: string) {
-    const hashedRefreshToken = await this.hashData(refreshToken);
-    await this.usersService.update(userId, {
-      refresh_token: hashedRefreshToken,
-    });
+    return { accessToken, refreshToken };
   }
 
   async requestPasswordReset(email: string) {
@@ -443,16 +612,10 @@ export class AuthService {
       throw new BadRequestException('User does not exist!');
     }
 
-    // Create JWT with 15m expiry - use userId and email
-    const jwt = await this.jwtService.signAsync(
-      {
-        sub: user.id,
-        email,
-      },
-      {
-        secret: this.configService.get<string>('JWT_ACCESS_SECRET'),
-        expiresIn: '2d',
-      },
+    const jwt = await this.signJwt(
+      { sub: user.id, email },
+      this.configService.get<string>('JWT_ACCESS_SECRET'),
+      '2d',
     );
 
     // Send email with unhashed jwt in link query string
@@ -467,29 +630,32 @@ export class AuthService {
   }
 
   async resetPassword({ token, password }: ResetPasswordDto) {
-    // Find user with hashed token
     const user = await this.usersService.findUserByResetToken(token);
 
     if (!user) {
       throw new BadRequestException('User does not exist!');
     }
 
-    // TODO: Use db transaction to prevent race conditions
-    // Check if token is expired
-    const isValid = await this.jwtService.verifyAsync(token, {
-      secret: this.configService.get<string>('JWT_ACCESS_SECRET'),
+    try {
+      await this.jwtService.verifyAsync(token, {
+        secret: this.configService.get<string>('JWT_ACCESS_SECRET'),
+      });
+    } catch {
+      throw new BadRequestException('Reset token is invalid or expired');
+    }
+
+    const hashedPassword = await this.hashData(password);
+
+    const updatedUser = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+        where: { id: user.id },
+        data: { password: hashedPassword, reset_token: null },
+      });
+      await this.deleteAllSessions(user.id, { tx });
+      return updated;
     });
 
-    // Update user with new hashed password + set reset_token to null
-    if (isValid) {
-      const hashedPassword = await this.hashData(password);
-      const updatedUser = await this.usersService.update(user.id, {
-        password: hashedPassword,
-        reset_token: null,
-      });
-
-      return updatedUser;
-    }
+    return updatedUser;
   }
 
   async removeUser(userId: string) {
@@ -500,7 +666,6 @@ export class AuthService {
     }
 
     try {
-      // Set deleted_at flag on user + cancel chargebee sub
       const removedUser = await this.usersService.removeUser(userId);
 
       if (!removedUser.deleted_at)
@@ -637,6 +802,7 @@ export class AuthService {
     challengeId: string,
     signature: string,
     deviceId: string,
+    meta?: { deviceName?: string; ipAddress?: string },
   ) {
     try {
       const claimed = await this.prisma.biometricChallenge.updateMany({
@@ -697,8 +863,10 @@ export class AuthService {
         throw new UnauthorizedException('Invalid signature');
       }
 
-      const token = await this.getTokens(device.userId, device.user.email);
-      await this.updateRefreshToken(device.userId, token.refreshToken);
+      const token = await this.createSession(device.userId, device.user.email, {
+        deviceName: meta?.deviceName,
+        ipAddress: meta?.ipAddress,
+      });
       const subscription = await this.subscriptionService.findByUserId(
         device.userId,
       );
@@ -757,6 +925,35 @@ export class AuthService {
         'Biometric revocation failed',
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
+    }
+  }
+
+  // ── Scheduled cleanup ──────────────────────────────────────────────
+
+  /** Daily at 03:00 UTC */
+  @Cron('0 3 * * *', { timeZone: 'UTC' })
+  async cleanupSessions() {
+    if (this.configService.get<string>('RUN_CRONS')?.toLowerCase() !== 'true') {
+      return;
+    }
+
+    try {
+      const expired = await this.prisma.userSessions.deleteMany({
+        where: { expires_at: { lt: new Date() } },
+      });
+
+      const orphaned = await this.prisma.userSessions.deleteMany({
+        where: { user: { deleted_at: { not: null } } },
+      });
+
+      this.logger.log(
+        `Session cleanup: removed ${expired.count} expired, ${orphaned.count} orphaned`,
+      );
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Session cleanup cron');
+        Sentry.captureException(error);
+      });
     }
   }
 }
