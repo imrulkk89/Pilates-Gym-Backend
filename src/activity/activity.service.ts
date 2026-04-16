@@ -16,6 +16,7 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import {
   SEGMENT_ATTENDANCE_QUEUE,
   SEGMENT_ATTENDANCE_SYNC_JOB,
+  segmentAttendanceSyncJobId,
 } from './segment-attendance.constants';
 import {
   ActivityType,
@@ -99,7 +100,8 @@ export class ActivityService {
 
   /**
    * Enqueues a BullMQ job to refresh Segment attendance traits (DB + identify off the hot path).
-   * Deduplicates per userId while a job is waiting, delayed, or active.
+   * Deduplicates per userId and exclusion profile (see {@link segmentAttendanceSyncJobId}) while a job
+   * is waiting, delayed, active, or paused.
    *
    * When `excludedClassTypes` is omitted or `undefined`, no class types are excluded (all bookings count).
    * Pass class type names to exclude those types from the aggregated counts sent to Segment.
@@ -111,7 +113,10 @@ export class ActivityService {
     try {
       const resolvedExcludedClassTypes = excludedClassTypes ?? [];
 
-      const jobId = `segment-attendance-sync-${userId}`;
+      const jobId = segmentAttendanceSyncJobId(
+        userId,
+        resolvedExcludedClassTypes,
+      );
       const existing = await this.segmentAttendanceQueue.getJob(jobId);
       if (existing) {
         const state = await existing.getState();

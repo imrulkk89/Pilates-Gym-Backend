@@ -15,6 +15,7 @@ import { ActivityService } from './activity.service';
 import {
   SEGMENT_ATTENDANCE_QUEUE,
   SEGMENT_ATTENDANCE_SYNC_JOB,
+  segmentAttendanceSyncJobId,
 } from './segment-attendance.constants';
 
 describe('ActivityService', () => {
@@ -67,7 +68,7 @@ describe('ActivityService', () => {
           excludedClassTypes: [],
         },
         expect.objectContaining({
-          jobId: 'segment-attendance-sync-user-1',
+          jobId: segmentAttendanceSyncJobId('user-1', []),
           removeOnComplete: true,
           removeOnFail: true,
           attempts: 3,
@@ -85,12 +86,12 @@ describe('ActivityService', () => {
           excludedClassTypes: ['CustomType'],
         },
         expect.objectContaining({
-          jobId: 'segment-attendance-sync-user-1',
+          jobId: segmentAttendanceSyncJobId('user-1', ['CustomType']),
         }),
       );
     });
 
-    it('does not enqueue when a job for the user is already waiting', async () => {
+    it('does not enqueue when a job for the same exclusion profile is already waiting', async () => {
       segmentAttendanceQueue.getJob.mockResolvedValue({
         getState: jest.fn().mockResolvedValue('waiting'),
         remove: jest.fn(),
@@ -98,7 +99,36 @@ describe('ActivityService', () => {
 
       await service.syncAttendanceSegmentTraits('user-1');
 
+      expect(segmentAttendanceQueue.getJob).toHaveBeenCalledWith(
+        segmentAttendanceSyncJobId('user-1', []),
+      );
       expect(segmentAttendanceQueue.add).not.toHaveBeenCalled();
+    });
+
+    it('enqueues when a job exists only for a different exclusion profile', async () => {
+      const jobIdEmpty = segmentAttendanceSyncJobId('user-1', []);
+      segmentAttendanceQueue.getJob.mockImplementation((id: string) => {
+        if (id === jobIdEmpty) {
+          return Promise.resolve({
+            getState: jest.fn().mockResolvedValue('waiting'),
+            remove: jest.fn(),
+          });
+        }
+        return Promise.resolve(null);
+      });
+
+      await service.syncAttendanceSegmentTraits('user-1', ['OtherType']);
+
+      expect(segmentAttendanceQueue.add).toHaveBeenCalledWith(
+        SEGMENT_ATTENDANCE_SYNC_JOB,
+        {
+          userId: 'user-1',
+          excludedClassTypes: ['OtherType'],
+        },
+        expect.objectContaining({
+          jobId: segmentAttendanceSyncJobId('user-1', ['OtherType']),
+        }),
+      );
     });
   });
 
