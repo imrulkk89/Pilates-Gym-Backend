@@ -39,6 +39,33 @@ type Token = {
   refreshToken: string;
 };
 
+// Keep in sync with CLICK_ID_PARAMS / BROWSER_ID_PARAMS in src/scripts/scripts/pricingWidget.ts
+const ALLOWED_TRACKING_KEYS = new Set([
+  'fbclid',
+  'fbc',
+  'gclid',
+  'gclsrc',
+  'dclid',
+  'ttclid',
+  'msclkid',
+  'li_fat_id',
+  'twclid',
+  'ScCid',
+  'epik',
+  'fbp',
+]);
+
+function sanitizeTrackingIds(raw: object | undefined): Record<string, string> {
+  if (!raw || typeof raw !== 'object') return {};
+  const result: Record<string, string> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (ALLOWED_TRACKING_KEYS.has(key) && typeof value === 'string') {
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -197,6 +224,8 @@ export class AuthService {
             action_source: 'website', // All signups happen on web for now
             event_time: new Date(), // Date + time of signup
             user_data: {
+              ...sanitizeTrackingIds(createUserDto.click_ids),
+              ...sanitizeTrackingIds(createUserDto.browser_ids),
               em: newUser.email.toLowerCase(),
               fn: newUser.first_name.toLowerCase(),
               ln: newUser.last_name.toLowerCase(),
@@ -648,7 +677,10 @@ export class AuthService {
       }
 
       const expected = crypto
-        .createHmac('sha256', new Uint8Array(Buffer.from(device.secretKey, 'base64')))
+        .createHmac(
+          'sha256',
+          new Uint8Array(Buffer.from(device.secretKey, 'base64')),
+        )
         .update(new Uint8Array(Buffer.from(updated.nonce, 'base64url')))
         .digest('base64');
 
@@ -689,16 +721,18 @@ export class AuthService {
   }
 
   private async cleanupExpiredChallenges() {
-    await this.prisma.biometricChallenge.deleteMany({
-      where: {
-        OR: [{ used: true }, { expiresAt: { lt: new Date() } }],
-      },
-    }).catch((error) => {
-      Sentry.withScope((scope) => {
-        scope.setTransactionName('Biometric cleanup expired challenges');
-        Sentry.captureException(error);
+    await this.prisma.biometricChallenge
+      .deleteMany({
+        where: {
+          OR: [{ used: true }, { expiresAt: { lt: new Date() } }],
+        },
+      })
+      .catch((error) => {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Biometric cleanup expired challenges');
+          Sentry.captureException(error);
+        });
       });
-    });
   }
 
   async revokeDevice(userId: string, deviceId: string) {
