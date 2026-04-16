@@ -57,14 +57,14 @@ describe('ActivityService', () => {
   describe('syncAttendanceSegmentTraits', () => {
     freezeTime('2030-01-15T12:00:00.000Z');
 
-    it('enqueues a job with default excluded class types', async () => {
+    it('enqueues a job with no excluded class types when omitted', async () => {
       await service.syncAttendanceSegmentTraits('user-1');
 
       expect(segmentAttendanceQueue.add).toHaveBeenCalledWith(
         SEGMENT_ATTENDANCE_SYNC_JOB,
         {
           userId: 'user-1',
-          excludedClassTypes: [ORIENTATION_CLASS_TYPE_NAME],
+          excludedClassTypes: [],
         },
         expect.objectContaining({
           jobId: 'segment-attendance-sync-user-1',
@@ -135,13 +135,17 @@ describe('ActivityService', () => {
       prismaService.subscription.findUnique.mockResolvedValue({
         studio: buildStudio({ id: 'studio-1', timezone: 'Australia/Sydney' }),
       } as any);
-      prismaService.booking.count.mockResolvedValue(2);
-      prismaService.$queryRaw.mockResolvedValue([{ count: 7 }] as any);
-
-      await service.executeSyncAttendanceSegmentTraits(
-        'user-1',
-        defaultExcluded,
+      (prismaService.$queryRaw as jest.Mock).mockImplementation(
+        async (query: { strings?: string[] }) => {
+          const joined = query?.strings?.join?.('') ?? '';
+          if (joined.includes('BK.date >=')) {
+            return [{ count: 2 }];
+          }
+          return [{ count: 7 }];
+        },
       );
+
+      await service.executeSyncAttendanceSegmentTraits('user-1');
 
       expect(analyticsService.identify).toHaveBeenCalledWith('user-1', {
         total_attended_classes: 7,

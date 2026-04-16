@@ -1,5 +1,5 @@
-import { Injectable } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
 import { Queue } from 'bullmq';
@@ -13,18 +13,15 @@ import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorat
 import { UserWithStudio } from 'src/common/pipes/user-studio.pipe';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
-import { ActivityType, UserActivityMetrics } from './types/activityTypes';
 import {
   SEGMENT_ATTENDANCE_QUEUE,
   SEGMENT_ATTENDANCE_SYNC_JOB,
 } from './segment-attendance.constants';
-
-type AttendedClassBreakdownRow = {
-  class_type_name: string;
-  class_count: number;
-  favorite_start_time: string | null;
-  favorite_time_count: number | null;
-};
+import {
+  ActivityType,
+  AttendedClassBreakdownRow,
+  UserActivityMetrics,
+} from './types/activityTypes';
 
 @Injectable()
 export class ActivityService {
@@ -43,9 +40,10 @@ export class ActivityService {
         data: activity,
       });
     } catch (error) {
-      Sentry.getCurrentScope()
-        .setTransactionName('Create activity')
-        .captureException(error);
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Create activity');
+        Sentry.captureException(error);
+      });
 
       console.log('Failed to create activity: ', error);
     }
@@ -57,9 +55,10 @@ export class ActivityService {
         where: { event_id: eventId },
       });
     } catch (error) {
-      Sentry.getCurrentScope()
-        .setTransactionName('Find activity')
-        .captureException(error);
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Find activity');
+        Sentry.captureException(error);
+      });
 
       console.log('Failed to find activity by event id: ', error);
     }
@@ -72,9 +71,10 @@ export class ActivityService {
         data: update,
       });
     } catch (error) {
-      Sentry.getCurrentScope()
-        .setTransactionName('Update activity')
-        .captureException(error);
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Update activity');
+        Sentry.captureException(error);
+      });
 
       console.log('Failed to update activity: ', error);
     }
@@ -88,9 +88,10 @@ export class ActivityService {
 
       return attendedBookingsCount > 0;
     } catch (error) {
-      Sentry.getCurrentScope()
-        .setTransactionName('User class attendance check')
-        .captureException(error);
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('User class attendance check');
+        Sentry.captureException(error);
+      });
 
       console.log('Failed to check if user has attended class: ', error);
     }
@@ -99,12 +100,17 @@ export class ActivityService {
   /**
    * Enqueues a BullMQ job to refresh Segment attendance traits (DB + identify off the hot path).
    * Deduplicates per userId while a job is waiting, delayed, or active.
+   *
+   * When `excludedClassTypes` is omitted or `undefined`, no class types are excluded (all bookings count).
+   * Pass class type names to exclude those types from the aggregated counts sent to Segment.
    */
   async syncAttendanceSegmentTraits(
     userId: string,
-    excludedClassTypes: readonly string[] = ActivityService.EXCLUDED_CLASS_TYPES,
+    excludedClassTypes?: readonly string[],
   ): Promise<void> {
     try {
+      const resolvedExcludedClassTypes = excludedClassTypes ?? [];
+
       const jobId = `segment-attendance-sync-${userId}`;
       const existing = await this.segmentAttendanceQueue.getJob(jobId);
       if (existing) {
@@ -124,7 +130,7 @@ export class ActivityService {
         SEGMENT_ATTENDANCE_SYNC_JOB,
         {
           userId,
-          excludedClassTypes: [...excludedClassTypes],
+          excludedClassTypes: [...resolvedExcludedClassTypes],
         },
         {
           jobId,
@@ -135,18 +141,23 @@ export class ActivityService {
         },
       );
     } catch (error) {
-      Sentry.getCurrentScope()
-        .setTransactionName('Activity - enqueue Segment attendance traits')
-        .captureException(error);
+      Sentry.withScope((scope) => {
+        scope.setTransactionName(
+          'Activity - enqueue Segment attendance traits',
+        );
+        Sentry.captureException(error);
+      });
     }
   }
 
   /**
    * Runs DB aggregation and Segment identify. Invoked by {@link SegmentAttendanceSyncProcessor} only.
+   *
+   * When `excludedClassTypes` is omitted or `undefined`, no class types are excluded (all bookings count).
    */
   async executeSyncAttendanceSegmentTraits(
     userId: string,
-    excludedClassTypes: readonly string[],
+    excludedClassTypes?: readonly string[],
   ): Promise<void> {
     try {
       const subscription = await this.prismaService.subscription.findUnique({
@@ -157,6 +168,8 @@ export class ActivityService {
       if (!subscription?.studio) {
         return;
       }
+
+      const resolvedExcludedClassTypes = excludedClassTypes ?? [];
 
       const studioTimezone = subscription.studio.timezone;
       const now = new Date();
@@ -169,10 +182,11 @@ export class ActivityService {
             userId,
             monthStartUtc,
             monthEndUtc,
+            resolvedExcludedClassTypes,
           ),
           this.countLifetimeAttendedClassesExcludingTypes(
             userId,
-            excludedClassTypes,
+            resolvedExcludedClassTypes,
           ),
         ]);
 
@@ -181,9 +195,10 @@ export class ActivityService {
         attended_classes_this_month: attendedClassesThisMonth,
       });
     } catch (error) {
-      Sentry.getCurrentScope()
-        .setTransactionName('Activity - Segment attendance traits')
-        .captureException(error);
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Activity - Segment attendance traits');
+        Sentry.captureException(error);
+      });
     }
   }
 
@@ -214,30 +229,40 @@ export class ActivityService {
     userId: string,
     monthStartUtc: Date,
     monthEndUtc: Date,
+    excludedClassTypes?: readonly string[],
   ): Promise<number> {
-    return this.prismaService.booking.count({
-      where: {
-        user_id: userId,
-        deleted_at: null,
-        date: {
-          gte: monthStartUtc,
-          lt: monthEndUtc,
-        },
-        activity: {
-          some: {
-            type: ActivityType.BOOKING_ATTENDED,
-          },
-        },
-      },
-    });
+    const excludedFragment = this.getExcludedClassTypeSqlFragment(
+      excludedClassTypes ?? [],
+    );
+    const rows = await this.prismaService.$queryRaw<[{ count: number }]>(
+      Prisma.sql`
+        SELECT COUNT(DISTINCT BK.id)::int AS count
+        FROM "Booking" BK
+        INNER JOIN "Activity" ACT
+          ON ACT.booking_id = BK.id
+          AND ACT.type = ${ActivityType.BOOKING_ATTENDED}
+          AND ACT.user_id = ${userId}
+        INNER JOIN "ClassInstance" CI
+          ON CI.id = BK.class_id
+        INNER JOIN "ClassType" CT
+          ON CT.id = CI.class_type_id
+        WHERE BK.user_id = ${userId}
+          AND BK.deleted_at IS NULL
+          AND BK.date >= ${monthStartUtc}
+          AND BK.date < ${monthEndUtc}
+          ${excludedFragment}
+      `,
+    );
+    return rows[0]?.count ?? 0;
   }
 
   private async countLifetimeAttendedClassesExcludingTypes(
     userId: string,
-    excludedClassTypes: readonly string[] = ActivityService.EXCLUDED_CLASS_TYPES,
+    excludedClassTypes?: readonly string[],
   ): Promise<number> {
-    const excludedFragment =
-      this.getExcludedClassTypeSqlFragment(excludedClassTypes);
+    const excludedFragment = this.getExcludedClassTypeSqlFragment(
+      excludedClassTypes ?? [],
+    );
     const rows = await this.prismaService.$queryRaw<[{ count: number }]>(
       Prisma.sql`
         SELECT COUNT(DISTINCT BK.id)::int AS count
@@ -260,10 +285,11 @@ export class ActivityService {
 
   private async fetchAttendedClassBreakdownRows(
     userId: string,
-    excludedClassTypes: readonly string[] = ActivityService.EXCLUDED_CLASS_TYPES,
+    excludedClassTypes?: readonly string[],
   ): Promise<AttendedClassBreakdownRow[]> {
-    const excludedFragment =
-      this.getExcludedClassTypeSqlFragment(excludedClassTypes);
+    const excludedFragment = this.getExcludedClassTypeSqlFragment(
+      excludedClassTypes ?? [],
+    );
     return this.prismaService.$queryRaw<AttendedClassBreakdownRow[]>(
       Prisma.sql`
       WITH attended AS (
@@ -322,8 +348,11 @@ export class ActivityService {
   @CatchWithSentry('Get user activity metrics', { rethrowError: true })
   async getUserActivityMetrics(
     userWithStudio: UserWithStudio,
-    excludedClassTypes: readonly string[] = ActivityService.EXCLUDED_CLASS_TYPES,
+    excludedClassTypes?: readonly string[],
   ): Promise<UserActivityMetrics> {
+    const resolvedExcludedClassTypes =
+      excludedClassTypes ?? ActivityService.EXCLUDED_CLASS_TYPES;
+
     const userId = userWithStudio.userId;
     const studioTimezone = userWithStudio.studio.timezone;
     const now = new Date();
@@ -336,11 +365,12 @@ export class ActivityService {
         userId,
         monthStartUtc,
         monthEndUtc,
+        resolvedExcludedClassTypes,
       );
 
     const rows = await this.fetchAttendedClassBreakdownRows(
       userId,
-      excludedClassTypes,
+      resolvedExcludedClassTypes,
     );
 
     const totalAttendedClasses = rows.reduce(
