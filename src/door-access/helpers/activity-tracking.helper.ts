@@ -28,7 +28,11 @@ export interface RecordBookingAttendedResult {
   isError: boolean;
   /** Whether this is the first time check-in (false if already checked in, only meaningful when isError is false) */
   isFirstCheckin: boolean;
-  /** The bookings that were marked as attended (empty if isError or already checked in) */
+  /**
+   * The bookings that were marked as attended.
+   * Optional: this field is omitted (undefined) when `isError` is true or when
+   * the bookings were already checked in. Consumers must check for undefined.
+   */
   attendedBookings?: BookingWithClassAndActivity[];
 }
 
