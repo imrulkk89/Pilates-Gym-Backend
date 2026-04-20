@@ -166,40 +166,10 @@ export class ActivityService {
     excludedClassTypes?: readonly string[],
   ): Promise<void> {
     try {
-      const subscription = await this.prismaService.subscription.findUnique({
-        where: { user_id: userId },
-        include: { studio: true },
-      });
-
-      if (!subscription?.studio) {
-        return;
-      }
-
-      const resolvedExcludedClassTypes = excludedClassTypes ?? [];
-
-      const studioTimezone = subscription.studio.timezone;
-      const now = new Date();
-      const { monthStartUtc, monthEndUtc } =
-        ActivityService.getMonthUtcRangeInStudioTimezone(studioTimezone, now);
-
-      const [attendedClassesThisMonth, totalAttendedClasses] =
-        await Promise.all([
-          this.countAttendedBookingsInMonthRange(
-            userId,
-            monthStartUtc,
-            monthEndUtc,
-            resolvedExcludedClassTypes,
-          ),
-          this.countLifetimeAttendedClassesExcludingTypes(
-            userId,
-            resolvedExcludedClassTypes,
-          ),
-        ]);
-
-      await this.analyticsService.identify(userId, {
-        total_attended_classes: totalAttendedClasses,
-        attended_classes_this_month: attendedClassesThisMonth,
-      });
+      await this.runSyncAttendanceSegmentTraits(
+        userId,
+        excludedClassTypes ?? [],
+      );
     } catch (error) {
       Sentry.withScope((scope) => {
         scope.setTransactionName('Activity - Segment attendance traits');
@@ -207,6 +177,53 @@ export class ActivityService {
       });
       throw error;
     }
+  }
+
+  /**
+   * Same work as {@link executeSyncAttendanceSegmentTraits} but propagates errors (e.g. for backfill scripts).
+   */
+  async executeSyncAttendanceSegmentTraitsStrict(
+    userId: string,
+    excludedClassTypes?: readonly string[],
+  ): Promise<void> {
+    await this.runSyncAttendanceSegmentTraits(userId, excludedClassTypes ?? []);
+  }
+
+  private async runSyncAttendanceSegmentTraits(
+    userId: string,
+    excludedClassTypes: readonly string[],
+  ): Promise<void> {
+    const subscription = await this.prismaService.subscription.findUnique({
+      where: { user_id: userId },
+      include: { studio: true },
+    });
+
+    if (!subscription?.studio) {
+      return;
+    }
+
+    const studioTimezone = subscription.studio.timezone;
+    const now = new Date();
+    const { monthStartUtc, monthEndUtc } =
+      ActivityService.getMonthUtcRangeInStudioTimezone(studioTimezone, now);
+
+    const [attendedClassesThisMonth, totalAttendedClasses] = await Promise.all([
+      this.countAttendedBookingsInMonthRange(
+        userId,
+        monthStartUtc,
+        monthEndUtc,
+        excludedClassTypes,
+      ),
+      this.countLifetimeAttendedClassesExcludingTypes(
+        userId,
+        excludedClassTypes,
+      ),
+    ]);
+
+    await this.analyticsService.identify(userId, {
+      total_attended_classes: totalAttendedClasses,
+      attended_classes_this_month: attendedClassesThisMonth,
+    });
   }
 
   private static getMonthUtcRangeInStudioTimezone(
