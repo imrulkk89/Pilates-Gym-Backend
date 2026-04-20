@@ -182,6 +182,30 @@ describe('ActivityService', () => {
         attended_classes_this_month: 2,
       });
     });
+
+    it('rethrows after Sentry so the BullMQ worker can retry', async () => {
+      prismaService.subscription.findUnique.mockRejectedValue(
+        new Error('db unavailable'),
+      );
+
+      await expect(
+        service.executeSyncAttendanceSegmentTraits('user-1', defaultExcluded),
+      ).rejects.toThrow('db unavailable');
+    });
+
+    it('rethrows when Segment identify fails so the worker can retry', async () => {
+      prismaService.subscription.findUnique.mockResolvedValue({
+        studio: buildStudio({ id: 'studio-1', timezone: 'Australia/Sydney' }),
+      } as any);
+      (prismaService.$queryRaw as jest.Mock).mockResolvedValue([{ count: 1 }]);
+      (analyticsService.identify as jest.Mock).mockRejectedValueOnce(
+        new Error('segment identify failed'),
+      );
+
+      await expect(
+        service.executeSyncAttendanceSegmentTraits('user-1', defaultExcluded),
+      ).rejects.toThrow('segment identify failed');
+    });
   });
 
   describe('executeSyncAttendanceSegmentTraitsStrict', () => {
