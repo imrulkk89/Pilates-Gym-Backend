@@ -1293,6 +1293,10 @@ export class WebhookService {
               );
           }
         }
+        
+        if (classAttended) {
+          await this.activityService.syncAttendanceSegmentTraits(user.id);
+        }
       } else {
         // Create new activity, without booking
         await this.activityService.create(activity);

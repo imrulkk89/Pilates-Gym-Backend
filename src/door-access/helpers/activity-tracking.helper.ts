@@ -1,18 +1,19 @@
-import { PrismaService } from 'src/prisma/prisma.service';
+
 import { ActivityService } from 'src/activity/activity.service';
 import {
+  ActivityEventNames,
   ActivityType,
   ActivityTypes,
-  ActivityEventNames,
 } from 'src/activity/types/activityTypes';
 import { DoorAccessProviderType, Prisma } from '@prisma/client';
-import { UnlockDoorParams } from '../types/unlock-door-params.interface';
-import { mapProviderToActivityType } from './activity-type-mapper.helper';
 import { getTodayDateRangeInUtc } from 'src/helpers/date-converters';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { DoorAccessCommonMetrics } from 'src/segment/common/metrics';
-import { UnlockDoorResponseWithHttpStatus } from '../types/unlock-door-response.interface';
 import { DoorUnlockStatusResponseType } from '../types/door-unlock-status-response-type.enum';
+import { UnlockDoorParams } from '../types/unlock-door-params.interface';
+import { UnlockDoorResponseWithHttpStatus } from '../types/unlock-door-response.interface';
+import { mapProviderToActivityType } from './activity-type-mapper.helper';
 import { BookingsHelper } from './bookings.helper';
 
 export type BookingWithClassAndActivity = Prisma.BookingGetPayload<{
@@ -269,6 +270,8 @@ export class ActivityTrackingHelper {
     if (updatedCount === 0) {
       return { isError: true, isFirstCheckin: false };
     }
+
+    await this.activityService.syncAttendanceSegmentTraits(user.id);
 
     return {
       isError: false,

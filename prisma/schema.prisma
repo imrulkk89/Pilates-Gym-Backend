@@ -265,6 +265,7 @@ model User {
   userClassPreferences   UserClassPreferences?
   userMeta               UserMeta?
   deviceKeys             DeviceKey[]
+  sessions               UserSessions[]
 
   @@index([invite_code, deleted_at], map: "idx_user_invite_deleted")
 }
@@ -276,6 +277,24 @@ model DeviceKey {
   secretKey String
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserSessions {
+  id                     String    @id @default(uuid())
+  user_id                String
+  refresh_token          String
+  previous_refresh_token String?
+  token_rotated_at       DateTime?
+  device_name            String?
+  ip_address             String?
+  last_active_at         DateTime @default(now())
+  expires_at             DateTime
+  created_at             DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([expires_at])
 }
 
 model BiometricChallenge {
@@ -786,7 +805,6 @@ model Activity {
   @@index([type, booking_id])
   @@index([user_id, created_at])
   @@index([user_id, type, booking_id], map: "idx_activity_user_type_booking_id") // composite index for query by user and type and booking id
-  
 }
 
 enum ScheduledJobType {

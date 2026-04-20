@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { IsNotEmpty, IsString } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { Trim } from 'src/common/transformers';
 
 export class AuthDto implements Partial<Prisma.UserUncheckedCreateInput> {
@@ -11,4 +11,8 @@ export class AuthDto implements Partial<Prisma.UserUncheckedCreateInput> {
   @IsNotEmpty()
   @IsString()
   password: string;
+
+  @IsOptional()
+  @IsString()
+  deviceName?: string;
 }
