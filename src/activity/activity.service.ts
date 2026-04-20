@@ -16,7 +16,7 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import {
   SEGMENT_ATTENDANCE_QUEUE,
   SEGMENT_ATTENDANCE_SYNC_JOB,
-  segmentAttendanceSyncJobId,
+  getSegmentAttendanceSyncJobId,
 } from './segment-attendance.constants';
 import {
   ActivityType,
@@ -113,7 +113,7 @@ export class ActivityService {
     try {
       const resolvedExcludedClassTypes = excludedClassTypes ?? [];
 
-      const jobId = segmentAttendanceSyncJobId(
+      const jobId = getSegmentAttendanceSyncJobId(
         userId,
         resolvedExcludedClassTypes,
       );
@@ -203,15 +203,11 @@ export class ActivityService {
     }
 
     const studioTimezone = subscription.studio.timezone;
-    const now = new Date();
-    const { monthStartUtc, monthEndUtc } =
-      ActivityService.getMonthUtcRangeInStudioTimezone(studioTimezone, now);
 
     const [attendedClassesThisMonth, totalAttendedClasses] = await Promise.all([
       this.countAttendedBookingsInMonthRange(
         userId,
-        monthStartUtc,
-        monthEndUtc,
+        studioTimezone,
         excludedClassTypes,
       ),
       this.countLifetimeAttendedClassesExcludingTypes(
@@ -220,25 +216,14 @@ export class ActivityService {
       ),
     ]);
 
-    await this.analyticsService.identify(userId, {
-      total_attended_classes: totalAttendedClasses,
-      attended_classes_this_month: attendedClassesThisMonth,
-    });
-  }
-
-  private static getMonthUtcRangeInStudioTimezone(
-    studioTimezone: string,
-    now: Date,
-  ): { monthStartUtc: Date; monthEndUtc: Date } {
-    const monthStartUtc = fromZonedTime(
-      startOfMonth(toZonedTime(now, studioTimezone)),
-      studioTimezone,
+    await this.analyticsService.identify(
+      userId,
+      {
+        total_attended_classes: totalAttendedClasses,
+        attended_classes_this_month: attendedClassesThisMonth,
+      },
+      { rethrow: true },
     );
-    const monthEndUtc = fromZonedTime(
-      endOfMonth(toZonedTime(now, studioTimezone)),
-      studioTimezone,
-    );
-    return { monthStartUtc, monthEndUtc };
   }
 
   private getExcludedClassTypeSqlFragment(
@@ -251,10 +236,19 @@ export class ActivityService {
 
   private async countAttendedBookingsInMonthRange(
     userId: string,
-    monthStartUtc: Date,
-    monthEndUtc: Date,
+    studioTimezone: string,
     excludedClassTypes?: readonly string[],
   ): Promise<number> {
+    const now = new Date();
+
+    const monthStartUtc = fromZonedTime(
+      startOfMonth(toZonedTime(now, studioTimezone)),
+      studioTimezone,
+    );
+    const monthEndUtc = fromZonedTime(
+      endOfMonth(toZonedTime(now, studioTimezone)),
+      studioTimezone,
+    );
     const excludedFragment = this.getExcludedClassTypeSqlFragment(
       excludedClassTypes ?? [],
     );
@@ -379,16 +373,11 @@ export class ActivityService {
 
     const userId = userWithStudio.userId;
     const studioTimezone = userWithStudio.studio.timezone;
-    const now = new Date();
-
-    const { monthStartUtc, monthEndUtc } =
-      ActivityService.getMonthUtcRangeInStudioTimezone(studioTimezone, now);
 
     const attendedClassesThisMonth =
       await this.countAttendedBookingsInMonthRange(
         userId,
-        monthStartUtc,
-        monthEndUtc,
+        studioTimezone,
         resolvedExcludedClassTypes,
       );
 

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import * as Sentry from '@sentry/nestjs';
 import { Analytics } from '@segment/analytics-node';
+import * as Sentry from '@sentry/nestjs';
 
 @Injectable()
 export class AnalyticsService {
@@ -18,7 +18,11 @@ export class AnalyticsService {
       configService.get('USE_SEGMENT', 'true') === 'true';
   }
 
-  async identify(userId: string, traits: any = {}) {
+  async identify(
+    userId: string,
+    traits: any = {},
+    { rethrow = false }: { rethrow?: boolean } = {},
+  ) {
     const options = {
       userId,
       traits,
@@ -35,8 +39,15 @@ export class AnalyticsService {
       return { message: 'Segment: User identify successful.' };
     } catch (error) {
       console.log(error);
-      Sentry.captureException(error);
-      throw error;
+
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Segment: User identify');
+        Sentry.captureException(error);
+      });
+
+      if (rethrow) {
+        throw error;
+      }
     }
   }
 

@@ -225,7 +225,7 @@ describe('ActivityService', () => {
       ).rejects.toThrow('segment down');
     });
 
-    it('does not rethrow when wrapped method swallows the same failure', async () => {
+    it('rethrows identify failures (both paths now propagate errors)', async () => {
       prismaService.subscription.findUnique.mockResolvedValue({
         studio: buildStudio({ id: 'studio-1', timezone: 'Australia/Sydney' }),
       } as any);
@@ -236,7 +236,7 @@ describe('ActivityService', () => {
 
       await expect(
         service.executeSyncAttendanceSegmentTraits('user-1', []),
-      ).resolves.toBeUndefined();
+      ).rejects.toThrow('segment down');
     });
   });
 });

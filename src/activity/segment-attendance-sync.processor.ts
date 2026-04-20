@@ -1,5 +1,6 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
+import * as Sentry from '@sentry/nestjs';
 import { Job } from 'bullmq';
 import { ActivityService } from './activity.service';
 import {
@@ -17,9 +18,16 @@ export class SegmentAttendanceSyncProcessor extends WorkerHost {
 
   async process(job: Job<SegmentAttendanceSyncJobData>): Promise<void> {
     if (job.name !== SEGMENT_ATTENDANCE_SYNC_JOB) {
-      throw new Error(
+      const error = new Error(
         `Unknown job on ${SEGMENT_ATTENDANCE_QUEUE}: ${job.name}`,
       );
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Segment attendance sync processor');
+        Sentry.captureException(error);
+      });
+      // Discard immediately — retrying won't change the job name.
+      job.discard();
+      return;
     }
 
     await this.activityService.executeSyncAttendanceSegmentTraits(

@@ -14,7 +14,7 @@ export type SegmentAttendanceSyncJobData = {
  * Custom BullMQ job id: at most one waiting/active job per user and exclusion profile.
  * Different `excludedClassTypes` → different id, so a new payload is not dropped by dedupe.
  */
-export function segmentAttendanceSyncJobId(
+export function getSegmentAttendanceSyncJobId(
   userId: string,
   excludedClassTypes: readonly string[],
 ): string {
@@ -23,5 +23,5 @@ export function segmentAttendanceSyncJobId(
     .update(JSON.stringify(sorted))
     .digest('hex')
     .slice(0, 16);
-  return `segment-attendance-sync-${userId}-${fingerprint}`;
+  return `${SEGMENT_ATTENDANCE_SYNC_JOB}-${userId}-${fingerprint}`;
 }
