@@ -385,6 +385,30 @@ export class ClassService {
     });
   }
 
+  /**
+   * Returns the next N weekly date strings (yyyy-MM-dd) following a given anchor
+   * date, evaluated in the provided IANA timezone.
+   *
+   * The anchor itself is excluded: dates start at anchor + 7 days and step by
+   * 7 days thereafter. Formatting happens in the target timezone so the output
+   * reflects local calendar days rather than UTC, which matters for studios
+   * near day boundaries.
+   *
+   * @param anchorDate - Reference date; the first result is exactly one week later.
+   * @param timezone - IANA timezone used to interpret and format the dates (e.g. 'America/New_York').
+   * @param count - Number of weekly dates to return. Defaults to 3.
+   * @returns Array of `count` date strings in `yyyy-MM-dd` format, ordered chronologically.
+   *
+   * @example
+   * // anchorDate = 2026-04-20T14:00:00Z (a Monday), timezone = 'America/New_York'
+   * getNextWeeklyDates(anchorDate, 'America/New_York');
+   * // => ['2026-04-27', '2026-05-04', '2026-05-11']
+   *
+   * @example
+   * // Request only the next two weekly dates
+   * getNextWeeklyDates(anchorDate, 'America/New_York', 2);
+   * // => ['2026-04-27', '2026-05-04']
+   */
   private getNextWeeklyDates(
     anchorDate: Date,
     timezone: string,

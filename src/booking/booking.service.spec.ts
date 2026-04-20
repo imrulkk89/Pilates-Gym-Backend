@@ -247,6 +247,100 @@ describe('BookingService', () => {
       );
     });
 
+    it('persists booking with the selected class instance id and slot date', async () => {
+      // Slot the user picked from getUpcomingSlots: local NY day 2030-01-22 10:00-10:45.
+      const timezone = 'America/New_York';
+      const slotLocalDate = '2030-01-22';
+      const slotStartTime = '10:00';
+      const slotEndTime = '10:45';
+      const slotDate = new Date(
+        `${slotLocalDate}T${slotStartTime}:00.000-05:00`,
+      );
+      const slotEndDate = new Date(
+        `${slotLocalDate}T${slotEndTime}:00.000-05:00`,
+      );
+
+      const instance = buildClassInstance({
+        id: 'class-instance-for-slot',
+        class_template_id: 'tmpl-1',
+        start_time: slotStartTime,
+        end_time: slotEndTime,
+        start_date: slotDate,
+        end_date: slotEndDate,
+        is_deleted: false,
+      });
+
+      const dto = buildCreateBookingDto({
+        class_id: instance.id,
+        date: slotDate,
+        instance: true,
+      });
+
+      const user = buildUserWithSubscription({
+        id: 'user-1',
+        subscription: buildSubscription() as any,
+      });
+
+      const createdBooking: any = {
+        ...buildFullBooking({
+          id: 'booking-slot-1',
+          class_id: instance.id,
+          studio_id: dto.studio_id,
+          user_id: 'user-1',
+          date: slotDate,
+          credit_history_id: 'credit-history-1',
+          is_waitlist: false,
+          class: {
+            id: instance.id,
+            start_date: slotDate,
+            end_date: slotEndDate,
+            start_time: slotStartTime,
+            end_time: slotEndTime,
+          },
+          studio: { timezone },
+        }),
+        user,
+      };
+
+      bookingHelperService.isClassAfterSubscriptionEndDate.mockResolvedValue(
+        false,
+      );
+      prismaService.classInstance.findUnique.mockResolvedValue(instance);
+      prismaService.booking.findFirst.mockResolvedValue(null);
+      prismaService.$queryRaw.mockResolvedValue([]);
+      prismaService.user.findUnique.mockResolvedValue(user as any);
+      bookingHelperService.canUserBookClass.mockResolvedValue(true);
+      bookingHelperService.isCreditAvailable.mockResolvedValue(true);
+      creditHistoryService.create.mockResolvedValue(
+        buildCreditTransaction({ id: 'credit-history-1' }),
+      );
+      prismaService.booking.create.mockResolvedValue(createdBooking);
+      activityService.create.mockResolvedValue({ id: 'activity-1' } as any);
+      analyticsService.track.mockResolvedValue(undefined);
+      schedulerService.createOrUpdateSchedule.mockResolvedValue({
+        id: 'job-1',
+      } as any);
+      socketlabsService.sendBookingSuccessEmail.mockResolvedValue(undefined);
+
+      await service.create('user-1', dto);
+
+      // Verify the instance carrying the right start_date/time was looked up,
+      // and that the booking row persisted references that instance + date.
+      expect(prismaService.classInstance.findUnique).toHaveBeenCalledWith({
+        where: { id: instance.id },
+      });
+      expect(prismaService.booking.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            class_id: instance.id,
+            date: slotDate,
+            studio_id: dto.studio_id,
+            user_id: 'user-1',
+          }),
+        }),
+      );
+    });
+
     it('creates waitlist booking and assigns next waitlist position', async () => {
       const dto = buildCreateBookingDto({
         is_waitlist: true,
