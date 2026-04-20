@@ -15,7 +15,7 @@ import { ActivityService } from './activity.service';
 import {
   SEGMENT_ATTENDANCE_QUEUE,
   SEGMENT_ATTENDANCE_SYNC_JOB,
-  segmentAttendanceSyncJobId,
+  getSegmentAttendanceSyncJobId,
 } from './segment-attendance.constants';
 
 describe('ActivityService', () => {
@@ -68,7 +68,7 @@ describe('ActivityService', () => {
           excludedClassTypes: [],
         },
         expect.objectContaining({
-          jobId: segmentAttendanceSyncJobId('user-1', []),
+          jobId: getSegmentAttendanceSyncJobId('user-1', []),
           removeOnComplete: true,
           removeOnFail: true,
           attempts: 3,
@@ -86,7 +86,7 @@ describe('ActivityService', () => {
           excludedClassTypes: ['CustomType'],
         },
         expect.objectContaining({
-          jobId: segmentAttendanceSyncJobId('user-1', ['CustomType']),
+          jobId: getSegmentAttendanceSyncJobId('user-1', ['CustomType']),
         }),
       );
     });
@@ -100,13 +100,13 @@ describe('ActivityService', () => {
       await service.syncAttendanceSegmentTraits('user-1');
 
       expect(segmentAttendanceQueue.getJob).toHaveBeenCalledWith(
-        segmentAttendanceSyncJobId('user-1', []),
+        getSegmentAttendanceSyncJobId('user-1', []),
       );
       expect(segmentAttendanceQueue.add).not.toHaveBeenCalled();
     });
 
     it('enqueues when a job exists only for a different exclusion profile', async () => {
-      const jobIdEmpty = segmentAttendanceSyncJobId('user-1', []);
+      const jobIdEmpty = getSegmentAttendanceSyncJobId('user-1', []);
       segmentAttendanceQueue.getJob.mockImplementation((id: string) => {
         if (id === jobIdEmpty) {
           return Promise.resolve({
@@ -126,7 +126,7 @@ describe('ActivityService', () => {
           excludedClassTypes: ['OtherType'],
         },
         expect.objectContaining({
-          jobId: segmentAttendanceSyncJobId('user-1', ['OtherType']),
+          jobId: getSegmentAttendanceSyncJobId('user-1', ['OtherType']),
         }),
       );
     });
@@ -177,10 +177,14 @@ describe('ActivityService', () => {
 
       await service.executeSyncAttendanceSegmentTraits('user-1');
 
-      expect(analyticsService.identify).toHaveBeenCalledWith('user-1', {
-        total_attended_classes: 7,
-        attended_classes_this_month: 2,
-      });
+      expect(analyticsService.identify).toHaveBeenCalledWith(
+        'user-1',
+        {
+          total_attended_classes: 7,
+          attended_classes_this_month: 2,
+        },
+        { rethrow: true },
+      );
     });
 
     it('rethrows after Sentry so the BullMQ worker can retry', async () => {
@@ -208,35 +212,4 @@ describe('ActivityService', () => {
     });
   });
 
-  describe('executeSyncAttendanceSegmentTraitsStrict', () => {
-    freezeTime('2030-01-15T12:00:00.000Z');
-
-    it('rethrows when identify fails', async () => {
-      prismaService.subscription.findUnique.mockResolvedValue({
-        studio: buildStudio({ id: 'studio-1', timezone: 'Australia/Sydney' }),
-      } as any);
-      (prismaService.$queryRaw as jest.Mock).mockResolvedValue([{ count: 1 }]);
-      (analyticsService.identify as jest.Mock).mockRejectedValueOnce(
-        new Error('segment down'),
-      );
-
-      await expect(
-        service.executeSyncAttendanceSegmentTraitsStrict('user-1', []),
-      ).rejects.toThrow('segment down');
-    });
-
-    it('rethrows identify failures (both paths now propagate errors)', async () => {
-      prismaService.subscription.findUnique.mockResolvedValue({
-        studio: buildStudio({ id: 'studio-1', timezone: 'Australia/Sydney' }),
-      } as any);
-      (prismaService.$queryRaw as jest.Mock).mockResolvedValue([{ count: 1 }]);
-      (analyticsService.identify as jest.Mock).mockRejectedValueOnce(
-        new Error('segment down'),
-      );
-
-      await expect(
-        service.executeSyncAttendanceSegmentTraits('user-1', []),
-      ).rejects.toThrow('segment down');
-    });
-  });
 });

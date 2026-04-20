@@ -157,32 +157,12 @@ export class ActivityService {
 
   /**
    * Runs DB aggregation and Segment identify. Invoked by {@link SegmentAttendanceSyncProcessor} only.
-   * Errors are reported to Sentry then rethrown so BullMQ can apply attempts/backoff.
+   * Errors propagate so BullMQ can apply attempts/backoff; Segment errors are additionally
+   * captured to Sentry inside {@link AnalyticsService.identify} via { rethrow: true }.
    *
    * When `excludedClassTypes` is omitted or `undefined`, no class types are excluded (all bookings count).
    */
   async executeSyncAttendanceSegmentTraits(
-    userId: string,
-    excludedClassTypes?: readonly string[],
-  ): Promise<void> {
-    try {
-      await this.runSyncAttendanceSegmentTraits(
-        userId,
-        excludedClassTypes ?? [],
-      );
-    } catch (error) {
-      Sentry.withScope((scope) => {
-        scope.setTransactionName('Activity - Segment attendance traits');
-        Sentry.captureException(error);
-      });
-      throw error;
-    }
-  }
-
-  /**
-   * Same work as {@link executeSyncAttendanceSegmentTraits} but propagates errors (e.g. for backfill scripts).
-   */
-  async executeSyncAttendanceSegmentTraitsStrict(
     userId: string,
     excludedClassTypes?: readonly string[],
   ): Promise<void> {

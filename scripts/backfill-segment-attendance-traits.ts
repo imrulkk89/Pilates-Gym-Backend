@@ -42,9 +42,9 @@ Sentry.init({
   tracesSampleRate: 1.0,
 });
 
-Sentry.getCurrentScope().setTransactionName(
-  'Backfill Segment attendance traits',
-);
+Sentry.withScope((scope) => {
+  scope.setTransactionName('Backfill Segment attendance traits');
+});
 
 //const DEFAULT_EXCLUDED_CLASS_TYPES = [ORIENTATION_CLASS_TYPE_NAME] as const;
 
@@ -98,12 +98,12 @@ async function main() {
         );
       }
       try {
-        await activityService.executeSyncAttendanceSegmentTraitsStrict(user.id); //counting all type of class attendance
+        await activityService.executeSyncAttendanceSegmentTraits(user.id);
         succeeded += 1;
       } catch (error) {
         failed += 1;
+        // Error is already captured to Sentry inside executeSyncAttendanceSegmentTraits.
         console.log(`Error for user ${user.id}:`, error);
-        Sentry.captureException(error);
       }
     });
 
@@ -124,7 +124,10 @@ main()
   })
   .catch(async (e) => {
     console.error(e);
-    Sentry.captureException(e);
+    Sentry.withScope((scope) => {
+      scope.setTransactionName('Backfill Segment attendance traits');
+      Sentry.captureException(e);
+    });
     await Sentry.close(2000);
     process.exit(1);
   });
