@@ -61,10 +61,6 @@ describe('StreakService', () => {
       expect(result.current_streak).toBe(0);
       expect(result.longest_streak).toBe(0);
       expect(result.is_at_risk).toBe(false);
-      expect(result.achievement_tier).toBe('none');
-      expect(result.next_tier).toBeNull();
-      expect(result.weeks_until_next_tier).toBeNull();
-      expect(result.milestone_subtitle).toBeNull();
     });
 
     it('returns active state when current_streak >= 1 and not at_risk', async () => {
@@ -77,12 +73,6 @@ describe('StreakService', () => {
       expect(result.state).toBe('active');
       expect(result.show_streak).toBe(true);
       expect(result.current_streak).toBe(4);
-      expect(result.achievement_tier).toBe('spark');
-      expect(result.next_tier).toBe('habit');
-      expect(result.weeks_until_next_tier).toBe(1);
-      expect(result.milestone_subtitle).toBe(
-        '1 more week to build Pilates into a life-changing Habit.',
-      );
       expect(result.message.title).toBe("You're on a 4-week streak");
       expect(result.message.subtitle).toBe('Great consistency.');
     });
@@ -95,12 +85,6 @@ describe('StreakService', () => {
       const result = await service.getStreakData('user-1');
 
       expect(result.state).toBe('active');
-      expect(result.achievement_tier).toBe('spark');
-      expect(result.next_tier).toBe('habit');
-      expect(result.weeks_until_next_tier).toBe(4);
-      expect(result.milestone_subtitle).toBe(
-        '4 more weeks to build Pilates into a life-changing Habit.',
-      );
       expect(result.message.title).toBe("You've started a streak!");
       expect(result.message.subtitle).toBe(
         'One class this week keeps it going.',
@@ -117,12 +101,6 @@ describe('StreakService', () => {
       expect(result.state).toBe('at_risk');
       expect(result.show_streak).toBe(true);
       expect(result.is_at_risk).toBe(true);
-      expect(result.achievement_tier).toBe('spark');
-      expect(result.next_tier).toBe('habit');
-      expect(result.weeks_until_next_tier).toBe(2);
-      expect(result.milestone_subtitle).toBe(
-        '2 more weeks to build Pilates into a life-changing Habit.',
-      );
     });
 
     it('returns ended state when current_streak is 0 but longest_streak > 0', async () => {
@@ -140,10 +118,6 @@ describe('StreakService', () => {
       expect(result.show_streak).toBe(true);
       expect(result.current_streak).toBe(0);
       expect(result.longest_streak).toBe(5);
-      expect(result.achievement_tier).toBe('none');
-      expect(result.next_tier).toBe('spark');
-      expect(result.weeks_until_next_tier).toBe(1);
-      expect(result.milestone_subtitle).toBeNull();
       expect(result.message.subtitle).toBe('Your longest streak was 5 weeks.');
     });
 
@@ -160,52 +134,6 @@ describe('StreakService', () => {
 
       expect(result.state).toBe('ended');
       expect(result.message.subtitle).toBe('Your longest streak was 1 week.');
-      expect(result.achievement_tier).toBe('none');
-      expect(result.next_tier).toBe('spark');
-      expect(result.milestone_subtitle).toBeNull();
-    });
-
-    it('returns ritual tier and milestone toward Lifestyle for long active streak', async () => {
-      prismaService.userStreak.findUnique.mockResolvedValue(
-        buildUserStreak({ current_streak: 15, is_at_risk: false }),
-      );
-
-      const result = await service.getStreakData('user-1');
-
-      expect(result.achievement_tier).toBe('ritual');
-      expect(result.next_tier).toBe('lifestyle');
-      expect(result.weeks_until_next_tier).toBe(5);
-      expect(result.milestone_subtitle).toBe(
-        '5 more weeks to build Pilates into a life-changing Lifestyle.',
-      );
-    });
-
-    it('returns lifestyle tier with no next milestone at max tier', async () => {
-      prismaService.userStreak.findUnique.mockResolvedValue(
-        buildUserStreak({ current_streak: 22, is_at_risk: false }),
-      );
-
-      const result = await service.getStreakData('user-1');
-
-      expect(result.achievement_tier).toBe('lifestyle');
-      expect(result.next_tier).toBeNull();
-      expect(result.weeks_until_next_tier).toBeNull();
-      expect(result.milestone_subtitle).toBeNull();
-    });
-
-    it('returns habit tier with milestone toward Ritual', async () => {
-      prismaService.userStreak.findUnique.mockResolvedValue(
-        buildUserStreak({ current_streak: 7, is_at_risk: false }),
-      );
-
-      const result = await service.getStreakData('user-1');
-
-      expect(result.achievement_tier).toBe('habit');
-      expect(result.next_tier).toBe('ritual');
-      expect(result.weeks_until_next_tier).toBe(3);
-      expect(result.milestone_subtitle).toBe(
-        '3 more weeks to build Pilates into a life-changing Ritual.',
-      );
     });
 
     it('returns streak_start_date as ISO string when set', async () => {
@@ -245,7 +173,7 @@ describe('StreakService', () => {
       expect(prismaService.userStreakEvent.create).toHaveBeenCalledWith({
         data: {
           user_id: 'user-1',
-          event_type: UserStreakEventType.STREAK_STARTED,
+          event_type: UserStreakEventType.STREAK_ACTIVE,
           streak_value: 1,
           week_date: CURRENT_MONDAY,
         },
@@ -296,7 +224,7 @@ describe('StreakService', () => {
       expect(prismaService.userStreakEvent.create).toHaveBeenCalledWith({
         data: {
           user_id: 'user-1',
-          event_type: UserStreakEventType.STREAK_EXTENDED,
+          event_type: UserStreakEventType.STREAK_ACTIVE,
           streak_value: 4,
           week_date: CURRENT_MONDAY,
         },
@@ -331,7 +259,7 @@ describe('StreakService', () => {
       expect(prismaService.userStreakEvent.create).toHaveBeenCalledWith({
         data: {
           user_id: 'user-1',
-          event_type: UserStreakEventType.STREAK_RESTORED,
+          event_type: UserStreakEventType.STREAK_ACTIVE,
           streak_value: 4,
           week_date: CURRENT_MONDAY,
         },
@@ -365,7 +293,7 @@ describe('StreakService', () => {
       expect(prismaService.userStreakEvent.create).toHaveBeenCalledWith({
         data: {
           user_id: 'user-1',
-          event_type: UserStreakEventType.STREAK_STARTED,
+          event_type: UserStreakEventType.STREAK_ACTIVE,
           streak_value: 1,
           week_date: CURRENT_MONDAY,
         },
@@ -399,7 +327,7 @@ describe('StreakService', () => {
       expect(prismaService.userStreakEvent.create).toHaveBeenCalledWith({
         data: {
           user_id: 'user-1',
-          event_type: UserStreakEventType.STREAK_STARTED,
+          event_type: UserStreakEventType.STREAK_ACTIVE,
           streak_value: 1,
           week_date: CURRENT_MONDAY,
         },
@@ -432,7 +360,7 @@ describe('StreakService', () => {
       expect(prismaService.userStreakEvent.create).toHaveBeenCalledWith({
         data: {
           user_id: 'user-1',
-          event_type: UserStreakEventType.STREAK_EXTENDED,
+          event_type: UserStreakEventType.STREAK_ACTIVE,
           streak_value: 5,
           week_date: CURRENT_MONDAY,
         },

@@ -978,11 +978,9 @@ model UserStreak {
 }
 
 enum UserStreakEventType {
-  STREAK_STARTED
-  STREAK_EXTENDED
-  STREAK_FROZEN
-  STREAK_RESTORED
-  STREAK_LOST
+  STREAK_ACTIVE  // attendance recorded (streak_value=1 means new start; preceded by FROZEN means restored)
+  STREAK_FROZEN  // missed 1 week — grace period entered
+  STREAK_LOST    // missed 2+ weeks — streak reset to 0
 }
 
 model UserStreakEvent {

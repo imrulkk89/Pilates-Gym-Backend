@@ -1,5 +1,6 @@
 -- CreateEnum
-CREATE TYPE "UserStreakEventType" AS ENUM ('STREAK_STARTED', 'STREAK_EXTENDED', 'STREAK_FROZEN', 'STREAK_RESTORED', 'STREAK_LOST');
+-- streak_value=1 identifies a new start; STREAK_ACTIVE preceded by STREAK_FROZEN identifies a recovery.
+CREATE TYPE "UserStreakEventType" AS ENUM ('STREAK_ACTIVE', 'STREAK_FROZEN', 'STREAK_LOST');
 
 -- CreateTable
 CREATE TABLE "UserStreakEvent" (
