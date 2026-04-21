@@ -30,6 +30,7 @@ import { getIdentifyMetrics } from 'src/segment/common/metrics';
 import { UserWithSubscriptionCountry } from 'src/users/types';
 import { EmailDto } from 'src/users/dto/email.dto';
 import { SegmentEventNames } from 'src/segment/common/events';
+import { sanitizeTrackingIds } from 'src/segment/common/tracking-ids';
 import { parseConfigInt } from 'src/helpers/config-parser';
 import {
   SubscriptionItemDto,
@@ -41,33 +42,6 @@ type Token = {
   accessToken: string;
   refreshToken: string;
 };
-
-// Keep in sync with CLICK_ID_PARAMS / BROWSER_ID_PARAMS in src/scripts/scripts/pricingWidget.ts
-const ALLOWED_TRACKING_KEYS = new Set([
-  'fbclid',
-  'fbc',
-  'gclid',
-  'gclsrc',
-  'dclid',
-  'ttclid',
-  'msclkid',
-  'li_fat_id',
-  'twclid',
-  'ScCid',
-  'epik',
-  'fbp',
-]);
-
-function sanitizeTrackingIds(raw: object | undefined): Record<string, string> {
-  if (!raw || typeof raw !== 'object') return {};
-  const result: Record<string, string> = {};
-  for (const [key, value] of Object.entries(raw)) {
-    if (ALLOWED_TRACKING_KEYS.has(key) && typeof value === 'string') {
-      result[key] = value;
-    }
-  }
-  return result;
-}
 
 @Injectable()
 export class AuthService {
@@ -330,37 +304,37 @@ export class AuthService {
               invite_flow_type: newUser.inviter?.invite_flow_type ?? null,
             },
           );
-        }
 
-        // Send Facebook CAPI event
-        await this.analyticsService.track(
-          'Order Completed', // default trigger on Segment
-          { userId: newUser.id },
-          {
-            action_source: 'website', // All signups happen on web for now
-            event_time: new Date(), // Date + time of signup
-            user_data: {
-              ...sanitizeTrackingIds(createUserDto.click_ids),
-              ...sanitizeTrackingIds(createUserDto.browser_ids),
-              em: newUser.email.toLowerCase(),
-              fn: newUser.first_name.toLowerCase(),
-              ln: newUser.last_name.toLowerCase(),
-              db: format(newUser.birth_date, 'yyyyMMdd'), // formatted date
-              ph: newUser.phone, // Phone number - must include country code and exclude symbols (e.g. 1234567890)
-              country: newUser.country.name, // Requires lowercase, 2-letter codes
-              client_user_agent: createUserDto.client_user_agent,
-              region_code: newUser.country.country_code,
-              region: newUser.country.name,
+          // Send Facebook CAPI event
+          await this.analyticsService.track(
+            SegmentEventNames.ORDER_COMPLETED,
+            { userId: newUser.id },
+            {
+              action_source: 'website', // All signups happen on web for now
+              event_time: new Date(), // Date + time of signup
+              user_data: {
+                ...sanitizeTrackingIds(createUserDto.click_ids),
+                ...sanitizeTrackingIds(createUserDto.browser_ids),
+                em: newUser.email.toLowerCase(),
+                fn: newUser.first_name.toLowerCase(),
+                ln: newUser.last_name.toLowerCase(),
+                db: format(newUser.birth_date, 'yyyyMMdd'), // formatted date
+                ph: newUser.phone, // Phone number - must include country code and exclude symbols (e.g. 1234567890)
+                country: newUser.country.country_code.toLowerCase(), // Requires lowercase, 2-letter codes
+                client_user_agent: createUserDto.client_user_agent,
+                region_code: newUser.country.country_code,
+                region: newUser.country.name,
+              },
+              content_ids: subscription.subscription_items.map(
+                (i) => i.price.price_id,
+              ), // TikTok property
+              content_type: 'product', // TikTok property
+              description: plan.price.chargebee.name, // TikTok property
+              currency: plan.price.currency, // ISO 4217 string
+              value: plan.price.price / 100.0, // float, e.g. 99.00
             },
-            content_ids: subscription.subscription_items.map(
-              (i) => i.price.price_id,
-            ), // TikTok property
-            content_type: 'product', // TikTok property
-            description: plan.price.chargebee.name, // TikTok property
-            currency: plan.price.currency, // ISO 4217 string
-            value: plan.price.price / 100.0, // float, e.g. 99.00
-          },
-        );
+          );
+        }
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Segment')

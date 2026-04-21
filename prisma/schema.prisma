@@ -371,6 +371,9 @@ model Subscription {
   next_billing_details Json?
   cancellation_reasons CancellationReasons[]
   cancelled_at         DateTime?
+  client_user_agent    String?
+  click_ids            Json?
+  browser_ids          Json?
 
   @@index([user_id, status], map: "idx_subscription_user_status")
 }

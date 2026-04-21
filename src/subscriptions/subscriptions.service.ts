@@ -39,6 +39,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { SegmentEventNames } from 'src/segment/common/events';
+import { sanitizeTrackingIdsOrNull } from 'src/segment/common/tracking-ids';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { planLabelMapper } from './constants';
@@ -132,6 +133,9 @@ export class SubscriptionsService {
           trial_at_signup: !!userData.inviter_id,
           future_at_signup:
             chargebeeSubscription.status === SubscriptionStatus.FUTURE,
+          client_user_agent: userData.client_user_agent ?? null,
+          click_ids: sanitizeTrackingIdsOrNull(userData.click_ids),
+          browser_ids: sanitizeTrackingIdsOrNull(userData.browser_ids),
         },
         include: {
           studio: { include: { capacity_settings: true } },
