@@ -13,6 +13,7 @@ import {
   addMinutes,
   addMonths,
   endOfDay,
+  format,
   isBefore,
   isSameDay,
   isSameMinute,
@@ -39,6 +40,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { SegmentEventNames } from 'src/segment/common/events';
+import { sanitizeTrackingIds } from 'src/segment/common/tracking-ids';
 import {
   invoiceCommonMetrics,
   kisiCommonMetrics,
@@ -463,6 +465,9 @@ export class WebhookService {
             include: {
               studio: true,
               user: { include: { country: true, inviter: true } },
+              subscription_items: {
+                include: { price: { include: { chargebee: true } } },
+              },
             },
           },
         );
@@ -612,6 +617,39 @@ export class WebhookService {
           membership_status: subscriptionData.status,
           currently_free_trial: false,
         });
+
+        // Send Facebook CAPI event for trial conversion
+        const capiPlanItem = subscription.subscription_items.find(
+          (i: SubscriptionItem) => i.type === PriceType.PLAN,
+        );
+        await this.analyticsService.track(
+          SegmentEventNames.ORDER_COMPLETED,
+          { userId: subscription.user.id },
+          {
+            action_source: 'website',
+            event_time: new Date(),
+            user_data: {
+              ...sanitizeTrackingIds(subscription.click_ids),
+              ...sanitizeTrackingIds(subscription.browser_ids),
+              em: subscription.user.email.toLowerCase(),
+              fn: subscription.user.first_name.toLowerCase(),
+              ln: subscription.user.last_name?.toLowerCase(),
+              db: format(subscription.user.birth_date, 'yyyyMMdd'),
+              ph: subscription.user.phone,
+              country: subscription.user.country.country_code.toLowerCase(),
+              client_user_agent: subscription.client_user_agent,
+              region_code: subscription.user.country.country_code,
+              region: subscription.user.country.name,
+            },
+            content_ids: subscription.subscription_items.map(
+              (i) => i.price.price_id,
+            ),
+            content_type: 'product',
+            description: capiPlanItem.price.chargebee.name,
+            currency: capiPlanItem.price.currency,
+            value: capiPlanItem.price.price / 100.0,
+          },
+        );
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Chargebee Webhook - Segment error')
@@ -1260,6 +1298,10 @@ export class WebhookService {
         if (user.inviter && classAttended && !classAttendedBefore) {
           await this.giveCreditsToReferrer(user);
         }
+
+        if (classAttended) {
+          await this.activityService.syncAttendanceSegmentTraits(user.id);
+        }
       } else {
         // Create new activity, without booking
         await this.activityService.create(activity);
@@ -1512,6 +1554,40 @@ export class WebhookService {
           await this.analyticsService.identify(updatedSubscription.user.id, {
             membership_status: updatedSubscription.status,
           });
+
+          // Send Facebook CAPI event for future subscription conversion
+          const capiPlanItem = updatedSubscription.subscription_items.find(
+            (i: SubscriptionItem) => i.type === PriceType.PLAN,
+          );
+          await this.analyticsService.track(
+            SegmentEventNames.ORDER_COMPLETED,
+            { userId: updatedSubscription.user.id },
+            {
+              action_source: 'website',
+              event_time: new Date(),
+              user_data: {
+                ...sanitizeTrackingIds(updatedSubscription.click_ids),
+                ...sanitizeTrackingIds(updatedSubscription.browser_ids),
+                em: updatedSubscription.user.email.toLowerCase(),
+                fn: updatedSubscription.user.first_name.toLowerCase(),
+                ln: updatedSubscription.user.last_name?.toLowerCase(),
+                db: format(updatedSubscription.user.birth_date, 'yyyyMMdd'),
+                ph: updatedSubscription.user.phone,
+                country:
+                  updatedSubscription.user.country.country_code.toLowerCase(),
+                client_user_agent: updatedSubscription.client_user_agent,
+                region_code: updatedSubscription.user.country.country_code,
+                region: updatedSubscription.user.country.name,
+              },
+              content_ids: updatedSubscription.subscription_items.map(
+                (i) => i.price.price_id,
+              ),
+              content_type: 'product',
+              description: capiPlanItem.price.chargebee.name,
+              currency: capiPlanItem.price.currency,
+              value: capiPlanItem.price.price / 100.0,
+            },
+          );
         } catch (error) {
           Sentry.getCurrentScope()
             .setTransactionName('Chargebee Webhook - Segment error')

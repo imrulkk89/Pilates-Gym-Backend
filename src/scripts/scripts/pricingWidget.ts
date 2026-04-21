@@ -62,6 +62,38 @@
     },
   };
 
+  type TrackingParam = { urlParam: string; cookieFallback?: string };
+
+  // Keep in sync with ALLOWED_TRACKING_KEYS in src/auth/auth.service.ts
+  const CLICK_ID_PARAMS: TrackingParam[] = [
+    { urlParam: 'fbclid' },
+    { urlParam: 'fbc', cookieFallback: '_fbc' },
+    { urlParam: 'gclid' },
+    { urlParam: 'gclsrc' },
+    { urlParam: 'dclid' },
+    { urlParam: 'ttclid' },
+    { urlParam: 'msclkid' },
+    { urlParam: 'li_fat_id' },
+    { urlParam: 'twclid' },
+    { urlParam: 'ScCid' },
+    { urlParam: 'epik' },
+  ];
+
+  const BROWSER_ID_PARAMS: TrackingParam[] = [
+    { urlParam: 'fbp', cookieFallback: '_fbp' },
+  ];
+
+  const getCookieValue = (name: string): string | null => {
+    try {
+      const match = document.cookie.match(
+        new RegExp('(?:^|;\\s*)' + name + '=([^;]*)'),
+      );
+      return match ? decodeURIComponent(match[1]) : null;
+    } catch {
+      return null;
+    }
+  };
+
   // Function for capturing utm tags and landing page
   const getTrackingParams = () => {
     const searchParams = new URLSearchParams(window.location.search);
@@ -75,6 +107,52 @@
 
     if (Object.keys(utm_params).length !== 0) {
       localStorage.setItem('utm_params', JSON.stringify(utm_params));
+    }
+
+    const resolveTrackingIds = (
+      params: TrackingParam[],
+      storageKey: string,
+    ) => {
+      let existing: Record<string, string> = {};
+      try {
+        existing = JSON.parse(localStorage.getItem(storageKey) || '{}');
+      } catch {
+        /* malformed localStorage value — start fresh */
+      }
+      const ids = { ...existing };
+
+      params.forEach(({ urlParam, cookieFallback }) => {
+        const urlValue = queryStrings[urlParam];
+        if (urlValue) {
+          ids[urlParam] = urlValue;
+          return;
+        }
+
+        if (cookieFallback) {
+          const cookieValue = getCookieValue(cookieFallback);
+          if (cookieValue) {
+            ids[urlParam] = cookieValue;
+          }
+        }
+      });
+
+      if (Object.keys(ids).length > 0) {
+        localStorage.setItem(storageKey, JSON.stringify(ids));
+      }
+    };
+
+    resolveTrackingIds(CLICK_ID_PARAMS, 'click_ids');
+    resolveTrackingIds(BROWSER_ID_PARAMS, 'browser_ids');
+
+    // If we have fbclid but no fbc, construct fbc in the format CAPI expects
+    try {
+      const clickIds = JSON.parse(localStorage.getItem('click_ids') || '{}');
+      if (clickIds.fbclid && !clickIds.fbc) {
+        clickIds.fbc = `fb.1.${Date.now()}.${clickIds.fbclid}`;
+        localStorage.setItem('click_ids', JSON.stringify(clickIds));
+      }
+    } catch {
+      /* localStorage read/parse failed — skip fbc construction */
     }
 
     // Track landing page of user - used in Segment identify during "sign up" only.
@@ -101,11 +179,26 @@
 
     const utmData = localStorage.getItem('utm_params');
     if (utmData) {
-      const utm_params = JSON.parse(utmData);
+      try {
+        const utm_params = JSON.parse(utmData);
 
-      Object.keys(utm_params).forEach(
-        (key) => (href += `&${key}=${utm_params[key]}`),
-      );
+        Object.keys(utm_params).forEach(
+          (key) =>
+            (href += `&${encodeURIComponent(key)}=${encodeURIComponent(utm_params[key])}`),
+        );
+      } catch {
+        /* malformed utm_params in localStorage — skip */
+      }
+    }
+
+    const clickIdData = localStorage.getItem('click_ids');
+    if (clickIdData) {
+      href += `&click_ids=${encodeURIComponent(clickIdData)}`;
+    }
+
+    const browserIdData = localStorage.getItem('browser_ids');
+    if (browserIdData) {
+      href += `&browser_ids=${encodeURIComponent(browserIdData)}`;
     }
 
     // Pass Segment anonymous ID to client application

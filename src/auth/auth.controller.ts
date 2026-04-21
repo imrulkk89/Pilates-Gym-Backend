@@ -10,6 +10,7 @@ import {
   HttpCode,
 } from '@nestjs/common';
 import { Request } from 'express';
+import { IpAddress } from 'src/common/decorators/ip-address.decorator';
 import { AuthService } from './auth.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { AuthDto } from './dto/auth.dto';
@@ -22,7 +23,6 @@ import { RegisterDeviceDto } from './dto/register-device.dto';
 import { RequestChallengeDto } from './dto/request-challenge.dto';
 import { VerifyChallengeDto } from './dto/verify-challenge.dto';
 import { EmailDto } from 'src/users/dto/email.dto';
-import * as Sentry from '@sentry/node';
 
 @Controller('auth')
 export class AuthController {
@@ -30,8 +30,11 @@ export class AuthController {
 
   @UseGuards(UserExistsGuard)
   @Post('register')
-  async register(@Body() createUserDto: CreateUserDto) {
-    return this.authService.register(createUserDto);
+  async register(@IpAddress() ipAddress: string, @Body() createUserDto: CreateUserDto) {
+    return this.authService.register(createUserDto, {
+      deviceName: createUserDto.deviceName,
+      ipAddress,
+    });
   }
 
   @Post('check-email')
@@ -45,8 +48,11 @@ export class AuthController {
   }
 
   @Post('login')
-  async login(@Body() data: AuthDto) {
-    return this.authService.login(data);
+  async login(@IpAddress() ipAddress: string, @Body() data: AuthDto) {
+    return this.authService.login(data, {
+      deviceName: data.deviceName,
+      ipAddress,
+    });
   }
 
   @Post('reset-password/request')
@@ -62,24 +68,25 @@ export class AuthController {
   @UseGuards(AccessTokenGuard)
   @Get('logout')
   async logout(@Req() req: Request) {
-    return this.authService.logout(req.user['sub']);
+    const userId = req.user['sub'];
+    const sessionId = req.user['sid'];
+    return this.authService.logout(userId, sessionId);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Post('logout-all')
+  async logoutAll(@Req() req: Request) {
+    await this.authService.deleteAllSessions(req.user['sub']);
+    return { message: 'All sessions logged out' };
   }
 
   @UseGuards(RefreshTokenGuard)
   @Get('refresh')
   refreshTokens(@Req() req: Request) {
-    Sentry.captureEvent({
-      transaction: 'Refresh token request',
-      type: 'feedback',
-      level: 'log',
-      message: 'Refresh token request user',
-      extra: {
-        user: req.user,
-      },
-    });
-    const userEmail = req.user['sub'];
+    const userId = req.user['sub'];
+    const sessionId = req.user['sid'];
     const refreshToken = req.user['refreshToken'];
-    return this.authService.refreshTokens(userEmail, refreshToken);
+    return this.authService.refreshTokens(userId, sessionId, refreshToken);
   }
 
   @UseGuards(AccessTokenGuard)
@@ -105,11 +112,12 @@ export class AuthController {
 
   @Post('biometric/verify')
   @HttpCode(HttpStatus.OK)
-  async biometricVerify(@Body() dto: VerifyChallengeDto) {
+  async biometricVerify(@IpAddress() ipAddress: string, @Body() dto: VerifyChallengeDto) {
     return this.authService.verifyBiometricChallenge(
       dto.challengeId,
       dto.signature,
       dto.deviceId,
+      { deviceName: dto.deviceName, ipAddress },
     );
   }
 

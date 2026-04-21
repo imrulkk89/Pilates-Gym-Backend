@@ -60,3 +60,10 @@ export type UserActivityMetrics = {
   show_did_you_know: boolean;
   show_favorite_time: boolean;
 };
+
+export type AttendedClassBreakdownRow = {
+  class_type_name: string;
+  class_count: number;
+  favorite_start_time: string | null;
+  favorite_time_count: number | null;
+};

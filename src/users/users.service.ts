@@ -1045,7 +1045,9 @@ export class UsersService {
     }
   }
 
-  async removeUser(userId: string): Promise<UserWithSubscriptionCountry> {
+  async removeUser(
+    userId: string,
+  ): Promise<UserWithSubscriptionCountry> {
     const user = await this.prismaService.user.findUnique({
       where: { id: userId },
       include: {
@@ -1148,20 +1150,23 @@ export class UsersService {
       });
     }
 
-    const updatedUser = await this.prismaService.user.update({
-      where: { id: userId },
-      data: {
-        email: newUserEmail,
-        kisi_id: newKisiId,
-        deleted_at: deletedAt,
-      },
-      include: {
-        subscription: {
-          include: { chargebee: true, studio: true },
+    const updatedUser = await this.prismaService.$transaction(async (tx) => {
+      await tx.userSessions.deleteMany({ where: { user_id: userId } });
+      return tx.user.update({
+        where: { id: userId },
+        data: {
+          email: newUserEmail,
+          kisi_id: newKisiId,
+          deleted_at: deletedAt,
         },
-        country: { include: { door_access_provider: true } },
-        inviter: { select: { invite_flow_type: true } },
-      },
+        include: {
+          subscription: {
+            include: { chargebee: true, studio: true },
+          },
+          country: { include: { door_access_provider: true } },
+          inviter: { select: { invite_flow_type: true } },
+        },
+      });
     });
 
     // Remove bookings made after account has been deleted
