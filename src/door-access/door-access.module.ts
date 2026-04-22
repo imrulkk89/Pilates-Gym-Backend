@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { HttpModule } from '@nestjs/axios';
 import { ConfigModule } from '@nestjs/config';
+import { JwtModule } from '@nestjs/jwt';
+import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { VerkadaModule } from 'src/verkada/verkada.module';
 import { ActivityModule } from 'src/activity/activity.module';
@@ -19,6 +21,7 @@ import { VerkadaProvider } from './providers/verkada.provider';
   imports: [
     HttpModule,
     ConfigModule,
+    JwtModule,
     PrismaModule,
     VerkadaModule,
     ActivityModule,
@@ -29,6 +32,7 @@ import { VerkadaProvider } from './providers/verkada.provider';
   ],
   controllers: [DoorAccessController],
   providers: [
+    JwtOrTokenAuthGuard,
     // Provider implementations
     VerkadaProvider,
     // Future providers:

@@ -15,7 +15,10 @@ import { freezeTime } from 'test/utils/freeze-time';
 
 describe('ActivityTrackingHelper', () => {
   let mockPrisma: ReturnType<typeof mockDeep<PrismaClient>>;
-  let mockActivity: Pick<ActivityService, 'create' | 'update'>;
+  let mockActivity: Pick<
+    ActivityService,
+    'create' | 'update' | 'syncAttendanceSegmentTraits'
+  >;
   let mockAnalytics: Pick<AnalyticsService, 'track'>;
   let mockBookingsHelper: { filterConsecutiveBookings: jest.Mock };
   let helper: ActivityTrackingHelper;
@@ -58,6 +61,7 @@ describe('ActivityTrackingHelper', () => {
     mockActivity = {
       create: jest.fn(),
       update: jest.fn(),
+      syncAttendanceSegmentTraits: jest.fn().mockResolvedValue(undefined),
     };
     mockAnalytics = {
       track: jest.fn(),
@@ -104,6 +108,9 @@ describe('ActivityTrackingHelper', () => {
 
       expect(result).toEqual({ isError: false, isFirstCheckin: true });
       expect(mockPrisma.activity.update).toHaveBeenCalledTimes(1);
+      expect(mockActivity.syncAttendanceSegmentTraits).toHaveBeenCalledWith(
+        'user-1',
+      );
     });
 
     it('marks two consecutive bookings as attended', async () => {
@@ -141,6 +148,10 @@ describe('ActivityTrackingHelper', () => {
 
       expect(result).toEqual({ isError: false, isFirstCheckin: true });
       expect(mockPrisma.activity.update).toHaveBeenCalledTimes(2);
+      expect(mockActivity.syncAttendanceSegmentTraits).toHaveBeenCalledTimes(1);
+      expect(mockActivity.syncAttendanceSegmentTraits).toHaveBeenCalledWith(
+        'user-1',
+      );
     });
 
     it('returns already checked in when all qualifying bookings have BOOKING_ATTENDED', async () => {
@@ -174,6 +185,9 @@ describe('ActivityTrackingHelper', () => {
 
       expect(result).toEqual({ isError: false, isFirstCheckin: false });
       expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+      expect(
+        mockActivity.syncAttendanceSegmentTraits,
+      ).not.toHaveBeenCalled();
     });
 
     it('returns isFirstCheckin true when some bookings are already attended but at least one is new', async () => {
@@ -211,6 +225,9 @@ describe('ActivityTrackingHelper', () => {
 
       expect(result).toEqual({ isError: false, isFirstCheckin: true });
       expect(mockPrisma.activity.update).toHaveBeenCalledTimes(1);
+      expect(mockActivity.syncAttendanceSegmentTraits).toHaveBeenCalledWith(
+        'user-1',
+      );
     });
 
     it('returns error when no bookings at studio', async () => {
@@ -232,6 +249,9 @@ describe('ActivityTrackingHelper', () => {
       });
 
       expect(result).toEqual({ isError: true, isFirstCheckin: false });
+      expect(
+        mockActivity.syncAttendanceSegmentTraits,
+      ).not.toHaveBeenCalled();
     });
 
     it('returns error when BOOKING_CREATED not found for any qualifying booking', async () => {
@@ -255,6 +275,9 @@ describe('ActivityTrackingHelper', () => {
       });
 
       expect(result).toEqual({ isError: true, isFirstCheckin: false });
+      expect(
+        mockActivity.syncAttendanceSegmentTraits,
+      ).not.toHaveBeenCalled();
     });
 
     it('grants referral credits only once when marking multiple consecutive bookings for first-ever attendance', async () => {
@@ -300,6 +323,9 @@ describe('ActivityTrackingHelper', () => {
         where: { id: 'inviter-1' },
         data: { non_expiring_credits: { increment: 3 } },
       });
+      expect(mockActivity.syncAttendanceSegmentTraits).toHaveBeenCalledWith(
+        'user-1',
+      );
     });
 
     it('does not grant referral credits when user has prior attended bookings', async () => {
@@ -340,6 +366,9 @@ describe('ActivityTrackingHelper', () => {
       });
 
       expect(mockPrisma.user.update).not.toHaveBeenCalled();
+      expect(mockActivity.syncAttendanceSegmentTraits).toHaveBeenCalledWith(
+        'user-1',
+      );
     });
 
     it('does not grant referral credits in mixed already-attended/newly-attended scenario where user has prior attendance', async () => {
@@ -380,6 +409,9 @@ describe('ActivityTrackingHelper', () => {
       });
 
       expect(mockPrisma.user.update).not.toHaveBeenCalled();
+      expect(mockActivity.syncAttendanceSegmentTraits).toHaveBeenCalledWith(
+        'user-1',
+      );
     });
 
     it('skips Kisi provider', async () => {
@@ -408,6 +440,9 @@ describe('ActivityTrackingHelper', () => {
 
       expect(result).toEqual({ isError: true, isFirstCheckin: false });
       expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+      expect(
+        mockActivity.syncAttendanceSegmentTraits,
+      ).not.toHaveBeenCalled();
     });
   });
 });

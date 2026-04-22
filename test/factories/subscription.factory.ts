@@ -43,6 +43,9 @@ export const buildSubscription = (
     pause_type: null,
     next_billing_details: null,
     cancelled_at: null,
+    client_user_agent: null,
+    click_ids: null,
+    browser_ids: null,
     ...overrides,
   };
 };

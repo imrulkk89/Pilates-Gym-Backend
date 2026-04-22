@@ -9,7 +9,7 @@ export const buildUserStreakEvent = (
   return {
     id: 'streak-event-1',
     user_id: 'user-1',
-    event_type: UserStreakEventType.STREAK_STARTED,
+    event_type: UserStreakEventType.STREAK_ACTIVE,
     streak_value: 1,
     week_date: new Date('2030-01-07T00:00:00.000Z'),
     created_at: now,
