@@ -7,7 +7,6 @@ import { NotificationsModule } from 'src/notifications/notifications.module';
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { StreakCronService } from './streak-cron.service';
 import { StreakNotificationProcessor } from './streak-notification.processor';
-import { StreakController } from './streak.controller';
 import { StreakService } from './streak.service';
 
 @Module({
@@ -21,7 +20,6 @@ import { StreakService } from './streak.service';
       adapter: BullMQAdapter,
     }),
   ],
-  controllers: [StreakController],
   providers: [StreakService, StreakCronService, StreakNotificationProcessor],
   exports: [StreakService],
 })

@@ -1,8 +1,10 @@
 import { Provider } from '@nestjs/common';
+import { getQueueToken } from '@nestjs/bullmq';
 import { ConfigService } from '@nestjs/config';
 import { PrismaClient } from '@prisma/client';
 import { DeepMockProxy, mockDeep } from 'jest-mock-extended';
 import { ActivityService } from 'src/activity/activity.service';
+import { SEGMENT_ATTENDANCE_QUEUE } from 'src/activity/segment-attendance.constants';
 import { ChargebeeService } from 'src/chargebee/chargebee.service';
 import { CREDIT_HISTORY_REPOSITORY } from 'src/credit-history/constants';
 import { CreditHistoryService } from 'src/credit-history/credit-history.service';
@@ -34,6 +36,17 @@ export const mockPrismaService = (
 ): Provider => ({
   provide: PrismaService,
   useValue: Object.assign(mockDeep<PrismaClient>(), overrides),
+});
+
+export const mockSegmentAttendanceQueue = (
+  overrides: Record<string, any> = {},
+): Provider => ({
+  provide: getQueueToken(SEGMENT_ATTENDANCE_QUEUE),
+  useValue: {
+    add: jest.fn().mockResolvedValue(undefined),
+    getJob: jest.fn().mockResolvedValue(null),
+    ...overrides,
+  },
 });
 
 export const mockConfigService = (
@@ -96,6 +109,7 @@ export const mockActivityService = (
     {
       create: jest.fn(),
       update: jest.fn(),
+      syncAttendanceSegmentTraits: jest.fn().mockResolvedValue(undefined),
     },
     overrides,
   );
@@ -107,6 +121,7 @@ export const mockAnalyticsService = (
     AnalyticsService,
     {
       track: jest.fn(),
+      identify: jest.fn(),
     },
     overrides,
   );

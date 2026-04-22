@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import * as Sentry from '@sentry/nestjs';
 import { UserWithDoorAccessProvider } from 'src/users/types';
 import { DoorAccessProviderFactory } from './factory/door-access-provider.factory';
 import { DoorAccessProvider } from './interfaces/door-access-provider.interface';
@@ -409,10 +410,19 @@ export class DoorAccessService {
       // First check-in for this booking — update the user's weekly streak.
       // Wrapped in try-catch so a streak failure never breaks the unlock response.
       try {
-        await this.streakService.handleClassAttended(
-          user.id,
-          studio.timezone ?? 'UTC',
-        );
+        if (!studio.timezone) {
+          const err = new Error(
+            `HomeStudio ${studioId} has no timezone configured — streak update aborted.`,
+          );
+          Sentry.withScope((scope) => {
+            scope.setTransactionName('DoorAccess - streak update error');
+            scope.setExtra('studioId', studioId);
+            scope.setExtra('userId', userId);
+            Sentry.captureException(err);
+          });
+          throw err;
+        }
+        await this.streakService.handleClassAttended(user.id, studio.timezone);
       } catch (streakError) {
         this.loggerService.exception(this.logger, streakError, {
           transactionName: 'DoorAccess - streak update error',

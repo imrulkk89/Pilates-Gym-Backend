@@ -1,20 +1,11 @@
 import { Injectable } from '@nestjs/common';
+import * as Sentry from '@sentry/nestjs';
 import { Prisma, UserStreak, UserStreakEventType } from '@prisma/client';
 import { differenceInWeeks, startOfISOWeek, subDays } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
-import {
-  StreakAchievementTier,
-  StreakResponseDto,
-} from './dto/streak-response.dto';
-
-const TIER_LABEL: Record<Exclude<StreakAchievementTier, 'none'>, string> = {
-  spark: 'Spark',
-  habit: 'Habit',
-  ritual: 'Ritual',
-  lifestyle: 'Lifestyle',
-};
+import { StreakResponseDto } from './dto/streak-response.dto';
 
 @Injectable()
 export class StreakService {
@@ -32,10 +23,6 @@ export class StreakService {
         streak_start_date: null,
         is_at_risk: false,
         show_streak: false,
-        achievement_tier: 'none',
-        next_tier: null,
-        weeks_until_next_tier: null,
-        milestone_subtitle: null,
         state: 'empty',
         message: {
           title: 'No streak yet',
@@ -47,14 +34,6 @@ export class StreakService {
     const current_streak = userStreak.current_streak;
     const longest_streak = userStreak.longest_streak;
     const is_at_risk = userStreak.is_at_risk;
-    const achievement_tier = this.tierForStreak(current_streak);
-    const { next_tier, weeks_until_next_tier } =
-      this.nextTierAndWeeks(current_streak);
-    const milestone_subtitle = this.buildMilestoneSubtitle(
-      current_streak,
-      next_tier,
-      weeks_until_next_tier,
-    );
     const state = this.deriveState(current_streak, longest_streak, is_at_risk);
 
     return {
@@ -63,10 +42,6 @@ export class StreakService {
       streak_start_date: userStreak.streak_start_date?.toISOString() ?? null,
       is_at_risk,
       show_streak: state !== 'empty',
-      achievement_tier,
-      next_tier,
-      weeks_until_next_tier,
-      milestone_subtitle,
       state,
       message: this.deriveMessage(current_streak, longest_streak, is_at_risk),
     };
@@ -98,7 +73,7 @@ export class StreakService {
         this.prisma.userStreakEvent.create({
           data: {
             user_id: userId,
-            event_type: UserStreakEventType.STREAK_STARTED,
+            event_type: UserStreakEventType.STREAK_ACTIVE,
             streak_value: 1,
             week_date: currentWeekMonday,
           },
@@ -119,25 +94,19 @@ export class StreakService {
 
     let newStreak: number;
     let newStreakStartDate: Date | null;
-    let eventType: UserStreakEventType;
 
     if (!last_attended_week) {
       newStreak = 1;
       newStreakStartDate = currentWeekMonday;
-      eventType = UserStreakEventType.STREAK_STARTED;
     } else {
       const gapWeeks = differenceInWeeks(currentWeekMonday, last_attended_week);
 
       if (gapWeeks === 1 || (gapWeeks === 2 && is_at_risk)) {
         newStreak = current_streak + 1;
         newStreakStartDate = existing.streak_start_date;
-        eventType = is_at_risk
-          ? UserStreakEventType.STREAK_RESTORED
-          : UserStreakEventType.STREAK_EXTENDED;
       } else {
         newStreak = 1;
         newStreakStartDate = currentWeekMonday;
-        eventType = UserStreakEventType.STREAK_STARTED;
       }
     }
 
@@ -159,7 +128,7 @@ export class StreakService {
       this.prisma.userStreakEvent.create({
         data: {
           user_id: userId,
-          event_type: eventType,
+          event_type: UserStreakEventType.STREAK_ACTIVE,
           streak_value: newStreak,
           week_date: currentWeekMonday,
         },
@@ -184,7 +153,18 @@ export class StreakService {
       return [];
     }
 
-    const timezone = studio.timezone ?? 'UTC';
+    if (!studio.timezone) {
+      const err = new Error(
+        `HomeStudio ${studioId} has no timezone configured — streak check aborted.`,
+      );
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('StreakService.processWeeklyStreakCheck');
+        scope.setExtra('studioId', studioId);
+        Sentry.captureException(err);
+      });
+      throw err;
+    }
+    const timezone = studio.timezone;
     const now = new Date();
     const currentMonday = this.getWeekMonday(now, timezone);
     const previousMonday = subDays(currentMonday, 7);
@@ -211,6 +191,9 @@ export class StreakService {
       const weeksAbsent = weeksSinceAttended - 1;
 
       if (weeksAbsent === 1) {
+        if (user.is_at_risk) {
+          continue;
+        }
         atRiskIds.push(user.id);
         atRiskUsers.push(user);
         frozenEventRows.push({
@@ -300,52 +283,6 @@ export class StreakService {
         second_notified_at: null,
       },
     });
-  }
-
-  private tierForStreak(current: number): StreakAchievementTier {
-    if (current <= 0) return 'none';
-    if (current <= 4) return 'spark';
-    if (current <= 9) return 'habit';
-    if (current <= 19) return 'ritual';
-    return 'lifestyle';
-  }
-
-  private nextTierAndWeeks(current: number): {
-    next_tier: StreakAchievementTier | null;
-    weeks_until_next_tier: number | null;
-  } {
-    if (current <= 0) {
-      return { next_tier: 'spark', weeks_until_next_tier: 1 };
-    }
-    if (current < 5) {
-      return { next_tier: 'habit', weeks_until_next_tier: 5 - current };
-    }
-    if (current < 10) {
-      return { next_tier: 'ritual', weeks_until_next_tier: 10 - current };
-    }
-    if (current < 20) {
-      return { next_tier: 'lifestyle', weeks_until_next_tier: 20 - current };
-    }
-    return { next_tier: null, weeks_until_next_tier: null };
-  }
-
-  private buildMilestoneSubtitle(
-    currentStreak: number,
-    nextTier: StreakAchievementTier | null,
-    weeksUntil: number | null,
-  ): string | null {
-    if (
-      currentStreak < 1 ||
-      nextTier === null ||
-      weeksUntil === null ||
-      nextTier === 'none' ||
-      nextTier === 'spark'
-    ) {
-      return null;
-    }
-    const label = TIER_LABEL[nextTier];
-    const weekWord = weeksUntil === 1 ? 'week' : 'weeks';
-    return `${weeksUntil} more ${weekWord} to build Pilates into a life-changing ${label}.`;
   }
 
   private getWeekMonday(date: Date, timezone: string): Date {
