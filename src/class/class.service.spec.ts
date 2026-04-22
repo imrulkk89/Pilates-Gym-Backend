@@ -707,4 +707,78 @@ describe('ClassService', () => {
       enrichSpy.mockRestore();
     });
   });
+
+  describe('getNextWeeklyDates', () => {
+    const invokeGetNextWeeklyDates = (
+      anchorDate: Date,
+      timezone: string,
+      count?: number,
+    ) =>
+      (
+        service as unknown as {
+          getNextWeeklyDates: (
+            anchor: Date,
+            tz: string,
+            count?: number,
+          ) => string[];
+        }
+      ).getNextWeeklyDates(anchorDate, timezone, count);
+
+    // DST regression guards: if date-fns ever ships a mutation bug similar to
+    // the one observed in dayjs around DST transitions, these assertions break.
+
+    it('returns correct local dates when window starts on US spring-forward day (America/New_York)', () => {
+      // DST starts Sunday 2026-03-08 at 02:00 local (clock jumps to 03:00).
+      const anchorDate = new Date('2026-03-01T12:00:00.000Z');
+
+      const result = invokeGetNextWeeklyDates(
+        anchorDate,
+        'America/New_York',
+        3,
+      );
+
+      expect(result).toEqual(['2026-03-08', '2026-03-15', '2026-03-22']);
+    });
+
+    it('returns correct local dates when window starts on US fall-back day (America/New_York)', () => {
+      // DST ends Sunday 2026-11-01 at 02:00 local (clock falls back to 01:00).
+      const anchorDate = new Date('2026-10-25T12:00:00.000Z');
+
+      const result = invokeGetNextWeeklyDates(
+        anchorDate,
+        'America/New_York',
+        3,
+      );
+
+      expect(result).toEqual(['2026-11-01', '2026-11-08', '2026-11-15']);
+    });
+
+    it('uses the local calendar day when UTC has already rolled forward, across DST (America/Los_Angeles)', () => {
+      // Anchor is 2026-03-07 22:30 local PT (Saturday) while UTC is already
+      // on 2026-03-08. DST starts the very next day at 02:00 local.
+      const anchorDate = new Date('2026-03-08T06:30:00.000Z');
+
+      const result = invokeGetNextWeeklyDates(
+        anchorDate,
+        'America/Los_Angeles',
+        3,
+      );
+
+      expect(result).toEqual(['2026-03-14', '2026-03-21', '2026-03-28']);
+    });
+
+    it('returns correct local dates across Southern-hemisphere DST end (Australia/Sydney)', () => {
+      // DST ends Sunday 2026-04-05 at 03:00 local (clock falls back to 02:00).
+      // 2026-03-28T13:00Z is ~2026-03-29 00:00 local Sydney.
+      const anchorDate = new Date('2026-03-28T13:00:00.000Z');
+
+      const result = invokeGetNextWeeklyDates(
+        anchorDate,
+        'Australia/Sydney',
+        3,
+      );
+
+      expect(result).toEqual(['2026-04-05', '2026-04-12', '2026-04-19']);
+    });
+  });
 });
