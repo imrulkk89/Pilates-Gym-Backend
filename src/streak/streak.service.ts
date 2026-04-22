@@ -191,6 +191,9 @@ export class StreakService {
       const weeksAbsent = weeksSinceAttended - 1;
 
       if (weeksAbsent === 1) {
+        if (user.is_at_risk) {
+          continue;
+        }
         atRiskIds.push(user.id);
         atRiskUsers.push(user);
         frozenEventRows.push({
