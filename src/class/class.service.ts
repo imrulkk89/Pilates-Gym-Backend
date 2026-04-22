@@ -210,6 +210,13 @@ export class ClassService {
     datesCte: Prisma.Sql,
     classFilter: Prisma.Sql,
   ): Prisma.Sql {
+    // The Schedule start_date/end_date predicates are evaluated per row of
+    // the `dates` CTE, so a window that spans multiple Schedule records
+    // resolves each date to the ClassTemplate from the Schedule that
+    // actually covers it. This means a single result set can legitimately
+    // contain ClassTemplates with different schedule_ids (and different
+    // class_ids) for the same week_day/start_time when the window crosses
+    // a schedule boundary.
     return Prisma.sql`
       ${datesCte}
       SELECT

@@ -706,6 +706,124 @@ describe('ClassService', () => {
       getClassInstancesSpy.mockRestore();
       enrichSpy.mockRestore();
     });
+
+    it('returns slots from two different schedules when the 3-week window crosses a schedule boundary', async () => {
+      const timezone = 'America/New_York';
+      // Anchor: Wed 2030-01-15. Target dates: 2030-01-22, 2030-01-29, 2030-02-05.
+      // Simulate Schedule 1 covering through 2030-01-22 and Schedule 2 covering
+      // the remaining two dates. The SQL would return one template per date,
+      // with different schedule_id/class_id for rows that fall in the second
+      // schedule's window.
+      const anchorDate = new Date('2030-01-15T12:00:00.000Z');
+      const startTime = '10:00';
+      const endTime = '10:45';
+      const classTypeId = 'ct-1';
+
+      const localAnchor = toZonedTime(anchorDate, timezone);
+      const targetDates = [0, 1, 2].map((index) =>
+        format(addDays(localAnchor, (index + 1) * 7), 'yyyy-MM-dd'),
+      );
+
+      prismaService.booking.findUnique.mockResolvedValue({
+        class: {
+          id: 'class-1',
+          start_time: startTime,
+          end_time: endTime,
+          start_date: anchorDate,
+          end_date: anchorDate,
+          class_size: 10,
+          is_deleted: false,
+          class_template_id: 'tmpl-s1',
+          class_type_id: classTypeId,
+          class_type: {
+            id: classTypeId,
+            name: 'Reformer',
+            description: 'd',
+            image_url: null,
+            class_level: { name: 'Beginner' },
+          },
+          class_template: {
+            week_day: 'WEDNESDAY',
+            schedule_id: 'sch-1',
+            is_peak_class: false,
+          },
+          bookings: [],
+        },
+        studio: {
+          id: 'studio-1',
+          name: 'Studio',
+          city: 'NYC',
+          timezone,
+          booking_settings: {
+            is_wait_list_enabled: true,
+            wait_list_spaces: 2,
+            time_table_weeks: 4,
+            is_late_cancellation_charged: false,
+            is_no_show_charged: false,
+            cancel_limit: 60,
+          },
+        },
+      } as never);
+
+      const perDateRows = [
+        { schedule_id: 'sch-1', class_id: 'tmpl-s1' },
+        { schedule_id: 'sch-2', class_id: 'tmpl-s2' },
+        { schedule_id: 'sch-2', class_id: 'tmpl-s2' },
+      ];
+
+      prismaService.$queryRaw.mockResolvedValue(
+        targetDates.map((date, i) => ({
+          class_size: 10,
+          waitlist_seats: 2,
+          is_wait_list_enabled: true,
+          booked_slots: 0,
+          class_id: perDateRows[i].class_id,
+          schedule_id: perDateRows[i].schedule_id,
+          week_day: 'WEDNESDAY',
+          start_time: startTime,
+          end_time: endTime,
+          is_peak_class: false,
+          class_type_id: classTypeId,
+          name: 'Reformer',
+          description: 'd',
+          image_url: null,
+          class_level: 'Beginner',
+          start_date: fromZonedTime(`${date}T${startTime}:00.000`, timezone),
+          end_date: fromZonedTime(`${date}T${endTime}:00.000`, timezone),
+        })),
+      );
+
+      const getClassInstancesSpy = jest
+        .spyOn(service, 'getClassInstances')
+        .mockResolvedValue([]);
+      const enrichSpy = jest
+        .spyOn(service, 'enrichWithAvailability')
+        .mockImplementation(async (classes) => classes as never);
+
+      const result = await service.getUpcomingSlots('booking-1', 'user-1');
+
+      const [passedTemplateIds] = getClassInstancesSpy.mock.calls[0];
+      expect(passedTemplateIds).toEqual(['tmpl-s1', 'tmpl-s2']);
+
+      expect(result).toHaveLength(3);
+      expect(result[0].schedule_id).toBe('sch-1');
+      expect(result[0].class_id).toBe('tmpl-s1');
+      expect(result[1].schedule_id).toBe('sch-2');
+      expect(result[1].class_id).toBe('tmpl-s2');
+      expect(result[2].schedule_id).toBe('sch-2');
+      expect(result[2].class_id).toBe('tmpl-s2');
+
+      result.forEach((cls, i) => {
+        const localDate = format(
+          toZonedTime(cls.start_date, timezone),
+          'yyyy-MM-dd',
+        );
+        expect(localDate).toBe(targetDates[i]);
+      });
+
+      getClassInstancesSpy.mockRestore();
+      enrichSpy.mockRestore();
+    });
   });
 
   describe('getNextWeeklyDates', () => {
