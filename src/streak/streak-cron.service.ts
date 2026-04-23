@@ -3,14 +3,15 @@ import { Cron } from '@nestjs/schedule';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { ConfigService } from '@nestjs/config';
-import { format } from 'date-fns';
-import { toZonedTime } from 'date-fns-tz';
+import { formatInTimeZone } from 'date-fns-tz';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { NotificationsService } from 'src/notifications/notifications.service';
+import type { FirstNotifyJobData } from './streak-notification.processor';
 import { StreakService } from './streak.service';
 
 /** Number of second-notify jobs to send per concurrent batch. */
 const SECOND_NOTIFY_CHUNK_SIZE = 100;
+const STREAK_CRON_ADVISORY_LOCK_KEY = 'streak-cron-tick-v1';
 
 @Injectable()
 export class StreakCronService {
@@ -29,7 +30,8 @@ export class StreakCronService {
     private readonly notificationsService: NotificationsService,
     private readonly configService: ConfigService,
     private readonly prisma: PrismaService,
-    @InjectQueue('streak-notifications') private readonly notifyQueue: Queue,
+    @InjectQueue('streak-notifications')
+    private readonly notifyQueue: Queue<FirstNotifyJobData>,
   ) {}
 
   /**
@@ -43,31 +45,48 @@ export class StreakCronService {
   async handleStreakTick(): Promise<void> {
     if (!this.isEnabled()) return;
 
-    const studios = await this.prisma.homeStudio.findMany({
-      select: { id: true, timezone: true },
-    });
+    const [lockResult] = await this.prisma.$queryRaw<{ acquired: boolean }[]>`
+      SELECT pg_try_advisory_lock(hashtext(${STREAK_CRON_ADVISORY_LOCK_KEY})) AS acquired
+    `;
+    if (!lockResult?.acquired) {
+      this.logger.debug(
+        'Skipping streak tick because advisory lock is held by another instance',
+      );
+      return;
+    }
 
-    for (const studio of studios) {
-      try {
-        await this.processStudio(studio.id, studio.timezone ?? 'UTC');
-      } catch (err) {
-        this.logger.error(
-          `Streak tick failed for studio ${studio.id}`,
-          err instanceof Error ? err.stack : err,
-        );
+    try {
+      const studios = await this.prisma.homeStudio.findMany({
+        select: { id: true, timezone: true },
+      });
+      const tick = new Date();
+
+      for (const studio of studios) {
+        try {
+          await this.processStudio(studio.id, studio.timezone ?? 'UTC', tick);
+        } catch (err) {
+          this.logger.error(
+            `Streak tick failed for studio ${studio.id}`,
+            err instanceof Error ? err.stack : err,
+          );
+        }
       }
+    } finally {
+      await this.prisma.$executeRaw`
+        SELECT pg_advisory_unlock(hashtext(${STREAK_CRON_ADVISORY_LOCK_KEY}))
+      `;
     }
   }
 
   private async processStudio(
     studioId: string,
     timezone: string,
+    tick: Date,
   ): Promise<void> {
-    const localNow = toZonedTime(new Date(), timezone);
-    const dayOfWeek = localNow.getDay(); // 0=Sun  1=Mon  4=Thu
-    const hour = localNow.getHours();
-    const minute = localNow.getMinutes();
-    const localDate = format(localNow, 'yyyy-MM-dd');
+    const dayOfWeek = Number(formatInTimeZone(tick, timezone, 'i')); // 1=Mon ... 4=Thu
+    const hour = Number(formatInTimeZone(tick, timezone, 'H'));
+    const minute = Number(formatInTimeZone(tick, timezone, 'm'));
+    const localDate = formatInTimeZone(tick, timezone, 'yyyy-MM-dd');
 
     const isMonWindow = dayOfWeek === 1 && hour === 0 && minute === 5;
     const isThuWindow = dayOfWeek === 4 && hour === 0 && minute === 5;
@@ -75,16 +94,16 @@ export class StreakCronService {
     if (isMonWindow) {
       const key = `${studioId}:mon`;
       if (this.lastRun.get(key) !== localDate) {
-        this.lastRun.set(key, localDate);
         await this.runMondayCheck(studioId);
+        this.lastRun.set(key, localDate);
       }
     }
 
     if (isThuWindow) {
       const key = `${studioId}:thu`;
       if (this.lastRun.get(key) !== localDate) {
-        this.lastRun.set(key, localDate);
         await this.runThursdayCheck(studioId);
+        this.lastRun.set(key, localDate);
       }
     }
   }
@@ -122,6 +141,7 @@ export class StreakCronService {
 
     const users = await this.streakService.getAtRiskUsers('second', studioId);
     if (users.length === 0) return;
+    let sentCount = 0;
 
     for (let i = 0; i < users.length; i += SECOND_NOTIFY_CHUNK_SIZE) {
       const chunk = users.slice(i, i + SECOND_NOTIFY_CHUNK_SIZE);
@@ -129,15 +149,23 @@ export class StreakCronService {
       await Promise.all(
         chunk.map(async (userStreak) => {
           try {
+            const claimed = await this.prisma.userStreak.updateMany({
+              where: {
+                id: userStreak.id,
+                is_at_risk: true,
+                second_notified_at: null,
+              },
+              data: { second_notified_at: new Date() },
+            });
+
+            if (claimed.count === 0) return;
+
             await this.notificationsService.create({
               user_id: userStreak.user_id,
               title: 'Your streak is about to end!',
               description: 'Book a class now to keep your streak going.',
             });
-            await this.prisma.userStreak.update({
-              where: { id: userStreak.id },
-              data: { second_notified_at: new Date() },
-            });
+            sentCount += 1;
           } catch (err) {
             this.logger.error(
               `Second notify failed for user ${userStreak.user_id}`,
@@ -149,7 +177,7 @@ export class StreakCronService {
     }
 
     this.logger.log(
-      `Sent ${users.length} second-notify pushes — studio ${studioId}`,
+      `Sent ${sentCount} second-notify pushes — studio ${studioId}`,
     );
   }
 

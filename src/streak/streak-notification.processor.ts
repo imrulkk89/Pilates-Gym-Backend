@@ -4,7 +4,7 @@ import { Job } from 'bullmq';
 import { NotificationsService } from 'src/notifications/notifications.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 
-interface FirstNotifyJobData {
+export interface FirstNotifyJobData {
   userId: string;
 }
 
@@ -21,29 +21,38 @@ export class StreakNotificationProcessor extends WorkerHost {
   }
 
   async process(job: Job<FirstNotifyJobData>): Promise<void> {
-    if (job.name === 'first-notify') {
-      await this.handleFirstNotify(job);
+    if (job.name !== 'first-notify') {
+      this.logger.warn(
+        `Unrecognized job name on streak-notifications queue: ${job.name}`,
+      );
+      throw new Error(
+        `Unknown job name on streak-notifications queue: ${job.name}`,
+      );
     }
+
+    await this.handleFirstNotify(job);
   }
 
   /**
    * Sends the first "don't lose your streak" push and stamps first_notified_at.
    *
-   * Idempotency guards (checked before sending):
-   *  - user no longer at risk  → attended between enqueue and now, skip.
-   *  - first_notified_at set   → duplicate job (e.g. after server restart), skip.
-   *
-   * BullMQ retries on failure so the push service having a transient error won't
-   * lose the notification.
+   * Atomic claim (done before sending):
+   *  - only claims when user is still at risk AND first_notified_at is null
+   *  - prevents duplicate sends under retries/concurrency
    */
   private async handleFirstNotify(job: Job<FirstNotifyJobData>): Promise<void> {
     const { userId } = job.data;
 
-    const userStreak = await this.prisma.userStreak.findUnique({
-      where: { user_id: userId },
+    const claimed = await this.prisma.userStreak.updateMany({
+      where: {
+        user_id: userId,
+        is_at_risk: true,
+        first_notified_at: null,
+      },
+      data: { first_notified_at: new Date() },
     });
 
-    if (!userStreak?.is_at_risk || userStreak.first_notified_at !== null) {
+    if (claimed.count === 0) {
       this.logger.debug(
         `Skipping first-notify for user ${userId} — no longer at risk or already notified`,
       );
@@ -54,11 +63,6 @@ export class StreakNotificationProcessor extends WorkerHost {
       user_id: userId,
       title: "Don't lose your streak!",
       description: 'Book a class to keep your run going.',
-    });
-
-    await this.prisma.userStreak.update({
-      where: { user_id: userId },
-      data: { first_notified_at: new Date() },
     });
 
     this.logger.log(`First-notify sent for user ${userId}`);

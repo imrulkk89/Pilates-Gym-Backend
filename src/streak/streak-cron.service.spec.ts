@@ -67,6 +67,8 @@ describe('StreakCronService', () => {
       prismaService = module.get(PrismaService) as DeepMockProxy<PrismaClient>;
       notifyQueue = module.get(QUEUE_TOKEN);
 
+      prismaService.$queryRaw.mockResolvedValue([{ acquired: true }] as any);
+      prismaService.$executeRaw.mockResolvedValue(1 as any);
       prismaService.homeStudio.findMany.mockResolvedValue([UTC_STUDIO] as any);
     });
 
@@ -123,6 +125,35 @@ describe('StreakCronService', () => {
 
       expect(streakService.processWeeklyStreakCheck).toHaveBeenCalledTimes(1);
     });
+
+    it('does not mark Monday as processed when runMondayCheck fails', async () => {
+      streakService.processWeeklyStreakCheck
+        .mockRejectedValueOnce(new Error('transient failure'))
+        .mockResolvedValue([]);
+
+      await service.handleStreakTick();
+      await service.handleStreakTick();
+
+      expect(streakService.processWeeklyStreakCheck).toHaveBeenCalledTimes(2);
+    });
+
+    it('uses one tick snapshot for all studios in a run', async () => {
+      prismaService.homeStudio.findMany.mockResolvedValue([
+        UTC_STUDIO,
+        { id: 'studio-3', timezone: 'UTC' },
+      ] as any);
+      streakService.processWeeklyStreakCheck.mockResolvedValue([]);
+      const processStudioSpy = jest.spyOn(service as any, 'processStudio');
+
+      await service.handleStreakTick();
+
+      const firstTickArg = processStudioSpy.mock.calls[0][2];
+      const secondTickArg = processStudioSpy.mock.calls[1][2];
+
+      expect(processStudioSpy).toHaveBeenCalledTimes(2);
+      expect(firstTickArg).toBe(secondTickArg);
+      expect(firstTickArg).toBeInstanceOf(Date);
+    });
   });
 
   describe('handleStreakTick — Thursday window (UTC studio)', () => {
@@ -138,6 +169,8 @@ describe('StreakCronService', () => {
       prismaService = module.get(PrismaService) as DeepMockProxy<PrismaClient>;
       notifyQueue = module.get(QUEUE_TOKEN);
 
+      prismaService.$queryRaw.mockResolvedValue([{ acquired: true }] as any);
+      prismaService.$executeRaw.mockResolvedValue(1 as any);
       prismaService.homeStudio.findMany.mockResolvedValue([UTC_STUDIO] as any);
     });
 
@@ -156,7 +189,7 @@ describe('StreakCronService', () => {
       const user = buildUserStreak({ user_id: 'u-1', is_at_risk: true });
       streakService.getAtRiskUsers.mockResolvedValue([user]);
       notificationsService.create.mockResolvedValue(null as any);
-      prismaService.userStreak.update.mockResolvedValue(user);
+      prismaService.userStreak.updateMany.mockResolvedValue({ count: 1 });
 
       await service.handleStreakTick();
 
@@ -166,14 +199,28 @@ describe('StreakCronService', () => {
           title: 'Your streak is about to end!',
         }),
       );
-      expect(prismaService.userStreak.update).toHaveBeenCalledWith(
+      expect(prismaService.userStreak.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: user.id },
-          data: expect.objectContaining({
+          where: {
+            id: user.id,
+            is_at_risk: true,
+            second_notified_at: null,
+          },
+          data: {
             second_notified_at: expect.any(Date),
-          }),
+          },
         }),
       );
+    });
+
+    it('skips second-notify send when user cannot be atomically claimed', async () => {
+      const user = buildUserStreak({ user_id: 'u-1', is_at_risk: true });
+      streakService.getAtRiskUsers.mockResolvedValue([user]);
+      prismaService.userStreak.updateMany.mockResolvedValue({ count: 0 });
+
+      await service.handleStreakTick();
+
+      expect(notificationsService.create).not.toHaveBeenCalled();
     });
 
     it('skips notification send when no second-round users', async () => {
@@ -212,6 +259,8 @@ describe('StreakCronService', () => {
       prismaService = module.get(PrismaService) as DeepMockProxy<PrismaClient>;
       notifyQueue = module.get(QUEUE_TOKEN);
 
+      prismaService.$queryRaw.mockResolvedValue([{ acquired: true }] as any);
+      prismaService.$executeRaw.mockResolvedValue(1 as any);
       prismaService.homeStudio.findMany.mockResolvedValue([UTC_STUDIO] as any);
     });
 
@@ -250,6 +299,38 @@ describe('StreakCronService', () => {
     });
   });
 
+  describe('handleStreakTick — advisory lock guard', () => {
+    freezeTime(MONDAY_WINDOW);
+
+    beforeEach(async () => {
+      const module = await buildModule()();
+      service = module.get(StreakCronService);
+      streakService = module.get(StreakService) as jest.Mocked<StreakService>;
+      prismaService = module.get(PrismaService) as DeepMockProxy<PrismaClient>;
+      prismaService.homeStudio.findMany.mockResolvedValue([UTC_STUDIO] as any);
+      prismaService.$executeRaw.mockResolvedValue(1 as any);
+    });
+
+    it('skips processing when advisory lock is not acquired', async () => {
+      prismaService.$queryRaw.mockResolvedValue([{ acquired: false }] as any);
+
+      await service.handleStreakTick();
+
+      expect(prismaService.homeStudio.findMany).not.toHaveBeenCalled();
+      expect(streakService.processWeeklyStreakCheck).not.toHaveBeenCalled();
+      expect(prismaService.$executeRaw).not.toHaveBeenCalled();
+    });
+
+    it('releases advisory lock after successful run', async () => {
+      prismaService.$queryRaw.mockResolvedValue([{ acquired: true }] as any);
+      streakService.processWeeklyStreakCheck.mockResolvedValue([]);
+
+      await service.handleStreakTick();
+
+      expect(prismaService.$executeRaw).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('handleStreakTick — AEST studio time zone (UTC+10 / +11 DST)', () => {
     /**
      * 2030-01-07 is in Australian summer (DST active → UTC+11).
@@ -265,6 +346,8 @@ describe('StreakCronService', () => {
       prismaService = module.get(PrismaService) as DeepMockProxy<PrismaClient>;
       notifyQueue = module.get(QUEUE_TOKEN);
 
+      prismaService.$queryRaw.mockResolvedValue([{ acquired: true }] as any);
+      prismaService.$executeRaw.mockResolvedValue(1 as any);
       prismaService.homeStudio.findMany.mockResolvedValue([AEST_STUDIO] as any);
     });
 

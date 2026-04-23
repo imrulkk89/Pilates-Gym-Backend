@@ -1,10 +1,10 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import * as Sentry from '@sentry/nestjs';
 import { Notification } from '@prisma/client';
-import { PrismaService } from 'src/prisma/prisma.service';
+import * as Sentry from '@sentry/nestjs';
 import { NullableType } from 'src/common/types';
-import { NotificationDto } from './dto/notificaton.dto';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { PushService } from 'src/push/push.service';
+import { NotificationDto } from './dto/notificaton.dto';
 
 @Injectable()
 export class NotificationsService {
@@ -71,9 +71,10 @@ export class NotificationsService {
 
       return newNotification;
     } catch (error) {
-      Sentry.getCurrentScope()
-        .setTransactionName('Create notification')
-        .captureException(error);
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('NotificationsService.create');
+        Sentry.captureException(error);
+      });
 
       console.log('Failed to create notification: ', error);
 
