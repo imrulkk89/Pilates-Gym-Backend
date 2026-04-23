@@ -20,7 +20,7 @@ on:
         type: boolean
 jobs:
   build:
-    runs-on: [self-hosted, pronto]
+    runs-on: [self-hosted, backend, stage, ap-southeast-2]
     environment: "pronto-backend-stage"
     strategy:
       matrix:
