@@ -18,10 +18,4 @@ export class ActivityController {
   ) {
     return this.activityService.getUserActivityMetrics(userWithStudio);
   }
-
-  @UseGuards(AccessTokenGuard)
-  @Get('streak')
-  getStreak(@UserStudio(UserStudioPipe) userWithStudio: UserWithStudio) {
-    return this.activityService.getStreakData(userWithStudio.userId);
-  }
 }

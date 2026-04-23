@@ -423,10 +423,6 @@ export class ActivityService {
     };
   }
 
-  getStreakData(userId: string) {
-    return this.streakService.getStreakData(userId);
-  }
-
   async getUserActivityMetrics(
     userWithStudio: UserWithStudio,
     excludedClassTypes?: readonly string[],
