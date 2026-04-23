@@ -6,6 +6,7 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  InternalServerErrorException,
   Logger,
   NotFoundException,
   UnauthorizedException,
@@ -32,6 +33,11 @@ import { EmailDto } from 'src/users/dto/email.dto';
 import { SegmentEventNames } from 'src/segment/common/events';
 import { sanitizeTrackingIds } from 'src/segment/common/tracking-ids';
 import { parseConfigInt } from 'src/helpers/config-parser';
+import {
+  DeviceKeyConfigError,
+  decryptDeviceSecret,
+  encryptDeviceSecret,
+} from './device-key-crypto';
 import {
   SubscriptionItemDto,
   SubscriptionResponseDto,
@@ -697,6 +703,7 @@ export class AuthService {
   async registerDevice(userId: string, deviceId: string) {
     try {
       const secret = crypto.randomBytes(32).toString('base64');
+      const encryptedSecret = encryptDeviceSecret(secret);
 
       await this.prisma.$transaction(async (tx) => {
         const existing = await tx.deviceKey.findUnique({
@@ -712,11 +719,11 @@ export class AuthService {
         if (existing) {
           await tx.deviceKey.update({
             where: { deviceId },
-            data: { secretKey: secret },
+            data: { secretKey: encryptedSecret },
           });
         } else {
           await tx.deviceKey.create({
-            data: { userId, deviceId, secretKey: secret },
+            data: { userId, deviceId, secretKey: encryptedSecret },
           });
         }
       });
@@ -816,10 +823,30 @@ export class AuthService {
         throw new BadRequestException('Device not registered');
       }
 
+      let secretPlain: string;
+      try {
+        secretPlain = decryptDeviceSecret(device.secretKey);
+      } catch (decryptError) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Biometric decrypt device secret');
+          scope.setExtras({ deviceId });
+          Sentry.captureException(decryptError);
+        });
+        // A misconfigured/missing DEVICE_KEY_ENCRYPTION_KEY would make every
+        // biometric login fail identically — surface that as a 5xx so it
+        // pages ops instead of silently looking like millions of bad devices.
+        if (decryptError instanceof DeviceKeyConfigError) {
+          throw new InternalServerErrorException(
+            'Device key decryption unavailable',
+          );
+        }
+        throw new UnauthorizedException('Invalid device key');
+      }
+
       const expected = crypto
         .createHmac(
           'sha256',
-          new Uint8Array(Buffer.from(device.secretKey, 'base64')),
+          new Uint8Array(Buffer.from(secretPlain, 'base64')),
         )
         .update(new Uint8Array(Buffer.from(updated.nonce, 'base64url')))
         .digest('base64');
