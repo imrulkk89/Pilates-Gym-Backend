@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { PauseService } from './pause.service';
 import { PrismaModule } from 'src/prisma/prisma.module';
@@ -66,7 +66,7 @@ import { SchedulerModule } from 'src/scheduler/scheduler.module';
     ChargebeeModule,
     AnalyticsModule,
     KisiModule,
-    BookingModule,
+    forwardRef(() => BookingModule),
     ConfigModule,
     SocketlabsModule,
     HelperModule,

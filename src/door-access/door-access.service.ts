@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, forwardRef } from '@nestjs/common';
 import { UserWithDoorAccessProvider } from 'src/users/types';
 import { DoorAccessProviderFactory } from './factory/door-access-provider.factory';
 import { DoorAccessProvider } from './interfaces/door-access-provider.interface';
@@ -39,6 +39,7 @@ export class DoorAccessService {
     private readonly loggerService: LoggerService,
     private readonly activityService: ActivityService,
     private readonly analyticsService: AnalyticsService,
+    @Inject(forwardRef(() => BookingService))
     private readonly bookingService: BookingService,
     private readonly invoiceService: InvoiceService,
   ) {}
