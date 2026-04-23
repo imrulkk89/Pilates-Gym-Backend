@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import * as Sentry from '@sentry/nestjs';
 import { UserWithDoorAccessProvider } from 'src/users/types';
 import { DoorAccessProviderFactory } from './factory/door-access-provider.factory';
 import { DoorAccessProvider } from './interfaces/door-access-provider.interface';
@@ -19,7 +18,6 @@ import { ActivityService } from 'src/activity/activity.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { BookingService } from 'src/booking/booking.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
-import { StreakService } from 'src/streak/streak.service';
 import { AccessControlType } from '@prisma/client';
 import { ActivityTrackingHelper } from './helpers/activity-tracking.helper';
 import { BookingsHelper } from './helpers/bookings.helper';
@@ -43,7 +41,6 @@ export class DoorAccessService {
     private readonly analyticsService: AnalyticsService,
     private readonly bookingService: BookingService,
     private readonly invoiceService: InvoiceService,
-    private readonly streakService: StreakService,
   ) {}
 
   /**
@@ -405,29 +402,6 @@ export class DoorAccessService {
         return mapStatusToResponse(
           DoorUnlockStatusResponseType.already_checked_in,
         );
-      }
-
-      // First check-in for this booking — update the user's weekly streak.
-      // Wrapped in try-catch so a streak failure never breaks the unlock response.
-      try {
-        if (!studio.timezone) {
-          const err = new Error(
-            `HomeStudio ${studioId} has no timezone configured — streak update aborted.`,
-          );
-          Sentry.withScope((scope) => {
-            scope.setTransactionName('DoorAccess - streak update error');
-            scope.setExtra('studioId', studioId);
-            scope.setExtra('userId', userId);
-            Sentry.captureException(err);
-          });
-          throw err;
-        }
-        await this.streakService.handleClassAttended(user.id, studio.timezone);
-      } catch (streakError) {
-        this.loggerService.exception(this.logger, streakError, {
-          transactionName: 'DoorAccess - streak update error',
-          context: { unlock: { userId, studioId } },
-        });
       }
 
       return mapStatusToResponse(DoorUnlockStatusResponseType.opened, {

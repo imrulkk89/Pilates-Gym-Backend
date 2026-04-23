@@ -1302,7 +1302,11 @@ export class WebhookService {
         }
 
         if (classAttended) {
-          await this.activityService.syncAttendanceSegmentTraits(user.id);
+          await this.activityService.handleClassAttendanceSideEffects(
+            user.id,
+            { id: studio.id, timezone: studio.timezone },
+            'Kisi Webhook',
+          );
         }
       } else {
         // Create new activity, without booking
