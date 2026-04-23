@@ -17,7 +17,7 @@ describe('ActivityTrackingHelper', () => {
   let mockPrisma: ReturnType<typeof mockDeep<PrismaClient>>;
   let mockActivity: Pick<
     ActivityService,
-    'create' | 'update' | 'syncAttendanceSegmentTraits'
+    'create' | 'update' | 'handleClassAttendanceSideEffects'
   >;
   let mockAnalytics: Pick<AnalyticsService, 'track'>;
   let mockBookingsHelper: { filterConsecutiveBookings: jest.Mock };
@@ -61,7 +61,9 @@ describe('ActivityTrackingHelper', () => {
     mockActivity = {
       create: jest.fn(),
       update: jest.fn(),
-      syncAttendanceSegmentTraits: jest.fn().mockResolvedValue(undefined),
+      handleClassAttendanceSideEffects: jest
+        .fn()
+        .mockResolvedValue(undefined),
     };
     mockAnalytics = {
       track: jest.fn(),
@@ -108,8 +110,12 @@ describe('ActivityTrackingHelper', () => {
 
       expect(result).toEqual({ isError: false, isFirstCheckin: true });
       expect(mockPrisma.activity.update).toHaveBeenCalledTimes(1);
-      expect(mockActivity.syncAttendanceSegmentTraits).toHaveBeenCalledWith(
+      expect(
+        mockActivity.handleClassAttendanceSideEffects,
+      ).toHaveBeenCalledWith(
         'user-1',
+        { id: 'studio-1', timezone: 'UTC' },
+        'DoorAccess',
       );
     });
 
@@ -148,9 +154,15 @@ describe('ActivityTrackingHelper', () => {
 
       expect(result).toEqual({ isError: false, isFirstCheckin: true });
       expect(mockPrisma.activity.update).toHaveBeenCalledTimes(2);
-      expect(mockActivity.syncAttendanceSegmentTraits).toHaveBeenCalledTimes(1);
-      expect(mockActivity.syncAttendanceSegmentTraits).toHaveBeenCalledWith(
+      expect(
+        mockActivity.handleClassAttendanceSideEffects,
+      ).toHaveBeenCalledTimes(1);
+      expect(
+        mockActivity.handleClassAttendanceSideEffects,
+      ).toHaveBeenCalledWith(
         'user-1',
+        { id: 'studio-1', timezone: 'UTC' },
+        'DoorAccess',
       );
     });
 
@@ -186,7 +198,7 @@ describe('ActivityTrackingHelper', () => {
       expect(result).toEqual({ isError: false, isFirstCheckin: false });
       expect(mockPrisma.$transaction).not.toHaveBeenCalled();
       expect(
-        mockActivity.syncAttendanceSegmentTraits,
+        mockActivity.handleClassAttendanceSideEffects,
       ).not.toHaveBeenCalled();
     });
 
@@ -225,8 +237,12 @@ describe('ActivityTrackingHelper', () => {
 
       expect(result).toEqual({ isError: false, isFirstCheckin: true });
       expect(mockPrisma.activity.update).toHaveBeenCalledTimes(1);
-      expect(mockActivity.syncAttendanceSegmentTraits).toHaveBeenCalledWith(
+      expect(
+        mockActivity.handleClassAttendanceSideEffects,
+      ).toHaveBeenCalledWith(
         'user-1',
+        { id: 'studio-1', timezone: 'UTC' },
+        'DoorAccess',
       );
     });
 
@@ -250,7 +266,7 @@ describe('ActivityTrackingHelper', () => {
 
       expect(result).toEqual({ isError: true, isFirstCheckin: false });
       expect(
-        mockActivity.syncAttendanceSegmentTraits,
+        mockActivity.handleClassAttendanceSideEffects,
       ).not.toHaveBeenCalled();
     });
 
@@ -276,7 +292,7 @@ describe('ActivityTrackingHelper', () => {
 
       expect(result).toEqual({ isError: true, isFirstCheckin: false });
       expect(
-        mockActivity.syncAttendanceSegmentTraits,
+        mockActivity.handleClassAttendanceSideEffects,
       ).not.toHaveBeenCalled();
     });
 
@@ -323,8 +339,12 @@ describe('ActivityTrackingHelper', () => {
         where: { id: 'inviter-1' },
         data: { non_expiring_credits: { increment: 3 } },
       });
-      expect(mockActivity.syncAttendanceSegmentTraits).toHaveBeenCalledWith(
+      expect(
+        mockActivity.handleClassAttendanceSideEffects,
+      ).toHaveBeenCalledWith(
         'user-1',
+        { id: 'studio-1', timezone: 'UTC' },
+        'DoorAccess',
       );
     });
 
@@ -366,8 +386,12 @@ describe('ActivityTrackingHelper', () => {
       });
 
       expect(mockPrisma.user.update).not.toHaveBeenCalled();
-      expect(mockActivity.syncAttendanceSegmentTraits).toHaveBeenCalledWith(
+      expect(
+        mockActivity.handleClassAttendanceSideEffects,
+      ).toHaveBeenCalledWith(
         'user-1',
+        { id: 'studio-1', timezone: 'UTC' },
+        'DoorAccess',
       );
     });
 
@@ -409,8 +433,12 @@ describe('ActivityTrackingHelper', () => {
       });
 
       expect(mockPrisma.user.update).not.toHaveBeenCalled();
-      expect(mockActivity.syncAttendanceSegmentTraits).toHaveBeenCalledWith(
+      expect(
+        mockActivity.handleClassAttendanceSideEffects,
+      ).toHaveBeenCalledWith(
         'user-1',
+        { id: 'studio-1', timezone: 'UTC' },
+        'DoorAccess',
       );
     });
 
@@ -441,7 +469,7 @@ describe('ActivityTrackingHelper', () => {
       expect(result).toEqual({ isError: true, isFirstCheckin: false });
       expect(mockPrisma.$transaction).not.toHaveBeenCalled();
       expect(
-        mockActivity.syncAttendanceSegmentTraits,
+        mockActivity.handleClassAttendanceSideEffects,
       ).not.toHaveBeenCalled();
     });
   });

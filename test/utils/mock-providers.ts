@@ -110,6 +110,7 @@ export const mockActivityService = (
       create: jest.fn(),
       update: jest.fn(),
       syncAttendanceSegmentTraits: jest.fn().mockResolvedValue(undefined),
+      handleClassAttendanceSideEffects: jest.fn().mockResolvedValue(undefined),
     },
     overrides,
   );
