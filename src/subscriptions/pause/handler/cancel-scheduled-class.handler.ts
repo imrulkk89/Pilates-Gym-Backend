@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, forwardRef } from '@nestjs/common';
 import { isAfter } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import { BookingDetails } from 'src/booking/types';
@@ -12,6 +12,7 @@ import { HelperService } from 'src/helpers/helper.service';
 @Injectable()
 export class CancelScheduledClassHandler extends BaseChainHandler<PauseContext> {
   constructor(
+    @Inject(forwardRef(() => BookingService))
     private readonly bookingService: BookingService,
     private readonly helperService: HelperService,
   ) {

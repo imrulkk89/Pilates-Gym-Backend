@@ -1,28 +1,28 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Post,
   Req,
   UseGuards,
-  Delete,
-  HttpStatus,
-  HttpCode,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { IpAddress } from 'src/common/decorators/ip-address.decorator';
-import { AuthService } from './auth.service';
-import { CreateUserDto } from 'src/users/dto/create-user.dto';
-import { AuthDto } from './dto/auth.dto';
-import { RefreshTokenGuard } from 'src/common/guard/refreshToken.guard';
 import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
-import { UserExistsGuard } from './guards/user-exists.guard';
-import { ResetPasswordDto } from './dto/resetPassword.dto';
+import { RefreshTokenGuard } from 'src/common/guard/refreshToken.guard';
+import { CreateUserDto } from 'src/users/dto/create-user.dto';
+import { EmailDto } from 'src/users/dto/email.dto';
+import { AuthService } from './auth.service';
+import { AuthDto } from './dto/auth.dto';
 import { DeviceIdDto } from './dto/device-id.dto';
 import { RegisterDeviceDto } from './dto/register-device.dto';
 import { RequestChallengeDto } from './dto/request-challenge.dto';
+import { ResetPasswordDto } from './dto/resetPassword.dto';
 import { VerifyChallengeDto } from './dto/verify-challenge.dto';
-import { EmailDto } from 'src/users/dto/email.dto';
+import { UserExistsGuard } from './guards/user-exists.guard';
 
 @Controller('auth')
 export class AuthController {
@@ -30,7 +30,10 @@ export class AuthController {
 
   @UseGuards(UserExistsGuard)
   @Post('register')
-  async register(@IpAddress() ipAddress: string, @Body() createUserDto: CreateUserDto) {
+  async register(
+    @IpAddress() ipAddress: string,
+    @Body() createUserDto: CreateUserDto,
+  ) {
     return this.authService.register(createUserDto, {
       deviceName: createUserDto.deviceName,
       ipAddress,
@@ -112,7 +115,10 @@ export class AuthController {
 
   @Post('biometric/verify')
   @HttpCode(HttpStatus.OK)
-  async biometricVerify(@IpAddress() ipAddress: string, @Body() dto: VerifyChallengeDto) {
+  async biometricVerify(
+    @IpAddress() ipAddress: string,
+    @Body() dto: VerifyChallengeDto,
+  ) {
     return this.authService.verifyBiometricChallenge(
       dto.challengeId,
       dto.signature,

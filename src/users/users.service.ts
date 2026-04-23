@@ -2,8 +2,10 @@ import {
   BadGatewayException,
   HttpException,
   HttpStatus,
+  Inject,
   Injectable,
   NotFoundException,
+  forwardRef,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -69,6 +71,7 @@ export class UsersService {
     private prismaService: PrismaService,
     private readonly chargebeeService: ChargebeeService,
     private readonly subscriptionService: SubscriptionsService,
+    @Inject(forwardRef(() => BookingService))
     private readonly bookingService: BookingService,
     private readonly pauseService: PauseService,
     private readonly kisiService: KisiService,
@@ -1045,9 +1048,7 @@ export class UsersService {
     }
   }
 
-  async removeUser(
-    userId: string,
-  ): Promise<UserWithSubscriptionCountry> {
+  async removeUser(userId: string): Promise<UserWithSubscriptionCountry> {
     const user = await this.prismaService.user.findUnique({
       where: { id: userId },
       include: {
