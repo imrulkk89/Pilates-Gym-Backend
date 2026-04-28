@@ -5,12 +5,12 @@ import { Queue } from 'bullmq';
 import { ConfigService } from '@nestjs/config';
 import { formatInTimeZone } from 'date-fns-tz';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { NotificationsService } from 'src/notifications/notifications.service';
-import type { FirstNotifyJobData } from './streak-notification.processor';
+import type {
+  FirstNotifyJobData,
+  SecondNotifyJobData,
+} from './streak-notification.processor';
 import { StreakService } from './streak.service';
 
-/** Number of second-notify jobs to send per concurrent batch. */
-const SECOND_NOTIFY_CHUNK_SIZE = 100;
 const STREAK_CRON_ADVISORY_LOCK_KEY = 'streak-cron-tick-v1';
 
 @Injectable()
@@ -27,11 +27,12 @@ export class StreakCronService {
 
   constructor(
     private readonly streakService: StreakService,
-    private readonly notificationsService: NotificationsService,
     private readonly configService: ConfigService,
     private readonly prisma: PrismaService,
     @InjectQueue('streak-notifications')
-    private readonly notifyQueue: Queue<FirstNotifyJobData>,
+    private readonly notifyQueue: Queue<
+      FirstNotifyJobData | SecondNotifyJobData
+    >,
   ) {}
 
   /**
@@ -135,49 +136,28 @@ export class StreakCronService {
     );
   }
 
-  /** Sends second push notifications for still-at-risk users and persists second_notified_at. */
+  /** Enqueues second-notify BullMQ jobs for still-at-risk users. */
   private async runThursdayCheck(studioId: string): Promise<void> {
     this.logger.log(`Thursday second-notify check — studio ${studioId}`);
 
     const users = await this.streakService.getAtRiskUsers('second', studioId);
     if (users.length === 0) return;
-    let sentCount = 0;
 
-    for (let i = 0; i < users.length; i += SECOND_NOTIFY_CHUNK_SIZE) {
-      const chunk = users.slice(i, i + SECOND_NOTIFY_CHUNK_SIZE);
-
-      await Promise.all(
-        chunk.map(async (userStreak) => {
-          try {
-            const claimed = await this.prisma.userStreak.updateMany({
-              where: {
-                id: userStreak.id,
-                is_at_risk: true,
-                second_notified_at: null,
-              },
-              data: { second_notified_at: new Date() },
-            });
-
-            if (claimed.count === 0) return;
-
-            await this.notificationsService.create({
-              user_id: userStreak.user_id,
-              title: 'Your streak is about to end!',
-              description: 'Book a class now to keep your streak going.',
-            });
-            sentCount += 1;
-          } catch (err) {
-            this.logger.error(
-              `Second notify failed for user ${userStreak.user_id}`,
-              err instanceof Error ? err.stack : err,
-            );
-          }
-        }),
-      );
-    }
+    await this.notifyQueue.addBulk(
+      users.map((u) => ({
+        name: 'second-notify',
+        data: { userId: u.user_id, userStreakId: u.id },
+        opts: {
+          attempts: 3,
+          backoff: { type: 'exponential', delay: 5_000 },
+          removeOnComplete: true,
+          removeOnFail: 1_000,
+        },
+      })),
+    );
 
     this.logger.log(
-      `Sent ${sentCount} second-notify pushes — studio ${studioId}`,
+      `Enqueued ${users.length} second-notify jobs — studio ${studioId}`,
     );
   }
 
