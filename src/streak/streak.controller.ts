@@ -1,5 +1,4 @@
-import { Controller, ForbiddenException, Get, UseGuards } from '@nestjs/common';
-import { AccessTokenGuard } from 'src/common/guard/accessToken.guard';
+import { Controller, ForbiddenException, Get } from '@nestjs/common';
 import { StreakCronService } from './streak-cron.service';
 import { StreakService } from './streak.service';
 
@@ -17,7 +16,6 @@ export class StreakController {
    * Useful for verifying streak state transitions in local and staging without
    * waiting for the real Monday 00:05 cron window.
    */
-  @UseGuards(AccessTokenGuard)
   @Get('cron/monday')
   async triggerMondayCron() {
     if (process.env.NODE_ENV === 'production') {
@@ -34,7 +32,6 @@ export class StreakController {
    * Useful for verifying at-risk user notifications in local and staging without
    * waiting for the real Thursday 00:05 cron window.
    */
-  @UseGuards(AccessTokenGuard)
   @Get('cron/thursday')
   async triggerThursdayCron() {
     if (process.env.NODE_ENV === 'production') {
