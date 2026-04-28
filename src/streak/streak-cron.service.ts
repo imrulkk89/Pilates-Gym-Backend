@@ -181,6 +181,34 @@ export class StreakCronService {
     );
   }
 
+  /**
+   * Runs the Monday streak check for every studio immediately, bypassing the
+   * time-window guard and in-memory idempotency. Intended for local / staging
+   * testing only — the controller that exposes this must block production access.
+   */
+  async runMondayCheckAllStudios(): Promise<void> {
+    const studios = await this.prisma.homeStudio.findMany({
+      select: { id: true },
+    });
+    for (const studio of studios) {
+      await this.runMondayCheck(studio.id);
+    }
+  }
+
+  /**
+   * Runs the Thursday second-notify check for every studio immediately,
+   * bypassing the time-window guard and in-memory idempotency. Intended for
+   * local / staging testing only.
+   */
+  async runThursdayCheckAllStudios(): Promise<void> {
+    const studios = await this.prisma.homeStudio.findMany({
+      select: { id: true },
+    });
+    for (const studio of studios) {
+      await this.runThursdayCheck(studio.id);
+    }
+  }
+
   private isEnabled(): boolean {
     return (
       this.configService.get<string>('RUN_CRONS')?.toLowerCase() === 'true'

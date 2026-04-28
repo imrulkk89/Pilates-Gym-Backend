@@ -6,6 +6,7 @@ import { ConfigModule } from '@nestjs/config';
 import { NotificationsModule } from 'src/notifications/notifications.module';
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { StreakCronService } from './streak-cron.service';
+import { StreakController } from './streak.controller';
 import { StreakNotificationProcessor } from './streak-notification.processor';
 import { StreakService } from './streak.service';
 
@@ -20,6 +21,7 @@ import { StreakService } from './streak.service';
       adapter: BullMQAdapter,
     }),
   ],
+  controllers: [StreakController],
   providers: [StreakService, StreakCronService, StreakNotificationProcessor],
   exports: [StreakService],
 })
