@@ -310,6 +310,53 @@ describe('StreakCronService', () => {
     });
   });
 
+  describe('handleStreakTick — studio cache', () => {
+    freezeTime(MONDAY_WINDOW);
+
+    beforeEach(async () => {
+      const module = await buildModule()();
+      service = module.get(StreakCronService);
+      streakService = module.get(StreakService) as jest.Mocked<StreakService>;
+      prismaService = module.get(PrismaService) as DeepMockProxy<PrismaClient>;
+      notifyQueue = module.get(QUEUE_TOKEN);
+
+      prismaService.$queryRaw.mockResolvedValue([{ acquired: true }] as any);
+      prismaService.$executeRaw.mockResolvedValue(1 as any);
+      prismaService.homeStudio.findMany.mockResolvedValue([UTC_STUDIO] as any);
+      streakService.processWeeklyStreakCheck.mockResolvedValue([]);
+    });
+
+    it('reads the studio list from the DB on the first tick only within the TTL window', async () => {
+      await service.handleStreakTick();
+      await service.handleStreakTick();
+      await service.handleStreakTick();
+
+      expect(prismaService.homeStudio.findMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('refreshes the studio list after the TTL elapses', async () => {
+      await service.handleStreakTick();
+      jest.advanceTimersByTime(60 * 60 * 1_000 + 1);
+      await service.handleStreakTick();
+
+      expect(prismaService.homeStudio.findMany).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not poison the cache when findMany throws', async () => {
+      prismaService.homeStudio.findMany
+        .mockRejectedValueOnce(new Error('transient DB error'))
+        .mockResolvedValue([UTC_STUDIO] as any);
+
+      await expect(service.handleStreakTick()).rejects.toThrow(
+        'transient DB error',
+      );
+      await service.handleStreakTick();
+
+      expect(prismaService.homeStudio.findMany).toHaveBeenCalledTimes(2);
+      expect(streakService.processWeeklyStreakCheck).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('handleStreakTick — AEST studio time zone (UTC+10 / +11 DST)', () => {
     /**
      * 2030-01-07 is in Australian summer (DST active → UTC+11).

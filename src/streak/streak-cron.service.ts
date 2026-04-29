@@ -13,6 +13,15 @@ import { StreakService } from './streak.service';
 
 const STREAK_CRON_ADVISORY_LOCK_KEY = 'streak-cron-tick-v1';
 
+/**
+ * Studio list TTL in ms. Trades a small risk of newly-added studios waiting
+ * up to one hour for their first streak window for ~60× fewer DB reads at the
+ * default tick frequency.
+ */
+const STUDIO_CACHE_TTL_MS = 60 * 60 * 1_000; // 1 hour
+
+type CachedStudio = { id: string; timezone: string | null };
+
 @Injectable()
 export class StreakCronService {
   private readonly logger = new Logger(StreakCronService.name);
@@ -24,6 +33,14 @@ export class StreakCronService {
    * Bounded to 2 × number-of-studios entries regardless of how long the server runs.
    */
   private readonly lastRun = new Map<string, string>();
+
+  /**
+   * In-memory cache of HomeStudio rows used by the tick loop.
+   * Refreshed every STUDIO_CACHE_TTL_MS to avoid hitting the DB on every tick
+   * when the per-tick frequency is high (default `* * * * *`).
+   */
+  private studioCache: { studios: CachedStudio[]; expiresAt: number } | null =
+    null;
 
   constructor(
     private readonly streakService: StreakService,
@@ -60,9 +77,7 @@ export class StreakCronService {
     }
 
     try {
-      const studios = await this.prisma.homeStudio.findMany({
-        select: { id: true, timezone: true },
-      });
+      const studios = await this.getCachedStudios();
       const tick = new Date();
 
       for (const studio of studios) {
@@ -119,6 +134,25 @@ export class StreakCronService {
         this.lastRun.set(key, localDate);
       }
     }
+  }
+
+  /**
+   * Returns the cached studio list, refreshing from the DB when the cache is
+   * empty or has expired. Failures bubble up so the caller's outer try/finally
+   * can release the advisory lock; a thrown error leaves the previous cache
+   * entry untouched.
+   */
+  private async getCachedStudios(): Promise<CachedStudio[]> {
+    const now = Date.now();
+    if (this.studioCache && this.studioCache.expiresAt > now) {
+      return this.studioCache.studios;
+    }
+
+    const studios = await this.prisma.homeStudio.findMany({
+      select: { id: true, timezone: true },
+    });
+    this.studioCache = { studios, expiresAt: now + STUDIO_CACHE_TTL_MS };
+    return studios;
   }
 
   /** Marks at-risk users for studioId and enqueues first-notify BullMQ jobs. */
