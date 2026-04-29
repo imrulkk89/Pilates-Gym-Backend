@@ -219,7 +219,7 @@ export class SchedulerService implements OnModuleInit {
       await this.createOrUpdateSchedule(
         executeAt,
         ScheduledJobType.POST_CLASS_CELEBRATION,
-        false,
+        true, // persist so the job is restored on server restart; cleared after execution by the cron callback's `else` branch
         {
           user_id: userId,
           booking_id: booking.id,
