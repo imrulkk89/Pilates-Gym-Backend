@@ -606,7 +606,7 @@ export class ClassService {
           unbookable_reason: unbookableReason,
         };
       })
-      .filter((item): item is EnrichedClassEntry => item !== null);
+      .filter((item): item is EnrichedClassEntry => !!item);
   }
 
   async getClassByBookingId(bookingId: string) {
