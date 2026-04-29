@@ -19,10 +19,8 @@ import { AnalyticsService } from 'src/segment/analytics.service';
 import { BookingService } from 'src/booking/booking.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
 import { AccessControlType, ScheduledJobType } from '@prisma/client';
-import {
-  ActivityTrackingHelper,
-  BookingWithClassAndActivity,
-} from './helpers/activity-tracking.helper';
+import { ActivityTrackingHelper } from './helpers/activity-tracking.helper';
+import { BookingWithClassAndActivity } from './types/booking-with-class-and-activity.type';
 import { BookingsHelper } from './helpers/bookings.helper';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { addMinutes } from 'date-fns';

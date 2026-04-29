@@ -1,24 +1,20 @@
-
 import { ActivityService } from 'src/activity/activity.service';
 import {
   ActivityEventNames,
   ActivityType,
   ActivityTypes,
 } from 'src/activity/types/activityTypes';
-import { DoorAccessProviderType, Prisma } from '@prisma/client';
+import { DoorAccessProviderType } from '@prisma/client';
 import { getTodayDateRangeInUtc } from 'src/helpers/date-converters';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { DoorAccessCommonMetrics } from 'src/segment/common/metrics';
+import { BookingWithClassAndActivity } from '../types/booking-with-class-and-activity.type';
 import { DoorUnlockStatusResponseType } from '../types/door-unlock-status-response-type.enum';
 import { UnlockDoorParams } from '../types/unlock-door-params.interface';
 import { UnlockDoorResponseWithHttpStatus } from '../types/unlock-door-response.interface';
 import { mapProviderToActivityType } from './activity-type-mapper.helper';
 import { BookingsHelper } from './bookings.helper';
-
-export type BookingWithClassAndActivity = Prisma.BookingGetPayload<{
-  include: { class: true; activity: true };
-}>;
 
 /**
  * Result of recording booking attended activity

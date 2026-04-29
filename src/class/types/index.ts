@@ -1,12 +1,4 @@
-export type UnbookableReason =
-  | 'past_class'
-  | 'already_booked'
-  | 'class_full'
-  | 'subscription_ended'
-  | 'subscription_paused'
-  | 'subscription_canceled'
-  | 'pending_changes'
-  | 'outstanding_payments';
+import { UnbookableReason } from "src/booking/types";
 
 export interface BaseClassTemplateRow {
   class_size: number;

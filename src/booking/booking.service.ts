@@ -486,7 +486,7 @@ export class BookingService {
         results.push({
           class_id: bookingDto.class_id,
           success: false,
-          error: 'Booking during pause period is not allowed',
+          error: 'You cannot book when your subscription is paused',
         });
         continue;
       }

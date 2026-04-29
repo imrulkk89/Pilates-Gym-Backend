@@ -17,13 +17,13 @@ import {
   SubscriptionRepositoryInterface,
 } from 'src/subscriptions/repository/subscription.repository.interface';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { UnbookableReason } from 'src/booking/types';
 import {
   BaseClassTemplateRow,
   ClassEntry,
   ClassInstanceData,
   ClassTemplateRow,
   EnrichedClassEntry,
-  UnbookableReason,
 } from './types';
 
 export type {
