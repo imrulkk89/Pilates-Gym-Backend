@@ -10,6 +10,7 @@ import { freezeTime } from 'test/utils/freeze-time';
 import {
   mockAnalyticsService,
   mockPrismaService,
+  mockStreakService,
 } from 'test/utils/mock-providers';
 import { ActivityService } from './activity.service';
 import {
@@ -38,6 +39,7 @@ describe('ActivityService', () => {
         ActivityService,
         mockPrismaService(),
         mockAnalyticsService(),
+        mockStreakService(),
         {
           provide: getQueueToken(SEGMENT_ATTENDANCE_QUEUE),
           useValue: queueMock,
@@ -211,5 +213,4 @@ describe('ActivityService', () => {
       ).rejects.toThrow('segment identify failed');
     });
   });
-
 });

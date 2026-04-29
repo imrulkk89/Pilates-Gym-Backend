@@ -26,7 +26,13 @@ const cohortWhere = {
   user: {
     subscription: {
       studio_id: COHORT_STUDIO_ID,
-      status: { not: SubscriptionStatus.CANCELED },
+      status: {
+        notIn: [
+          SubscriptionStatus.CANCELED,
+          SubscriptionStatus.PAUSED,
+          SubscriptionStatus.FUTURE,
+        ],
+      },
     },
   },
 };
@@ -57,7 +63,6 @@ describe('StreakService', () => {
       const result = await service.getStreakData('user-1');
 
       expect(result.state).toBe('empty');
-      expect(result.show_streak).toBe(false);
       expect(result.current_streak).toBe(0);
       expect(result.longest_streak).toBe(0);
       expect(result.is_at_risk).toBe(false);
@@ -71,7 +76,6 @@ describe('StreakService', () => {
       const result = await service.getStreakData('user-1');
 
       expect(result.state).toBe('active');
-      expect(result.show_streak).toBe(true);
       expect(result.current_streak).toBe(4);
       expect(result.message.title).toBe("You're on a 4-week streak");
       expect(result.message.subtitle).toBe('Great consistency.');
@@ -99,7 +103,6 @@ describe('StreakService', () => {
       const result = await service.getStreakData('user-1');
 
       expect(result.state).toBe('at_risk');
-      expect(result.show_streak).toBe(true);
       expect(result.is_at_risk).toBe(true);
     });
 
@@ -115,7 +118,6 @@ describe('StreakService', () => {
       const result = await service.getStreakData('user-1');
 
       expect(result.state).toBe('ended');
-      expect(result.show_streak).toBe(true);
       expect(result.current_streak).toBe(0);
       expect(result.longest_streak).toBe(5);
       expect(result.message.subtitle).toBe('Your longest streak was 5 weeks.');
@@ -384,6 +386,31 @@ describe('StreakService', () => {
       expect(prismaService.userStreak.findMany).not.toHaveBeenCalled();
     });
 
+    it('excludes CANCELED, PAUSED, and FUTURE subscriptions from the cohort', async () => {
+      prismaService.userStreak.findMany.mockResolvedValue([]);
+
+      await service.processWeeklyStreakCheck(COHORT_STUDIO_ID);
+
+      expect(prismaService.userStreak.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            user: {
+              subscription: {
+                studio_id: COHORT_STUDIO_ID,
+                status: {
+                  notIn: [
+                    SubscriptionStatus.CANCELED,
+                    SubscriptionStatus.PAUSED,
+                    SubscriptionStatus.FUTURE,
+                  ],
+                },
+              },
+            },
+          }),
+        }),
+      );
+    });
+
     it('marks users at_risk when they missed exactly 1 week', async () => {
       const atRiskUser = buildUserStreak({
         id: 'streak-at-risk',
@@ -499,6 +526,182 @@ describe('StreakService', () => {
       expect(prismaService.userStreak.updateMany).not.toHaveBeenCalled();
       expect(prismaService.userStreakEvent.createMany).not.toHaveBeenCalled();
       expect(result).toHaveLength(0);
+    });
+  });
+
+  describe('timezone handling', () => {
+    // Derived from FROZEN_NOW = '2030-01-07T06:00:00.000Z' (Monday 06:00 UTC)
+    //
+    // Australia/Sydney — AEDT in January = UTC+11
+    //   Mon 2030-01-07 00:00 AEDT  →  2030-01-06T13:00:00.000Z
+    //   previousMonday             →  2029-12-30T13:00:00.000Z
+    const SYDNEY_CURRENT_MONDAY = new Date('2030-01-06T13:00:00.000Z');
+    const SYDNEY_PREVIOUS_MONDAY = new Date('2029-12-30T13:00:00.000Z');
+
+    // America/New_York — EST in January = UTC-5
+    //   Mon 2030-01-07 00:00 EST   →  2030-01-07T05:00:00.000Z
+    //   previousMonday             →  2029-12-31T05:00:00.000Z
+    const NY_CURRENT_MONDAY_EST = new Date('2030-01-07T05:00:00.000Z');
+    const NY_PREVIOUS_MONDAY_EST = new Date('2029-12-31T05:00:00.000Z');
+
+    describe('processWeeklyStreakCheck', () => {
+      it('uses Australia/Sydney (AEDT, UTC+11) to compute Monday boundaries', async () => {
+        prismaService.homeStudio.findUnique.mockResolvedValue({
+          timezone: 'Australia/Sydney',
+        } as any);
+        prismaService.userStreak.findMany.mockResolvedValue([]);
+
+        await service.processWeeklyStreakCheck(COHORT_STUDIO_ID);
+
+        expect(prismaService.userStreak.findMany).toHaveBeenCalledWith({
+          where: expect.objectContaining({
+            last_attended_week: { lt: SYDNEY_PREVIOUS_MONDAY },
+          }),
+        });
+      });
+
+      it('uses America/New_York (EST, UTC-5) to compute Monday boundaries', async () => {
+        prismaService.homeStudio.findUnique.mockResolvedValue({
+          timezone: 'America/New_York',
+        } as any);
+        prismaService.userStreak.findMany.mockResolvedValue([]);
+
+        await service.processWeeklyStreakCheck(COHORT_STUDIO_ID);
+
+        expect(prismaService.userStreak.findMany).toHaveBeenCalledWith({
+          where: expect.objectContaining({
+            last_attended_week: { lt: NY_PREVIOUS_MONDAY_EST },
+          }),
+        });
+      });
+
+      it('accounts for DST: America/New_York shifts to EDT (UTC-4) in summer', async () => {
+        // 2030-07-08 is a Tuesday... actually Jul 1 is Mon, Jul 8 is Mon
+        // Mon 2030-07-08 06:00 UTC → Mon 2030-07-08 02:00 EDT
+        // Mon 2030-07-08 00:00 EDT → 2030-07-08T04:00:00.000Z
+        // previousMonday           → 2030-07-01T04:00:00.000Z
+        jest.setSystemTime(new Date('2030-07-08T06:00:00.000Z'));
+        prismaService.homeStudio.findUnique.mockResolvedValue({
+          timezone: 'America/New_York',
+        } as any);
+        prismaService.userStreak.findMany.mockResolvedValue([]);
+
+        await service.processWeeklyStreakCheck(COHORT_STUDIO_ID);
+
+        expect(prismaService.userStreak.findMany).toHaveBeenCalledWith({
+          where: expect.objectContaining({
+            last_attended_week: { lt: new Date('2030-07-01T04:00:00.000Z') },
+          }),
+        });
+      });
+
+      it('Sydney and UTC produce different previousMonday values for the same instant', async () => {
+        // UTC previousMonday = 2029-12-31T00:00:00.000Z (11 h earlier than Sydney's)
+        prismaService.homeStudio.findUnique.mockResolvedValue({
+          timezone: 'Australia/Sydney',
+        } as any);
+        prismaService.userStreak.findMany.mockResolvedValue([]);
+
+        await service.processWeeklyStreakCheck(COHORT_STUDIO_ID);
+
+        const call = (prismaService.userStreak.findMany as jest.Mock).mock
+          .calls[0][0];
+        const actualPreviousMonday: Date = call.where.last_attended_week.lt;
+        expect(actualPreviousMonday).toEqual(SYDNEY_PREVIOUS_MONDAY);
+        expect(actualPreviousMonday).not.toEqual(PREVIOUS_MONDAY); // UTC previousMonday
+      });
+    });
+
+    describe('handleClassAttended', () => {
+      it('stores timezone-adjusted Monday for Australia/Sydney (AEDT, UTC+11)', async () => {
+        prismaService.userStreak.findUnique.mockResolvedValue(null);
+        prismaService.userStreak.create.mockResolvedValue(
+          buildUserStreak({ current_streak: 1 }),
+        );
+        prismaService.userStreakEvent.create.mockResolvedValue({} as any);
+
+        await service.handleClassAttended('user-1', 'Australia/Sydney');
+
+        expect(prismaService.userStreak.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            last_attended_week: SYDNEY_CURRENT_MONDAY,
+            streak_start_date: SYDNEY_CURRENT_MONDAY,
+          }),
+        });
+      });
+
+      it('stores timezone-adjusted Monday for America/New_York (EST, UTC-5)', async () => {
+        prismaService.userStreak.findUnique.mockResolvedValue(null);
+        prismaService.userStreak.create.mockResolvedValue(
+          buildUserStreak({ current_streak: 1 }),
+        );
+        prismaService.userStreakEvent.create.mockResolvedValue({} as any);
+
+        await service.handleClassAttended('user-1', 'America/New_York');
+
+        expect(prismaService.userStreak.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            last_attended_week: NY_CURRENT_MONDAY_EST,
+            streak_start_date: NY_CURRENT_MONDAY_EST,
+          }),
+        });
+      });
+
+      it('cross-day east: Sunday 22:00 UTC is already Monday in Australia/Sydney', async () => {
+        // 2030-01-06T22:00:00.000Z = Mon 2030-01-07 09:00 AEDT
+        // Sydney currentMonday     = 2030-01-06T13:00:00.000Z (same as SYDNEY_CURRENT_MONDAY)
+        jest.setSystemTime(new Date('2030-01-06T22:00:00.000Z'));
+        prismaService.userStreak.findUnique.mockResolvedValue(null);
+        prismaService.userStreak.create.mockResolvedValue(
+          buildUserStreak({ current_streak: 1 }),
+        );
+        prismaService.userStreakEvent.create.mockResolvedValue({} as any);
+
+        await service.handleClassAttended('user-1', 'Australia/Sydney');
+
+        expect(prismaService.userStreak.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            last_attended_week: SYDNEY_CURRENT_MONDAY,
+          }),
+        });
+      });
+
+      it('cross-day west: Monday 03:00 UTC is still Sunday in America/New_York — uses Dec 31 Monday (one week behind Jan 7)', async () => {
+        // 2030-01-07T03:00:00.000Z = Sun 2030-01-06 22:00 EST
+        // startOfISOWeek(Sun Jan 6) = Mon Dec 31, 2029
+        // NY currentMonday         = Mon 2029-12-31 00:00 EST = 2029-12-31T05:00:00.000Z
+        jest.setSystemTime(new Date('2030-01-07T03:00:00.000Z'));
+        prismaService.userStreak.findUnique.mockResolvedValue(null);
+        prismaService.userStreak.create.mockResolvedValue(
+          buildUserStreak({ current_streak: 1 }),
+        );
+        prismaService.userStreakEvent.create.mockResolvedValue({} as any);
+
+        await service.handleClassAttended('user-1', 'America/New_York');
+
+        expect(prismaService.userStreak.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            last_attended_week: new Date('2029-12-31T05:00:00.000Z'),
+            streak_start_date: new Date('2029-12-31T05:00:00.000Z'),
+          }),
+        });
+      });
+
+      it('same-week idempotency uses timezone-adjusted Monday (Australia/Sydney)', async () => {
+        // last_attended_week matches Sydney's currentMonday → no-op
+        const existing = buildUserStreak({
+          last_attended_week: SYDNEY_CURRENT_MONDAY,
+        });
+        prismaService.userStreak.findUnique.mockResolvedValue(existing);
+
+        const result = await service.handleClassAttended(
+          'user-1',
+          'Australia/Sydney',
+        );
+
+        expect(result).toBe(existing);
+        expect(prismaService.userStreak.update).not.toHaveBeenCalled();
+      });
     });
   });
 
