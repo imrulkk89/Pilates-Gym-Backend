@@ -1,5 +1,6 @@
 import { UNLOCK_WINDOW_MINUTES_BEFORE_START } from 'src/door-access/helpers/door-access.constants';
 import { DoorUnlockStatusResponseType } from 'src/door-access/types/door-unlock-status-response-type.enum';
+import { StreakResponseDto } from 'src/streak/dto/streak-response.dto';
 
 export enum ActivityType {
   LOCK_UNLOCK_SUCCESS = 'lock.unlock.success',
@@ -59,6 +60,10 @@ export type UserActivityMetrics = {
   show_whole_screen: boolean;
   show_did_you_know: boolean;
   show_favorite_time: boolean;
+};
+
+export type UserActivityMetricsWithStreak = UserActivityMetrics & {
+  streak: StreakResponseDto;
 };
 
 export type AttendedClassBreakdownRow = {
