@@ -40,13 +40,14 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { SegmentEventNames } from 'src/segment/common/events';
-import { sanitizeTrackingIds } from 'src/segment/common/tracking-ids';
 import {
   invoiceCommonMetrics,
   kisiCommonMetrics,
 } from 'src/segment/common/metrics';
+import { sanitizeTrackingIds } from 'src/segment/common/tracking-ids';
 import { InvoiceType } from 'src/segment/types/invoiceType';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { StreakService } from 'src/streak/streak.service';
 import { StudioService } from 'src/studio/studio.service';
 import {
   getCreditEndDate,
@@ -95,6 +96,7 @@ export class WebhookService {
     private readonly notificationService: NotificationsService,
     private readonly doorAccessService: DoorAccessService,
     private readonly subscriptionService: SubscriptionsService,
+    private readonly streakService: StreakService,
   ) {
     this.init();
   }
@@ -1301,7 +1303,11 @@ export class WebhookService {
         }
 
         if (classAttended) {
-          await this.activityService.syncAttendanceSegmentTraits(user.id);
+          await this.activityService.handleClassAttendanceSideEffects(
+            user.id,
+            { id: studio.id, timezone: studio.timezone },
+            'Kisi Webhook',
+          );
         }
       } else {
         // Create new activity, without booking
