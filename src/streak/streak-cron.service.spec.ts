@@ -2,13 +2,11 @@ import { getQueueToken } from '@nestjs/bullmq';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import { DeepMockProxy } from 'jest-mock-extended';
-import { NotificationsService } from 'src/notifications/notifications.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { buildUserStreak } from 'test/factories';
 import { freezeTime } from 'test/utils/freeze-time';
 import {
   mockConfigService,
-  mockNotificationsService,
   mockPrismaService,
   mockStreakService,
 } from 'test/utils/mock-providers';
@@ -33,7 +31,6 @@ function buildModule() {
       providers: [
         StreakCronService,
         mockStreakService(),
-        mockNotificationsService(),
         mockPrismaService(),
         mockConfigService({
           get: jest.fn().mockReturnValue('true'),
@@ -50,7 +47,6 @@ function buildModule() {
 describe('StreakCronService', () => {
   let service: StreakCronService;
   let streakService: jest.Mocked<StreakService>;
-  let notificationsService: jest.Mocked<NotificationsService>;
   let prismaService: DeepMockProxy<PrismaClient>;
   let notifyQueue: { addBulk: jest.Mock };
 
@@ -61,9 +57,6 @@ describe('StreakCronService', () => {
       const module = await buildModule()();
       service = module.get(StreakCronService);
       streakService = module.get(StreakService) as jest.Mocked<StreakService>;
-      notificationsService = module.get(
-        NotificationsService,
-      ) as jest.Mocked<NotificationsService>;
       prismaService = module.get(PrismaService) as DeepMockProxy<PrismaClient>;
       notifyQueue = module.get(QUEUE_TOKEN);
 
@@ -163,9 +156,6 @@ describe('StreakCronService', () => {
       const module = await buildModule()();
       service = module.get(StreakCronService);
       streakService = module.get(StreakService) as jest.Mocked<StreakService>;
-      notificationsService = module.get(
-        NotificationsService,
-      ) as jest.Mocked<NotificationsService>;
       prismaService = module.get(PrismaService) as DeepMockProxy<PrismaClient>;
       notifyQueue = module.get(QUEUE_TOKEN);
 
@@ -185,50 +175,31 @@ describe('StreakCronService', () => {
       );
     });
 
-    it('sends second-notify push and updates second_notified_at for each at-risk user', async () => {
-      const user = buildUserStreak({ user_id: 'u-1', is_at_risk: true });
-      streakService.getAtRiskUsers.mockResolvedValue([user]);
-      notificationsService.create.mockResolvedValue(null as any);
-      prismaService.userStreak.updateMany.mockResolvedValue({ count: 1 });
+    it('enqueues second-notify jobs for at-risk users', async () => {
+      const user1 = buildUserStreak({ user_id: 'u-1', is_at_risk: true });
+      const user2 = buildUserStreak({ user_id: 'u-2', is_at_risk: true });
+      streakService.getAtRiskUsers.mockResolvedValue([user1, user2]);
 
       await service.handleStreakTick();
 
-      expect(notificationsService.create).toHaveBeenCalledWith(
+      expect(notifyQueue.addBulk).toHaveBeenCalledWith([
         expect.objectContaining({
-          user_id: 'u-1',
-          title: 'Your streak is about to end!',
+          name: 'second-notify',
+          data: { userId: 'u-1', userStreakId: user1.id },
         }),
-      );
-      expect(prismaService.userStreak.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: {
-            id: user.id,
-            is_at_risk: true,
-            second_notified_at: null,
-          },
-          data: {
-            second_notified_at: expect.any(Date),
-          },
+          name: 'second-notify',
+          data: { userId: 'u-2', userStreakId: user2.id },
         }),
-      );
+      ]);
     });
 
-    it('skips second-notify send when user cannot be atomically claimed', async () => {
-      const user = buildUserStreak({ user_id: 'u-1', is_at_risk: true });
-      streakService.getAtRiskUsers.mockResolvedValue([user]);
-      prismaService.userStreak.updateMany.mockResolvedValue({ count: 0 });
-
-      await service.handleStreakTick();
-
-      expect(notificationsService.create).not.toHaveBeenCalled();
-    });
-
-    it('skips notification send when no second-round users', async () => {
+    it('does not call addBulk when no second-round users', async () => {
       streakService.getAtRiskUsers.mockResolvedValue([]);
 
       await service.handleStreakTick();
 
-      expect(notificationsService.create).not.toHaveBeenCalled();
+      expect(notifyQueue.addBulk).not.toHaveBeenCalled();
     });
 
     it('does not run Monday check on Thursday', async () => {
@@ -280,7 +251,6 @@ describe('StreakCronService', () => {
         providers: [
           StreakCronService,
           mockStreakService(),
-          mockNotificationsService(),
           mockPrismaService(),
           mockConfigService({ get: jest.fn().mockReturnValue('false') }),
           {
