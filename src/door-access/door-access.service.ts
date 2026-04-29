@@ -18,12 +18,10 @@ import { ActivityService } from 'src/activity/activity.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { BookingService } from 'src/booking/booking.service';
 import { InvoiceService } from 'src/invoice/invoice.service';
-import { AccessControlType, ScheduledJobType } from '@prisma/client';
+import { AccessControlType } from '@prisma/client';
 import { ActivityTrackingHelper } from './helpers/activity-tracking.helper';
-import { BookingWithClassAndActivity } from './types/booking-with-class-and-activity.type';
 import { BookingsHelper } from './helpers/bookings.helper';
 import { SchedulerService } from 'src/scheduler/scheduler.service';
-import { addMinutes } from 'date-fns';
 
 /**
  * Service that provides a clean, provider-agnostic interface for door access operations.
@@ -413,15 +411,14 @@ export class DoorAccessService {
         bookingAttendedResult.isFirstCheckin &&
         bookingAttendedResult.attendedBookings?.length
       ) {
-        this.schedulePostClassCelebration(
-          user,
-          studio,
-          bookingAttendedResult.attendedBookings[bookingAttendedResult.attendedBookings.length - 1],
-        ).catch((err) =>
-          this.logger.error(
-            `Failed to schedule celebration: ${err instanceof Error ? err.message : String(err)}`,
-          ),
-        );
+        void this.schedulerService.schedulePostClassCelebration({
+          userId: user.id,
+          studioId: studio.id,
+          booking:
+            bookingAttendedResult.attendedBookings[
+              bookingAttendedResult.attendedBookings.length - 1
+            ],
+        });
       }
 
       return mapStatusToResponse(DoorUnlockStatusResponseType.opened, {
@@ -459,44 +456,6 @@ export class DoorAccessService {
       );
 
       return finalResponse;
-    }
-  }
-
-  /**
-   * Schedules a POST_CLASS_CELEBRATION notification for a single attended booking,
-   * firing 60 minutes after the class ends.
-   */
-  private async schedulePostClassCelebration(
-    user: { id: string },
-    studio: { id: string },
-    booking: BookingWithClassAndActivity,
-  ): Promise<void> {
-    try {
-      const classInstance = booking.class;
-      if (!classInstance?.end_date) return;
-
-      const executeAt = addMinutes(new Date(classInstance.end_date), 60);
-
-      await this.schedulerService.createOrUpdateSchedule(
-        executeAt,
-        ScheduledJobType.POST_CLASS_CELEBRATION,
-        false,
-        {
-          user_id: user.id,
-          booking_id: booking.id,
-          studio_id: studio.id,
-          class_type_id: classInstance.class_type_id,
-          class_template_id: classInstance.class_template_id,
-          start_time: classInstance.start_time,
-          class_end_date: classInstance.end_date,
-        },
-      );
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : String(error);
-      this.logger.error(
-        `Failed to schedule post-class celebration for booking ${booking.id}: ${message}`,
-      );
     }
   }
 }

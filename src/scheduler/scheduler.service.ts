@@ -1,4 +1,4 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob } from 'cron';
 import { ScheduledJob, ScheduledJobType } from '@prisma/client';
@@ -6,11 +6,13 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { TaskService } from './task.service';
 import { Queue } from 'bullmq';
 import { InjectQueue } from '@nestjs/bullmq';
-import { addSeconds, isBefore } from 'date-fns';
+import { addMinutes, addSeconds, isBefore } from 'date-fns';
 import { ConfigService } from '@nestjs/config';
+import { BookingWithClass } from './types/booking-with-class.type';
 
 @Injectable()
 export class SchedulerService implements OnModuleInit {
+  private readonly logger = new Logger(SchedulerService.name);
   private isDev: boolean;
   private runCrons: boolean;
 
@@ -193,5 +195,47 @@ export class SchedulerService implements OnModuleInit {
     await this.prisma.scheduledJob.delete({
       where: { id: schedule_id },
     });
+  }
+
+  /**
+   * Schedules a POST_CLASS_CELEBRATION notification for a single attended booking,
+   * firing 60 minutes after the class ends. Safe to call from check-in flows
+   * (door unlock, Kisi webhook); resolves without throwing so callers can use
+   * a fire-and-forget pattern.
+   */
+  async schedulePostClassCelebration(params: {
+    userId: string;
+    studioId: string | undefined;
+    booking: BookingWithClass;
+  }): Promise<void> {
+    const { userId, studioId, booking } = params;
+
+    try {
+      const classInstance = booking.class;
+      if (!classInstance?.end_date) return;
+
+      const executeAt = addMinutes(new Date(classInstance.end_date), 60);
+
+      await this.createOrUpdateSchedule(
+        executeAt,
+        ScheduledJobType.POST_CLASS_CELEBRATION,
+        false,
+        {
+          user_id: userId,
+          booking_id: booking.id,
+          studio_id: studioId,
+          class_type_id: classInstance.class_type_id,
+          class_template_id: classInstance.class_template_id,
+          start_time: classInstance.start_time,
+          class_end_date: classInstance.end_date,
+        },
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : String(error);
+      this.logger.error(
+        `Failed to schedule post-class celebration for booking ${booking.id}: ${message}`,
+      );
+    }
   }
 }
