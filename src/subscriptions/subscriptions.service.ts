@@ -1,10 +1,4 @@
-import {
-  HttpException,
-  HttpStatus,
-  Inject,
-  Injectable,
-  forwardRef,
-} from '@nestjs/common';
+import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   Country,
@@ -78,7 +72,6 @@ export class SubscriptionsService {
     private readonly socketLabsService: SocketlabsService,
     private readonly schedulerService: SchedulerService,
     private readonly doorAccessService: DoorAccessService,
-    @Inject(forwardRef(() => BookingService))
     private readonly bookingService: BookingService,
     private readonly helperService: HelperService,
     @Inject(SUBSCRIPTION_REPOSITORY_INTERFACE)

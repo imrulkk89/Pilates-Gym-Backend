@@ -1,3 +1,4 @@
+import * as crypto from 'crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -13,37 +14,36 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Cron } from '@nestjs/schedule';
-import { LegalDocumentType, PriceType, Prisma, User } from '@prisma/client';
-import * as Sentry from '@sentry/nestjs';
-import * as argon2 from 'argon2';
-import * as crypto from 'crypto';
 import { randomUUID } from 'crypto';
+import { LegalDocumentType, Prisma, PriceType, User } from '@prisma/client';
+import * as argon2 from 'argon2';
+import * as Sentry from '@sentry/nestjs';
 import { format } from 'date-fns';
-import { ActivityService } from 'src/activity/activity.service';
-import { parseConfigInt } from 'src/helpers/config-parser';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { AnalyticsService } from 'src/segment/analytics.service';
-import { SegmentEventNames } from 'src/segment/common/events';
-import { getIdentifyMetrics } from 'src/segment/common/metrics';
-import { sanitizeTrackingIds } from 'src/segment/common/tracking-ids';
-import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
-import {
-  SubscriptionItemDto,
-  SubscriptionResponseDto,
-} from 'src/subscriptions/dto/response/subscription-response.dto';
-import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
-import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
-import { EmailDto } from 'src/users/dto/email.dto';
-import { UserWithSubscriptionCountry } from 'src/users/types';
 import { UsersService } from 'src/users/users.service';
+import { AuthDto } from './dto/auth.dto';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
+import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
+import { AnalyticsService } from 'src/segment/analytics.service';
+import { ResetPasswordDto } from './dto/resetPassword.dto';
+import { getIdentifyMetrics } from 'src/segment/common/metrics';
+import { UserWithSubscriptionCountry } from 'src/users/types';
+import { EmailDto } from 'src/users/dto/email.dto';
+import { SegmentEventNames } from 'src/segment/common/events';
+import { sanitizeTrackingIds } from 'src/segment/common/tracking-ids';
+import { parseConfigInt } from 'src/helpers/config-parser';
 import {
   DeviceKeyConfigError,
   decryptDeviceSecret,
   encryptDeviceSecret,
 } from './device-key-crypto';
-import { AuthDto } from './dto/auth.dto';
-import { ResetPasswordDto } from './dto/resetPassword.dto';
+import {
+  SubscriptionItemDto,
+  SubscriptionResponseDto,
+} from 'src/subscriptions/dto/response/subscription-response.dto';
+import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { ActivityService } from 'src/activity/activity.service';
 
 type Token = {
   accessToken: string;
