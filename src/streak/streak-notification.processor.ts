@@ -48,9 +48,14 @@ export class StreakNotificationProcessor extends WorkerHost {
    * Atomic claim (done before sending):
    *  - only claims when user is still at risk AND first_notified_at is null
    *  - prevents duplicate sends under retries/concurrency
+   *
+   * Claim rollback:
+   *  - if the send fails the claim timestamp is cleared so BullMQ retries
+   *    can still deliver the notification rather than silently dropping it
    */
   private async handleFirstNotify(job: Job<FirstNotifyJobData>): Promise<void> {
     const { userId } = job.data;
+    const claimTimestamp = new Date();
 
     const claimed = await this.prisma.userStreak.updateMany({
       where: {
@@ -58,7 +63,7 @@ export class StreakNotificationProcessor extends WorkerHost {
         is_at_risk: true,
         first_notified_at: null,
       },
-      data: { first_notified_at: new Date() },
+      data: { first_notified_at: claimTimestamp },
     });
 
     if (claimed.count === 0) {
@@ -68,11 +73,19 @@ export class StreakNotificationProcessor extends WorkerHost {
       return;
     }
 
-    await this.notificationsService.create({
-      user_id: userId,
-      title: "Don't lose your streak!",
-      description: 'Book a class to keep your run going.',
-    });
+    try {
+      await this.notificationsService.create({
+        user_id: userId,
+        title: "Don't lose your streak!",
+        description: 'Book a class to keep your run going.',
+      });
+    } catch (error) {
+      await this.prisma.userStreak.updateMany({
+        where: { user_id: userId, first_notified_at: claimTimestamp },
+        data: { first_notified_at: null },
+      });
+      throw error;
+    }
 
     this.logger.log(`First-notify sent for user ${userId}`);
   }
@@ -83,11 +96,16 @@ export class StreakNotificationProcessor extends WorkerHost {
    * Atomic claim (done before sending):
    *  - only claims when the specific UserStreak row is still at risk AND second_notified_at is null
    *  - prevents duplicate sends under retries/concurrency
+   *
+   * Claim rollback:
+   *  - if the send fails the claim timestamp is cleared so BullMQ retries
+   *    can still deliver the notification rather than silently dropping it
    */
   private async handleSecondNotify(
     job: Job<SecondNotifyJobData>,
   ): Promise<void> {
     const { userId, userStreakId } = job.data;
+    const claimTimestamp = new Date();
 
     const claimed = await this.prisma.userStreak.updateMany({
       where: {
@@ -95,7 +113,7 @@ export class StreakNotificationProcessor extends WorkerHost {
         is_at_risk: true,
         second_notified_at: null,
       },
-      data: { second_notified_at: new Date() },
+      data: { second_notified_at: claimTimestamp },
     });
 
     if (claimed.count === 0) {
@@ -105,11 +123,19 @@ export class StreakNotificationProcessor extends WorkerHost {
       return;
     }
 
-    await this.notificationsService.create({
-      user_id: userId,
-      title: 'Your streak is about to end!',
-      description: 'Book a class now to keep your streak going.',
-    });
+    try {
+      await this.notificationsService.create({
+        user_id: userId,
+        title: 'Your streak is about to end!',
+        description: 'Book a class now to keep your streak going.',
+      });
+    } catch (error) {
+      await this.prisma.userStreak.updateMany({
+        where: { id: userStreakId, second_notified_at: claimTimestamp },
+        data: { second_notified_at: null },
+      });
+      throw error;
+    }
 
     this.logger.log(`Second-notify sent for user ${userId}`);
   }

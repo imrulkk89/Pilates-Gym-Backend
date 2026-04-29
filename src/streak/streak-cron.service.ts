@@ -1,8 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
 import { InjectQueue } from '@nestjs/bullmq';
-import { Queue } from 'bullmq';
+import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Cron } from '@nestjs/schedule';
+import { Queue } from 'bullmq';
 import { formatInTimeZone } from 'date-fns-tz';
 import { PrismaService } from 'src/prisma/prisma.service';
 import type {
@@ -38,9 +38,12 @@ export class StreakCronService {
   /**
    * Tick cron — wakes up on STREAK_CRON_TICK schedule (default: every minute).
    * Each tick iterates all HomeStudios and, if the studio's local time falls in
-   * the Monday 00:05 or Thursday 00:05 window (1-minute precision), runs the
-   * corresponding streak job for that studio — but only once per local calendar day
-   * per studio (in-memory idempotency so multiple ticks in the same minute are safe).
+   * the Monday 00:xx or Thursday 00:xx window (first hour of the day), runs the
+   * corresponding streak job for that studio — but only once per local calendar
+   * day per studio (in-memory idempotency prevents repeated runs within the window).
+   *
+   * The first-hour window (rather than a single minute) provides resilience against
+   * pod restarts or deploy-time gaps that could otherwise cause a silent weekly miss.
    */
   @Cron(process.env.STREAK_CRON_TICK ?? '* * * * *')
   async handleStreakTick(): Promise<void> {
@@ -63,8 +66,14 @@ export class StreakCronService {
       const tick = new Date();
 
       for (const studio of studios) {
+        if (!studio.timezone) {
+          this.logger.error(
+            `Studio ${studio.id} has no timezone configured — skipping streak tick`,
+          );
+          continue;
+        }
         try {
-          await this.processStudio(studio.id, studio.timezone ?? 'UTC', tick);
+          await this.processStudio(studio.id, studio.timezone, tick);
         } catch (err) {
           this.logger.error(
             `Streak tick failed for studio ${studio.id}`,
@@ -86,11 +95,14 @@ export class StreakCronService {
   ): Promise<void> {
     const dayOfWeek = Number(formatInTimeZone(tick, timezone, 'i')); // 1=Mon ... 4=Thu
     const hour = Number(formatInTimeZone(tick, timezone, 'H'));
-    const minute = Number(formatInTimeZone(tick, timezone, 'm'));
     const localDate = formatInTimeZone(tick, timezone, 'yyyy-MM-dd');
 
-    const isMonWindow = dayOfWeek === 1 && hour === 0 && minute === 5;
-    const isThuWindow = dayOfWeek === 4 && hour === 0 && minute === 5;
+    // Match the entire first hour (00:00–00:59) on Mon/Thu local time.
+    // lastRun idempotency ensures the job runs at most once per studio per day,
+    // so widening beyond a single minute is safe and guards against silent misses
+    // caused by pod restarts or brief downtime at the exact target minute.
+    const isMonWindow = dayOfWeek === 1 && hour === 0;
+    const isThuWindow = dayOfWeek === 4 && hour === 0;
 
     if (isMonWindow) {
       const key = `${studioId}:mon`;
@@ -165,13 +177,26 @@ export class StreakCronService {
    * Runs the Monday streak check for every studio immediately, bypassing the
    * time-window guard and in-memory idempotency. Intended for local / staging
    * testing only — the controller that exposes this must block production access.
+   *
+   * Per-studio failures are logged and do not abort the remaining studios.
    */
   async runMondayCheckAllStudios(): Promise<void> {
+    if (process.env.NODE_ENV === 'production') {
+      throw new ForbiddenException('Not available in production');
+    }
+
     const studios = await this.prisma.homeStudio.findMany({
       select: { id: true },
     });
     for (const studio of studios) {
-      await this.runMondayCheck(studio.id);
+      try {
+        await this.runMondayCheck(studio.id);
+      } catch (err) {
+        this.logger.error(
+          `Manual Monday streak check failed for studio ${studio.id}`,
+          err instanceof Error ? err.stack : err,
+        );
+      }
     }
   }
 
@@ -179,13 +204,27 @@ export class StreakCronService {
    * Runs the Thursday second-notify check for every studio immediately,
    * bypassing the time-window guard and in-memory idempotency. Intended for
    * local / staging testing only.
+   *
+   * Per-studio failures are logged and do not abort the remaining studios.
    */
   async runThursdayCheckAllStudios(): Promise<void> {
+    if (process.env.NODE_ENV === 'production') {
+      throw new ForbiddenException('Not available in production');
+    }
+
     const studios = await this.prisma.homeStudio.findMany({
       select: { id: true },
     });
+
     for (const studio of studios) {
-      await this.runThursdayCheck(studio.id);
+      try {
+        await this.runThursdayCheck(studio.id);
+      } catch (err) {
+        this.logger.error(
+          `Manual Thursday streak check failed for studio ${studio.id}`,
+          err instanceof Error ? err.stack : err,
+        );
+      }
     }
   }
 
