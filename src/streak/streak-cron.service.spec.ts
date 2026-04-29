@@ -21,9 +21,18 @@ const MONDAY_WINDOW = '2030-01-07T00:05:00.000Z';
 const THURSDAY_WINDOW = '2030-01-10T00:05:00.000Z';
 /** Monday 2030-01-07 06:00:00 UTC — outside any window. */
 const OUTSIDE_WINDOW = '2030-01-07T06:00:00.000Z';
+/**
+ * Monday 2030-01-07 05:05:00 UTC — Monday 00:05 EST (UTC-5, US winter).
+ * At this instant UTC Monday 00:05 has already passed, so UTC studios would
+ * already be idempotency-locked; NY studio fires here for the first time.
+ */
+const NY_MONDAY_WINDOW = '2030-01-07T05:05:00.000Z';
+/** Thursday 2030-01-10 05:05:00 UTC — Thursday 00:05 EST (UTC-5, US winter). */
+const NY_THURSDAY_WINDOW = '2030-01-10T05:05:00.000Z';
 
 const UTC_STUDIO = { id: 'studio-1', timezone: 'UTC' };
 const AEST_STUDIO = { id: 'studio-2', timezone: 'Australia/Sydney' };
+const NY_STUDIO = { id: 'studio-3', timezone: 'America/New_York' };
 
 function buildModule() {
   return async (): Promise<TestingModule> => {
@@ -325,6 +334,107 @@ describe('StreakCronService', () => {
       await service.handleStreakTick();
 
       expect(streakService.processWeeklyStreakCheck).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('handleStreakTick — US Eastern studio time zone (UTC-5 in winter)', () => {
+    /**
+     * 2030-01-07 is US winter (EST active → UTC-5).
+     * At UTC Monday 00:05, NY local time is Sunday 2030-01-06 19:05 EST — window
+     * must NOT fire.
+     * At UTC 05:05 on the same Monday, NY local time is Monday 00:05 EST — window
+     * MUST fire.
+     * This exercises the negative-offset code path that AEST (positive) does not.
+     */
+
+    describe('when UTC tick is Monday 00:05 (Sunday night in NY)', () => {
+      freezeTime(MONDAY_WINDOW);
+
+      beforeEach(async () => {
+        const module = await buildModule()();
+        service = module.get(StreakCronService);
+        streakService = module.get(StreakService) as jest.Mocked<StreakService>;
+        prismaService = module.get(
+          PrismaService,
+        ) as DeepMockProxy<PrismaClient>;
+
+        prismaService.$queryRaw.mockResolvedValue([{ acquired: true }] as any);
+        prismaService.$executeRaw.mockResolvedValue(1 as any);
+        prismaService.homeStudio.findMany.mockResolvedValue([NY_STUDIO] as any);
+      });
+
+      it('does NOT trigger Monday check for NY studio when UTC is Monday 00:05', async () => {
+        await service.handleStreakTick();
+
+        expect(streakService.processWeeklyStreakCheck).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('when UTC tick is Monday 05:05 (Monday 00:05 EST)', () => {
+      freezeTime(NY_MONDAY_WINDOW);
+
+      beforeEach(async () => {
+        const module = await buildModule()();
+        service = module.get(StreakCronService);
+        streakService = module.get(StreakService) as jest.Mocked<StreakService>;
+        prismaService = module.get(
+          PrismaService,
+        ) as DeepMockProxy<PrismaClient>;
+        notifyQueue = module.get(QUEUE_TOKEN);
+
+        prismaService.$queryRaw.mockResolvedValue([{ acquired: true }] as any);
+        prismaService.$executeRaw.mockResolvedValue(1 as any);
+        prismaService.homeStudio.findMany.mockResolvedValue([NY_STUDIO] as any);
+        streakService.processWeeklyStreakCheck.mockResolvedValue([]);
+      });
+
+      it('triggers Monday check for NY studio at its local 00:05', async () => {
+        await service.handleStreakTick();
+
+        expect(streakService.processWeeklyStreakCheck).toHaveBeenCalledWith(
+          NY_STUDIO.id,
+        );
+      });
+
+      it('does not trigger Thursday check on NY Monday', async () => {
+        await service.handleStreakTick();
+
+        expect(streakService.getAtRiskUsers).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('when UTC tick is Thursday 05:05 (Thursday 00:05 EST)', () => {
+      freezeTime(NY_THURSDAY_WINDOW);
+
+      beforeEach(async () => {
+        const module = await buildModule()();
+        service = module.get(StreakCronService);
+        streakService = module.get(StreakService) as jest.Mocked<StreakService>;
+        prismaService = module.get(
+          PrismaService,
+        ) as DeepMockProxy<PrismaClient>;
+        notifyQueue = module.get(QUEUE_TOKEN);
+
+        prismaService.$queryRaw.mockResolvedValue([{ acquired: true }] as any);
+        prismaService.$executeRaw.mockResolvedValue(1 as any);
+        prismaService.homeStudio.findMany.mockResolvedValue([NY_STUDIO] as any);
+        streakService.getAtRiskUsers.mockResolvedValue([]);
+      });
+
+      it('triggers Thursday check for NY studio at its local 00:05', async () => {
+        await service.handleStreakTick();
+
+        expect(streakService.getAtRiskUsers).toHaveBeenCalledWith(
+          'second',
+          NY_STUDIO.id,
+        );
+      });
+
+      it('does not trigger Monday check on NY Thursday', async () => {
+        await service.handleStreakTick();
+
+        expect(streakService.processWeeklyStreakCheck).not.toHaveBeenCalled();
+      });
     });
   });
 });
