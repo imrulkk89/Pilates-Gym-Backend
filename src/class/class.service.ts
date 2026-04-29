@@ -2,6 +2,7 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, WeekDay } from '@prisma/client';
 import {
   addDays,
+  differenceInWeeks,
   endOfDay,
   format,
   isAfter,
@@ -34,6 +35,8 @@ export type {
   EnrichedClassEntry,
   UnbookableReason,
 };
+
+const MAX_UPCOMING_SLOT_COUNT = 3;
 
 @Injectable()
 export class ClassService {
@@ -419,12 +422,33 @@ export class ClassService {
   private getNextWeeklyDates(
     anchorDate: Date,
     timezone: string,
-    count = 3,
+    count = MAX_UPCOMING_SLOT_COUNT,
   ): string[] {
     const localAnchor = toZonedTime(anchorDate, timezone);
     return Array.from({ length: count }, (_, index) =>
       format(addDays(localAnchor, (index + 1) * 7), 'yyyy-MM-dd'),
     );
+  }
+
+  /**
+   * Returns the number of future weekly occurrences after `anchorDate` that
+   * still fall inside the studio's booking window
+   * (`now + bookingWindowWeeks * 7 days`), capped at the UI default of
+   * `MAX_UPCOMING_SLOT_COUNT`. Returns 0 when the anchor sits at or beyond
+   * the window edge.
+   */
+  private computeUpcomingSlotCount(
+    anchorDate: Date,
+    bookingWindowWeeks: number,
+  ): number {
+    if (bookingWindowWeeks <= 0) {
+      return 0;
+    }
+
+    const bookingWindowEnd = addDays(new Date(), bookingWindowWeeks * 7);
+    const remainingWeeks = differenceInWeeks(bookingWindowEnd, anchorDate);
+
+    return Math.max(0, Math.min(MAX_UPCOMING_SLOT_COUNT, remainingWeeks));
   }
 
   @LogExecutionTime()
@@ -439,9 +463,26 @@ export class ClassService {
     const startTime = bookedClass.start_time;
     const classTypeId = bookedClass.class_type_id;
 
+    // Cap the lookahead at the studio's booking window so we never surface
+    // a weekly slot the user couldn't book through the normal timetable.
+    const slotCount = this.computeUpcomingSlotCount(
+      bookedClass.start_date,
+      studio.booking_settings?.time_table_weeks ?? 0,
+    );
+
+    if (slotCount === 0) {
+      return [];
+    }
+
     const targetDates = this.getNextWeeklyDates(
       bookedClass.start_date,
       studio.timezone,
+      slotCount,
+    );
+
+    const dateValues = Prisma.join(
+      targetDates.map((date) => Prisma.sql`(${date}::DATE)`),
+      ', ',
     );
 
     const datesCte = Prisma.sql`
@@ -449,10 +490,7 @@ export class ClassService {
         SELECT v.class_date::DATE AS class_date,
                UPPER(TO_CHAR(v.class_date::DATE, 'FMDAY')) AS day_name
         FROM (
-          VALUES
-            (${targetDates[0]}::DATE),
-            (${targetDates[1]}::DATE),
-            (${targetDates[2]}::DATE)
+          VALUES ${dateValues}
         ) AS v(class_date)
       )
     `;

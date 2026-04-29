@@ -536,7 +536,7 @@ describe('ClassService', () => {
           booking_settings: {
             is_wait_list_enabled: true,
             wait_list_spaces: 2,
-            time_table_weeks: 4,
+            time_table_weeks: 8,
             is_late_cancellation_charged: false,
             is_no_show_charged: false,
             cancel_limit: 60,
@@ -648,7 +648,7 @@ describe('ClassService', () => {
           booking_settings: {
             is_wait_list_enabled: true,
             wait_list_spaces: 2,
-            time_table_weeks: 4,
+            time_table_weeks: 8,
             is_late_cancellation_charged: false,
             is_no_show_charged: false,
             cancel_limit: 60,
@@ -757,7 +757,7 @@ describe('ClassService', () => {
           booking_settings: {
             is_wait_list_enabled: true,
             wait_list_spaces: 2,
-            time_table_weeks: 4,
+            time_table_weeks: 8,
             is_late_cancellation_charged: false,
             is_no_show_charged: false,
             cancel_limit: 60,
@@ -820,6 +820,132 @@ describe('ClassService', () => {
         );
         expect(localDate).toBe(targetDates[i]);
       });
+
+      getClassInstancesSpy.mockRestore();
+      enrichSpy.mockRestore();
+    });
+
+    const buildBookingDataForWindowTest = (
+      anchorDate: Date,
+      timezone: string,
+      timeTableWeeks: number,
+    ) => ({
+      class: {
+        id: 'class-1',
+        start_time: '10:00',
+        end_time: '10:45',
+        start_date: anchorDate,
+        end_date: anchorDate,
+        class_size: 10,
+        is_deleted: false,
+        class_template_id: 'tmpl-1',
+        class_type_id: 'ct-1',
+        class_type: {
+          id: 'ct-1',
+          name: 'Reformer',
+          description: 'd',
+          image_url: null,
+          class_level: { name: 'Beginner' },
+        },
+        class_template: {
+          week_day: 'WEDNESDAY',
+          schedule_id: 'sch-1',
+          is_peak_class: false,
+        },
+        bookings: [],
+      },
+      studio: {
+        id: 'studio-1',
+        name: 'Studio',
+        city: 'NYC',
+        timezone,
+        booking_settings: {
+          is_wait_list_enabled: true,
+          wait_list_spaces: 2,
+          time_table_weeks: timeTableWeeks,
+          is_late_cancellation_charged: false,
+          is_no_show_charged: false,
+          cancel_limit: 60,
+        },
+      },
+    });
+
+    it('caps the weekly date count to the studio booking window when the window is smaller than the default lookahead', async () => {
+      // freezeTime() pins now to 2030-01-01T00:00:00Z. With anchor = now and a
+      // 2-week booking window, only weeks +1 and +2 fit inside the window so
+      // the lookahead must shrink from the default 3 to 2.
+      const timezone = 'UTC';
+      const anchorDate = new Date('2030-01-01T00:00:00.000Z');
+
+      prismaService.booking.findUnique.mockResolvedValue(
+        buildBookingDataForWindowTest(anchorDate, timezone, 2) as never,
+      );
+      prismaService.$queryRaw.mockResolvedValue([]);
+
+      const enrichSpy = jest
+        .spyOn(service, 'enrichWithAvailability')
+        .mockResolvedValue([]);
+
+      await service.getUpcomingSlots('booking-1', 'user-1');
+
+      const sqlArg = prismaService.$queryRaw.mock.calls[0][0] as Prisma.Sql;
+      expect(sqlArg.values).toEqual(
+        expect.arrayContaining(['2030-01-08', '2030-01-15']),
+      );
+      expect(sqlArg.values).not.toEqual(
+        expect.arrayContaining(['2030-01-22']),
+      );
+
+      enrichSpy.mockRestore();
+    });
+
+    it('returns fewer dates as the booked class approaches the booking window edge', async () => {
+      // now = 2030-01-01, time_table_weeks = 4 → window ends 2030-01-29.
+      // Anchor sits 2 weeks out, so only 2 weekly slots remain inside the window.
+      const timezone = 'UTC';
+      const anchorDate = new Date('2030-01-15T00:00:00.000Z');
+
+      prismaService.booking.findUnique.mockResolvedValue(
+        buildBookingDataForWindowTest(anchorDate, timezone, 4) as never,
+      );
+      prismaService.$queryRaw.mockResolvedValue([]);
+
+      const enrichSpy = jest
+        .spyOn(service, 'enrichWithAvailability')
+        .mockResolvedValue([]);
+
+      await service.getUpcomingSlots('booking-1', 'user-1');
+
+      const sqlArg = prismaService.$queryRaw.mock.calls[0][0] as Prisma.Sql;
+      expect(sqlArg.values).toEqual(
+        expect.arrayContaining(['2030-01-22', '2030-01-29']),
+      );
+      expect(sqlArg.values).not.toEqual(
+        expect.arrayContaining(['2030-02-05']),
+      );
+
+      enrichSpy.mockRestore();
+    });
+
+    it('returns an empty array without querying when the booked class sits beyond the booking window edge', async () => {
+      // now = 2030-01-01, time_table_weeks = 1 → window ends 2030-01-08.
+      // Anchor at 2030-01-15 is past the window; no future weekly slot fits.
+      const timezone = 'UTC';
+      const anchorDate = new Date('2030-01-15T00:00:00.000Z');
+
+      prismaService.booking.findUnique.mockResolvedValue(
+        buildBookingDataForWindowTest(anchorDate, timezone, 1) as never,
+      );
+
+      const getClassInstancesSpy = jest.spyOn(service, 'getClassInstances');
+      const enrichSpy = jest.spyOn(service, 'enrichWithAvailability');
+
+      const result = await service.getUpcomingSlots('booking-1', 'user-1');
+
+      expect(result).toEqual([]);
+      expect(prismaService.$queryRaw).not.toHaveBeenCalled();
+      expect(getClassInstancesSpy).not.toHaveBeenCalled();
+      expect(enrichSpy).not.toHaveBeenCalled();
 
       getClassInstancesSpy.mockRestore();
       enrichSpy.mockRestore();
