@@ -7,7 +7,7 @@ todos:
     status: completed
   - id: ppd-2728-checkin-trigger
     content: 'PPD-2728: Centralised check-in trigger. Inject StreakService into DoorAccessService; call streakService.handleClassAttended() after bookingAttendedResult.isFirstCheckin === true in door-access.service.ts. Add the same call to Kisi webhook path in webhook.service.ts. Import StreakModule in DoorAccessModule and WebhookModule.'
-    status: pending
+    status: completed
   - id: ppd-2729-active-streak-api
     content: 'PPD-2729: Widget on Activity page and Home page (v3 Figma weekly streak + tier strip). Frontend maps icons to StreakResponseDto.achievement_tier; optional milestone_subtitle or client-built copy from next_tier + weeks_until_next_tier (see plan §3.5).'
     status: pending

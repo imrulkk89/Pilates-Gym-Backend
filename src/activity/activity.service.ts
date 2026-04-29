@@ -158,6 +158,31 @@ export class ActivityService {
     }
   }
 
+  async handleClassAttendanceSideEffects(
+    userId: string,
+    studio: { id: string; timezone: string | null },
+    source: string,
+  ): Promise<void> {
+    await this.syncAttendanceSegmentTraits(userId);
+
+    try {
+      if (!studio.timezone) {
+        throw new Error(
+          `HomeStudio ${studio.id} has no timezone configured — streak update aborted.`,
+        );
+      }
+
+      await this.streakService.handleClassAttended(userId, studio.timezone);
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName(`${source} - streak update error`);
+        scope.setExtra('studioId', studio.id);
+        scope.setExtra('userId', userId);
+        Sentry.captureException(error);
+      });
+    }
+  }
+
   /**
    * Runs DB aggregation and Segment identify. Invoked by {@link SegmentAttendanceSyncProcessor} only.
    * Errors propagate so BullMQ can apply attempts/backoff; Segment errors are additionally
