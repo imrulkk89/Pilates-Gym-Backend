@@ -4,6 +4,7 @@ import * as Sentry from '@sentry/nestjs';
 import { PushToken, Recipient } from './types/push-token';
 import { UsersService } from 'src/users/users.service';
 import { Notification } from '@prisma/client';
+import { parsePlainObject } from 'src/helpers/parse-plain-object';
 
 @Injectable()
 export class PushService {
@@ -33,7 +34,7 @@ export class PushService {
       notificationId: notification.id,
     }));
 
-    const metaData = this.parsePlainObject(notification.meta_data);
+    const metaData = parsePlainObject(notification.meta_data);
 
     await this.send(
       recipients,
@@ -93,12 +94,4 @@ export class PushService {
     }
   }
 
-  private parsePlainObject(
-    value: unknown,
-  ): Record<string, any> | undefined {
-    if (value && typeof value === 'object' && !Array.isArray(value)) {
-      return value as Record<string, any>;
-    }
-    return undefined;
-  }
 }
