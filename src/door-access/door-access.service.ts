@@ -381,6 +381,22 @@ export class DoorAccessService {
           },
         );
 
+      // Schedule post-class celebration as soon as attendance is persisted, so
+      // a downstream unlock failure does not skip the notification for a user
+      // who has already been marked attended.
+      if (
+        bookingAttendedResult.isFirstCheckin &&
+        bookingAttendedResult.attendedBookings?.length
+      ) {
+        void this.schedulerService.schedulePostClassCelebration({
+          userId: user.id,
+          booking:
+            bookingAttendedResult.attendedBookings[
+              bookingAttendedResult.attendedBookings.length - 1
+            ],
+        });
+      }
+
       // Trigger door unlock operation
       await provider.unlockDoor({
         user,
@@ -404,20 +420,6 @@ export class DoorAccessService {
         return mapStatusToResponse(
           DoorUnlockStatusResponseType.already_checked_in,
         );
-      }
-
-      // Schedule post-class celebration notification for newly attended bookings
-      if (
-        bookingAttendedResult.isFirstCheckin &&
-        bookingAttendedResult.attendedBookings?.length
-      ) {
-        void this.schedulerService.schedulePostClassCelebration({
-          userId: user.id,
-          booking:
-            bookingAttendedResult.attendedBookings[
-              bookingAttendedResult.attendedBookings.length - 1
-            ],
-        });
       }
 
       return mapStatusToResponse(DoorUnlockStatusResponseType.opened, {
