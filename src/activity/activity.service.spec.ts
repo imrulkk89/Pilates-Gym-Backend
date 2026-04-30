@@ -261,5 +261,4 @@ describe('ActivityService', () => {
       ).rejects.toThrow('segment identify failed');
     });
   });
-
 });

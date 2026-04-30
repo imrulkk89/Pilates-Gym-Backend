@@ -469,6 +469,7 @@ export class WebhookService {
               user: { include: { country: true, inviter: true } },
               subscription_items: {
                 include: { price: { include: { chargebee: true } } },
+                where: { removed_at: null },
               },
             },
           },
@@ -1476,6 +1477,7 @@ export class WebhookService {
               studio: true,
               subscription_items: {
                 include: { price: { include: { chargebee: true } } },
+                where: { removed_at: null },
               },
             },
           },

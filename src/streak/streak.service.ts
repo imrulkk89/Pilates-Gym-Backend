@@ -22,7 +22,6 @@ export class StreakService {
         longest_streak: 0,
         streak_start_date: null,
         is_at_risk: false,
-        show_streak: false,
         state: 'empty',
         message: {
           title: 'No streak yet',
@@ -41,7 +40,6 @@ export class StreakService {
       longest_streak,
       streak_start_date: userStreak.streak_start_date?.toISOString() ?? null,
       is_at_risk,
-      show_streak: state !== 'empty',
       state,
       message: this.deriveMessage(current_streak, longest_streak, is_at_risk),
     };
@@ -291,13 +289,23 @@ export class StreakService {
     return fromZonedTime(mondayInZone, timezone);
   }
 
-  /** Users with a non-canceled subscription at this studio (cron / notify cohort). */
+  /**
+   * Users with an attendable subscription at this studio (cron / notify cohort).
+   * Excludes CANCELED, PAUSED, and FUTURE — statuses that block studio door access
+   * and make streak notifications irrelevant or confusing.
+   */
   private streakCohortWhere(studioId: string): Prisma.UserStreakWhereInput {
     return {
       user: {
         subscription: {
           studio_id: studioId,
-          status: { not: SubscriptionStatus.CANCELED },
+          status: {
+            notIn: [
+              SubscriptionStatus.CANCELED,
+              SubscriptionStatus.PAUSED,
+              SubscriptionStatus.FUTURE,
+            ],
+          },
         },
       },
     };
