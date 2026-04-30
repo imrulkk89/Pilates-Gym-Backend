@@ -173,7 +173,10 @@ export class SchedulerService implements OnModuleInit {
     const scheduleInfo: ScheduledJob = await this.prisma.scheduledJob.upsert({
       where: { id: schedule_id ?? '' },
       update: updateData,
-      create: updateData,
+      // When a deterministic schedule_id is provided, persist it as the row id
+      // so that subsequent upserts with the same key target the existing row
+      // instead of generating a fresh UUID and inserting a duplicate.
+      create: schedule_id ? { id: schedule_id, ...updateData } : updateData,
     });
 
     //Schedule the created/updated job
@@ -215,6 +218,11 @@ export class SchedulerService implements OnModuleInit {
 
       const executeAt = addMinutes(new Date(classInstance.end_date), 60);
 
+      // Deterministic schedule id keyed on (job_type, booking_id) so that
+      // duplicate or retried check-in events for the same booking reuse the
+      // existing scheduled_job row instead of inserting new ones.
+      const scheduleId = `${ScheduledJobType.POST_CLASS_CELEBRATION}-${booking.id}`;
+
       await this.createOrUpdateSchedule(
         executeAt,
         ScheduledJobType.POST_CLASS_CELEBRATION,
@@ -228,6 +236,7 @@ export class SchedulerService implements OnModuleInit {
           start_time: classInstance.start_time,
           class_end_date: classInstance.end_date,
         },
+        scheduleId,
       );
     } catch (error) {
       const message =
