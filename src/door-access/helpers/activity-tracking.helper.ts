@@ -271,7 +271,11 @@ export class ActivityTrackingHelper {
       return { isError: true, isFirstCheckin: false };
     }
 
-    await this.activityService.syncAttendanceSegmentTraits(user.id);
+    await this.activityService.handleClassAttendanceSideEffects(
+      user.id,
+      { id: studio.id, timezone: studio.timezone },
+      'DoorAccess',
+    );
 
     return {
       isError: false,

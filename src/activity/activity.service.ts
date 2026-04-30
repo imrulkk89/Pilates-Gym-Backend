@@ -13,6 +13,7 @@ import { CatchWithSentry } from 'src/common/decorators/catch-with-sentry.decorat
 import { UserWithStudio } from 'src/common/pipes/user-studio.pipe';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
+import { StreakService } from 'src/streak/streak.service';
 import {
   SEGMENT_ATTENDANCE_QUEUE,
   SEGMENT_ATTENDANCE_SYNC_JOB,
@@ -22,6 +23,7 @@ import {
   ActivityType,
   AttendedClassBreakdownRow,
   UserActivityMetrics,
+  UserActivityMetricsWithStreak,
 } from './types/activityTypes';
 
 @Injectable()
@@ -31,6 +33,7 @@ export class ActivityService {
   constructor(
     private readonly prismaService: PrismaService,
     private readonly analyticsService: AnalyticsService,
+    private readonly streakService: StreakService,
     @InjectQueue(SEGMENT_ATTENDANCE_QUEUE)
     private readonly segmentAttendanceQueue: Queue,
   ) {}
@@ -150,6 +153,31 @@ export class ActivityService {
         scope.setTransactionName(
           'Activity - enqueue Segment attendance traits',
         );
+        Sentry.captureException(error);
+      });
+    }
+  }
+
+  async handleClassAttendanceSideEffects(
+    userId: string,
+    studio: { id: string; timezone: string | null },
+    source: string,
+  ): Promise<void> {
+    await this.syncAttendanceSegmentTraits(userId);
+
+    try {
+      if (!studio.timezone) {
+        throw new Error(
+          `HomeStudio ${studio.id} has no timezone configured — streak update aborted.`,
+        );
+      }
+
+      await this.streakService.handleClassAttended(userId, studio.timezone);
+    } catch (error) {
+      Sentry.withScope((scope) => {
+        scope.setTransactionName(`${source} - streak update error`);
+        scope.setExtra('studioId', studio.id);
+        scope.setExtra('userId', userId);
         Sentry.captureException(error);
       });
     }
@@ -344,7 +372,7 @@ export class ActivityService {
   }
 
   @CatchWithSentry('Get user activity metrics', { rethrowError: true })
-  async getUserActivityMetrics(
+  private async computeActivityMetrics(
     userWithStudio: UserWithStudio,
     excludedClassTypes?: readonly string[],
   ): Promise<UserActivityMetrics> {
@@ -418,5 +446,20 @@ export class ActivityService {
       show_did_you_know: showDidYouKnow,
       show_favorite_time: favoriteClassType ? showFavoriteTime : false,
     };
+  }
+
+  getStreakData(userId: string) {
+    return this.streakService.getStreakData(userId);
+  }
+
+  async getUserActivityMetrics(
+    userWithStudio: UserWithStudio,
+    excludedClassTypes?: readonly string[],
+  ): Promise<UserActivityMetricsWithStreak> {
+    const [metrics, streak] = await Promise.all([
+      this.computeActivityMetrics(userWithStudio, excludedClassTypes),
+      this.streakService.getStreakData(userWithStudio.userId),
+    ]);
+    return { ...metrics, streak };
   }
 }

@@ -264,6 +264,8 @@ model User {
   ratings                ClassRating[]
   userClassPreferences   UserClassPreferences?
   userMeta               UserMeta?
+  streak                 UserStreak?
+  streak_events          UserStreakEvent[]
   deviceKeys             DeviceKey[]
   sessions               UserSessions[]
 
@@ -291,10 +293,10 @@ model UserSessions {
   expires_at             DateTime
   created_at             DateTime @default(now())
 
-  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade, map: "UserSessions_userId_fkey")
 
-  @@index([user_id])
-  @@index([expires_at])
+  @@index([user_id], map: "UserSessions_userId_idx")
+  @@index([expires_at], map: "UserSessions_expiresAt_idx")
 }
 
 model BiometricChallenge {
@@ -371,6 +373,9 @@ model Subscription {
   next_billing_details Json?
   cancellation_reasons CancellationReasons[]
   cancelled_at         DateTime?
+  client_user_agent    String?
+  click_ids            Json?
+  browser_ids          Json?
 
   @@index([user_id, status], map: "idx_subscription_user_status")
 }
@@ -953,4 +958,43 @@ model UserMeta {
 
   @@index([has_reformer_pilates_experience])
   @@index([user_id])
+}
+
+model UserStreak {
+  id                 String    @id @default(uuid())
+  user_id            String    @unique
+  current_streak     Int       @default(0)
+  longest_streak     Int       @default(0)
+  streak_start_date  DateTime?
+  last_attended_week DateTime?
+  is_at_risk         Boolean   @default(false)
+  first_notified_at  DateTime?
+  second_notified_at DateTime?
+  created_at         DateTime  @default(now())
+  updated_at         DateTime  @updatedAt
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([is_at_risk])
+  @@index([last_attended_week])
+}
+
+enum UserStreakEventType {
+  STREAK_ACTIVE  // attendance recorded (streak_value=1 means new start; preceded by FROZEN means restored)
+  STREAK_FROZEN  // missed 1 week — grace period entered
+  STREAK_LOST    // missed 2+ weeks — streak reset to 0
+}
+
+model UserStreakEvent {
+  id           String              @id @default(uuid())
+  user_id      String
+  event_type   UserStreakEventType
+  streak_value Int
+  week_date    DateTime
+  created_at   DateTime            @default(now())
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([event_type])
 }

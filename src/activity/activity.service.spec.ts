@@ -5,11 +5,13 @@ import { DeepMockProxy } from 'jest-mock-extended';
 import { ORIENTATION_CLASS_TYPE_NAME } from 'src/common/constants';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
+import { StreakService } from 'src/streak/streak.service';
 import { buildStudio } from 'test/factories';
 import { freezeTime } from 'test/utils/freeze-time';
 import {
   mockAnalyticsService,
   mockPrismaService,
+  mockStreakService,
 } from 'test/utils/mock-providers';
 import { ActivityService } from './activity.service';
 import {
@@ -22,6 +24,7 @@ describe('ActivityService', () => {
   let service: ActivityService;
   let prismaService: DeepMockProxy<PrismaClient>;
   let analyticsService: AnalyticsService;
+  let streakService: Pick<StreakService, 'handleClassAttended'>;
   let segmentAttendanceQueue: {
     add: jest.Mock;
     getJob: jest.Mock;
@@ -38,6 +41,7 @@ describe('ActivityService', () => {
         ActivityService,
         mockPrismaService(),
         mockAnalyticsService(),
+        mockStreakService(),
         {
           provide: getQueueToken(SEGMENT_ATTENDANCE_QUEUE),
           useValue: queueMock,
@@ -48,6 +52,7 @@ describe('ActivityService', () => {
     service = module.get(ActivityService);
     prismaService = module.get(PrismaService);
     analyticsService = module.get(AnalyticsService);
+    streakService = module.get(StreakService);
     segmentAttendanceQueue = queueMock;
   });
 
@@ -132,6 +137,51 @@ describe('ActivityService', () => {
     });
   });
 
+  describe('handleClassAttendanceSideEffects', () => {
+    it('enqueues attendance sync and updates the streak when studio timezone exists', async () => {
+      await service.handleClassAttendanceSideEffects(
+        'user-1',
+        { id: 'studio-1', timezone: 'Australia/Sydney' },
+        'DoorAccess',
+      );
+
+      expect(segmentAttendanceQueue.add).toHaveBeenCalledWith(
+        SEGMENT_ATTENDANCE_SYNC_JOB,
+        {
+          userId: 'user-1',
+          excludedClassTypes: [],
+        },
+        expect.objectContaining({
+          jobId: getSegmentAttendanceSyncJobId('user-1', []),
+        }),
+      );
+      expect(streakService.handleClassAttended).toHaveBeenCalledWith(
+        'user-1',
+        'Australia/Sydney',
+      );
+    });
+
+    it('still enqueues attendance sync when studio timezone is missing', async () => {
+      await service.handleClassAttendanceSideEffects(
+        'user-1',
+        { id: 'studio-1', timezone: null },
+        'Kisi Webhook',
+      );
+
+      expect(segmentAttendanceQueue.add).toHaveBeenCalledWith(
+        SEGMENT_ATTENDANCE_SYNC_JOB,
+        {
+          userId: 'user-1',
+          excludedClassTypes: [],
+        },
+        expect.objectContaining({
+          jobId: getSegmentAttendanceSyncJobId('user-1', []),
+        }),
+      );
+      expect(streakService.handleClassAttended).not.toHaveBeenCalled();
+    });
+  });
+
   describe('executeSyncAttendanceSegmentTraits', () => {
     freezeTime('2030-01-15T12:00:00.000Z');
 
@@ -211,5 +261,4 @@ describe('ActivityService', () => {
       ).rejects.toThrow('segment identify failed');
     });
   });
-
 });

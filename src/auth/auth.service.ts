@@ -6,6 +6,7 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  InternalServerErrorException,
   Logger,
   NotFoundException,
   UnauthorizedException,
@@ -30,7 +31,13 @@ import { getIdentifyMetrics } from 'src/segment/common/metrics';
 import { UserWithSubscriptionCountry } from 'src/users/types';
 import { EmailDto } from 'src/users/dto/email.dto';
 import { SegmentEventNames } from 'src/segment/common/events';
+import { sanitizeTrackingIds } from 'src/segment/common/tracking-ids';
 import { parseConfigInt } from 'src/helpers/config-parser';
+import {
+  DeviceKeyConfigError,
+  decryptDeviceSecret,
+  encryptDeviceSecret,
+} from './device-key-crypto';
 import {
   SubscriptionItemDto,
   SubscriptionResponseDto,
@@ -41,33 +48,6 @@ type Token = {
   accessToken: string;
   refreshToken: string;
 };
-
-// Keep in sync with CLICK_ID_PARAMS / BROWSER_ID_PARAMS in src/scripts/scripts/pricingWidget.ts
-const ALLOWED_TRACKING_KEYS = new Set([
-  'fbclid',
-  'fbc',
-  'gclid',
-  'gclsrc',
-  'dclid',
-  'ttclid',
-  'msclkid',
-  'li_fat_id',
-  'twclid',
-  'ScCid',
-  'epik',
-  'fbp',
-]);
-
-function sanitizeTrackingIds(raw: object | undefined): Record<string, string> {
-  if (!raw || typeof raw !== 'object') return {};
-  const result: Record<string, string> = {};
-  for (const [key, value] of Object.entries(raw)) {
-    if (ALLOWED_TRACKING_KEYS.has(key) && typeof value === 'string') {
-      result[key] = value;
-    }
-  }
-  return result;
-}
 
 @Injectable()
 export class AuthService {
@@ -330,37 +310,37 @@ export class AuthService {
               invite_flow_type: newUser.inviter?.invite_flow_type ?? null,
             },
           );
-        }
 
-        // Send Facebook CAPI event
-        await this.analyticsService.track(
-          'Order Completed', // default trigger on Segment
-          { userId: newUser.id },
-          {
-            action_source: 'website', // All signups happen on web for now
-            event_time: new Date(), // Date + time of signup
-            user_data: {
-              ...sanitizeTrackingIds(createUserDto.click_ids),
-              ...sanitizeTrackingIds(createUserDto.browser_ids),
-              em: newUser.email.toLowerCase(),
-              fn: newUser.first_name.toLowerCase(),
-              ln: newUser.last_name.toLowerCase(),
-              db: format(newUser.birth_date, 'yyyyMMdd'), // formatted date
-              ph: newUser.phone, // Phone number - must include country code and exclude symbols (e.g. 1234567890)
-              country: newUser.country.name, // Requires lowercase, 2-letter codes
-              client_user_agent: createUserDto.client_user_agent,
-              region_code: newUser.country.country_code,
-              region: newUser.country.name,
+          // Send Facebook CAPI event
+          await this.analyticsService.track(
+            SegmentEventNames.ORDER_COMPLETED,
+            { userId: newUser.id },
+            {
+              action_source: 'website', // All signups happen on web for now
+              event_time: new Date(), // Date + time of signup
+              user_data: {
+                ...sanitizeTrackingIds(createUserDto.click_ids),
+                ...sanitizeTrackingIds(createUserDto.browser_ids),
+                em: newUser.email.toLowerCase(),
+                fn: newUser.first_name.toLowerCase(),
+                ln: newUser.last_name.toLowerCase(),
+                db: format(newUser.birth_date, 'yyyyMMdd'), // formatted date
+                ph: newUser.phone, // Phone number - must include country code and exclude symbols (e.g. 1234567890)
+                country: newUser.country.country_code.toLowerCase(), // Requires lowercase, 2-letter codes
+                client_user_agent: createUserDto.client_user_agent,
+                region_code: newUser.country.country_code,
+                region: newUser.country.name,
+              },
+              content_ids: subscription.subscription_items.map(
+                (i) => i.price.price_id,
+              ), // TikTok property
+              content_type: 'product', // TikTok property
+              description: plan.price.chargebee.name, // TikTok property
+              currency: plan.price.currency, // ISO 4217 string
+              value: plan.price.price / 100.0, // float, e.g. 99.00
             },
-            content_ids: subscription.subscription_items.map(
-              (i) => i.price.price_id,
-            ), // TikTok property
-            content_type: 'product', // TikTok property
-            description: plan.price.chargebee.name, // TikTok property
-            currency: plan.price.currency, // ISO 4217 string
-            value: plan.price.price / 100.0, // float, e.g. 99.00
-          },
-        );
+          );
+        }
       } catch (error) {
         Sentry.getCurrentScope()
           .setTransactionName('Segment')
@@ -723,6 +703,7 @@ export class AuthService {
   async registerDevice(userId: string, deviceId: string) {
     try {
       const secret = crypto.randomBytes(32).toString('base64');
+      const encryptedSecret = encryptDeviceSecret(secret);
 
       await this.prisma.$transaction(async (tx) => {
         const existing = await tx.deviceKey.findUnique({
@@ -738,11 +719,11 @@ export class AuthService {
         if (existing) {
           await tx.deviceKey.update({
             where: { deviceId },
-            data: { secretKey: secret },
+            data: { secretKey: encryptedSecret },
           });
         } else {
           await tx.deviceKey.create({
-            data: { userId, deviceId, secretKey: secret },
+            data: { userId, deviceId, secretKey: encryptedSecret },
           });
         }
       });
@@ -842,10 +823,30 @@ export class AuthService {
         throw new BadRequestException('Device not registered');
       }
 
+      let secretPlain: string;
+      try {
+        secretPlain = decryptDeviceSecret(device.secretKey);
+      } catch (decryptError) {
+        Sentry.withScope((scope) => {
+          scope.setTransactionName('Biometric decrypt device secret');
+          scope.setExtras({ deviceId });
+          Sentry.captureException(decryptError);
+        });
+        // A misconfigured/missing DEVICE_KEY_ENCRYPTION_KEY would make every
+        // biometric login fail identically — surface that as a 5xx so it
+        // pages ops instead of silently looking like millions of bad devices.
+        if (decryptError instanceof DeviceKeyConfigError) {
+          throw new InternalServerErrorException(
+            'Device key decryption unavailable',
+          );
+        }
+        throw new UnauthorizedException('Invalid device key');
+      }
+
       const expected = crypto
         .createHmac(
           'sha256',
-          new Uint8Array(Buffer.from(device.secretKey, 'base64')),
+          new Uint8Array(Buffer.from(secretPlain, 'base64')),
         )
         .update(new Uint8Array(Buffer.from(updated.nonce, 'base64url')))
         .digest('base64');

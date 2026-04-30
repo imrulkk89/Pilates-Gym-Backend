@@ -37,6 +37,7 @@ import { UsersModule } from './users/users.module';
 import { WebhookModule } from './webhook/webhook.module';
 import { PublicModule } from './public/public.module';
 import { ClassRatingModule } from './class-rating/class-rating.module';
+import { StreakModule } from './streak/streak.module';
 
 @Module({
   imports: [
@@ -87,6 +88,7 @@ import { ClassRatingModule } from './class-rating/class-rating.module';
     FeatureFlagModule,
     PublicModule,
     ClassRatingModule,
+    StreakModule,
   ],
   controllers: [AppController],
   providers: [AppService],
