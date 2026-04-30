@@ -205,10 +205,9 @@ export class SchedulerService implements OnModuleInit {
    */
   async schedulePostClassCelebration(params: {
     userId: string;
-    studioId: string | undefined;
     booking: BookingWithClass;
   }): Promise<void> {
-    const { userId, studioId, booking } = params;
+    const { userId, booking } = params;
 
     try {
       const classInstance = booking.class;
@@ -223,7 +222,7 @@ export class SchedulerService implements OnModuleInit {
         {
           user_id: userId,
           booking_id: booking.id,
-          studio_id: studioId,
+          studio_id: booking.studio_id,
           class_type_id: classInstance.class_type_id,
           class_template_id: classInstance.class_template_id,
           start_time: classInstance.start_time,

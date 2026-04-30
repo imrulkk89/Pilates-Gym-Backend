@@ -1266,7 +1266,6 @@ export class WebhookService {
           const lastBooking = filteredBookings[filteredBookings.length - 1];
           void this.schedulerService.schedulePostClassCelebration({
             userId: user.id,
-            studioId: studio?.id,
             booking: lastBooking,
           });
         }

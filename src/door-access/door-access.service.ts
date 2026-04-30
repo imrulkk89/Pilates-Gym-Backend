@@ -413,7 +413,6 @@ export class DoorAccessService {
       ) {
         void this.schedulerService.schedulePostClassCelebration({
           userId: user.id,
-          studioId: studio.id,
           booking:
             bookingAttendedResult.attendedBookings[
               bookingAttendedResult.attendedBookings.length - 1
