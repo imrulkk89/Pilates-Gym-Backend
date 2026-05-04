@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  Patch,
   Post,
   Query,
   Req,
@@ -21,6 +22,7 @@ import {
 import { BulkCreateBookingDto } from './dto/bulk-create-booking.dto';
 import { RemoveBulkBookingDto } from './dto/remove-bulk-booking.dto';
 import { RescheduleBookingDto } from './dto/reschedule-booking.dto';
+import { UpdateCalendarEventDto } from './dto/update-calendar-event.dto';
 import { BookGuard } from './guards/book.guard';
 import { PastClassGuard } from './guards/past-class.guard';
 import { AuditTimestampPipe } from './pipes/audit-timestamp.pipe';
@@ -73,6 +75,21 @@ export class BookingController {
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.bookingService.findById(id);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Patch(':id/calendar-event')
+  updateCalendarEvent(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() dto: UpdateCalendarEventDto,
+  ) {
+    const userId = req.user['sub'];
+    return this.bookingService.updateCalendarEventId(
+      userId,
+      id,
+      dto.calendar_event_id,
+    );
   }
 
   @UseGuards(JwtOrTokenAuthGuard)

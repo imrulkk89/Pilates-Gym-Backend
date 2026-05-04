@@ -9,9 +9,11 @@ import { SEGMENT_ATTENDANCE_QUEUE } from 'src/activity/segment-attendance.consta
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsModule } from 'src/segment/analytics.module';
+import { AnalyticsService } from 'src/segment/analytics.service';
+import { StreakModule } from 'src/streak/streak.module';
 
 /**
- * Minimal module: ActivityService + Prisma + Segment, without Bull workers or Redis.
+ * Minimal module: ActivityService + Prisma + Segment + Streak, without Bull workers or Redis.
  * The queue token is a no-op; only executeSyncAttendanceSegmentTraitsStrict runs in this script.
  */
 @Module({
@@ -19,6 +21,7 @@ import { AnalyticsModule } from 'src/segment/analytics.module';
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
     AnalyticsModule,
+    StreakModule,
   ],
   providers: [
     ActivityService,
@@ -62,6 +65,7 @@ async function main() {
 
   const prisma = app.get(PrismaService);
   const activityService = app.get(ActivityService);
+  const analyticsService = app.get(AnalyticsService);
 
   const PAGE_SIZE = 1000;
   const totalUsers = await prisma.user.count({
@@ -113,6 +117,13 @@ async function main() {
   console.log(
     `Finished: attempted ${attempted}, succeeded ${succeeded}, failed ${failed}.`,
   );
+
+  // Drain Segment's in-memory queue before tearing down; otherwise process.exit
+  // below kills pending batches and no events reach Segment.
+  console.log('Flushing Segment events...');
+  await analyticsService.closeAndFlush();
+  console.log('Segment flush complete.');
+
   await app.close();
 }
 

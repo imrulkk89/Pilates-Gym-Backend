@@ -687,6 +687,7 @@ model Booking {
   user                   User           @relation(fields: [user_id], references: [id])
   credit_record          CreditHistory? @relation(fields: [credit_history_id], references: [id])
   credit_history_id      String?        @unique
+  calendar_event_id      String?
   created_at             DateTime       @default(now())
   updated_at             DateTime       @updatedAt
   activity               Activity[]

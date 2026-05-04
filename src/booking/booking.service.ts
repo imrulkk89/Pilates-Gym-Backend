@@ -512,6 +512,42 @@ export class BookingService {
 
     return results;
   }
+  
+  async updateCalendarEventId(
+    userId: string,
+    bookingId: string,
+    calendarEventId: string | null,
+  ): Promise<Booking> {
+    try {
+      return await this.prismaService.booking.update({
+        where: { id: bookingId, user_id: userId, deleted_at: null },
+        data: { calendar_event_id: calendarEventId },
+      });
+    } catch (error) {
+      // P2025: Prisma's "record not found" error, raised when no row matches
+      // the where clause (i.e. the booking is missing, owned by another user,
+      // or already soft-deleted). Re-read to map it to the right HTTP error.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        const existing = await this.prismaService.booking.findUnique({
+          where: { id: bookingId },
+        });
+        if (!existing || existing.user_id !== userId) {
+          throw new ForbiddenException(
+            'You are not authorized to update this booking.',
+          );
+        }
+        if (existing.deleted_at) {
+          throw new BadRequestException(
+            'This booking has already been cancelled.',
+          );
+        }
+      }
+      throw error;
+    }
+  }
 
   async findById(id: string): Promise<BookingDetails> {
     try {
