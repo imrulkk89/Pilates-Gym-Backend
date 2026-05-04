@@ -80,6 +80,26 @@ export class AnalyticsService {
     }
   }
 
+  /**
+   * Drain the in-memory event queue and await in-flight HTTP requests.
+   * Required for short-lived processes (scripts, jobs) that would otherwise
+   * exit before the SDK's batched flush fires.
+   */
+  async closeAndFlush(timeoutMs = 10_000): Promise<void> {
+    if (!this.isSegmentActivated) return;
+
+    try {
+      await this.analytics.closeAndFlush({ timeout: timeoutMs });
+    } catch (error) {
+      console.log(error);
+
+      Sentry.withScope((scope) => {
+        scope.setTransactionName('Segment: closeAndFlush');
+        Sentry.captureException(error);
+      });
+    }
+  }
+
   async alias(userId: string, previousId: string): Promise<any> {
     const options = {
       userId,
