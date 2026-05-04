@@ -45,6 +45,7 @@ export const buildBooking = (overrides: DeepPartial<Booking> = {}): Booking => {
     is_waitlist: false,
     waitlist_position: null,
     credit_history_id: 'credit-history-1',
+    calendar_event_id: null,
     created_at: now,
     updated_at: now,
     deleted_at: null,
