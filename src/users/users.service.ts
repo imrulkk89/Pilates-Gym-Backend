@@ -1045,9 +1045,7 @@ export class UsersService {
     }
   }
 
-  async removeUser(
-    userId: string,
-  ): Promise<UserWithSubscriptionCountry> {
+  async removeUser(userId: string): Promise<UserWithSubscriptionCountry> {
     const user = await this.prismaService.user.findUnique({
       where: { id: userId },
       include: {

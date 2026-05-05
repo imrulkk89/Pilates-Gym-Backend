@@ -43,6 +43,7 @@ import {
   SubscriptionResponseDto,
 } from 'src/subscriptions/dto/response/subscription-response.dto';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { ActivityService } from 'src/activity/activity.service';
 
 type Token = {
   accessToken: string;
@@ -63,6 +64,7 @@ export class AuthService {
     private readonly subscriptionService: SubscriptionsService,
     private readonly socketlabsService: SocketlabsService,
     private readonly analyticsService: AnalyticsService,
+    private readonly activityService: ActivityService,
   ) {}
 
   // ── Session CRUD ───────────────────────────────────────────────────
@@ -175,7 +177,10 @@ export class AuthService {
 
   // ── Auth flows ─────────────────────────────────────────────────────
 
-  async register(createUserDto: CreateUserDto, meta?: { deviceName?: string; ipAddress?: string }) {
+  async register(
+    createUserDto: CreateUserDto,
+    meta?: { deviceName?: string; ipAddress?: string },
+  ) {
     try {
       //Hash password
       const hashedPassword: string = await this.hashData(
@@ -257,7 +262,11 @@ export class AuthService {
           .captureException(error);
       }
 
-      const token: Token = await this.createSession(newUser.id, newUser.email, meta);
+      const token: Token = await this.createSession(
+        newUser.id,
+        newUser.email,
+        meta,
+      );
 
       const subscription = await this.subscriptionService.findByUserId(
         newUser.id,
@@ -351,6 +360,8 @@ export class AuthService {
         studio_name: subscription.studio.name,
       });
 
+      await this.activityService.syncAttendanceSegmentTraits(newUser.id);
+
       return {
         ...token,
         subscription,
@@ -408,7 +419,10 @@ export class AuthService {
     }
   }
 
-  async login(data: AuthDto, meta?: { deviceName?: string; ipAddress?: string }) {
+  async login(
+    data: AuthDto,
+    meta?: { deviceName?: string; ipAddress?: string },
+  ) {
     const user: User = await this.usersService.findUserByEmail(data.email);
     if (!user)
       throw new BadRequestException(
@@ -460,7 +474,11 @@ export class AuthService {
 
     if (sessionId) {
       session = await this.prisma.userSessions.findFirst({
-        where: { id: sessionId, user_id: userId, expires_at: { gt: new Date() } },
+        where: {
+          id: sessionId,
+          user_id: userId,
+          expires_at: { gt: new Date() },
+        },
         include: { user: { select: { email: true } } },
       });
 
@@ -506,10 +524,7 @@ export class AuthService {
           const accessToken = await this.signJwt(
             payload,
             this.configService.get<string>('JWT_ACCESS_SECRET'),
-            this.configService.get<string>(
-              'JWT_ACCESS_TOKEN_EXPIRES_IN',
-              '8h',
-            ),
+            this.configService.get<string>('JWT_ACCESS_TOKEN_EXPIRES_IN', '8h'),
           );
           return { accessToken, refreshToken };
         } else {
