@@ -55,6 +55,7 @@ type PreflightStudio = Prisma.HomeStudioGetPayload<{
 type StudioWithTimezone = PreflightStudio & {
   timezone: string;
   country_id: string;
+  plan_set_id: string;
 };
 
 type PreflightPlan = Prisma.ChargebeeInfoGetPayload<{
@@ -127,6 +128,10 @@ async function resolvePreflight(
     throw new Error(`Pre-flight: no Country for studio ${studio.id}`);
   }
 
+  if (!studio.plan_set_id) {
+    throw new Error(`Pre-flight: no PlanSet for studio ${studio.id}`);
+  }
+
   const resolvedStudio = studio as StudioWithTimezone;
   const anchorMondayUtc = computeAnchorMonday(now, resolvedStudio.timezone);
 
@@ -137,12 +142,17 @@ async function resolvePreflight(
     throw new Error(`Pre-flight: no Country for studio ${resolvedStudio.id}`);
   }
 
+  const defaultItemWhere = {
+    is_default: true,
+    plan_set_prices: { some: { plan_set_id: resolvedStudio.plan_set_id } },
+  };
+
   const plan = await prisma.chargebeeInfo.findFirst({
     where: {
       name: { contains: 'Lifestyle', mode: 'insensitive' },
-      item_details: { some: { is_default: true } },
+      item_details: { some: defaultItemWhere },
     },
-    include: { item_details: { where: { is_default: true } } },
+    include: { item_details: { where: defaultItemWhere } },
   });
   if (!plan || plan.item_details.length === 0) {
     throw new Error(
