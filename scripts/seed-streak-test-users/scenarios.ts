@@ -2,6 +2,14 @@ export type Scenario = {
   key: string;
   email: string;
   attendedWeekOffsets: number[];
+  /**
+   * Extra Wednesday 09:00 attendances seeded purely to push the user above the
+   * activity-metrics visibility threshold (>= 3 attended classes). These weeks
+   * must be non-consecutive and gapped from `attendedWeekOffsets` so they do
+   * not extend the scripted streak shape if the streak ever gets recomputed
+   * from raw bookings.
+   */
+  fillerAttendedWeekOffsets?: number[];
   finalStreak: {
     current_streak: number;
     longest_streak: number;
@@ -21,6 +29,7 @@ export const SCENARIOS: Scenario[] = [
     key: 'no_streak',
     email: 'streak-test-no-streak@prontotest.com',
     attendedWeekOffsets: [],
+    fillerAttendedWeekOffsets: [-20, -18, -16],
     finalStreak: null,
     events: [],
   },
@@ -28,6 +37,7 @@ export const SCENARIOS: Scenario[] = [
     key: '1_week',
     email: 'streak-test-1-week@prontotest.com',
     attendedWeekOffsets: [0],
+    fillerAttendedWeekOffsets: [-20, -18],
     finalStreak: {
       current_streak: 1,
       longest_streak: 1,
@@ -41,6 +51,7 @@ export const SCENARIOS: Scenario[] = [
     key: '1_week_with_empty_week',
     email: 'streak-test-1-week-with-empty-week@prontotest.com',
     attendedWeekOffsets: [-2],
+    fillerAttendedWeekOffsets: [-20, -18],
     finalStreak: {
       current_streak: 1,
       longest_streak: 1,

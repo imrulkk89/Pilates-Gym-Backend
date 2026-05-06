@@ -1,7 +1,10 @@
-import { getQueueToken } from '@nestjs/bullmq';
+import { ExpressAdapter } from '@bull-board/express';
+import { BullBoardModule } from '@bull-board/nestjs';
+import { BullModule, getQueueToken } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { ScheduleModule } from '@nestjs/schedule';
 import {
   ChargebeeItem,
   Country,
@@ -27,6 +30,7 @@ import { SEGMENT_ATTENDANCE_QUEUE } from 'src/activity/segment-attendance.consta
 import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
 import { AuthModule } from 'src/auth/auth.module';
 import { AuthService } from 'src/auth/auth.service';
+import { CommonModule } from 'src/common/common.module';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -40,7 +44,24 @@ const QUEUE_MOCK = {
 };
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, AuthModule],
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    ScheduleModule.forRoot(),
+    BullModule.forRootAsync({
+      imports: [ConfigModule],
+      useFactory: (configService: ConfigService) => ({
+        connection: {
+          host: configService.getOrThrow('REDIS_HOST', 'localhost'),
+          port: configService.getOrThrow<number>('REDIS_PORT', 6379),
+        },
+      }),
+      inject: [ConfigService],
+    }),
+    BullBoardModule.forRoot({ route: '/queues', adapter: ExpressAdapter }),
+    CommonModule,
+    PrismaModule,
+    AuthModule,
+  ],
   providers: [
     { provide: getQueueToken(SEGMENT_ATTENDANCE_QUEUE), useValue: QUEUE_MOCK },
     { provide: getQueueToken('crons'), useValue: QUEUE_MOCK },
@@ -218,7 +239,7 @@ function buildCreateUserDto(
     last_name: `Test ${scenario.key}`,
     email: scenario.email,
     phone: '+61400000000',
-    password: 'StreakTest123!',
+    password: 'Testing123!',
     status: 'active',
     card_no: '4242424242424242',
     card_exp_month: 10,
@@ -233,7 +254,7 @@ function buildCreateUserDto(
     marketing_sms: false,
     country_id: preflight.country.id,
     billing_period: preflight.defaultItem.period_unit ?? 'month',
-    billing_address: undefined,
+    billing_address: { country: preflight.country.country_code },
     coupon: '',
     accept_terms_privacy: true,
   } as CreateUserDto;
@@ -554,7 +575,11 @@ async function main() {
 
     await cleanupHistoricalFixtures(prisma, user.id);
 
-    for (const weekOffset of scenario.attendedWeekOffsets) {
+    const seedWeekOffsets = [
+      ...scenario.attendedWeekOffsets,
+      ...(scenario.fillerAttendedWeekOffsets ?? []),
+    ];
+    for (const weekOffset of seedWeekOffsets) {
       const weekMondayUtc = addWeeks(anchorMondayUtc, weekOffset);
       const classInstance = await findOrCreateClassInstance(
         prisma,
