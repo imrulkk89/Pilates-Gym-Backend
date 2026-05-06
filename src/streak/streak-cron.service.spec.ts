@@ -178,10 +178,7 @@ describe('StreakCronService', () => {
 
       await service.handleStreakTick();
 
-      expect(streakService.getAtRiskUsers).toHaveBeenCalledWith(
-        'second',
-        UTC_STUDIO.id,
-      );
+      expect(streakService.getAtRiskUsers).toHaveBeenCalledWith(UTC_STUDIO.id);
     });
 
     it('enqueues second-notify jobs for at-risk users', async () => {
@@ -471,10 +468,7 @@ describe('StreakCronService', () => {
       it('triggers Thursday check for NY studio at its local 00:05', async () => {
         await service.handleStreakTick();
 
-        expect(streakService.getAtRiskUsers).toHaveBeenCalledWith(
-          'second',
-          NY_STUDIO.id,
-        );
+        expect(streakService.getAtRiskUsers).toHaveBeenCalledWith(NY_STUDIO.id);
       });
 
       it('does not trigger Monday check on NY Thursday', async () => {

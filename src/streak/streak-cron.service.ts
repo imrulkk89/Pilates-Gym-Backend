@@ -186,7 +186,7 @@ export class StreakCronService {
   private async runThursdayCheck(studioId: string): Promise<void> {
     this.logger.log(`Thursday second-notify check — studio ${studioId}`);
 
-    const users = await this.streakService.getAtRiskUsers('second', studioId);
+    const users = await this.streakService.getAtRiskUsers(studioId);
     if (users.length === 0) return;
 
     await this.notifyQueue.addBulk(

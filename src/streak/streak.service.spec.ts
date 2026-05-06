@@ -706,26 +706,7 @@ describe('StreakService', () => {
   });
 
   describe('getAtRiskUsers', () => {
-    it('returns users with is_at_risk=true and first_notified_at=null for first level', async () => {
-      const atRiskUser = buildUserStreak({
-        is_at_risk: true,
-        first_notified_at: null,
-      });
-      prismaService.userStreak.findMany.mockResolvedValue([atRiskUser]);
-
-      const result = await service.getAtRiskUsers('first', COHORT_STUDIO_ID);
-
-      expect(prismaService.userStreak.findMany).toHaveBeenCalledWith({
-        where: {
-          ...cohortWhere,
-          is_at_risk: true,
-          first_notified_at: null,
-        },
-      });
-      expect(result).toHaveLength(1);
-    });
-
-    it('returns users with is_at_risk=true, first_notified_at set, second_notified_at=null for second level', async () => {
+    it('returns users with is_at_risk=true, first_notified_at set, second_notified_at=null', async () => {
       const atRiskUser = buildUserStreak({
         is_at_risk: true,
         first_notified_at: new Date('2030-01-01T00:00:00.000Z'),
@@ -733,7 +714,7 @@ describe('StreakService', () => {
       });
       prismaService.userStreak.findMany.mockResolvedValue([atRiskUser]);
 
-      const result = await service.getAtRiskUsers('second', COHORT_STUDIO_ID);
+      const result = await service.getAtRiskUsers(COHORT_STUDIO_ID);
 
       expect(prismaService.userStreak.findMany).toHaveBeenCalledWith({
         where: {
