@@ -1,6 +1,8 @@
+import { HttpService } from '@nestjs/axios';
 import { Provider } from '@nestjs/common';
 import { getQueueToken } from '@nestjs/bullmq';
 import { ConfigService } from '@nestjs/config';
+import { of } from 'rxjs';
 import { PrismaClient } from '@prisma/client';
 import { DeepMockProxy, mockDeep } from 'jest-mock-extended';
 import { ActivityService } from 'src/activity/activity.service';
@@ -56,6 +58,17 @@ export const mockConfigService = (
     ConfigService,
     {
       get: jest.fn(),
+    },
+    overrides,
+  );
+
+export const mockHttpService = (
+  overrides: Record<string, any> = {},
+): Provider =>
+  providerWithValue(
+    HttpService,
+    {
+      post: jest.fn().mockReturnValue(of({ data: {} })),
     },
     overrides,
   );
