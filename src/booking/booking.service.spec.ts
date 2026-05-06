@@ -1,6 +1,10 @@
-import { BadRequestException, HttpException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { CreditType, PrismaClient } from '@prisma/client';
+import { CreditType, Prisma, PrismaClient } from '@prisma/client';
 import { DeepMockProxy } from 'jest-mock-extended';
 import { BookingHelperService } from './booking-helper.service';
 import { BookingService } from './booking.service';
@@ -307,6 +311,73 @@ describe('BookingService', () => {
       );
       expect(creditHistoryService.create).not.toHaveBeenCalled();
       expect(schedulerService.createOrUpdateSchedule).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateCalendarEventId', () => {
+    const buildP2025Error = () =>
+      new Prisma.PrismaClientKnownRequestError('Record not found', {
+        code: 'P2025',
+        clientVersion: 'test',
+      });
+
+    it('should update calendar_event_id when booking belongs to user', async () => {
+      prismaService.booking.update.mockResolvedValue(
+        buildBooking({
+          user_id: 'user-1',
+          calendar_event_id: 'ios-event-1',
+        }),
+      );
+
+      const result = await service.updateCalendarEventId(
+        'user-1',
+        'booking-1',
+        'ios-event-1',
+      );
+
+      expect(prismaService.booking.update).toHaveBeenCalledWith({
+        where: { id: 'booking-1', user_id: 'user-1', deleted_at: null },
+        data: { calendar_event_id: 'ios-event-1' },
+      });
+      expect(result.calendar_event_id).toBe('ios-event-1');
+    });
+
+    it('clears calendar_event_id when null is passed', async () => {
+      prismaService.booking.update.mockResolvedValue(
+        buildBooking({ calendar_event_id: null }),
+      );
+
+      await service.updateCalendarEventId('user-1', 'booking-1', null);
+
+      expect(prismaService.booking.update).toHaveBeenCalledWith({
+        where: { id: 'booking-1', user_id: 'user-1', deleted_at: null },
+        data: { calendar_event_id: null },
+      });
+    });
+
+    it('throws ForbiddenException when user does not own booking', async () => {
+      prismaService.booking.update.mockRejectedValue(buildP2025Error());
+      prismaService.booking.findUnique.mockResolvedValue(
+        buildBooking({ user_id: 'other-user' }),
+      );
+
+      await expect(
+        service.updateCalendarEventId('user-1', 'booking-1', 'e1'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('throws BadRequestException when booking is cancelled', async () => {
+      prismaService.booking.update.mockRejectedValue(buildP2025Error());
+      prismaService.booking.findUnique.mockResolvedValue(
+        buildBooking({
+          user_id: 'user-1',
+          deleted_at: new Date('2030-01-01T00:00:00.000Z'),
+        }),
+      );
+
+      await expect(
+        service.updateCalendarEventId('user-1', 'booking-1', 'e1'),
+      ).rejects.toBeInstanceOf(BadRequestException);
     });
   });
 

@@ -14,6 +14,7 @@ describe('BookingController', () => {
     removeSingleBooking: jest.Mock;
     adminBookingCreate: jest.Mock;
     removeBookingsBetweenDates: jest.Mock;
+    updateCalendarEventId: jest.Mock;
   };
 
   freezeTime();
@@ -26,6 +27,7 @@ describe('BookingController', () => {
       removeSingleBooking: jest.fn(),
       adminBookingCreate: jest.fn(),
       removeBookingsBetweenDates: jest.fn(),
+      updateCalendarEventId: jest.fn(),
     };
 
     controller = new BookingController(bookingService as any);
@@ -58,6 +60,20 @@ describe('BookingController', () => {
     controller.findOne('booking-1');
 
     expect(bookingService.findById).toHaveBeenCalledWith('booking-1');
+  });
+
+  it('updateCalendarEvent extracts userId and delegates to service', () => {
+    const req = { user: { sub: 'user-1' } } as any;
+
+    controller.updateCalendarEvent(req, 'booking-1', {
+      calendar_event_id: 'event-abc',
+    });
+
+    expect(bookingService.updateCalendarEventId).toHaveBeenCalledWith(
+      'user-1',
+      'booking-1',
+      'event-abc',
+    );
   });
 
   it('remove delegates to bookingService.removeSingleBooking', () => {
