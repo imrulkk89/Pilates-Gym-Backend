@@ -37,8 +37,8 @@ export class ActivityController {
   }
 
   @UseGuards(JwtOrTokenAuthGuard)
-  @Post('admin-check-in')
-  adminCheckIn(@Req() req: Request, @Body() body: AdminCheckInDto) {
+  @Post('admin-check-in-side-effects')
+  adminCheckInSideEffects(@Req() req: Request, @Body() body: AdminCheckInDto) {
     const authenticatedSub = req.user?.['sub'] as string | undefined;
     const isAdminBackendRequest = Boolean(req.headers['x-api-key']);
 
