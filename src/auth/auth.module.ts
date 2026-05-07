@@ -9,6 +9,7 @@ import { UsersModule } from 'src/users/users.module';
 import { SubscriptionsModule } from 'src/subscriptions/subscriptions.module';
 import { SocketlabsModule } from 'src/socketlabs/socketlabs.module';
 import { AnalyticsModule } from 'src/segment/analytics.module';
+import { ProveSourceModule } from 'src/provesource/provesource.module';
 import { ActivityModule } from 'src/activity/activity.module';
 
 @Module({
@@ -19,6 +20,7 @@ import { ActivityModule } from 'src/activity/activity.module';
     SubscriptionsModule,
     SocketlabsModule,
     AnalyticsModule,
+    ProveSourceModule,
     ActivityModule,
   ],
   controllers: [AuthController],

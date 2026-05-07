@@ -1,16 +1,14 @@
 import { ForbiddenException, BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { Prisma, PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient, PriceType } from '@prisma/client';
 import { DeepMockProxy } from 'jest-mock-extended';
 import * as argon2 from 'argon2';
 import { AuthService } from './auth.service';
 import { UsersService } from 'src/users/users.service';
 import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
-import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
-import { AnalyticsService } from 'src/segment/analytics.service';
+import { ProveSourceService } from 'src/provesource/provesource.service';
 import { buildUser, buildUserSession } from 'test/factories';
 import {
   mockPrismaService,
@@ -104,6 +102,7 @@ describe('AuthService', () => {
         }),
         mockSocketlabsService(),
         mockAnalyticsService(),
+        { provide: ProveSourceService, useValue: { trackSignup: jest.fn() } },
         { provide: UsersService, useValue: usersService },
         { provide: JwtService, useValue: jwtService },
         { provide: SubscriptionsService, useValue: subscriptionService },
@@ -286,7 +285,10 @@ describe('AuthService', () => {
 
     it('falls back to scanning all sessions when sid is undefined (legacy)', async () => {
       const session = {
-        ...buildUserSession({ id: 'migrated-session', user_id: 'user-1' } as any),
+        ...buildUserSession({
+          id: 'migrated-session',
+          user_id: 'user-1',
+        } as any),
         user: { email: 'test@example.com' },
       };
       prismaService.userSessions.findMany.mockResolvedValue([session as any]);
@@ -415,10 +417,13 @@ describe('AuthService', () => {
     });
 
     it('rethrows non-not-found Prisma errors', async () => {
-      const other = new Prisma.PrismaClientKnownRequestError('Unique constraint', {
-        code: 'P2002',
-        clientVersion: 'test',
-      });
+      const other = new Prisma.PrismaClientKnownRequestError(
+        'Unique constraint',
+        {
+          code: 'P2002',
+          clientVersion: 'test',
+        },
+      );
       prismaService.userSessions.delete.mockRejectedValue(other);
 
       await expect(service.deleteSession('session-1', 'user-1')).rejects.toBe(
@@ -599,6 +604,85 @@ describe('AuthService', () => {
       const [refreshPayload] = jwtService.signAsync.mock.calls[1];
       expect(accessPayload.sid).toBe('session-1');
       expect(refreshPayload.sid).toBe('session-1');
+    });
+  });
+
+  describe('register', () => {
+    it('invokes ProveSourceService.trackSignup with the expected payload', async () => {
+      const proveSourceService = (service as any).proveSourceService as {
+        trackSignup: jest.Mock;
+      };
+
+      const createdAt = new Date('2030-01-01T00:00:00.000Z');
+      const newUser = {
+        ...buildUser({
+          id: 'user-1',
+          email: 'newbie@example.com',
+          first_name: 'New',
+          last_name: 'Bie',
+          created_at: createdAt,
+        }),
+        country: { name: 'Australia', country_code: 'AU' },
+        subscription: { studio: { name: 'Test Studio' }, initial_status: null },
+        inviter: null,
+      };
+      usersService.create.mockResolvedValue(newUser);
+
+      subscriptionService.findByUserId.mockResolvedValue({
+        subscription_items: [
+          {
+            type: PriceType.PLAN,
+            price: {
+              price_id: 'price-1',
+              currency: 'AUD',
+              price: 9900,
+              chargebee: { name: 'Lifestyle Plan' },
+            },
+          },
+        ],
+        studio: { name: 'Test Studio', capacity_settings: {} },
+        studio_id: 'studio-1',
+        billing_period: 'monthly',
+        all_access: null,
+        created_at: createdAt,
+        start_date: createdAt,
+        end_date: null,
+        status: 'pending',
+        user: {
+          id: 'user-1',
+          country: { name: 'Australia', country_code: 'AU' },
+        },
+      });
+
+      prismaService.userSessions.count.mockResolvedValue(0);
+      prismaService.userSessions.create.mockResolvedValue(
+        buildUserSession() as any,
+      );
+
+      // sendWelcomeEmail isn't on the shared SocketLabs mock; stub it inline so
+      // register() can finish without throwing into the outer Sentry catch.
+      (service as any).socketlabsService.sendWelcomeEmail = jest
+        .fn()
+        .mockResolvedValue(undefined);
+
+      await service.register({
+        email: 'newbie@example.com',
+        password: 'Password1!',
+        first_name: 'New',
+        last_name: 'Bie',
+      } as any);
+
+      expect(proveSourceService.trackSignup).toHaveBeenCalledTimes(1);
+      expect(proveSourceService.trackSignup).toHaveBeenCalledWith(
+        'user-1',
+        expect.objectContaining({
+          email: 'newbie@example.com',
+          firstName: 'New',
+          lastName: 'Bie',
+          timestamp: createdAt.getTime(),
+          productName: 'Lifestyle Plan',
+        }),
+      );
     });
   });
 });

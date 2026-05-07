@@ -26,6 +26,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
+import { ProveSourceService } from 'src/provesource/provesource.service';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
 import { getIdentifyMetrics } from 'src/segment/common/metrics';
 import { UserWithSubscriptionCountry } from 'src/users/types';
@@ -64,6 +65,7 @@ export class AuthService {
     private readonly subscriptionService: SubscriptionsService,
     private readonly socketlabsService: SocketlabsService,
     private readonly analyticsService: AnalyticsService,
+    private readonly proveSourceService: ProveSourceService,
     private readonly activityService: ActivityService,
   ) {}
 
@@ -355,6 +357,20 @@ export class AuthService {
           .setTransactionName('Segment')
           .captureException(error);
       }
+
+      // Send signup event to ProveSource (social proof on marketing site).
+      // ProveSourceService is self-contained: gates on USE_PROVESOURCE + production
+      // and swallows all errors. Safe to call without a try/catch.
+      const provesourcePlan = subscription.subscription_items.find(
+        (i: SubscriptionItemDto) => i.type === PriceType.PLAN,
+      );
+      void this.proveSourceService.trackSignup(newUser.id, {
+        email: newUser.email,
+        firstName: newUser.first_name,
+        lastName: newUser.last_name,
+        timestamp: newUser.created_at.getTime(),
+        productName: provesourcePlan?.price?.chargebee?.name,
+      });
 
       await this.socketlabsService.sendWelcomeEmail(newUser, {
         studio_name: subscription.studio.name,
