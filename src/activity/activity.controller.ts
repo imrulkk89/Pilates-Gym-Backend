@@ -30,12 +30,6 @@ export class ActivityController {
     return this.activityService.getUserActivityMetrics(userWithStudio);
   }
 
-  @UseGuards(AccessTokenGuard)
-  @Get('streak')
-  getStreak(@UserStudio(UserStudioPipe) userWithStudio: UserWithStudio) {
-    return this.activityService.getStreakData(userWithStudio.userId);
-  }
-
   @UseGuards(JwtOrTokenAuthGuard)
   @Post('admin-check-in-side-effects')
   adminCheckInSideEffects(@Req() req: Request, @Body() body: AdminCheckInDto) {

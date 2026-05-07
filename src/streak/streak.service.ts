@@ -259,20 +259,7 @@ export class StreakService {
     return atRiskUsers;
   }
 
-  async getAtRiskUsers(
-    notificationLevel: 'first' | 'second',
-    studioId: string,
-  ): Promise<UserStreak[]> {
-    if (notificationLevel === 'first') {
-      return this.prisma.userStreak.findMany({
-        where: {
-          ...this.streakCohortWhere(studioId),
-          is_at_risk: true,
-          first_notified_at: null,
-        },
-      });
-    }
-
+  async getAtRiskUsers(studioId: string): Promise<UserStreak[]> {
     return this.prisma.userStreak.findMany({
       where: {
         ...this.streakCohortWhere(studioId),
