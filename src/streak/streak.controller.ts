@@ -1,13 +1,9 @@
 import { Controller, ForbiddenException, Get } from '@nestjs/common';
 import { StreakCronService } from './streak-cron.service';
-import { StreakService } from './streak.service';
 
 @Controller('streak')
 export class StreakController {
-  constructor(
-    private readonly streakService: StreakService,
-    private readonly streakCronService: StreakCronService,
-  ) {}
+  constructor(private readonly streakCronService: StreakCronService) {}
   /**
    * Manually triggers the Monday streak check (freeze / loss evaluation +
    * first-notify enqueue) for all studios.

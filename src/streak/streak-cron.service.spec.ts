@@ -304,6 +304,25 @@ describe('StreakCronService', () => {
       await service.handleStreakTick();
 
       expect(prismaService.$executeRaw).toHaveBeenCalledTimes(1);
+      expect(prismaService.$executeRaw).toHaveBeenCalledWith(
+        expect.arrayContaining([expect.stringContaining('pg_advisory_unlock')]),
+        'streak-cron-tick-v1',
+      );
+    });
+
+    it('releases advisory lock even when studio processing throws', async () => {
+      prismaService.$queryRaw.mockResolvedValue([{ acquired: true }] as any);
+      prismaService.homeStudio.findMany.mockRejectedValueOnce(
+        new Error('db error'),
+      );
+
+      await expect(service.handleStreakTick()).rejects.toThrow('db error');
+
+      expect(prismaService.$executeRaw).toHaveBeenCalledTimes(1);
+      expect(prismaService.$executeRaw).toHaveBeenCalledWith(
+        expect.arrayContaining([expect.stringContaining('pg_advisory_unlock')]),
+        'streak-cron-tick-v1',
+      );
     });
   });
 

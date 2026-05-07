@@ -3,12 +3,12 @@ import { PrismaClient } from '@prisma/client';
 import { DeepMockProxy } from 'jest-mock-extended';
 import { NotificationsService } from 'src/notifications/notifications.service';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { StreakNotificationProcessor } from './streak-notification.processor';
+import { freezeTime } from 'test/utils/freeze-time';
 import {
   mockNotificationsService,
   mockPrismaService,
 } from 'test/utils/mock-providers';
-import { freezeTime } from 'test/utils/freeze-time';
+import { StreakNotificationProcessor } from './streak-notification.processor';
 
 const FROZEN_NOW = '2030-01-07T00:05:00.000Z';
 
@@ -91,6 +91,28 @@ describe('StreakNotificationProcessor', () => {
 
       expect(notificationsService.create).not.toHaveBeenCalled();
     });
+
+    it('rolls back claim and rethrows when notification send fails', async () => {
+      prismaService.userStreak.updateMany
+        .mockResolvedValueOnce({ count: 1 }) // claim
+        .mockResolvedValueOnce({ count: 1 }); // rollback
+      notificationsService.create.mockRejectedValueOnce(
+        new Error('push failed'),
+      );
+
+      await expect(
+        processor.process(makeFirstNotifyJob({ userId: 'u-1' })),
+      ).rejects.toThrow('push failed');
+
+      expect(prismaService.userStreak.updateMany).toHaveBeenCalledTimes(2);
+      expect(prismaService.userStreak.updateMany).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          where: { user_id: 'u-1', first_notified_at: new Date(FROZEN_NOW) },
+          data: { first_notified_at: null },
+        }),
+      );
+    });
   });
 
   describe('process — second-notify', () => {
@@ -138,6 +160,30 @@ describe('StreakNotificationProcessor', () => {
       );
 
       expect(notificationsService.create).not.toHaveBeenCalled();
+    });
+
+    it('rolls back claim and rethrows when notification send fails', async () => {
+      prismaService.userStreak.updateMany
+        .mockResolvedValueOnce({ count: 1 }) // claim
+        .mockResolvedValueOnce({ count: 1 }); // rollback
+      notificationsService.create.mockRejectedValueOnce(
+        new Error('push failed'),
+      );
+
+      await expect(
+        processor.process(
+          makeSecondNotifyJob({ userId: 'u-1', userStreakId: 'us-1' }),
+        ),
+      ).rejects.toThrow('push failed');
+
+      expect(prismaService.userStreak.updateMany).toHaveBeenCalledTimes(2);
+      expect(prismaService.userStreak.updateMany).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          where: { id: 'us-1', second_notified_at: new Date(FROZEN_NOW) },
+          data: { second_notified_at: null },
+        }),
+      );
     });
   });
 
