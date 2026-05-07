@@ -1,4 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { ChargebeeModule } from 'src/chargebee/chargebee.module';
@@ -21,7 +21,7 @@ import { BookingModule } from 'src/booking/booking.module';
     PrismaModule,
     ChargebeeModule,
     SubscriptionsModule,
-    forwardRef(() => BookingModule),
+    BookingModule,
     PauseModule,
     DnsModule,
     KisiModule,
