@@ -196,6 +196,11 @@ export class UsersService {
           regular_credits: selectedPlan.total_class,
           country_id: createUserDto.country_id,
           billing_address: createUserDto.billing_address,
+          address_line_1: createUserDto.address_line_1,
+          address_line_2: createUserDto.address_line_2,
+          town_suburb: createUserDto.town_suburb,
+          state: createUserDto.state,
+          postcode: createUserDto.postcode,
         },
         include: {
           country: {
