@@ -127,6 +127,71 @@ function computeAnchorMonday(now: Date, timezone: string): Date {
 }
 
 /**
+ * Selects the seed target studio with a 3-tier fallback so QA can seed
+ * deterministically against `West Plano` (preferred), the oldest US studio,
+ * or as a last resort the oldest non-archived studio (legacy behaviour).
+ *
+ * All tiers require `archived_at: null` and a non-null timezone so downstream
+ * preflight checks remain valid.
+ *
+ * We use a US Studio to enable check-in's via Verkada, which is easier to test with.
+ */
+async function findTargetStudio(
+  prisma: PrismaService,
+): Promise<PreflightStudio | null> {
+  const baseWhere: Prisma.HomeStudioWhereInput = {
+    archived_at: null,
+    timezone: { not: null },
+  };
+  const include = {
+    booking_settings: true,
+    capacity_settings: true,
+  } as const;
+
+  const westPlano = await prisma.homeStudio.findFirst({
+    where: {
+      ...baseWhere,
+      name: { equals: 'West Plano', mode: 'insensitive' },
+    },
+    orderBy: { created_at: 'asc' },
+    include,
+  });
+  if (westPlano) {
+    console.log(
+      `Studio target: West Plano (id=${westPlano.id}, tz=${westPlano.timezone})`,
+    );
+    return westPlano;
+  }
+
+  const firstUs = await prisma.homeStudio.findFirst({
+    where: {
+      ...baseWhere,
+      country: { country_code: 'US' },
+    },
+    orderBy: { created_at: 'asc' },
+    include,
+  });
+  if (firstUs) {
+    console.log(
+      `Studio target: first US studio "${firstUs.name}" (id=${firstUs.id}, tz=${firstUs.timezone})`,
+    );
+    return firstUs;
+  }
+
+  const fallback = await prisma.homeStudio.findFirst({
+    where: baseWhere,
+    orderBy: { created_at: 'asc' },
+    include,
+  });
+  if (fallback) {
+    console.log(
+      `Studio target: fallback oldest studio "${fallback.name}" (id=${fallback.id}, tz=${fallback.timezone})`,
+    );
+  }
+  return fallback;
+}
+
+/**
  * Resolves the shared seed dependencies once and fails before mutating data if
  * the environment cannot support every historical Wednesday 09:00 fixture.
  */
@@ -134,11 +199,7 @@ async function resolvePreflight(
   prisma: PrismaService,
   now: Date,
 ): Promise<Preflight> {
-  const studio = await prisma.homeStudio.findFirst({
-    where: { archived_at: null, timezone: { not: null } },
-    orderBy: { created_at: 'asc' },
-    include: { booking_settings: true, capacity_settings: true },
-  });
+  const studio = await findTargetStudio(prisma);
 
   if (!studio || !studio.timezone) {
     throw new Error('Pre-flight: no active HomeStudio with timezone');
