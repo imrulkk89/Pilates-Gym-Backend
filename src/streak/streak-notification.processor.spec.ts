@@ -150,6 +150,20 @@ describe('StreakNotificationProcessor', () => {
         streakService.userHasScheduledBookingThisWeek,
       ).toHaveBeenCalledWith('u-1', STUDIO_ID);
     });
+
+    it('skips booking check and continues when studioId is absent (legacy job payload)', async () => {
+      prismaService.userStreak.updateMany.mockResolvedValue({ count: 1 });
+      notificationsService.create.mockResolvedValue(null as any);
+
+      await processor.process(
+        makeFirstNotifyJob({ userId: 'u-1', studioId: undefined as any }),
+      );
+
+      expect(
+        streakService.userHasScheduledBookingThisWeek,
+      ).not.toHaveBeenCalled();
+      expect(notificationsService.create).toHaveBeenCalled();
+    });
   });
 
   describe('process — second-notify', () => {
@@ -246,6 +260,24 @@ describe('StreakNotificationProcessor', () => {
       expect(
         streakService.userHasScheduledBookingThisWeek,
       ).toHaveBeenCalledWith('u-1', STUDIO_ID);
+    });
+
+    it('skips booking check and continues when studioId is absent (legacy job payload)', async () => {
+      prismaService.userStreak.updateMany.mockResolvedValue({ count: 1 });
+      notificationsService.create.mockResolvedValue(null as any);
+
+      await processor.process(
+        makeSecondNotifyJob({
+          userId: 'u-1',
+          userStreakId: 'us-1',
+          studioId: undefined as any,
+        }),
+      );
+
+      expect(
+        streakService.userHasScheduledBookingThisWeek,
+      ).not.toHaveBeenCalled();
+      expect(notificationsService.create).toHaveBeenCalled();
     });
   });
 

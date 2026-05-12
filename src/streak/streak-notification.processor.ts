@@ -60,7 +60,11 @@ export class StreakNotificationProcessor extends WorkerHost {
   private async handleFirstNotify(job: Job<FirstNotifyJobData>): Promise<void> {
     const { userId, studioId } = job.data;
 
-    if (
+    if (!studioId) {
+      this.logger.warn(
+        `first-notify job missing studioId for user ${userId}; continuing without booking-week suppression`,
+      );
+    } else if (
       await this.streakService.userHasScheduledBookingThisWeek(userId, studioId)
     ) {
       this.logger.debug(
@@ -120,7 +124,11 @@ export class StreakNotificationProcessor extends WorkerHost {
   ): Promise<void> {
     const { userId, userStreakId, studioId } = job.data;
 
-    if (
+    if (!studioId) {
+      this.logger.warn(
+        `second-notify job missing studioId for user ${userId}; continuing without booking-week suppression`,
+      );
+    } else if (
       await this.streakService.userHasScheduledBookingThisWeek(userId, studioId)
     ) {
       this.logger.debug(
