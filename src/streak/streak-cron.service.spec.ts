@@ -15,20 +15,20 @@ import { StreakService } from './streak.service';
 
 const QUEUE_TOKEN = getQueueToken('streak-notifications');
 
-/** Monday 2030-01-07 00:05:00 UTC — triggers Monday window for UTC studios. */
-const MONDAY_WINDOW = '2030-01-07T00:05:00.000Z';
-/** Thursday 2030-01-10 00:05:00 UTC — triggers Thursday window for UTC studios. */
-const THURSDAY_WINDOW = '2030-01-10T00:05:00.000Z';
+/** Monday 2030-01-07 08:00:00 UTC — triggers Monday window for UTC studios. */
+const MONDAY_WINDOW = '2030-01-07T08:00:00.000Z';
+/** Thursday 2030-01-10 08:00:00 UTC — triggers Thursday window for UTC studios. */
+const THURSDAY_WINDOW = '2030-01-10T08:00:00.000Z';
 /** Monday 2030-01-07 06:00:00 UTC — outside any window. */
 const OUTSIDE_WINDOW = '2030-01-07T06:00:00.000Z';
 /**
- * Monday 2030-01-07 05:05:00 UTC — Monday 00:05 EST (UTC-5, US winter).
- * At this instant UTC Monday 00:05 has already passed, so UTC studios would
- * already be idempotency-locked; NY studio fires here for the first time.
+ * Monday 2030-01-07 13:00:00 UTC — Monday 08:00 EST (UTC-5, US winter).
+ * NY hits the Mon 08:00–08:59 local window here; UTC studios at the same tick
+ * are already past their local 8th hour on that calendar date.
  */
-const NY_MONDAY_WINDOW = '2030-01-07T05:05:00.000Z';
-/** Thursday 2030-01-10 05:05:00 UTC — Thursday 00:05 EST (UTC-5, US winter). */
-const NY_THURSDAY_WINDOW = '2030-01-10T05:05:00.000Z';
+const NY_MONDAY_WINDOW = '2030-01-07T13:00:00.000Z';
+/** Thursday 2030-01-10 13:00:00 UTC — Thursday 08:00 EST (UTC-5, US winter). */
+const NY_THURSDAY_WINDOW = '2030-01-10T13:00:00.000Z';
 
 const UTC_STUDIO = { id: 'studio-1', timezone: 'UTC' };
 const AEST_STUDIO = { id: 'studio-2', timezone: 'Australia/Sydney' };
@@ -241,7 +241,7 @@ describe('StreakCronService', () => {
       prismaService.homeStudio.findMany.mockResolvedValue([UTC_STUDIO] as any);
     });
 
-    it('does not run any streak check when time is outside Monday/Thursday 00:05', async () => {
+    it('does not run any streak check when time is outside Monday/Thursday 08:00 local hour', async () => {
       await service.handleStreakTick();
 
       expect(streakService.processWeeklyStreakCheck).not.toHaveBeenCalled();
@@ -376,8 +376,8 @@ describe('StreakCronService', () => {
   describe('handleStreakTick — AEST studio time zone (UTC+10 / +11 DST)', () => {
     /**
      * 2030-01-07 is in Australian summer (DST active → UTC+11).
-     * Local Monday 00:05 AEDT = 2030-01-06T13:05:00.000Z (Sunday UTC).
-     * So this UTC Monday window should NOT trigger the AEST studio.
+     * At UTC Mon 08:00, Sydney local is Mon 19:00 AEDT — outside the Mon 08:00
+     * local hour window, so the AEST studio must not run.
      */
     freezeTime(MONDAY_WINDOW);
 
@@ -393,7 +393,7 @@ describe('StreakCronService', () => {
       prismaService.homeStudio.findMany.mockResolvedValue([AEST_STUDIO] as any);
     });
 
-    it('does NOT trigger Monday check for AEST studio when UTC is Monday 00:05', async () => {
+    it('does NOT trigger Monday check for AEST studio when local hour is not 08:00', async () => {
       await service.handleStreakTick();
 
       expect(streakService.processWeeklyStreakCheck).not.toHaveBeenCalled();
@@ -403,14 +403,13 @@ describe('StreakCronService', () => {
   describe('handleStreakTick — US Eastern studio time zone (UTC-5 in winter)', () => {
     /**
      * 2030-01-07 is US winter (EST active → UTC-5).
-     * At UTC Monday 00:05, NY local time is Sunday 2030-01-06 19:05 EST — window
-     * must NOT fire.
-     * At UTC 05:05 on the same Monday, NY local time is Monday 00:05 EST — window
-     * MUST fire.
+     * At UTC Mon 08:00, NY local is Mon 03:00 EST — outside the Mon 08:00 local
+     * hour, so the window must NOT fire.
+     * At UTC Mon 13:00, NY local is Mon 08:00 EST — window MUST fire.
      * This exercises the negative-offset code path that AEST (positive) does not.
      */
 
-    describe('when UTC tick is Monday 00:05 (Sunday night in NY)', () => {
+    describe('when UTC tick is Monday 08:00 (early morning in NY, outside local 8th hour)', () => {
       freezeTime(MONDAY_WINDOW);
 
       beforeEach(async () => {
@@ -426,14 +425,14 @@ describe('StreakCronService', () => {
         prismaService.homeStudio.findMany.mockResolvedValue([NY_STUDIO] as any);
       });
 
-      it('does NOT trigger Monday check for NY studio when UTC is Monday 00:05', async () => {
+      it('does NOT trigger Monday check for NY studio when local hour is not 08:00', async () => {
         await service.handleStreakTick();
 
         expect(streakService.processWeeklyStreakCheck).not.toHaveBeenCalled();
       });
     });
 
-    describe('when UTC tick is Monday 05:05 (Monday 00:05 EST)', () => {
+    describe('when UTC tick is Monday 13:00 (Monday 08:00 EST)', () => {
       freezeTime(NY_MONDAY_WINDOW);
 
       beforeEach(async () => {
@@ -451,7 +450,7 @@ describe('StreakCronService', () => {
         streakService.processWeeklyStreakCheck.mockResolvedValue([]);
       });
 
-      it('triggers Monday check for NY studio at its local 00:05', async () => {
+      it('triggers Monday check for NY studio at its local 08:00 hour', async () => {
         await service.handleStreakTick();
 
         expect(streakService.processWeeklyStreakCheck).toHaveBeenCalledWith(
@@ -466,7 +465,7 @@ describe('StreakCronService', () => {
       });
     });
 
-    describe('when UTC tick is Thursday 05:05 (Thursday 00:05 EST)', () => {
+    describe('when UTC tick is Thursday 13:00 (Thursday 08:00 EST)', () => {
       freezeTime(NY_THURSDAY_WINDOW);
 
       beforeEach(async () => {
@@ -484,7 +483,7 @@ describe('StreakCronService', () => {
         streakService.getAtRiskUsers.mockResolvedValue([]);
       });
 
-      it('triggers Thursday check for NY studio at its local 00:05', async () => {
+      it('triggers Thursday check for NY studio at its local 08:00 hour', async () => {
         await service.handleStreakTick();
 
         expect(streakService.getAtRiskUsers).toHaveBeenCalledWith(NY_STUDIO.id);
