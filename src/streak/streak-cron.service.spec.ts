@@ -88,19 +88,52 @@ describe('StreakCronService', () => {
       const user1 = buildUserStreak({ user_id: 'u-1', is_at_risk: true });
       const user2 = buildUserStreak({ user_id: 'u-2', is_at_risk: true });
       streakService.processWeeklyStreakCheck.mockResolvedValue([user1, user2]);
+      streakService.filterUsersWithoutBookingThisWeek.mockResolvedValue([
+        user1,
+        user2,
+      ]);
 
       await service.handleStreakTick();
 
       expect(notifyQueue.addBulk).toHaveBeenCalledWith([
         expect.objectContaining({
           name: 'first-notify',
-          data: { userId: 'u-1' },
+          data: { userId: 'u-1', studioId: UTC_STUDIO.id },
         }),
         expect.objectContaining({
           name: 'first-notify',
-          data: { userId: 'u-2' },
+          data: { userId: 'u-2', studioId: UTC_STUDIO.id },
         }),
       ]);
+    });
+
+    it('suppresses first-notify for users who have a booking this week', async () => {
+      const user1 = buildUserStreak({ user_id: 'u-1', is_at_risk: true });
+      const user2 = buildUserStreak({ user_id: 'u-2', is_at_risk: true });
+      streakService.processWeeklyStreakCheck.mockResolvedValue([user1, user2]);
+      // u-1 has a booking — only u-2 gets through the filter
+      streakService.filterUsersWithoutBookingThisWeek.mockResolvedValue([
+        user2,
+      ]);
+
+      await service.handleStreakTick();
+
+      expect(notifyQueue.addBulk).toHaveBeenCalledWith([
+        expect.objectContaining({
+          name: 'first-notify',
+          data: expect.objectContaining({ userId: 'u-2' }),
+        }),
+      ]);
+    });
+
+    it('does not enqueue when all at-risk users have a booking this week', async () => {
+      const user1 = buildUserStreak({ user_id: 'u-1', is_at_risk: true });
+      streakService.processWeeklyStreakCheck.mockResolvedValue([user1]);
+      streakService.filterUsersWithoutBookingThisWeek.mockResolvedValue([]);
+
+      await service.handleStreakTick();
+
+      expect(notifyQueue.addBulk).not.toHaveBeenCalled();
     });
 
     it('does not call addBulk when no users are at risk', async () => {
@@ -178,7 +211,10 @@ describe('StreakCronService', () => {
 
       await service.handleStreakTick();
 
-      expect(streakService.getAtRiskUsers).toHaveBeenCalledWith(UTC_STUDIO.id);
+      expect(streakService.getAtRiskUsers).toHaveBeenCalledWith(
+        UTC_STUDIO.id,
+        UTC_STUDIO.timezone,
+      );
     });
 
     it('enqueues second-notify jobs for at-risk users', async () => {
@@ -191,11 +227,19 @@ describe('StreakCronService', () => {
       expect(notifyQueue.addBulk).toHaveBeenCalledWith([
         expect.objectContaining({
           name: 'second-notify',
-          data: { userId: 'u-1', userStreakId: user1.id },
+          data: {
+            userId: 'u-1',
+            userStreakId: user1.id,
+            studioId: UTC_STUDIO.id,
+          },
         }),
         expect.objectContaining({
           name: 'second-notify',
-          data: { userId: 'u-2', userStreakId: user2.id },
+          data: {
+            userId: 'u-2',
+            userStreakId: user2.id,
+            studioId: UTC_STUDIO.id,
+          },
         }),
       ]);
     });
@@ -486,7 +530,10 @@ describe('StreakCronService', () => {
       it('triggers Thursday check for NY studio at its local 08:00 hour', async () => {
         await service.handleStreakTick();
 
-        expect(streakService.getAtRiskUsers).toHaveBeenCalledWith(NY_STUDIO.id);
+        expect(streakService.getAtRiskUsers).toHaveBeenCalledWith(
+          NY_STUDIO.id,
+          NY_STUDIO.timezone,
+        );
       });
 
       it('does not trigger Monday check on NY Thursday', async () => {

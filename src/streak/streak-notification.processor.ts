@@ -3,14 +3,17 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { NotificationsService } from 'src/notifications/notifications.service';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { StreakService } from './streak.service';
 
 export interface FirstNotifyJobData {
   userId: string;
+  studioId: string;
 }
 
 export interface SecondNotifyJobData {
   userId: string;
   userStreakId: string;
+  studioId: string;
 }
 
 @Injectable()
@@ -21,6 +24,7 @@ export class StreakNotificationProcessor extends WorkerHost {
   constructor(
     private readonly notificationsService: NotificationsService,
     private readonly prisma: PrismaService,
+    private readonly streakService: StreakService,
   ) {
     super();
   }
@@ -54,7 +58,17 @@ export class StreakNotificationProcessor extends WorkerHost {
    *    can still deliver the notification rather than silently dropping it
    */
   private async handleFirstNotify(job: Job<FirstNotifyJobData>): Promise<void> {
-    const { userId } = job.data;
+    const { userId, studioId } = job.data;
+
+    if (
+      await this.streakService.userHasScheduledBookingThisWeek(userId, studioId)
+    ) {
+      this.logger.debug(
+        `Skipping first-notify for user ${userId} — has a booking this week at studio ${studioId}`,
+      );
+      return;
+    }
+
     const claimTimestamp = new Date();
 
     const claimed = await this.prisma.userStreak.updateMany({
@@ -104,7 +118,17 @@ export class StreakNotificationProcessor extends WorkerHost {
   private async handleSecondNotify(
     job: Job<SecondNotifyJobData>,
   ): Promise<void> {
-    const { userId, userStreakId } = job.data;
+    const { userId, userStreakId, studioId } = job.data;
+
+    if (
+      await this.streakService.userHasScheduledBookingThisWeek(userId, studioId)
+    ) {
+      this.logger.debug(
+        `Skipping second-notify for user ${userId} — has a booking this week at studio ${studioId}`,
+      );
+      return;
+    }
+
     const claimTimestamp = new Date();
 
     const claimed = await this.prisma.userStreak.updateMany({

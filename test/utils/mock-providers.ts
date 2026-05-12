@@ -222,6 +222,8 @@ export const mockStreakService = (
       handleClassAttended: jest.fn(),
       processWeeklyStreakCheck: jest.fn(),
       getAtRiskUsers: jest.fn(),
+      filterUsersWithoutBookingThisWeek: jest.fn().mockResolvedValue([]),
+      userHasScheduledBookingThisWeek: jest.fn().mockResolvedValue(false),
     },
     overrides,
   );
