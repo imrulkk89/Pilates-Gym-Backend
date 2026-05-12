@@ -88,19 +88,52 @@ describe('StreakCronService', () => {
       const user1 = buildUserStreak({ user_id: 'u-1', is_at_risk: true });
       const user2 = buildUserStreak({ user_id: 'u-2', is_at_risk: true });
       streakService.processWeeklyStreakCheck.mockResolvedValue([user1, user2]);
+      streakService.filterUsersWithoutBookingThisWeek.mockResolvedValue([
+        user1,
+        user2,
+      ]);
 
       await service.handleStreakTick();
 
       expect(notifyQueue.addBulk).toHaveBeenCalledWith([
         expect.objectContaining({
           name: 'first-notify',
-          data: { userId: 'u-1' },
+          data: { userId: 'u-1', studioId: UTC_STUDIO.id, timezone: UTC_STUDIO.timezone },
         }),
         expect.objectContaining({
           name: 'first-notify',
-          data: { userId: 'u-2' },
+          data: { userId: 'u-2', studioId: UTC_STUDIO.id, timezone: UTC_STUDIO.timezone },
         }),
       ]);
+    });
+
+    it('suppresses first-notify for users who have a booking this week', async () => {
+      const user1 = buildUserStreak({ user_id: 'u-1', is_at_risk: true });
+      const user2 = buildUserStreak({ user_id: 'u-2', is_at_risk: true });
+      streakService.processWeeklyStreakCheck.mockResolvedValue([user1, user2]);
+      // u-1 has a booking — only u-2 gets through the filter
+      streakService.filterUsersWithoutBookingThisWeek.mockResolvedValue([
+        user2,
+      ]);
+
+      await service.handleStreakTick();
+
+      expect(notifyQueue.addBulk).toHaveBeenCalledWith([
+        expect.objectContaining({
+          name: 'first-notify',
+          data: expect.objectContaining({ userId: 'u-2' }),
+        }),
+      ]);
+    });
+
+    it('does not enqueue when all at-risk users have a booking this week', async () => {
+      const user1 = buildUserStreak({ user_id: 'u-1', is_at_risk: true });
+      streakService.processWeeklyStreakCheck.mockResolvedValue([user1]);
+      streakService.filterUsersWithoutBookingThisWeek.mockResolvedValue([]);
+
+      await service.handleStreakTick();
+
+      expect(notifyQueue.addBulk).not.toHaveBeenCalled();
     });
 
     it('does not call addBulk when no users are at risk', async () => {
@@ -173,7 +206,7 @@ describe('StreakCronService', () => {
       prismaService.homeStudio.findMany.mockResolvedValue([UTC_STUDIO] as any);
     });
 
-    it('calls getAtRiskUsers with second level for the studio', async () => {
+    it('calls getAtRiskUsers for the studio', async () => {
       streakService.getAtRiskUsers.mockResolvedValue([]);
 
       await service.handleStreakTick();
@@ -185,23 +218,61 @@ describe('StreakCronService', () => {
       const user1 = buildUserStreak({ user_id: 'u-1', is_at_risk: true });
       const user2 = buildUserStreak({ user_id: 'u-2', is_at_risk: true });
       streakService.getAtRiskUsers.mockResolvedValue([user1, user2]);
+      streakService.filterUsersWithoutBookingThisWeek.mockResolvedValue([user1, user2]);
 
       await service.handleStreakTick();
 
       expect(notifyQueue.addBulk).toHaveBeenCalledWith([
         expect.objectContaining({
           name: 'second-notify',
-          data: { userId: 'u-1', userStreakId: user1.id },
+          data: {
+            userId: 'u-1',
+            userStreakId: user1.id,
+            studioId: UTC_STUDIO.id,
+            timezone: UTC_STUDIO.timezone,
+          },
         }),
         expect.objectContaining({
           name: 'second-notify',
-          data: { userId: 'u-2', userStreakId: user2.id },
+          data: {
+            userId: 'u-2',
+            userStreakId: user2.id,
+            studioId: UTC_STUDIO.id,
+            timezone: UTC_STUDIO.timezone,
+          },
+        }),
+      ]);
+    });
+
+    it('suppresses second-notify for users who have a booking this week', async () => {
+      const user1 = buildUserStreak({ user_id: 'u-1', is_at_risk: true });
+      const user2 = buildUserStreak({ user_id: 'u-2', is_at_risk: true });
+      streakService.getAtRiskUsers.mockResolvedValue([user1, user2]);
+      // u-1 has a booking — only u-2 gets through the filter
+      streakService.filterUsersWithoutBookingThisWeek.mockResolvedValue([user2]);
+
+      await service.handleStreakTick();
+
+      expect(notifyQueue.addBulk).toHaveBeenCalledWith([
+        expect.objectContaining({
+          name: 'second-notify',
+          data: expect.objectContaining({ userId: 'u-2' }),
         }),
       ]);
     });
 
     it('does not call addBulk when no second-round users', async () => {
       streakService.getAtRiskUsers.mockResolvedValue([]);
+
+      await service.handleStreakTick();
+
+      expect(notifyQueue.addBulk).not.toHaveBeenCalled();
+    });
+
+    it('does not enqueue when all at-risk users have a booking this week', async () => {
+      const user1 = buildUserStreak({ user_id: 'u-1', is_at_risk: true });
+      streakService.getAtRiskUsers.mockResolvedValue([user1]);
+      streakService.filterUsersWithoutBookingThisWeek.mockResolvedValue([]);
 
       await service.handleStreakTick();
 

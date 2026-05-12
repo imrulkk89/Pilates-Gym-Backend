@@ -3,27 +3,47 @@ import { PrismaClient } from '@prisma/client';
 import { DeepMockProxy } from 'jest-mock-extended';
 import { NotificationsService } from 'src/notifications/notifications.service';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { StreakService } from 'src/streak/streak.service';
 import { freezeTime } from 'test/utils/freeze-time';
 import {
   mockNotificationsService,
   mockPrismaService,
+  mockStreakService,
 } from 'test/utils/mock-providers';
 import { StreakNotificationProcessor } from './streak-notification.processor';
 
 const FROZEN_NOW = '2030-01-07T00:05:00.000Z';
+const STUDIO_ID = 'studio-1';
+const TIMEZONE = 'UTC';
 
-function makeFirstNotifyJob(data: { userId: string }) {
-  return { name: 'first-notify', data } as any;
+function makeFirstNotifyJob(data: {
+  userId: string;
+  studioId?: string;
+  timezone?: string;
+}) {
+  return {
+    name: 'first-notify',
+    data: { studioId: STUDIO_ID, timezone: TIMEZONE, ...data },
+  } as any;
 }
 
-function makeSecondNotifyJob(data: { userId: string; userStreakId: string }) {
-  return { name: 'second-notify', data } as any;
+function makeSecondNotifyJob(data: {
+  userId: string;
+  userStreakId: string;
+  studioId?: string;
+  timezone?: string;
+}) {
+  return {
+    name: 'second-notify',
+    data: { studioId: STUDIO_ID, timezone: TIMEZONE, ...data },
+  } as any;
 }
 
 describe('StreakNotificationProcessor', () => {
   let processor: StreakNotificationProcessor;
   let notificationsService: jest.Mocked<NotificationsService>;
   let prismaService: DeepMockProxy<PrismaClient>;
+  let streakService: jest.Mocked<StreakService>;
 
   freezeTime(FROZEN_NOW);
 
@@ -33,6 +53,7 @@ describe('StreakNotificationProcessor', () => {
         StreakNotificationProcessor,
         mockNotificationsService(),
         mockPrismaService(),
+        mockStreakService(),
       ],
     }).compile();
 
@@ -41,6 +62,7 @@ describe('StreakNotificationProcessor', () => {
       NotificationsService,
     ) as jest.Mocked<NotificationsService>;
     prismaService = module.get(PrismaService) as DeepMockProxy<PrismaClient>;
+    streakService = module.get(StreakService) as jest.Mocked<StreakService>;
   });
 
   describe('process — first-notify', () => {
@@ -113,6 +135,28 @@ describe('StreakNotificationProcessor', () => {
         }),
       );
     });
+
+    it('skips claim and send when user has a scheduled booking at the home studio this week', async () => {
+      streakService.userHasScheduledBookingThisWeek.mockResolvedValue(true);
+
+      await processor.process(makeFirstNotifyJob({ userId: 'u-1' }));
+
+      expect(prismaService.userStreak.updateMany).not.toHaveBeenCalled();
+      expect(notificationsService.create).not.toHaveBeenCalled();
+    });
+
+    it('passes userId, studioId and timezone to the booking check', async () => {
+      streakService.userHasScheduledBookingThisWeek.mockResolvedValue(false);
+      prismaService.userStreak.updateMany.mockResolvedValue({ count: 1 });
+      notificationsService.create.mockResolvedValue(null as any);
+
+      await processor.process(makeFirstNotifyJob({ userId: 'u-1' }));
+
+      expect(
+        streakService.userHasScheduledBookingThisWeek,
+      ).toHaveBeenCalledWith('u-1', STUDIO_ID, TIMEZONE);
+    });
+
   });
 
   describe('process — second-notify', () => {
@@ -185,6 +229,32 @@ describe('StreakNotificationProcessor', () => {
         }),
       );
     });
+
+    it('skips claim and send when user has a scheduled booking at the home studio this week', async () => {
+      streakService.userHasScheduledBookingThisWeek.mockResolvedValue(true);
+
+      await processor.process(
+        makeSecondNotifyJob({ userId: 'u-1', userStreakId: 'us-1' }),
+      );
+
+      expect(prismaService.userStreak.updateMany).not.toHaveBeenCalled();
+      expect(notificationsService.create).not.toHaveBeenCalled();
+    });
+
+    it('passes userId, studioId and timezone to the booking check', async () => {
+      streakService.userHasScheduledBookingThisWeek.mockResolvedValue(false);
+      prismaService.userStreak.updateMany.mockResolvedValue({ count: 1 });
+      notificationsService.create.mockResolvedValue(null as any);
+
+      await processor.process(
+        makeSecondNotifyJob({ userId: 'u-1', userStreakId: 'us-1' }),
+      );
+
+      expect(
+        streakService.userHasScheduledBookingThisWeek,
+      ).toHaveBeenCalledWith('u-1', STUDIO_ID, TIMEZONE);
+    });
+
   });
 
   describe('process — unrecognised job', () => {

@@ -122,7 +122,7 @@ export class StreakCronService {
     if (isMonWindow) {
       const key = `${studioId}:mon`;
       if (this.lastRun.get(key) !== localDate) {
-        await this.runMondayCheck(studioId);
+        await this.runMondayCheck(studioId, timezone);
         this.lastRun.set(key, localDate);
       }
     }
@@ -130,7 +130,7 @@ export class StreakCronService {
     if (isThuWindow) {
       const key = `${studioId}:thu`;
       if (this.lastRun.get(key) !== localDate) {
-        await this.runThursdayCheck(studioId);
+        await this.runThursdayCheck(studioId, timezone);
         this.lastRun.set(key, localDate);
       }
     }
@@ -156,18 +156,28 @@ export class StreakCronService {
   }
 
   /** Marks at-risk users for studioId and enqueues first-notify BullMQ jobs. */
-  private async runMondayCheck(studioId: string): Promise<void> {
+  private async runMondayCheck(
+    studioId: string,
+    timezone: string,
+  ): Promise<void> {
     this.logger.log(`Monday streak check — studio ${studioId}`);
 
-    const atRiskUsers =
+    const allAtRiskUsers =
       await this.streakService.processWeeklyStreakCheck(studioId);
+
+    const atRiskUsers =
+      await this.streakService.filterUsersWithoutBookingThisWeek(
+        studioId,
+        timezone,
+        allAtRiskUsers,
+      );
 
     if (atRiskUsers.length === 0) return;
 
     await this.notifyQueue.addBulk(
       atRiskUsers.map((u) => ({
         name: 'first-notify',
-        data: { userId: u.user_id },
+        data: { userId: u.user_id, studioId, timezone },
         opts: {
           attempts: 3,
           backoff: { type: 'exponential', delay: 5_000 },
@@ -183,16 +193,26 @@ export class StreakCronService {
   }
 
   /** Enqueues second-notify BullMQ jobs for still-at-risk users. */
-  private async runThursdayCheck(studioId: string): Promise<void> {
+  private async runThursdayCheck(
+    studioId: string,
+    timezone: string,
+  ): Promise<void> {
     this.logger.log(`Thursday second-notify check — studio ${studioId}`);
 
-    const users = await this.streakService.getAtRiskUsers(studioId);
+    const allAtRiskUsers = await this.streakService.getAtRiskUsers(studioId);
+
+    const users = await this.streakService.filterUsersWithoutBookingThisWeek(
+      studioId,
+      timezone,
+      allAtRiskUsers,
+    );
+
     if (users.length === 0) return;
 
     await this.notifyQueue.addBulk(
       users.map((u) => ({
         name: 'second-notify',
-        data: { userId: u.user_id, userStreakId: u.id },
+        data: { userId: u.user_id, userStreakId: u.id, studioId, timezone },
         opts: {
           attempts: 3,
           backoff: { type: 'exponential', delay: 5_000 },
@@ -220,11 +240,12 @@ export class StreakCronService {
     }
 
     const studios = await this.prisma.homeStudio.findMany({
-      select: { id: true },
+      select: { id: true, timezone: true },
     });
     for (const studio of studios) {
+      if (!studio.timezone) continue;
       try {
-        await this.runMondayCheck(studio.id);
+        await this.runMondayCheck(studio.id, studio.timezone);
       } catch (err) {
         this.logger.error(
           `Manual Monday streak check failed for studio ${studio.id}`,
@@ -247,12 +268,13 @@ export class StreakCronService {
     }
 
     const studios = await this.prisma.homeStudio.findMany({
-      select: { id: true },
+      select: { id: true, timezone: true },
     });
 
     for (const studio of studios) {
+      if (!studio.timezone) continue;
       try {
-        await this.runThursdayCheck(studio.id);
+        await this.runThursdayCheck(studio.id, studio.timezone);
       } catch (err) {
         this.logger.error(
           `Manual Thursday streak check failed for studio ${studio.id}`,
