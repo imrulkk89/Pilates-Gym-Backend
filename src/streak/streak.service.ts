@@ -279,12 +279,12 @@ export class StreakService {
     users: UserStreak[],
   ): Promise<UserStreak[]> {
     if (users.length === 0) return [];
-    const bookedIds = await this.userIdsWithBookingInWeek(
+    const bookedUserIds = await this.userIdsWithBookingInWeek(
       users.map((u) => u.user_id),
       studioId,
       timezone,
     );
-    return users.filter((u) => !bookedIds.has(u.user_id));
+    return users.filter((u) => !bookedUserIds.has(u.user_id));
   }
 
   /**
@@ -297,12 +297,12 @@ export class StreakService {
     studioId: string,
     timezone: string,
   ): Promise<boolean> {
-    const bookedIds = await this.userIdsWithBookingInWeek(
+    const bookedUserIds = await this.userIdsWithBookingInWeek(
       [userId],
       studioId,
       timezone,
     );
-    return bookedIds.has(userId);
+    return bookedUserIds.has(userId);
   }
 
   private getWeekBounds(
