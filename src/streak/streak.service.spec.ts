@@ -713,15 +713,8 @@ describe('StreakService', () => {
         second_notified_at: null,
       });
       prismaService.userStreak.findMany.mockResolvedValue([atRiskUser]);
-      prismaService.homeStudio.findUnique.mockResolvedValue({
-        timezone: STUDIO_TIMEZONE,
-      } as any);
-      prismaService.booking.findMany.mockResolvedValue([]);
 
-      const result = await service.getAtRiskUsers(
-        COHORT_STUDIO_ID,
-        STUDIO_TIMEZONE,
-      );
+      const result = await service.getAtRiskUsers(COHORT_STUDIO_ID);
 
       expect(prismaService.userStreak.findMany).toHaveBeenCalledWith({
         where: {
@@ -733,53 +726,7 @@ describe('StreakService', () => {
       expect(result).toHaveLength(1);
     });
 
-    it('excludes users who have a booking at the home studio this week', async () => {
-      const bookedUser = buildUserStreak({
-        user_id: 'u-booked',
-        is_at_risk: true,
-      });
-      const unbookedUser = buildUserStreak({
-        user_id: 'u-free',
-        is_at_risk: true,
-      });
-      prismaService.userStreak.findMany.mockResolvedValue([
-        bookedUser,
-        unbookedUser,
-      ]);
-      prismaService.homeStudio.findUnique.mockResolvedValue({
-        timezone: STUDIO_TIMEZONE,
-      } as any);
-      prismaService.booking.findMany.mockResolvedValue([
-        { user_id: 'u-booked' },
-      ] as any);
-
-      const result = await service.getAtRiskUsers(
-        COHORT_STUDIO_ID,
-        STUDIO_TIMEZONE,
-      );
-
-      expect(result).toHaveLength(1);
-      expect(result[0].user_id).toBe('u-free');
-    });
-
-    it('returns all users when none have a booking this week', async () => {
-      const user1 = buildUserStreak({ user_id: 'u-1', is_at_risk: true });
-      const user2 = buildUserStreak({ user_id: 'u-2', is_at_risk: true });
-      prismaService.userStreak.findMany.mockResolvedValue([user1, user2]);
-      prismaService.homeStudio.findUnique.mockResolvedValue({
-        timezone: STUDIO_TIMEZONE,
-      } as any);
-      prismaService.booking.findMany.mockResolvedValue([]);
-
-      const result = await service.getAtRiskUsers(
-        COHORT_STUDIO_ID,
-        STUDIO_TIMEZONE,
-      );
-
-      expect(result).toHaveLength(2);
-    });
-
-    it('includes users who had no first notification (booking was cancelled after Monday skip)', async () => {
+    it('includes users who had no first notification (booking cancelled after Monday suppression)', async () => {
       const neverNotified = buildUserStreak({
         user_id: 'u-never-notified',
         is_at_risk: true,
@@ -787,15 +734,8 @@ describe('StreakService', () => {
         second_notified_at: null,
       });
       prismaService.userStreak.findMany.mockResolvedValue([neverNotified]);
-      prismaService.homeStudio.findUnique.mockResolvedValue({
-        timezone: STUDIO_TIMEZONE,
-      } as any);
-      prismaService.booking.findMany.mockResolvedValue([]);
 
-      const result = await service.getAtRiskUsers(
-        COHORT_STUDIO_ID,
-        STUDIO_TIMEZONE,
-      );
+      const result = await service.getAtRiskUsers(COHORT_STUDIO_ID);
 
       expect(result).toHaveLength(1);
     });

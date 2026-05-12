@@ -206,21 +206,19 @@ describe('StreakCronService', () => {
       prismaService.homeStudio.findMany.mockResolvedValue([UTC_STUDIO] as any);
     });
 
-    it('calls getAtRiskUsers with second level for the studio', async () => {
+    it('calls getAtRiskUsers for the studio', async () => {
       streakService.getAtRiskUsers.mockResolvedValue([]);
 
       await service.handleStreakTick();
 
-      expect(streakService.getAtRiskUsers).toHaveBeenCalledWith(
-        UTC_STUDIO.id,
-        UTC_STUDIO.timezone,
-      );
+      expect(streakService.getAtRiskUsers).toHaveBeenCalledWith(UTC_STUDIO.id);
     });
 
     it('enqueues second-notify jobs for at-risk users', async () => {
       const user1 = buildUserStreak({ user_id: 'u-1', is_at_risk: true });
       const user2 = buildUserStreak({ user_id: 'u-2', is_at_risk: true });
       streakService.getAtRiskUsers.mockResolvedValue([user1, user2]);
+      streakService.filterUsersWithoutBookingThisWeek.mockResolvedValue([user1, user2]);
 
       await service.handleStreakTick();
 
@@ -244,8 +242,35 @@ describe('StreakCronService', () => {
       ]);
     });
 
+    it('suppresses second-notify for users who have a booking this week', async () => {
+      const user1 = buildUserStreak({ user_id: 'u-1', is_at_risk: true });
+      const user2 = buildUserStreak({ user_id: 'u-2', is_at_risk: true });
+      streakService.getAtRiskUsers.mockResolvedValue([user1, user2]);
+      // u-1 has a booking — only u-2 gets through the filter
+      streakService.filterUsersWithoutBookingThisWeek.mockResolvedValue([user2]);
+
+      await service.handleStreakTick();
+
+      expect(notifyQueue.addBulk).toHaveBeenCalledWith([
+        expect.objectContaining({
+          name: 'second-notify',
+          data: expect.objectContaining({ userId: 'u-2' }),
+        }),
+      ]);
+    });
+
     it('does not call addBulk when no second-round users', async () => {
       streakService.getAtRiskUsers.mockResolvedValue([]);
+
+      await service.handleStreakTick();
+
+      expect(notifyQueue.addBulk).not.toHaveBeenCalled();
+    });
+
+    it('does not enqueue when all at-risk users have a booking this week', async () => {
+      const user1 = buildUserStreak({ user_id: 'u-1', is_at_risk: true });
+      streakService.getAtRiskUsers.mockResolvedValue([user1]);
+      streakService.filterUsersWithoutBookingThisWeek.mockResolvedValue([]);
 
       await service.handleStreakTick();
 
@@ -530,10 +555,7 @@ describe('StreakCronService', () => {
       it('triggers Thursday check for NY studio at its local 08:00 hour', async () => {
         await service.handleStreakTick();
 
-        expect(streakService.getAtRiskUsers).toHaveBeenCalledWith(
-          NY_STUDIO.id,
-          NY_STUDIO.timezone,
-        );
+        expect(streakService.getAtRiskUsers).toHaveBeenCalledWith(NY_STUDIO.id);
       });
 
       it('does not trigger Monday check on NY Thursday', async () => {

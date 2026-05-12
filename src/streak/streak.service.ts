@@ -259,18 +259,14 @@ export class StreakService {
     return atRiskUsers;
   }
 
-  async getAtRiskUsers(
-    studioId: string,
-    timezone: string,
-  ): Promise<UserStreak[]> {
-    const users = await this.prisma.userStreak.findMany({
+  async getAtRiskUsers(studioId: string): Promise<UserStreak[]> {
+    return this.prisma.userStreak.findMany({
       where: {
         ...this.streakCohortWhere(studioId),
         is_at_risk: true,
         second_notified_at: null,
       },
     });
-    return this.filterUsersWithoutBookingThisWeek(studioId, timezone, users);
   }
 
   /**

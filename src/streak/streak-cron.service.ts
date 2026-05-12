@@ -199,7 +199,14 @@ export class StreakCronService {
   ): Promise<void> {
     this.logger.log(`Thursday second-notify check — studio ${studioId}`);
 
-    const users = await this.streakService.getAtRiskUsers(studioId, timezone);
+    const allAtRiskUsers = await this.streakService.getAtRiskUsers(studioId);
+
+    const users = await this.streakService.filterUsersWithoutBookingThisWeek(
+      studioId,
+      timezone,
+      allAtRiskUsers,
+    );
+
     if (users.length === 0) return;
 
     await this.notifyQueue.addBulk(
