@@ -30,6 +30,7 @@ import { ActivityType, ActivityTypes } from 'src/activity/types/activityTypes';
 import { AuthModule } from 'src/auth/auth.module';
 import { AuthService } from 'src/auth/auth.service';
 import { CommonModule } from 'src/common/common.module';
+import { ORIENTATION_CLASS_TYPE_NAME } from 'src/common/constants';
 import { getTimeDifference } from 'src/helpers/get-time-difference';
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -111,15 +112,15 @@ Sentry.init({
 });
 
 /**
- * Finds the latest ISO week whose Wednesday 09:00 studio-local class time is
- * already in the past, so seeded bookings never land in the future.
+ * Finds the latest ISO week whose Wednesday has fully elapsed in studio-local
+ * time, so seeded bookings never land in the future regardless of class time.
  */
 function computeAnchorMonday(now: Date, timezone: string): Date {
   const zonedNow = toZonedTime(now, timezone);
   const isoMondayZoned = startOfISOWeek(zonedNow);
-  const wedNineAmZoned = setHours(startOfDay(addDays(isoMondayZoned, 2)), 9);
+  const thursdayStartZoned = startOfDay(addDays(isoMondayZoned, 3));
   const anchorMondayZoned =
-    zonedNow.getTime() < wedNineAmZoned.getTime()
+    zonedNow.getTime() < thursdayStartZoned.getTime()
       ? subWeeks(isoMondayZoned, 1)
       : isoMondayZoned;
 
@@ -127,18 +128,95 @@ function computeAnchorMonday(now: Date, timezone: string): Date {
 }
 
 /**
+ * Selects the seed target studio with a 3-tier fallback so QA can seed
+ * deterministically against `West Plano` (preferred), the oldest US studio,
+ * or as a last resort the oldest non-archived studio (legacy behaviour).
+ *
+ * All tiers require `archived_at: null` and a non-null timezone so downstream
+ * preflight checks remain valid.
+ *
+ * We use a US Studio to enable check-in's via Verkada, which is easier to test with.
+ */
+async function findTargetStudio(
+  prisma: PrismaService,
+): Promise<PreflightStudio | null> {
+  const baseWhere: Prisma.HomeStudioWhereInput = {
+    archived_at: null,
+    timezone: { not: null },
+  };
+  const include = {
+    booking_settings: true,
+    capacity_settings: true,
+  } as const;
+
+  const westPlano = await prisma.homeStudio.findFirst({
+    where: {
+      ...baseWhere,
+      name: { equals: 'West Plano', mode: 'insensitive' },
+    },
+    orderBy: { created_at: 'asc' },
+    include,
+  });
+  if (westPlano) {
+    console.log(
+      `Studio target: West Plano (id=${westPlano.id}, tz=${westPlano.timezone})`,
+    );
+    return westPlano;
+  }
+
+  const firstUs = await prisma.homeStudio.findFirst({
+    where: {
+      ...baseWhere,
+      country: { country_code: 'US' },
+    },
+    orderBy: { created_at: 'asc' },
+    include,
+  });
+  if (firstUs) {
+    console.log(
+      `Studio target: first US studio "${firstUs.name}" (id=${firstUs.id}, tz=${firstUs.timezone})`,
+    );
+    return firstUs;
+  }
+
+  const fallback = await prisma.homeStudio.findFirst({
+    where: baseWhere,
+    orderBy: { created_at: 'asc' },
+    include,
+  });
+  if (fallback) {
+    console.log(
+      `Studio target: fallback oldest studio "${fallback.name}" (id=${fallback.id}, tz=${fallback.timezone})`,
+    );
+  }
+  return fallback;
+}
+
+async function findFirstWednesdayNonOrientationTemplate(
+  prisma: PrismaService,
+  scheduleId: string,
+) {
+  return prisma.classTemplate.findFirst({
+    where: {
+      schedule_id: scheduleId,
+      week_day: 'WEDNESDAY',
+      class_type: {
+        name: { not: ORIENTATION_CLASS_TYPE_NAME },
+      },
+    },
+    orderBy: [{ start_time: 'asc' }, { created_at: 'asc' }],
+  });
+}
+
+/**
  * Resolves the shared seed dependencies once and fails before mutating data if
- * the environment cannot support every historical Wednesday 09:00 fixture.
+ * the environment cannot support every historical Wednesday fixture.
  */
 async function resolvePreflight(
   prisma: PrismaService,
   now: Date,
 ): Promise<Preflight> {
-  const studio = await prisma.homeStudio.findFirst({
-    where: { archived_at: null, timezone: { not: null } },
-    orderBy: { created_at: 'asc' },
-    include: { booking_settings: true, capacity_settings: true },
-  });
+  const studio = await findTargetStudio(prisma);
 
   if (!studio || !studio.timezone) {
     throw new Error('Pre-flight: no active HomeStudio with timezone');
@@ -185,6 +263,8 @@ async function resolvePreflight(
   const survey = await prisma.survey.findFirst({ where: { enable: true } });
   if (!survey) throw new Error('Pre-flight: no enabled Survey row');
 
+  const loggedTemplateSlots = new Set<string>();
+
   for (let offset = -20; offset <= 0; offset++) {
     const weekMondayUtc = addWeeks(anchorMondayUtc, offset);
     const schedule = await prisma.schedule.findFirst({
@@ -201,17 +281,21 @@ async function resolvePreflight(
       );
     }
 
-    const template = await prisma.classTemplate.findFirst({
-      where: {
-        schedule_id: schedule.id,
-        week_day: 'WEDNESDAY',
-        start_time: '09:00',
-      },
-    });
+    const template = await findFirstWednesdayNonOrientationTemplate(
+      prisma,
+      schedule.id,
+    );
     if (!template) {
       throw new Error(
-        `Pre-flight: Schedule ${schedule.id} (covering ${weekMondayUtc.toISOString()}) has no Wednesday 09:00 ClassTemplate. Add one or pick a different anchor.`,
+        `Pre-flight: Schedule ${schedule.id} (covering ${weekMondayUtc.toISOString()}) has no non-orientation Wednesday ClassTemplate. Add one or pick a different anchor.`,
       );
+    }
+
+    const templateSlotKey = `${schedule.id}:${template.id}`;
+    if (!loggedTemplateSlots.has(templateSlotKey)) {
+      loggedTemplateSlots.add(templateSlotKey);
+      const templateSlot = `${template.week_day} ${template.start_time}`;
+      console.log(`Pre-flight class target: ${templateSlot}`);
     }
   }
 
@@ -355,8 +439,8 @@ async function cleanupHistoricalFixtures(
 }
 
 /**
- * Finds or creates the Wednesday 09:00 class instance for a historical week,
- * using the schedule that actually covered that week.
+ * Finds or creates the first non-orientation Wednesday class for a historical
+ * week, using the schedule that actually covered that week.
  */
 async function findOrCreateClassInstance(
   prisma: PrismaService,
@@ -377,16 +461,13 @@ async function findOrCreateClassInstance(
     );
   }
 
-  const classTemplate = await prisma.classTemplate.findFirst({
-    where: {
-      schedule_id: schedule.id,
-      week_day: 'WEDNESDAY',
-      start_time: '09:00',
-    },
-  });
+  const classTemplate = await findFirstWednesdayNonOrientationTemplate(
+    prisma,
+    schedule.id,
+  );
   if (!classTemplate) {
     throw new Error(
-      `findOrCreateClassInstance: Schedule ${schedule.id} has no Wednesday 09:00 ClassTemplate. Pre-flight should have caught this.`,
+      `findOrCreateClassInstance: Schedule ${schedule.id} has no non-orientation Wednesday ClassTemplate. Pre-flight should have caught this.`,
     );
   }
 
