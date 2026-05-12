@@ -112,12 +112,12 @@ export class StreakCronService {
     const hour = Number(formatInTimeZone(tick, timezone, 'H'));
     const localDate = formatInTimeZone(tick, timezone, 'yyyy-MM-dd');
 
-    // Match the entire first hour (00:00–00:59) on Mon/Thu local time.
+    // Match the entire 8th hour (08:00–08:59) on Mon/Thu local time.
     // lastRun idempotency ensures the job runs at most once per studio per day,
     // so widening beyond a single minute is safe and guards against silent misses
     // caused by pod restarts or brief downtime at the exact target minute.
-    const isMonWindow = dayOfWeek === 1 && hour === 0;
-    const isThuWindow = dayOfWeek === 4 && hour === 0;
+    const isMonWindow = dayOfWeek === 1 && hour === 8;
+    const isThuWindow = dayOfWeek === 4 && hour === 8;
 
     if (isMonWindow) {
       const key = `${studioId}:mon`;
