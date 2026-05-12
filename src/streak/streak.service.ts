@@ -295,16 +295,12 @@ export class StreakService {
   async userHasScheduledBookingThisWeek(
     userId: string,
     studioId: string,
+    timezone: string,
   ): Promise<boolean> {
-    const studio = await this.prisma.homeStudio.findUnique({
-      where: { id: studioId },
-      select: { timezone: true },
-    });
-    if (!studio?.timezone) return false;
     const bookedIds = await this.userIdsWithBookingInWeek(
       [userId],
       studioId,
-      studio.timezone,
+      timezone,
     );
     return bookedIds.has(userId);
   }

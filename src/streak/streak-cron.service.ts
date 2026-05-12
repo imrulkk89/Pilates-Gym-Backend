@@ -177,7 +177,7 @@ export class StreakCronService {
     await this.notifyQueue.addBulk(
       atRiskUsers.map((u) => ({
         name: 'first-notify',
-        data: { userId: u.user_id, studioId },
+        data: { userId: u.user_id, studioId, timezone },
         opts: {
           attempts: 3,
           backoff: { type: 'exponential', delay: 5_000 },
@@ -212,7 +212,7 @@ export class StreakCronService {
     await this.notifyQueue.addBulk(
       users.map((u) => ({
         name: 'second-notify',
-        data: { userId: u.user_id, userStreakId: u.id, studioId },
+        data: { userId: u.user_id, userStreakId: u.id, studioId, timezone },
         opts: {
           attempts: 3,
           backoff: { type: 'exponential', delay: 5_000 },

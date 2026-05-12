@@ -8,12 +8,14 @@ import { StreakService } from './streak.service';
 export interface FirstNotifyJobData {
   userId: string;
   studioId: string;
+  timezone: string;
 }
 
 export interface SecondNotifyJobData {
   userId: string;
   userStreakId: string;
   studioId: string;
+  timezone: string;
 }
 
 @Injectable()
@@ -58,10 +60,14 @@ export class StreakNotificationProcessor extends WorkerHost {
    *    can still deliver the notification rather than silently dropping it
    */
   private async handleFirstNotify(job: Job<FirstNotifyJobData>): Promise<void> {
-    const { userId, studioId } = job.data;
+    const { userId, studioId, timezone } = job.data;
 
     if (
-      await this.streakService.userHasScheduledBookingThisWeek(userId, studioId)
+      await this.streakService.userHasScheduledBookingThisWeek(
+        userId,
+        studioId,
+        timezone,
+      )
     ) {
       this.logger.debug(
         `Skipping first-notify for user ${userId} — has a booking this week at studio ${studioId}`,
@@ -118,10 +124,14 @@ export class StreakNotificationProcessor extends WorkerHost {
   private async handleSecondNotify(
     job: Job<SecondNotifyJobData>,
   ): Promise<void> {
-    const { userId, userStreakId, studioId } = job.data;
+    const { userId, userStreakId, studioId, timezone } = job.data;
 
     if (
-      await this.streakService.userHasScheduledBookingThisWeek(userId, studioId)
+      await this.streakService.userHasScheduledBookingThisWeek(
+        userId,
+        studioId,
+        timezone,
+      )
     ) {
       this.logger.debug(
         `Skipping second-notify for user ${userId} — has a booking this week at studio ${studioId}`,

@@ -794,23 +794,19 @@ describe('StreakService', () => {
 
   describe('userHasScheduledBookingThisWeek', () => {
     it('returns false when the user has no booking this week', async () => {
-      prismaService.homeStudio.findUnique.mockResolvedValue({
-        timezone: STUDIO_TIMEZONE,
-      } as any);
       prismaService.booking.findMany.mockResolvedValue([]);
 
       const result = await service.userHasScheduledBookingThisWeek(
         'u-1',
         COHORT_STUDIO_ID,
+        STUDIO_TIMEZONE,
       );
 
       expect(result).toBe(false);
+      expect(prismaService.homeStudio.findUnique).not.toHaveBeenCalled();
     });
 
     it('returns true when the user has a qualifying booking this week', async () => {
-      prismaService.homeStudio.findUnique.mockResolvedValue({
-        timezone: STUDIO_TIMEZONE,
-      } as any);
       prismaService.booking.findMany.mockResolvedValue([
         { user_id: 'u-1' },
       ] as any);
@@ -818,23 +814,11 @@ describe('StreakService', () => {
       const result = await service.userHasScheduledBookingThisWeek(
         'u-1',
         COHORT_STUDIO_ID,
+        STUDIO_TIMEZONE,
       );
 
       expect(result).toBe(true);
-    });
-
-    it('returns false when the studio has no timezone configured', async () => {
-      prismaService.homeStudio.findUnique.mockResolvedValue({
-        timezone: null,
-      } as any);
-
-      const result = await service.userHasScheduledBookingThisWeek(
-        'u-1',
-        COHORT_STUDIO_ID,
-      );
-
-      expect(result).toBe(false);
-      expect(prismaService.booking.findMany).not.toHaveBeenCalled();
+      expect(prismaService.homeStudio.findUnique).not.toHaveBeenCalled();
     });
   });
 });

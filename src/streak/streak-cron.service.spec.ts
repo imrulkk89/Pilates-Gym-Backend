@@ -98,11 +98,11 @@ describe('StreakCronService', () => {
       expect(notifyQueue.addBulk).toHaveBeenCalledWith([
         expect.objectContaining({
           name: 'first-notify',
-          data: { userId: 'u-1', studioId: UTC_STUDIO.id },
+          data: { userId: 'u-1', studioId: UTC_STUDIO.id, timezone: UTC_STUDIO.timezone },
         }),
         expect.objectContaining({
           name: 'first-notify',
-          data: { userId: 'u-2', studioId: UTC_STUDIO.id },
+          data: { userId: 'u-2', studioId: UTC_STUDIO.id, timezone: UTC_STUDIO.timezone },
         }),
       ]);
     });
@@ -229,6 +229,7 @@ describe('StreakCronService', () => {
             userId: 'u-1',
             userStreakId: user1.id,
             studioId: UTC_STUDIO.id,
+            timezone: UTC_STUDIO.timezone,
           },
         }),
         expect.objectContaining({
@@ -237,6 +238,7 @@ describe('StreakCronService', () => {
             userId: 'u-2',
             userStreakId: user2.id,
             studioId: UTC_STUDIO.id,
+            timezone: UTC_STUDIO.timezone,
           },
         }),
       ]);

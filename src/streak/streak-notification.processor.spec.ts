@@ -14,11 +14,16 @@ import { StreakNotificationProcessor } from './streak-notification.processor';
 
 const FROZEN_NOW = '2030-01-07T00:05:00.000Z';
 const STUDIO_ID = 'studio-1';
+const TIMEZONE = 'UTC';
 
-function makeFirstNotifyJob(data: { userId: string; studioId?: string }) {
+function makeFirstNotifyJob(data: {
+  userId: string;
+  studioId?: string;
+  timezone?: string;
+}) {
   return {
     name: 'first-notify',
-    data: { studioId: STUDIO_ID, ...data },
+    data: { studioId: STUDIO_ID, timezone: TIMEZONE, ...data },
   } as any;
 }
 
@@ -26,10 +31,11 @@ function makeSecondNotifyJob(data: {
   userId: string;
   userStreakId: string;
   studioId?: string;
+  timezone?: string;
 }) {
   return {
     name: 'second-notify',
-    data: { studioId: STUDIO_ID, ...data },
+    data: { studioId: STUDIO_ID, timezone: TIMEZONE, ...data },
   } as any;
 }
 
@@ -139,7 +145,7 @@ describe('StreakNotificationProcessor', () => {
       expect(notificationsService.create).not.toHaveBeenCalled();
     });
 
-    it('passes userId and studioId to the booking check', async () => {
+    it('passes userId, studioId and timezone to the booking check', async () => {
       streakService.userHasScheduledBookingThisWeek.mockResolvedValue(false);
       prismaService.userStreak.updateMany.mockResolvedValue({ count: 1 });
       notificationsService.create.mockResolvedValue(null as any);
@@ -148,7 +154,7 @@ describe('StreakNotificationProcessor', () => {
 
       expect(
         streakService.userHasScheduledBookingThisWeek,
-      ).toHaveBeenCalledWith('u-1', STUDIO_ID);
+      ).toHaveBeenCalledWith('u-1', STUDIO_ID, TIMEZONE);
     });
 
   });
@@ -235,7 +241,7 @@ describe('StreakNotificationProcessor', () => {
       expect(notificationsService.create).not.toHaveBeenCalled();
     });
 
-    it('passes userId and studioId to the booking check', async () => {
+    it('passes userId, studioId and timezone to the booking check', async () => {
       streakService.userHasScheduledBookingThisWeek.mockResolvedValue(false);
       prismaService.userStreak.updateMany.mockResolvedValue({ count: 1 });
       notificationsService.create.mockResolvedValue(null as any);
@@ -246,7 +252,7 @@ describe('StreakNotificationProcessor', () => {
 
       expect(
         streakService.userHasScheduledBookingThisWeek,
-      ).toHaveBeenCalledWith('u-1', STUDIO_ID);
+      ).toHaveBeenCalledWith('u-1', STUDIO_ID, TIMEZONE);
     });
 
   });
