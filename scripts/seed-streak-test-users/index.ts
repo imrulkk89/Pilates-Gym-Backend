@@ -111,6 +111,11 @@ Sentry.init({
   tracesSampleRate: 1.0,
 });
 
+function computeCurrentStudioMonday(now: Date, timezone: string): Date {
+  const zonedNow = toZonedTime(now, timezone);
+  return fromZonedTime(startOfISOWeek(zonedNow), timezone);
+}
+
 /**
  * Finds the latest ISO week whose Wednesday has fully elapsed in studio-local
  * time, so seeded bookings never land in the future regardless of class time.
@@ -125,6 +130,32 @@ function computeAnchorMonday(now: Date, timezone: string): Date {
       : isoMondayZoned;
 
   return fromZonedTime(anchorMondayZoned, timezone);
+}
+
+/**
+ * `usesLiveProgressionOffsets` scenarios are authored for QA to check in during
+ * the current studio week and progress as intended. Once Wednesday has elapsed,
+ * the booking-safe anchor is also the current week, so shift those scenarios
+ * back one week to keep them ready for a live check-in.
+ */
+function getLiveProgressionWeekOffsetAdjustment(
+  anchorMondayUtc: Date,
+  now: Date,
+  timezone: string,
+): number {
+  const currentStudioMondayUtc = computeCurrentStudioMonday(now, timezone);
+  return anchorMondayUtc.getTime() === currentStudioMondayUtc.getTime()
+    ? -1
+    : 0;
+}
+
+function getScenarioWeekOffsetAdjustment(
+  scenario: Scenario,
+  liveProgressionWeekOffsetAdjustment: number,
+): number {
+  return scenario.usesLiveProgressionOffsets
+    ? liveProgressionWeekOffsetAdjustment
+    : 0;
 }
 
 /**
@@ -569,17 +600,24 @@ async function writeStreakState(
   userId: string,
   scenario: Scenario,
   anchorMondayUtc: Date,
+  weekOffsetAdjustment: number,
 ): Promise<void> {
   if (scenario.finalStreak === null) return;
 
   const fs = scenario.finalStreak;
   const lastAttendedWeek =
     fs.last_attended_week_offset !== null
-      ? addWeeks(anchorMondayUtc, fs.last_attended_week_offset)
+      ? addWeeks(
+          anchorMondayUtc,
+          fs.last_attended_week_offset + weekOffsetAdjustment,
+        )
       : null;
   const streakStartDate =
     fs.streak_start_date_offset !== null
-      ? addWeeks(anchorMondayUtc, fs.streak_start_date_offset)
+      ? addWeeks(
+          anchorMondayUtc,
+          fs.streak_start_date_offset + weekOffsetAdjustment,
+        )
       : null;
 
   await prisma.$transaction(async (tx) => {
@@ -602,7 +640,10 @@ async function writeStreakState(
           user_id: userId,
           event_type: ev.event_type,
           streak_value: ev.streak_value,
-          week_date: addWeeks(anchorMondayUtc, ev.week_offset),
+          week_date: addWeeks(
+            anchorMondayUtc,
+            ev.week_offset + weekOffsetAdjustment,
+          ),
         })),
       });
     }
@@ -647,6 +688,12 @@ async function main() {
   const now = new Date();
   const preflight = await resolvePreflight(prisma, now);
   const { anchorMondayUtc } = preflight;
+  const liveProgressionWeekOffsetAdjustment =
+    getLiveProgressionWeekOffsetAdjustment(
+      anchorMondayUtc,
+      now,
+      preflight.studio.timezone,
+    );
   const summaryRows: SummaryRow[] = [];
 
   for (const scenario of SCENARIOS) {
@@ -663,6 +710,10 @@ async function main() {
 
     await cleanupHistoricalFixtures(prisma, user.id);
 
+    const scenarioWeekOffsetAdjustment = getScenarioWeekOffsetAdjustment(
+      scenario,
+      liveProgressionWeekOffsetAdjustment,
+    );
     const seedWeekOffsets = [
       ...new Set([
         ...scenario.attendedWeekOffsets,
@@ -670,7 +721,10 @@ async function main() {
       ]),
     ];
     for (const weekOffset of seedWeekOffsets) {
-      const weekMondayUtc = addWeeks(anchorMondayUtc, weekOffset);
+      const weekMondayUtc = addWeeks(
+        anchorMondayUtc,
+        weekOffset + scenarioWeekOffsetAdjustment,
+      );
       const classInstance = await findOrCreateClassInstance(
         prisma,
         preflight.studio,
@@ -685,7 +739,13 @@ async function main() {
       );
     }
 
-    await writeStreakState(prisma, user.id, scenario, anchorMondayUtc);
+    await writeStreakState(
+      prisma,
+      user.id,
+      scenario,
+      anchorMondayUtc,
+      scenarioWeekOffsetAdjustment,
+    );
     summaryRows.push(await buildSummaryRow(prisma, user, scenario));
   }
 
