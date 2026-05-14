@@ -25,7 +25,7 @@ export class StreakService {
         state: 'empty',
         message: {
           title: 'No streak yet',
-          subtitle: 'Attend a class to start your first streak.',
+          subtitle: 'Each week you attend a class, your streak increases.',
         },
       };
     }
@@ -413,7 +413,7 @@ export class StreakService {
 
     return {
       title: 'No streak yet',
-      subtitle: 'Attend a class to start your first streak.',
+      subtitle: 'Each week you attend a class, your streak increases.',
     };
   }
 }
