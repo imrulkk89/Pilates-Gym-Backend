@@ -51,8 +51,14 @@ describe('StreakService', () => {
     service = module.get(StreakService);
     prismaService = module.get(PrismaService);
 
+    prismaService.$executeRawUnsafe.mockResolvedValue(0);
     (prismaService.$transaction as unknown as jest.Mock).mockImplementation(
-      (ops: Promise<unknown>[]) => Promise.all(ops),
+      async (arg: unknown) => {
+        if (typeof arg === 'function') {
+          return arg(prismaService);
+        }
+        return Promise.all(arg as Promise<unknown>[]);
+      },
     );
   });
 
@@ -164,6 +170,14 @@ describe('StreakService', () => {
 
       await service.handleClassAttended('user-1', STUDIO_TIMEZONE);
 
+      expect(prismaService.$transaction).toHaveBeenCalledWith(
+        expect.any(Function),
+      );
+      expect(prismaService.$executeRawUnsafe).toHaveBeenCalledWith(
+        'SELECT pg_advisory_xact_lock(hashtext($1::text), $2)',
+        'user-1',
+        1_384_729_611,
+      );
       expect(prismaService.userStreak.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           user_id: 'user-1',

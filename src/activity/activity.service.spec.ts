@@ -1,6 +1,7 @@
 import { getQueueToken } from '@nestjs/bullmq';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
+import { ActivityType } from './types/activityTypes';
 import { DeepMockProxy } from 'jest-mock-extended';
 import { ORIENTATION_CLASS_TYPE_NAME } from 'src/common/constants';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -179,6 +180,65 @@ describe('ActivityService', () => {
         }),
       );
       expect(streakService.handleClassAttended).not.toHaveBeenCalled();
+    });
+
+    it('skips streak when bookingId already has a BOOKING_ATTENDED activity (duplicate webhook)', async () => {
+      prismaService.activity.findFirst.mockResolvedValue({
+        id: 'activity-already-attended',
+      } as any);
+
+      await service.handleClassAttendanceSideEffects(
+        'user-1',
+        { id: 'studio-1', timezone: 'Australia/Sydney' },
+        'Kisi Webhook',
+        'booking-1',
+      );
+
+      expect(prismaService.activity.findFirst).toHaveBeenCalledWith({
+        where: {
+          booking_id: 'booking-1',
+          type: ActivityType.BOOKING_ATTENDED,
+        },
+        select: { id: true },
+      });
+      expect(streakService.handleClassAttended).not.toHaveBeenCalled();
+    });
+
+    it('runs streak when bookingId has no BOOKING_ATTENDED activity yet (first delivery)', async () => {
+      prismaService.activity.findFirst.mockResolvedValue(null);
+
+      await service.handleClassAttendanceSideEffects(
+        'user-1',
+        { id: 'studio-1', timezone: 'Australia/Sydney' },
+        'Kisi Webhook',
+        'booking-1',
+      );
+
+      expect(prismaService.activity.findFirst).toHaveBeenCalledWith({
+        where: {
+          booking_id: 'booking-1',
+          type: ActivityType.BOOKING_ATTENDED,
+        },
+        select: { id: true },
+      });
+      expect(streakService.handleClassAttended).toHaveBeenCalledWith(
+        'user-1',
+        'Australia/Sydney',
+      );
+    });
+
+    it('skips idempotency check and runs streak when no bookingId is provided', async () => {
+      await service.handleClassAttendanceSideEffects(
+        'user-1',
+        { id: 'studio-1', timezone: 'Australia/Sydney' },
+        'DoorAccess',
+      );
+
+      expect(prismaService.activity.findFirst).not.toHaveBeenCalled();
+      expect(streakService.handleClassAttended).toHaveBeenCalledWith(
+        'user-1',
+        'Australia/Sydney',
+      );
     });
   });
 

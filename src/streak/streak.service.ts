@@ -7,6 +7,9 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { StreakResponseDto } from './dto/streak-response.dto';
 
+/** Namespace key for `pg_advisory_xact_lock` — avoids collisions with other advisory locks. */
+const STREAK_ADVISORY_LOCK_KEY2 = 1_384_729_611;
+
 @Injectable()
 export class StreakService {
   constructor(private readonly prisma: PrismaService) {}
@@ -52,13 +55,19 @@ export class StreakService {
     const now = new Date();
     const currentWeekMonday = this.getWeekMonday(now, studioTimezone);
 
-    const existing = await this.prisma.userStreak.findUnique({
-      where: { user_id: userId },
-    });
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(
+        'SELECT pg_advisory_xact_lock(hashtext($1::text), $2)',
+        userId,
+        STREAK_ADVISORY_LOCK_KEY2,
+      );
 
-    if (!existing) {
-      const [created] = await this.prisma.$transaction([
-        this.prisma.userStreak.create({
+      const existing = await tx.userStreak.findUnique({
+        where: { user_id: userId },
+      });
+
+      if (!existing) {
+        const created = await tx.userStreak.create({
           data: {
             user_id: userId,
             current_streak: 1,
@@ -67,51 +76,52 @@ export class StreakService {
             last_attended_week: currentWeekMonday,
             is_at_risk: false,
           },
-        }),
-        this.prisma.userStreakEvent.create({
+        });
+        await tx.userStreakEvent.create({
           data: {
             user_id: userId,
             event_type: UserStreakEventType.STREAK_ACTIVE,
             streak_value: 1,
             week_date: currentWeekMonday,
           },
-        }),
-      ]);
-      return created;
-    }
+        });
+        return created;
+      }
 
-    const { last_attended_week, current_streak, longest_streak, is_at_risk } =
-      existing;
+      const { last_attended_week, current_streak, longest_streak, is_at_risk } =
+        existing;
 
-    if (
-      last_attended_week &&
-      last_attended_week.getTime() === currentWeekMonday.getTime()
-    ) {
-      return existing;
-    }
+      if (
+        last_attended_week &&
+        last_attended_week.getTime() === currentWeekMonday.getTime()
+      ) {
+        return existing;
+      }
 
-    let newStreak: number;
-    let newStreakStartDate: Date | null;
+      let newStreak: number;
+      let newStreakStartDate: Date | null;
 
-    if (!last_attended_week) {
-      newStreak = 1;
-      newStreakStartDate = currentWeekMonday;
-    } else {
-      const gapWeeks = differenceInWeeks(currentWeekMonday, last_attended_week);
-
-      if (gapWeeks === 1 || (gapWeeks === 2 && is_at_risk)) {
-        newStreak = current_streak + 1;
-        newStreakStartDate = existing.streak_start_date;
-      } else {
+      if (!last_attended_week) {
         newStreak = 1;
         newStreakStartDate = currentWeekMonday;
+      } else {
+        const gapWeeks = differenceInWeeks(
+          currentWeekMonday,
+          last_attended_week,
+        );
+
+        if (gapWeeks === 1 || (gapWeeks === 2 && is_at_risk)) {
+          newStreak = current_streak + 1;
+          newStreakStartDate = existing.streak_start_date;
+        } else {
+          newStreak = 1;
+          newStreakStartDate = currentWeekMonday;
+        }
       }
-    }
 
-    const newLongestStreak = Math.max(newStreak, longest_streak);
+      const newLongestStreak = Math.max(newStreak, longest_streak);
 
-    const [updated] = await this.prisma.$transaction([
-      this.prisma.userStreak.update({
+      const updated = await tx.userStreak.update({
         where: { user_id: userId },
         data: {
           current_streak: newStreak,
@@ -122,18 +132,17 @@ export class StreakService {
           first_notified_at: null,
           second_notified_at: null,
         },
-      }),
-      this.prisma.userStreakEvent.create({
+      });
+      await tx.userStreakEvent.create({
         data: {
           user_id: userId,
           event_type: UserStreakEventType.STREAK_ACTIVE,
           streak_value: newStreak,
           week_date: currentWeekMonday,
         },
-      }),
-    ]);
-
-    return updated;
+      });
+      return updated;
+    });
   }
 
   /**

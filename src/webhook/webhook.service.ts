@@ -1263,6 +1263,7 @@ export class WebhookService {
       // Consecutive bookings will both be checked-in at once
       if (filteredBookings.length) {
         let classAttended = false;
+        let attendedBookingId: string | undefined;
         const classAttendedBefore =
           await this.activityService.hasUserAttendedAnyClass(user.id);
 
@@ -1288,6 +1289,7 @@ export class WebhookService {
                 });
 
                 classAttended = true;
+                attendedBookingId = booking.id;
               }
             } else {
               // Create new activity with unlock failed event
@@ -1307,6 +1309,7 @@ export class WebhookService {
             user.id,
             { id: studio.id, timezone: studio.timezone },
             'Kisi Webhook',
+            attendedBookingId,
           );
         }
       } else {

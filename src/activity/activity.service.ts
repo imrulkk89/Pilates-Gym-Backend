@@ -55,7 +55,7 @@ export class ActivityService {
 
   async findByEventId(eventId: string): Promise<any> {
     try {
-      await this.prismaService.activity.findFirst({
+      return this.prismaService.activity.findFirst({
         where: { event_id: eventId },
       });
     } catch (error) {
@@ -162,6 +162,7 @@ export class ActivityService {
     userId: string,
     studio: { id: string; timezone: string | null },
     source: string,
+    bookingId?: string,
   ): Promise<void> {
     await this.syncAttendanceSegmentTraits(userId);
 
@@ -170,6 +171,14 @@ export class ActivityService {
         throw new Error(
           `HomeStudio ${studio.id} has no timezone configured — streak update aborted.`,
         );
+      }
+
+      if (bookingId) {
+        const alreadyProcessed = await this.prismaService.activity.findFirst({
+          where: { booking_id: bookingId, type: ActivityType.BOOKING_ATTENDED },
+          select: { id: true },
+        });
+        if (alreadyProcessed) return;
       }
 
       await this.streakService.handleClassAttended(userId, studio.timezone);
