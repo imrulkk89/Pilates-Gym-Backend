@@ -2,6 +2,8 @@ import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
 import { BullBoardModule } from '@bull-board/nestjs';
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
+import { JwtOrTokenAuthGuard } from 'src/common/guard/jwtOrTokenAuthGuard';
 import { FeatureFlagModule } from 'src/feature-flag';
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { AnalyticsModule } from 'src/segment/analytics.module';
@@ -17,6 +19,7 @@ import { SEGMENT_ATTENDANCE_QUEUE } from './segment-attendance.constants';
     FeatureFlagModule,
     AnalyticsModule,
     StreakModule,
+    JwtModule,
     BullModule.registerQueue({ name: SEGMENT_ATTENDANCE_QUEUE }),
     BullBoardModule.forFeature({
       name: SEGMENT_ATTENDANCE_QUEUE,
@@ -24,7 +27,11 @@ import { SEGMENT_ATTENDANCE_QUEUE } from './segment-attendance.constants';
     }),
   ],
   controllers: [ActivityController],
-  providers: [ActivityService, SegmentAttendanceSyncProcessor],
+  providers: [
+    ActivityService,
+    SegmentAttendanceSyncProcessor,
+    JwtOrTokenAuthGuard,
+  ],
   exports: [ActivityService],
 })
 export class ActivityModule {}

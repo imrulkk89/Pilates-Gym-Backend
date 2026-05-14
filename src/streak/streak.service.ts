@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import * as Sentry from '@sentry/nestjs';
 import { Prisma, UserStreak, UserStreakEventType } from '@prisma/client';
-import { differenceInWeeks, startOfISOWeek, subDays } from 'date-fns';
+import * as Sentry from '@sentry/nestjs';
+import { addDays, differenceInWeeks, startOfISOWeek, subDays } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
@@ -259,28 +259,81 @@ export class StreakService {
     return atRiskUsers;
   }
 
-  async getAtRiskUsers(
-    notificationLevel: 'first' | 'second',
-    studioId: string,
-  ): Promise<UserStreak[]> {
-    if (notificationLevel === 'first') {
-      return this.prisma.userStreak.findMany({
-        where: {
-          ...this.streakCohortWhere(studioId),
-          is_at_risk: true,
-          first_notified_at: null,
-        },
-      });
-    }
-
+  async getAtRiskUsers(studioId: string): Promise<UserStreak[]> {
     return this.prisma.userStreak.findMany({
       where: {
         ...this.streakCohortWhere(studioId),
         is_at_risk: true,
-        first_notified_at: { not: null },
         second_notified_at: null,
       },
     });
+  }
+
+  /**
+   * Removes users who already have a non-cancelled, non-waitlist booking at the
+   * home studio this ISO calendar week — they don't need a nudge to book.
+   */
+  async filterUsersWithoutBookingThisWeek(
+    studioId: string,
+    timezone: string,
+    users: UserStreak[],
+  ): Promise<UserStreak[]> {
+    if (users.length === 0) return [];
+    const bookedUserIds = await this.userIdsWithBookingInWeek(
+      users.map((u) => u.user_id),
+      studioId,
+      timezone,
+    );
+    return users.filter((u) => !bookedUserIds.has(u.user_id));
+  }
+
+  /**
+   * Returns true when the user has a non-cancelled, non-waitlist booking at
+   * their home studio in the current ISO calendar week. Used by the processor
+   * as a safety net to skip sends after a booking is made post-enqueue.
+   */
+  async userHasScheduledBookingThisWeek(
+    userId: string,
+    studioId: string,
+    timezone: string,
+  ): Promise<boolean> {
+    const bookedUserIds = await this.userIdsWithBookingInWeek(
+      [userId],
+      studioId,
+      timezone,
+    );
+    return bookedUserIds.has(userId);
+  }
+
+  private getWeekBounds(
+    anchorDate: Date,
+    timezone: string,
+  ): { weekStart: Date; weekEndExclusive: Date } {
+    const weekStart = this.getWeekMonday(anchorDate, timezone);
+    return { weekStart, weekEndExclusive: addDays(weekStart, 7) };
+  }
+
+  private async userIdsWithBookingInWeek(
+    userIds: string[],
+    studioId: string,
+    timezone: string,
+  ): Promise<Set<string>> {
+    if (userIds.length === 0) return new Set();
+    const { weekStart, weekEndExclusive } = this.getWeekBounds(
+      new Date(),
+      timezone,
+    );
+    const bookings = await this.prisma.booking.findMany({
+      where: {
+        user_id: { in: userIds },
+        studio_id: studioId,
+        deleted_at: null,
+        NOT: { is_waitlist: true },
+        date: { gte: weekStart, lt: weekEndExclusive },
+      },
+      select: { user_id: true },
+    });
+    return new Set(bookings.map((b) => b.user_id));
   }
 
   private getWeekMonday(date: Date, timezone: string): Date {

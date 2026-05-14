@@ -706,44 +706,119 @@ describe('StreakService', () => {
   });
 
   describe('getAtRiskUsers', () => {
-    it('returns users with is_at_risk=true and first_notified_at=null for first level', async () => {
+    it('queries with is_at_risk=true and second_notified_at=null (no first_notified_at gate)', async () => {
       const atRiskUser = buildUserStreak({
         is_at_risk: true,
         first_notified_at: null,
+        second_notified_at: null,
       });
       prismaService.userStreak.findMany.mockResolvedValue([atRiskUser]);
 
-      const result = await service.getAtRiskUsers('first', COHORT_STUDIO_ID);
+      const result = await service.getAtRiskUsers(COHORT_STUDIO_ID);
 
       expect(prismaService.userStreak.findMany).toHaveBeenCalledWith({
         where: {
           ...cohortWhere,
           is_at_risk: true,
-          first_notified_at: null,
+          second_notified_at: null,
         },
       });
       expect(result).toHaveLength(1);
     });
 
-    it('returns users with is_at_risk=true, first_notified_at set, second_notified_at=null for second level', async () => {
-      const atRiskUser = buildUserStreak({
+    it('includes users who had no first notification (booking cancelled after Monday suppression)', async () => {
+      const neverNotified = buildUserStreak({
+        user_id: 'u-never-notified',
         is_at_risk: true,
-        first_notified_at: new Date('2030-01-01T00:00:00.000Z'),
+        first_notified_at: null,
         second_notified_at: null,
       });
-      prismaService.userStreak.findMany.mockResolvedValue([atRiskUser]);
+      prismaService.userStreak.findMany.mockResolvedValue([neverNotified]);
 
-      const result = await service.getAtRiskUsers('second', COHORT_STUDIO_ID);
+      const result = await service.getAtRiskUsers(COHORT_STUDIO_ID);
 
-      expect(prismaService.userStreak.findMany).toHaveBeenCalledWith({
-        where: {
-          ...cohortWhere,
-          is_at_risk: true,
-          first_notified_at: { not: null },
-          second_notified_at: null,
-        },
-      });
       expect(result).toHaveLength(1);
+    });
+  });
+
+  describe('filterUsersWithoutBookingThisWeek', () => {
+    it('returns an empty array when given an empty user list', async () => {
+      const result = await service.filterUsersWithoutBookingThisWeek(
+        COHORT_STUDIO_ID,
+        STUDIO_TIMEZONE,
+        [],
+      );
+      expect(prismaService.booking.findMany).not.toHaveBeenCalled();
+      expect(result).toHaveLength(0);
+    });
+
+    it('excludes users with a non-waitlist, non-deleted booking this week', async () => {
+      const booked = buildUserStreak({ user_id: 'u-booked' });
+      const free = buildUserStreak({ user_id: 'u-free' });
+      prismaService.booking.findMany.mockResolvedValue([
+        { user_id: 'u-booked' },
+      ] as any);
+
+      const result = await service.filterUsersWithoutBookingThisWeek(
+        COHORT_STUDIO_ID,
+        STUDIO_TIMEZONE,
+        [booked, free],
+      );
+
+      expect(result).toHaveLength(1);
+      expect(result[0].user_id).toBe('u-free');
+    });
+
+    it('queries booking.findMany with correct studio_id, deleted_at, waitlist, and week range', async () => {
+      const user = buildUserStreak({ user_id: 'u-1' });
+      prismaService.booking.findMany.mockResolvedValue([]);
+
+      await service.filterUsersWithoutBookingThisWeek(
+        COHORT_STUDIO_ID,
+        STUDIO_TIMEZONE,
+        [user],
+      );
+
+      expect(prismaService.booking.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            user_id: { in: ['u-1'] },
+            studio_id: COHORT_STUDIO_ID,
+            deleted_at: null,
+            NOT: { is_waitlist: true },
+          }),
+        }),
+      );
+    });
+  });
+
+  describe('userHasScheduledBookingThisWeek', () => {
+    it('returns false when the user has no booking this week', async () => {
+      prismaService.booking.findMany.mockResolvedValue([]);
+
+      const result = await service.userHasScheduledBookingThisWeek(
+        'u-1',
+        COHORT_STUDIO_ID,
+        STUDIO_TIMEZONE,
+      );
+
+      expect(result).toBe(false);
+      expect(prismaService.homeStudio.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('returns true when the user has a qualifying booking this week', async () => {
+      prismaService.booking.findMany.mockResolvedValue([
+        { user_id: 'u-1' },
+      ] as any);
+
+      const result = await service.userHasScheduledBookingThisWeek(
+        'u-1',
+        COHORT_STUDIO_ID,
+        STUDIO_TIMEZONE,
+      );
+
+      expect(result).toBe(true);
+      expect(prismaService.homeStudio.findUnique).not.toHaveBeenCalled();
     });
   });
 });

@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { ActivityModule } from 'src/activity/activity.module';
 import { ChargebeeModule } from 'src/chargebee/chargebee.module';
@@ -30,13 +30,13 @@ import { StudioModule } from 'src/studio/studio.module';
     CreditHistoryModule,
     ChargebeeModule,
     SocketlabsModule,
-    ActivityModule,
+    forwardRef(() => ActivityModule),
     AnalyticsModule,
     InvoiceModule,
     SchedulerModule,
     JwtModule,
     HelperModule,
-    NotificationsModule,
+    forwardRef(() => NotificationsModule),
     StudioModule,
   ],
   controllers: [BookingController],

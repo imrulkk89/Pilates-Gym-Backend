@@ -564,15 +564,17 @@ export class SubscriptionsService {
 
       try {
         const cancellationReason =
-          await this.prismaService.cancellationReasons.findMany({
+          await this.prismaService.cancellationReasons.findFirst({
             where: { subscription_id: userSubscription.id },
             orderBy: { created_at: 'desc' },
           });
 
-        await this.prismaService.cancellationReasons.update({
-          where: { id: cancellationReason[0].id },
-          data: { deleted_at: new Date() },
-        });
+        if (cancellationReason) {
+          await this.prismaService.cancellationReasons.update({
+            where: { id: cancellationReason.id },
+            data: { deleted_at: new Date() },
+          });
+        }
       } catch (error) {
         Sentry.withScope((scope) => {
           scope.setTransactionName(

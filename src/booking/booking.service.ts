@@ -3,7 +3,9 @@ import {
   ForbiddenException,
   HttpException,
   HttpStatus,
+  Inject,
   Injectable,
+  forwardRef,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -74,6 +76,7 @@ export class BookingService {
     private readonly invoiceService: InvoiceService,
     private readonly schedulerService: SchedulerService,
     private readonly helperService: HelperService,
+    @Inject(forwardRef(() => NotificationsService))
     private readonly notificationsService: NotificationsService,
     private readonly studioService: StudioService,
   ) {}

@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { HttpModule } from '@nestjs/axios';
 import { ConfigModule } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
@@ -25,12 +25,12 @@ import { VerkadaProvider } from './providers/verkada.provider';
     JwtModule,
     PrismaModule,
     VerkadaModule,
-    ActivityModule,
+    forwardRef(() => ActivityModule),
     AnalyticsModule,
-    BookingModule,
+    forwardRef(() => BookingModule),
     InvoiceModule,
     SchedulerModule,
-    StreakModule,
+    forwardRef(() => StreakModule),
   ],
   controllers: [DoorAccessController],
   providers: [

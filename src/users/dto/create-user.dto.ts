@@ -176,22 +176,27 @@ export class CreateUserDto implements Partial<Prisma.UserUncheckedCreateInput> {
 
   @IsOptional()
   @IsString()
+  @Trim()
   address_line_1?: string;
 
   @IsOptional()
   @IsString()
+  @Trim()
   address_line_2?: string;
 
   @IsOptional()
   @IsString()
+  @Trim()
   town_suburb?: string;
 
   @IsOptional()
   @IsString()
+  @Trim()
   state?: string;
 
   @IsOptional()
   @IsString()
+  @Trim()
   postcode?: string;
 
   @IsOptional()

@@ -26,6 +26,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { SocketlabsService } from 'src/socketlabs/socketlabs.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
+import { ProveSourceService } from 'src/provesource/provesource.service';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
 import { getIdentifyMetrics } from 'src/segment/common/metrics';
 import { UserWithSubscriptionCountry } from 'src/users/types';
@@ -43,6 +44,7 @@ import {
   SubscriptionResponseDto,
 } from 'src/subscriptions/dto/response/subscription-response.dto';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
+import { ActivityService } from 'src/activity/activity.service';
 
 type Token = {
   accessToken: string;
@@ -63,6 +65,8 @@ export class AuthService {
     private readonly subscriptionService: SubscriptionsService,
     private readonly socketlabsService: SocketlabsService,
     private readonly analyticsService: AnalyticsService,
+    private readonly proveSourceService: ProveSourceService,
+    private readonly activityService: ActivityService,
   ) {}
 
   // ── Session CRUD ───────────────────────────────────────────────────
@@ -175,7 +179,10 @@ export class AuthService {
 
   // ── Auth flows ─────────────────────────────────────────────────────
 
-  async register(createUserDto: CreateUserDto, meta?: { deviceName?: string; ipAddress?: string }) {
+  async register(
+    createUserDto: CreateUserDto,
+    meta?: { deviceName?: string; ipAddress?: string },
+  ) {
     try {
       //Hash password
       const hashedPassword: string = await this.hashData(
@@ -257,7 +264,11 @@ export class AuthService {
           .captureException(error);
       }
 
-      const token: Token = await this.createSession(newUser.id, newUser.email, meta);
+      const token: Token = await this.createSession(
+        newUser.id,
+        newUser.email,
+        meta,
+      );
 
       const subscription = await this.subscriptionService.findByUserId(
         newUser.id,
@@ -347,9 +358,25 @@ export class AuthService {
           .captureException(error);
       }
 
+      // Send signup event to ProveSource (social proof on marketing site).
+      // ProveSourceService is self-contained: gates on USE_PROVESOURCE + production
+      // and swallows all errors. Safe to call without a try/catch.
+      const provesourcePlan = subscription.subscription_items.find(
+        (i: SubscriptionItemDto) => i.type === PriceType.PLAN,
+      );
+      void this.proveSourceService.trackSignup(newUser.id, {
+        email: newUser.email,
+        firstName: newUser.first_name,
+        lastName: newUser.last_name,
+        timestamp: newUser.created_at.getTime(),
+        productName: provesourcePlan?.price?.chargebee?.name,
+      });
+
       await this.socketlabsService.sendWelcomeEmail(newUser, {
         studio_name: subscription.studio.name,
       });
+
+      await this.activityService.syncAttendanceSegmentTraits(newUser.id);
 
       return {
         ...token,
@@ -408,7 +435,10 @@ export class AuthService {
     }
   }
 
-  async login(data: AuthDto, meta?: { deviceName?: string; ipAddress?: string }) {
+  async login(
+    data: AuthDto,
+    meta?: { deviceName?: string; ipAddress?: string },
+  ) {
     const user: User = await this.usersService.findUserByEmail(data.email);
     if (!user)
       throw new BadRequestException(
@@ -460,7 +490,11 @@ export class AuthService {
 
     if (sessionId) {
       session = await this.prisma.userSessions.findFirst({
-        where: { id: sessionId, user_id: userId, expires_at: { gt: new Date() } },
+        where: {
+          id: sessionId,
+          user_id: userId,
+          expires_at: { gt: new Date() },
+        },
         include: { user: { select: { email: true } } },
       });
 
@@ -506,10 +540,7 @@ export class AuthService {
           const accessToken = await this.signJwt(
             payload,
             this.configService.get<string>('JWT_ACCESS_SECRET'),
-            this.configService.get<string>(
-              'JWT_ACCESS_TOKEN_EXPIRES_IN',
-              '8h',
-            ),
+            this.configService.get<string>('JWT_ACCESS_TOKEN_EXPIRES_IN', '8h'),
           );
           return { accessToken, refreshToken };
         } else {
