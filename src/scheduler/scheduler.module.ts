@@ -32,7 +32,7 @@ import { TaskService } from './task.service';
     }),
     forwardRef(() => HelperModule),
     StudioModule,
-    NotificationsModule,
+    forwardRef(() => NotificationsModule),
   ],
   exports: [SchedulerService, TaskService],
   controllers: [SchedulerController],

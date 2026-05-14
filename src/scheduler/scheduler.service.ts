@@ -15,6 +15,7 @@ export class SchedulerService implements OnModuleInit {
   private readonly logger = new Logger(SchedulerService.name);
   private isDev: boolean;
   private runCrons: boolean;
+  private readonly classCelebrationDelayMinutes: number;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -28,6 +29,13 @@ export class SchedulerService implements OnModuleInit {
 
     this.runCrons =
       runCronsEnv !== undefined && runCronsEnv.toLowerCase() === 'true';
+
+    const delayEnv = parseInt(
+      configService.get<string>('CLASS_CELEBRATION_NOTIFICATION_DELAY') ?? '',
+      10,
+    );
+    this.classCelebrationDelayMinutes =
+      Number.isFinite(delayEnv) && delayEnv >= 0 ? delayEnv : 60;
   }
 
   //this function will be triggered when application starts
@@ -202,9 +210,10 @@ export class SchedulerService implements OnModuleInit {
 
   /**
    * Schedules a POST_CLASS_CELEBRATION notification for a single attended booking,
-   * firing 60 minutes after the class ends. Safe to call from check-in flows
-   * (door unlock, Kisi webhook); resolves without throwing so callers can use
-   * a fire-and-forget pattern.
+   * firing `CLASS_CELEBRATION_NOTIFICATION_DELAY` minutes after the class ends
+   * (defaults to 60 when the env var is absent or invalid). Safe to call from
+   * check-in flows (door unlock, Kisi webhook); resolves without throwing so
+   * callers can use a fire-and-forget pattern.
    */
   async schedulePostClassCelebration(params: {
     userId: string;
@@ -216,7 +225,7 @@ export class SchedulerService implements OnModuleInit {
       const classInstance = booking.class;
       if (!classInstance?.end_date) return;
 
-      const executeAt = addMinutes(new Date(classInstance.end_date), 60);
+      const executeAt = addMinutes(new Date(classInstance.end_date), this.classCelebrationDelayMinutes);
 
       // Deterministic schedule id keyed on (job_type, booking_id) so that
       // duplicate or retried check-in events for the same booking reuse the

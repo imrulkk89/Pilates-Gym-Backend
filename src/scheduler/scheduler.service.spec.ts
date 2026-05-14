@@ -32,7 +32,10 @@ describe('SchedulerService', () => {
     } as unknown as TaskService;
 
     const configService = {
-      get: jest.fn().mockReturnValue('production'),
+      get: jest.fn().mockImplementation((key: string) => {
+        if (key === 'CLASS_CELEBRATION_NOTIFICATION_DELAY') return '60';
+        return 'production';
+      }),
     } as unknown as ConfigService;
 
     // Direct instantiation: SchedulerService's only DI-token dep is the
@@ -198,6 +201,34 @@ describe('SchedulerService', () => {
       expect(secondCall[0].where).toEqual({
         id: `${ScheduledJobType.POST_CLASS_CELEBRATION}-booking-2`,
       });
+    });
+
+    it('uses CLASS_CELEBRATION_NOTIFICATION_DELAY minutes as the offset when configured', async () => {
+      const delayConfigService = {
+        get: jest.fn().mockImplementation((key: string) => {
+          if (key === 'CLASS_CELEBRATION_NOTIFICATION_DELAY') return '30';
+          return 'production';
+        }),
+      } as unknown as ConfigService;
+
+      const delayService = new SchedulerService(
+        prisma as any,
+        { renewYearlySubsCredit: jest.fn(), sendPostClassCelebration: jest.fn(), checkNoShowFee: jest.fn() } as unknown as TaskService,
+        schedulerRegistry as any,
+        delayConfigService,
+        cronQueue as any,
+      );
+
+      await delayService.schedulePostClassCelebration({
+        userId: 'user-1',
+        booking: buildBookingWithClass(),
+      });
+
+      const upsertArgs = prisma.scheduledJob.upsert.mock.calls[0][0];
+      // class ends at 2030-01-10T23:45:00Z; +30 min → 2030-01-11T00:15:00Z
+      expect((upsertArgs.create as any).execute_at).toEqual(
+        new Date('2030-01-11T00:15:00.000Z'),
+      );
     });
 
     it('returns without scheduling when the class has no end_date', async () => {

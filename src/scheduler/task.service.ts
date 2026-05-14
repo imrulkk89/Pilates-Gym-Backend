@@ -34,6 +34,7 @@ export class TaskService extends WorkerHost {
     @Inject(forwardRef(() => HelperService))
     private readonly helperService: HelperService,
     private readonly studioService: StudioService,
+    @Inject(forwardRef(() => NotificationsService))
     private readonly notificationsService: NotificationsService,
   ) {
     super();
