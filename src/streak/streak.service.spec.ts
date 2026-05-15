@@ -6,7 +6,10 @@ import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { buildUserStreak } from 'test/factories';
 import { freezeTime } from 'test/utils/freeze-time';
 import { mockPrismaService } from 'test/utils/mock-providers';
-import { StreakService } from './streak.service';
+import {
+  STREAK_ADVISORY_LOCK_NAMESPACE,
+  StreakService,
+} from './streak.service';
 
 // Frozen to a Monday so ISO week math is predictable
 const FROZEN_NOW = '2030-01-07T06:00:00.000Z';
@@ -176,7 +179,7 @@ describe('StreakService', () => {
       expect(prismaService.$executeRawUnsafe).toHaveBeenCalledWith(
         'SELECT pg_advisory_xact_lock(hashtext($1::text), $2)',
         'user-1',
-        1_384_729_611,
+        STREAK_ADVISORY_LOCK_NAMESPACE,
       );
       expect(prismaService.userStreak.create).toHaveBeenCalledWith({
         data: expect.objectContaining({

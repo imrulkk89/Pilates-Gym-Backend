@@ -7,8 +7,8 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionStatus } from 'src/subscriptions/types/subscriptionStatus';
 import { StreakResponseDto } from './dto/streak-response.dto';
 
-/** Namespace key for `pg_advisory_xact_lock` — avoids collisions with other advisory locks. */
-const STREAK_ADVISORY_LOCK_KEY2 = 1_384_729_611;
+/** Second int for `pg_advisory_xact_lock(hashtext(userId), …)` — advisory lock namespace so streak updates do not collide with other lock users. */
+export const STREAK_ADVISORY_LOCK_NAMESPACE = 1_384_729_611;
 
 @Injectable()
 export class StreakService {
@@ -59,7 +59,7 @@ export class StreakService {
       await tx.$executeRawUnsafe(
         'SELECT pg_advisory_xact_lock(hashtext($1::text), $2)',
         userId,
-        STREAK_ADVISORY_LOCK_KEY2,
+        STREAK_ADVISORY_LOCK_NAMESPACE,
       );
 
       const existing = await tx.userStreak.findUnique({
