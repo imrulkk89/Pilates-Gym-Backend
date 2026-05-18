@@ -31,7 +31,7 @@ export class SchedulerService implements OnModuleInit {
       runCronsEnv !== undefined && runCronsEnv.toLowerCase() === 'true';
 
     const delayEnv = parseInt(
-      configService.get<string>('CLASS_CELEBRATION_NOTIFICATION_DELAY') ?? '',
+      configService.get<string>('CLASS_CELEBRATION_NOTIFICATION_DELAY', '60'),
       10,
     );
     this.classCelebrationDelayMinutes =
