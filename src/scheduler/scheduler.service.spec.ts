@@ -10,7 +10,7 @@ import { freezeTime } from 'test/utils/freeze-time';
 
 describe('SchedulerService', () => {
   let service: SchedulerService;
-  let prisma: DeepMockProxy<PrismaClient>;
+  let prisma: any;
   let schedulerRegistry: { addCronJob: jest.Mock; deleteCronJob: jest.Mock; doesExist: jest.Mock };
   let cronQueue: { add: jest.Mock };
 
@@ -32,10 +32,7 @@ describe('SchedulerService', () => {
     } as unknown as TaskService;
 
     const configService = {
-      get: jest.fn().mockImplementation((key: string) => {
-        if (key === 'CLASS_CELEBRATION_NOTIFICATION_DELAY') return '60';
-        return 'production';
-      }),
+      get: jest.fn().mockReturnValue('production'),
     } as unknown as ConfigService;
 
     // Direct instantiation: SchedulerService's only DI-token dep is the
@@ -53,7 +50,7 @@ describe('SchedulerService', () => {
     // Make scheduleJob take its early-return-and-delete branch by returning an
     // execute_at in the past from the mocked upsert. Idempotency assertions
     // care about the upsert call shape, not the downstream cron registration.
-    prisma.scheduledJob.delete.mockResolvedValue({} as any);
+    (prisma.scheduledJob.delete as unknown as jest.Mock).mockResolvedValue({});
   });
 
   describe('createOrUpdateSchedule', () => {
