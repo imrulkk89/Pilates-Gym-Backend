@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   PriceType,
@@ -73,6 +73,7 @@ import { KisiWebhookEvent } from './types/kisi';
 @Injectable()
 export class WebhookService {
   private static isProd: boolean = true;
+  private readonly logger = new Logger(WebhookService.name);
 
   constructor(
     private readonly prismaService: PrismaService,
@@ -1300,6 +1301,14 @@ export class WebhookService {
         // Provide non expiry credits to the referrer if invited user attended class for the first time
         if (user.inviter && classAttended && !classAttendedBefore) {
           await this.giveCreditsToReferrer(user);
+        }
+
+        if (classAttended && filteredBookings.length > 0) {
+          const lastBooking = filteredBookings[filteredBookings.length - 1];
+          void this.schedulerService.schedulePostClassCelebration({
+            userId: user.id,
+            booking: lastBooking,
+          });
         }
 
         if (classAttended) {

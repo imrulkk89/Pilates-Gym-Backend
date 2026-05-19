@@ -10,6 +10,7 @@ import { HelperModule } from 'src/helpers/helper.module';
 import { InvoiceModule } from 'src/invoice/invoice.module';
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { StudioModule } from 'src/studio/studio.module';
+import { NotificationsModule } from 'src/notifications/notifications.module';
 import { SchedulerController } from './scheduler.controller';
 import { SchedulerService } from './scheduler.service';
 import { TaskService } from './task.service';
@@ -31,6 +32,7 @@ import { TaskService } from './task.service';
     }),
     forwardRef(() => HelperModule),
     StudioModule,
+    forwardRef(() => NotificationsModule),
   ],
   exports: [SchedulerService, TaskService],
   controllers: [SchedulerController],

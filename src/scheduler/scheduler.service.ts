@@ -1,4 +1,4 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob } from 'cron';
 import { ScheduledJob, ScheduledJobType } from '@prisma/client';
@@ -6,13 +6,16 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { TaskService } from './task.service';
 import { Queue } from 'bullmq';
 import { InjectQueue } from '@nestjs/bullmq';
-import { addSeconds, isBefore } from 'date-fns';
+import { addMinutes, addSeconds, isBefore } from 'date-fns';
 import { ConfigService } from '@nestjs/config';
+import { BookingWithClass } from './types/booking-with-class.type';
 
 @Injectable()
 export class SchedulerService implements OnModuleInit {
+  private readonly logger = new Logger(SchedulerService.name);
   private isDev: boolean;
   private runCrons: boolean;
+  private readonly classCelebrationDelayMinutes: number;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -26,6 +29,13 @@ export class SchedulerService implements OnModuleInit {
 
     this.runCrons =
       runCronsEnv !== undefined && runCronsEnv.toLowerCase() === 'true';
+
+    const delayEnv = parseInt(
+      configService.get<string>('CLASS_CELEBRATION_NOTIFICATION_DELAY', '60'),
+      10,
+    );
+    this.classCelebrationDelayMinutes =
+      Number.isFinite(delayEnv) && delayEnv >= 0 ? delayEnv : 60;
   }
 
   //this function will be triggered when application starts
@@ -108,6 +118,20 @@ export class SchedulerService implements OnModuleInit {
             `Annual Subscription Credit Renew Job executed for subscription id: ${data.subscription_id}`,
           );
           break;
+        case ScheduledJobType.POST_CLASS_CELEBRATION:
+          await this.cronQueue.add(
+            ScheduledJobType.POST_CLASS_CELEBRATION,
+            data,
+            {
+              jobId: schedule_id,
+              attempts: 3,
+              backoff: { type: 'exponential', delay: 1000 },
+            },
+          );
+          console.log(
+            `Post Class Celebration Job executed for booking id: ${data.booking_id}`,
+          );
+          break;
       }
 
       if (persist) {
@@ -157,7 +181,10 @@ export class SchedulerService implements OnModuleInit {
     const scheduleInfo: ScheduledJob = await this.prisma.scheduledJob.upsert({
       where: { id: schedule_id ?? '' },
       update: updateData,
-      create: updateData,
+      // When a deterministic schedule_id is provided, persist it as the row id
+      // so that subsequent upserts with the same key target the existing row
+      // instead of generating a fresh UUID and inserting a duplicate.
+      create: schedule_id ? { id: schedule_id, ...updateData } : updateData,
     });
 
     //Schedule the created/updated job
@@ -179,5 +206,53 @@ export class SchedulerService implements OnModuleInit {
     await this.prisma.scheduledJob.delete({
       where: { id: schedule_id },
     });
+  }
+
+  /**
+   * Schedules a POST_CLASS_CELEBRATION notification for a single attended booking,
+   * firing `CLASS_CELEBRATION_NOTIFICATION_DELAY` minutes after the class ends
+   * (defaults to 60 when the env var is absent or invalid). Safe to call from
+   * check-in flows (door unlock, Kisi webhook); resolves without throwing so
+   * callers can use a fire-and-forget pattern.
+   */
+  async schedulePostClassCelebration(params: {
+    userId: string;
+    booking: BookingWithClass;
+  }): Promise<void> {
+    const { userId, booking } = params;
+
+    try {
+      const classInstance = booking.class;
+      if (!classInstance?.end_date) return;
+
+      const executeAt = addMinutes(new Date(classInstance.end_date), this.classCelebrationDelayMinutes);
+
+      // Deterministic schedule id keyed on (job_type, booking_id) so that
+      // duplicate or retried check-in events for the same booking reuse the
+      // existing scheduled_job row instead of inserting new ones.
+      const scheduleId = `${ScheduledJobType.POST_CLASS_CELEBRATION}-${booking.id}`;
+
+      await this.createOrUpdateSchedule(
+        executeAt,
+        ScheduledJobType.POST_CLASS_CELEBRATION,
+        true, // persist so the job is restored on server restart; cleared after execution by the cron callback's `else` branch
+        {
+          user_id: userId,
+          booking_id: booking.id,
+          studio_id: booking.studio_id,
+          class_type_id: classInstance.class_type_id,
+          class_template_id: classInstance.class_template_id,
+          start_time: classInstance.start_time,
+          class_end_date: classInstance.end_date,
+        },
+        scheduleId,
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : String(error);
+      this.logger.error(
+        `Failed to schedule post-class celebration for booking ${booking.id}: ${message}`,
+      );
+    }
   }
 }

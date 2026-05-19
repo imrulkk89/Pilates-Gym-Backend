@@ -17,6 +17,8 @@ import { SUBSCRIPTION_REPOSITORY_INTERFACE } from 'src/subscriptions/repository/
 import { BookingHelperService } from './booking-helper.service';
 import { BookingController } from './booking.controller';
 import { BookingService } from './booking.service';
+import { AuditTimestampPipe } from './pipes/audit-timestamp.pipe';
+import { BulkAuditTimestampPipe } from './pipes/bulk-audit-timestamp.pipe';
 import { BookGuard } from './guards/book.guard';
 import { WaitlistService } from './waitlist.service';
 import { NotificationsModule } from 'src/notifications/notifications.module';
@@ -39,6 +41,8 @@ import { StudioModule } from 'src/studio/studio.module';
   ],
   controllers: [BookingController],
   providers: [
+    AuditTimestampPipe,
+    BulkAuditTimestampPipe,
     BookingService,
     WaitlistService,
     {

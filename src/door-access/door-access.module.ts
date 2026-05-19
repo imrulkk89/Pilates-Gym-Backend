@@ -9,6 +9,7 @@ import { ActivityModule } from 'src/activity/activity.module';
 import { AnalyticsModule } from 'src/segment/analytics.module';
 import { BookingModule } from 'src/booking/booking.module';
 import { InvoiceModule } from 'src/invoice/invoice.module';
+import { SchedulerModule } from 'src/scheduler/scheduler.module';
 import { StreakModule } from 'src/streak/streak.module';
 import { DoorAccessProviderFactory } from './factory/door-access-provider.factory';
 import { DoorAccessService } from './door-access.service';
@@ -28,6 +29,7 @@ import { VerkadaProvider } from './providers/verkada.provider';
     AnalyticsModule,
     forwardRef(() => BookingModule),
     InvoiceModule,
+    SchedulerModule,
     forwardRef(() => StreakModule),
   ],
   controllers: [DoorAccessController],

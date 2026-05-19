@@ -21,6 +21,7 @@ import { InvoiceService } from 'src/invoice/invoice.service';
 import { AccessControlType } from '@prisma/client';
 import { ActivityTrackingHelper } from './helpers/activity-tracking.helper';
 import { BookingsHelper } from './helpers/bookings.helper';
+import { SchedulerService } from 'src/scheduler/scheduler.service';
 
 /**
  * Service that provides a clean, provider-agnostic interface for door access operations.
@@ -41,6 +42,7 @@ export class DoorAccessService {
     private readonly analyticsService: AnalyticsService,
     private readonly bookingService: BookingService,
     private readonly invoiceService: InvoiceService,
+    private readonly schedulerService: SchedulerService,
   ) {}
 
   /**
@@ -379,6 +381,22 @@ export class DoorAccessService {
           },
         );
 
+      // Schedule post-class celebration as soon as attendance is persisted, so
+      // a downstream unlock failure does not skip the notification for a user
+      // who has already been marked attended.
+      if (
+        bookingAttendedResult.isFirstCheckin &&
+        bookingAttendedResult.attendedBookings?.length
+      ) {
+        void this.schedulerService.schedulePostClassCelebration({
+          userId: user.id,
+          booking:
+            bookingAttendedResult.attendedBookings[
+              bookingAttendedResult.attendedBookings.length - 1
+            ],
+        });
+      }
+
       // Trigger door unlock operation
       await provider.unlockDoor({
         user,
@@ -409,7 +427,7 @@ export class DoorAccessService {
           'The door is unlocked. Enjoy your session, have a great class!',
         title: `Welcome ${user.first_name}`,
       });
-    } catch (error: any) {
+    } catch (error) {
       this.loggerService.exception(this.logger, error, {
         transactionName: 'DoorAccess - unlockDoor error',
         context: {
@@ -423,11 +441,11 @@ export class DoorAccessService {
 
       // Map provider error to appropriate response
       const errorResponse = mapProviderErrorToResponse(error);
+      const message =
+        error instanceof Error ? error.message : 'Failed to unlock door';
       const finalResponse =
         errorResponse ||
-        mapStatusToResponse(DoorUnlockStatusResponseType.error, {
-          message: error?.message || 'Failed to unlock door',
-        });
+        mapStatusToResponse(DoorUnlockStatusResponseType.error, { message });
 
       // Track door check-in activity and Segment event after failed unlock
       await activityTrackingHelper.trackDoorUnlockActivity(

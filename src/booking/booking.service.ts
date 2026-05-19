@@ -23,6 +23,7 @@ import {
   differenceInMinutes,
   endOfDay,
   format,
+  isWithinInterval,
   startOfDay,
 } from 'date-fns';
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
@@ -459,6 +460,62 @@ export class BookingService {
     });
   }
 
+  async bulkCreate(
+    userId: string,
+    bookings: CreateBookingDto[],
+  ): Promise<
+    { class_id: string; success: boolean; booking?: Booking; error?: string }[]
+  > {
+    const results: {
+      class_id: string;
+      success: boolean;
+      booking?: Booking;
+      error?: string;
+    }[] = [];
+
+    const subscription = await this.prismaService.subscription.findFirst({
+      where: { user_id: userId },
+    });
+
+    for (const bookingDto of bookings) {
+      if (
+        subscription?.pause_date &&
+        subscription?.resume_date &&
+        isWithinInterval(bookingDto.date, {
+          start: subscription.pause_date,
+          end: subscription.resume_date,
+        })
+      ) {
+        results.push({
+          class_id: bookingDto.class_id,
+          success: false,
+          error: 'You cannot book when your subscription is paused',
+        });
+        continue;
+      }
+
+      try {
+        const booking = await this.create(userId, bookingDto);
+        results.push({
+          class_id: booking.class_id,
+          success: true,
+          booking,
+        });
+      } catch (error) {
+        results.push({
+          class_id: bookingDto.class_id,
+          success: false,
+          error:
+            error instanceof HttpException
+              ? error.message
+              : 'Failed to create booking',
+        });
+      }
+    }
+
+    return results;
+  }
+  
   async updateCalendarEventId(
     userId: string,
     bookingId: string,

@@ -19,12 +19,14 @@ import {
   AdminCreateBookingDto,
   CreateBookingDto,
 } from './dto/create-booking.dto';
+import { BulkCreateBookingDto } from './dto/bulk-create-booking.dto';
 import { RemoveBulkBookingDto } from './dto/remove-bulk-booking.dto';
 import { RescheduleBookingDto } from './dto/reschedule-booking.dto';
 import { UpdateCalendarEventDto } from './dto/update-calendar-event.dto';
 import { BookGuard } from './guards/book.guard';
 import { PastClassGuard } from './guards/past-class.guard';
 import { AuditTimestampPipe } from './pipes/audit-timestamp.pipe';
+import { BulkAuditTimestampPipe } from './pipes/bulk-audit-timestamp.pipe';
 
 @Controller('booking')
 export class BookingController {
@@ -110,6 +112,20 @@ export class BookingController {
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.bookingService.removeSingleBooking(id);
+  }
+
+  @UseGuards(AccessTokenGuard)
+  @Post('bulk-create')
+  @UsePipes(BulkAuditTimestampPipe)
+  async bulkCreate(
+    @Req() req: Request,
+    @Body() bulkCreateBookingDto: BulkCreateBookingDto,
+  ) {
+    const userId = req.user['sub'];
+    return this.bookingService.bulkCreate(
+      userId,
+      bulkCreateBookingDto.bookings,
+    );
   }
 
   @UseGuards(AccessTokenGuard, BookGuard)

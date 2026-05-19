@@ -1,14 +1,15 @@
-import { DoorAccessProviderType } from '@prisma/client';
 import { ActivityService } from 'src/activity/activity.service';
 import {
   ActivityEventNames,
   ActivityType,
   ActivityTypes,
 } from 'src/activity/types/activityTypes';
+import { DoorAccessProviderType } from '@prisma/client';
 import { getTodayDateRangeInUtc } from 'src/helpers/date-converters';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AnalyticsService } from 'src/segment/analytics.service';
 import { DoorAccessCommonMetrics } from 'src/segment/common/metrics';
+import { BookingWithClassAndActivity } from '../types/booking-with-class-and-activity.type';
 import { DoorUnlockStatusResponseType } from '../types/door-unlock-status-response-type.enum';
 import { UnlockDoorParams } from '../types/unlock-door-params.interface';
 import { UnlockDoorResponseWithHttpStatus } from '../types/unlock-door-response.interface';
@@ -23,6 +24,12 @@ export interface RecordBookingAttendedResult {
   isError: boolean;
   /** Whether this is the first time check-in (false if already checked in, only meaningful when isError is false) */
   isFirstCheckin: boolean;
+  /**
+   * The bookings that were marked as attended.
+   * Optional: this field is omitted (undefined) when `isError` is true or when
+   * the bookings were already checked in. Consumers must check for undefined.
+   */
+  attendedBookings?: BookingWithClassAndActivity[];
 }
 
 /**
@@ -179,6 +186,7 @@ export class ActivityTrackingHelper {
     }
 
     let updatedCount = 0;
+    const newlyAttendedBookings: BookingWithClassAndActivity[] = [];
     await this.prismaService.$transaction(async (tx) => {
       const accessControlType =
         providerName === DoorAccessProviderType.VERKADA
@@ -235,6 +243,7 @@ export class ActivityTrackingHelper {
         });
 
         updatedCount++;
+        newlyAttendedBookings.push(booking);
       }
 
       if (updatedCount > 0 && user.inviter?.inviter_id) {
@@ -268,7 +277,11 @@ export class ActivityTrackingHelper {
       'DoorAccess',
     );
 
-    return { isError: false, isFirstCheckin: true };
+    return {
+      isError: false,
+      isFirstCheckin: true,
+      attendedBookings: newlyAttendedBookings,
+    };
   }
 
   /**
