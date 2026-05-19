@@ -378,6 +378,7 @@ model Subscription {
   browser_ids          Json?
 
   @@index([user_id, status], map: "idx_subscription_user_status")
+  @@index([activated_date, studio_id], map: "idx_subscription_activated_date_studio")
 }
 
 enum PriceType {
