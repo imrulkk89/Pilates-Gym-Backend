@@ -51,7 +51,11 @@ import {
   SubscriptionResponseDto,
 } from './dto/response/subscription-response.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
-import { chargebeeEstimateAmount, getNextBillingAmount } from './helpers';
+import {
+  chargebeeEstimateAmount,
+  getActivatedDate,
+  getNextBillingAmount,
+} from './helpers';
 import {
   SUBSCRIPTION_REPOSITORY_INTERFACE,
   SubscriptionRepositoryInterface,
@@ -130,6 +134,7 @@ export class SubscriptionsService {
           status: chargebeeSubscription.status ?? SubscriptionStatus.ACTIVE,
           initial_status:
             chargebeeSubscription.status ?? SubscriptionStatus.ACTIVE,
+          activated_date: getActivatedDate(chargebeeSubscription, startDate),
           trial_at_signup: !!userData.inviter_id,
           future_at_signup:
             chargebeeSubscription.status === SubscriptionStatus.FUTURE,

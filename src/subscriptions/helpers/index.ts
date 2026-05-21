@@ -529,3 +529,16 @@ export const chargebeeEstimateAmount = (
     roaming_price: toUnits(Math.round(roaming_price)),
   };
 };
+
+export function getActivatedDate(
+  chargebeeSubscription: any,
+  fallback: Date,
+): Date | null {
+  if (chargebeeSubscription.status !== SubscriptionStatus.ACTIVE) {
+    return null;
+  }
+  if (chargebeeSubscription.activated_at) {
+    return new Date(chargebeeSubscription.activated_at * 1000);
+  }
+  return fallback;
+}
