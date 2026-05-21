@@ -1,4 +1,5 @@
 import { Coupon, PriceType } from '@prisma/client';
+import { fromTimestampInSeconds } from 'src/helpers/date-converters';
 import { Estimate as ChargebeeEstimate } from 'chargebee-typescript/lib/resources';
 import {
   add,
@@ -538,7 +539,7 @@ export function getActivatedDate(
     return null;
   }
   if (chargebeeSubscription.activated_at) {
-    return new Date(chargebeeSubscription.activated_at * 1000);
+    return fromTimestampInSeconds(chargebeeSubscription.activated_at);
   }
   return fallback;
 }
