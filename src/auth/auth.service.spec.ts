@@ -9,12 +9,15 @@ import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionsService } from 'src/subscriptions/subscriptions.service';
 import { ProveSourceService } from 'src/provesource/provesource.service';
+import { AnalyticsService } from 'src/segment/analytics.service';
+import { SegmentEventNames } from 'src/segment/common/events';
 import { buildUser, buildUserSession } from 'test/factories';
 import {
   mockPrismaService,
   mockConfigService,
   mockSocketlabsService,
   mockAnalyticsService,
+  mockActivityService,
 } from 'test/utils/mock-providers';
 import { freezeTime } from 'test/utils/freeze-time';
 
@@ -42,6 +45,7 @@ describe('AuthService', () => {
     findUserByInviteCode: jest.Mock;
   };
   let subscriptionService: { findByUserId: jest.Mock };
+  let analyticsService: { track: jest.Mock; identify: jest.Mock };
 
   freezeTime();
 
@@ -102,6 +106,7 @@ describe('AuthService', () => {
         }),
         mockSocketlabsService(),
         mockAnalyticsService(),
+        mockActivityService(),
         { provide: ProveSourceService, useValue: { trackSignup: jest.fn() } },
         { provide: UsersService, useValue: usersService },
         { provide: JwtService, useValue: jwtService },
@@ -111,6 +116,7 @@ describe('AuthService', () => {
 
     service = module.get(AuthService);
     prismaService = module.get(PrismaService);
+    analyticsService = module.get(AnalyticsService);
   });
 
   describe('createSession', () => {
@@ -681,6 +687,81 @@ describe('AuthService', () => {
           lastName: 'Bie',
           timestamp: createdAt.getTime(),
           productName: 'Lifestyle Plan',
+        }),
+      );
+    });
+
+    it('includes postcode and signup IP in Order Completed CAPI payload for active signup', async () => {
+      const createdAt = new Date('2030-01-01T00:00:00.000Z');
+      const newUser = {
+        ...buildUser({
+          id: 'user-1',
+          email: 'newbie@example.com',
+          first_name: 'New',
+          last_name: 'Bie',
+          postcode: '2000',
+          created_at: createdAt,
+        }),
+        country: { name: 'Australia', country_code: 'AU' },
+        subscription: { studio: { name: 'Test Studio' }, initial_status: null },
+        inviter: null,
+      };
+      usersService.create.mockResolvedValue(newUser);
+
+      subscriptionService.findByUserId.mockResolvedValue({
+        subscription_items: [
+          {
+            type: PriceType.PLAN,
+            price: {
+              price_id: 'price-1',
+              currency: 'AUD',
+              price: 9900,
+              chargebee: { name: 'Lifestyle Plan' },
+            },
+          },
+        ],
+        studio: { name: 'Test Studio', capacity_settings: {} },
+        studio_id: 'studio-1',
+        billing_period: 'monthly',
+        all_access: null,
+        created_at: createdAt,
+        start_date: createdAt,
+        end_date: null,
+        status: 'active',
+        user: {
+          id: 'user-1',
+          country: { name: 'Australia', country_code: 'AU' },
+        },
+      });
+
+      prismaService.userSessions.count.mockResolvedValue(0);
+      prismaService.userSessions.create.mockResolvedValue(
+        buildUserSession() as any,
+      );
+
+      (service as any).socketlabsService.sendWelcomeEmail = jest
+        .fn()
+        .mockResolvedValue(undefined);
+
+      await service.register(
+        {
+          email: 'newbie@example.com',
+          password: 'Password1!',
+          first_name: 'New',
+          last_name: 'Bie',
+        } as any,
+        { ipAddress: '203.0.113.42' },
+      );
+
+      const orderCompletedCall = analyticsService.track.mock.calls.find(
+        ([eventName]) => eventName === SegmentEventNames.ORDER_COMPLETED,
+      );
+      expect(orderCompletedCall).toBeDefined();
+      const [, , payload] = orderCompletedCall!;
+      expect(payload.user_data).toEqual(
+        expect.objectContaining({
+          postcode: '2000',
+          signup_ip_address: '203.0.113.42',
         }),
       );
     });

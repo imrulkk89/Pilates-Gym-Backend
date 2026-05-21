@@ -641,6 +641,7 @@ export class WebhookService {
               db: format(subscription.user.birth_date, 'yyyyMMdd'),
               ph: subscription.user.phone,
               country: subscription.user.country.country_code.toLowerCase(),
+              postcode: subscription.user.postcode,
               client_user_agent: subscription.client_user_agent,
               region_code: subscription.user.country.country_code,
               region: subscription.user.country.name,
@@ -1592,6 +1593,7 @@ export class WebhookService {
                 ph: updatedSubscription.user.phone,
                 country:
                   updatedSubscription.user.country.country_code.toLowerCase(),
+                postcode: updatedSubscription.user.postcode,
                 client_user_agent: updatedSubscription.client_user_agent,
                 region_code: updatedSubscription.user.country.country_code,
                 region: updatedSubscription.user.country.name,

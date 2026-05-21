@@ -338,6 +338,8 @@ export class AuthService {
                 db: format(newUser.birth_date, 'yyyyMMdd'), // formatted date
                 ph: newUser.phone, // Phone number - must include country code and exclude symbols (e.g. 1234567890)
                 country: newUser.country.country_code.toLowerCase(), // Requires lowercase, 2-letter codes
+                postcode: newUser.postcode,
+                signup_ip_address: meta?.ipAddress,
                 client_user_agent: createUserDto.client_user_agent,
                 region_code: newUser.country.country_code,
                 region: newUser.country.name,
