@@ -172,7 +172,11 @@ describe('BookingService', () => {
 
     describe('class instance materialisation', () => {
       const buildTemplateSlotScenario = (
-        overrides: { createdInstanceId?: string } = {},
+        overrides: {
+          createdInstanceId?: string;
+          dtoStudioId?: string;
+          templateStudioId?: string;
+        } = {},
       ) => {
         const timezone = 'Australia/Melbourne';
         const slotDate = new Date('2030-01-10T23:00:00.000Z');
@@ -180,7 +184,9 @@ describe('BookingService', () => {
           class_id: 'class-template-1',
           date: slotDate,
           instance: false,
+          studio_id: overrides.dtoStudioId ?? 'studio-1',
         });
+        const templateStudioId = overrides.templateStudioId ?? dto.studio_id;
         const classTemplate = {
           ...buildClassTemplate({
             id: dto.class_id,
@@ -190,13 +196,13 @@ describe('BookingService', () => {
           }),
           schedule: {
             studio: buildStudio({
-              id: dto.studio_id,
+              id: templateStudioId,
               timezone,
             }),
           },
         };
         const bookingSettings = buildBookingSettings({
-          studio_id: dto.studio_id,
+          studio_id: templateStudioId,
           class_size: 12,
         });
         const createdInstance = buildClassInstance({
@@ -242,10 +248,12 @@ describe('BookingService', () => {
         events,
         existingInstances = [],
       }: {
-        bookingSettings?: ReturnType<typeof buildBookingSettings>;
-        classTemplate: ReturnType<typeof buildClassTemplate> & {
-          schedule: { studio: ReturnType<typeof buildStudio> };
-        };
+        bookingSettings?: ReturnType<typeof buildBookingSettings> | null;
+        classTemplate:
+          | (ReturnType<typeof buildClassTemplate> & {
+              schedule: { studio: ReturnType<typeof buildStudio> };
+            })
+          | null;
         createdInstance?: ReturnType<typeof buildClassInstance>;
         events?: string[];
         existingInstances?: ReturnType<typeof buildClassInstance>[];
@@ -324,7 +332,10 @@ describe('BookingService', () => {
           dto,
           slotDate,
           user,
-        } = buildTemplateSlotScenario();
+        } = buildTemplateSlotScenario({
+          dtoStudioId: 'template-studio-1',
+          templateStudioId: 'template-studio-1',
+        });
         const tx = buildMaterialisationTx({
           bookingSettings,
           classTemplate,
@@ -343,6 +354,9 @@ describe('BookingService', () => {
         expect(tx.$executeRaw.mock.calls[0][0].join('')).toContain(
           'pg_advisory_xact_lock',
         );
+        expect(tx.bookingSettings.findUnique).toHaveBeenCalledWith({
+          where: { studio_id: classTemplate.schedule.studio.id },
+        });
         expect(tx.classInstance.create).toHaveBeenCalledWith(
           expect.objectContaining({
             data: expect.objectContaining({
@@ -359,6 +373,71 @@ describe('BookingService', () => {
             }),
           }),
         );
+      });
+
+      it('throws a BadRequestException when the class template does not exist', async () => {
+        const { dto } = buildTemplateSlotScenario();
+        const tx = buildMaterialisationTx({
+          classTemplate: null,
+        });
+
+        bookingHelperService.isClassAfterSubscriptionEndDate.mockResolvedValue(
+          false,
+        );
+        mockTemplateSlotTransaction(tx);
+
+        const createPromise = service.create('user-1', dto);
+        await expect(createPromise).rejects.toThrow(BadRequestException);
+        await expect(createPromise).rejects.toThrow(
+          'No Class Template found. Cannot create booking',
+        );
+        expect(tx.$executeRaw).not.toHaveBeenCalled();
+        expect(tx.classInstance.create).not.toHaveBeenCalled();
+      });
+
+      it('throws a BadRequestException when the selected studio does not match the class template studio', async () => {
+        const { classTemplate, dto } = buildTemplateSlotScenario({
+          dtoStudioId: 'selected-studio-1',
+          templateStudioId: 'template-studio-1',
+        });
+        const tx = buildMaterialisationTx({
+          classTemplate,
+        });
+
+        bookingHelperService.isClassAfterSubscriptionEndDate.mockResolvedValue(
+          false,
+        );
+        mockTemplateSlotTransaction(tx);
+
+        const createPromise = service.create('user-1', dto);
+        await expect(createPromise).rejects.toThrow(BadRequestException);
+        await expect(createPromise).rejects.toThrow(
+          'Class Template does not belong to the selected studio. Cannot create booking',
+        );
+        expect(tx.$executeRaw).not.toHaveBeenCalled();
+        expect(tx.classInstance.create).not.toHaveBeenCalled();
+      });
+
+      it('throws a BadRequestException when the class template studio has no booking settings', async () => {
+        const { classTemplate, createdInstance, dto } =
+          buildTemplateSlotScenario();
+        const tx = buildMaterialisationTx({
+          bookingSettings: null,
+          classTemplate,
+          createdInstance,
+        });
+
+        bookingHelperService.isClassAfterSubscriptionEndDate.mockResolvedValue(
+          false,
+        );
+        mockTemplateSlotTransaction(tx);
+
+        const createPromise = service.create('user-1', dto);
+        await expect(createPromise).rejects.toThrow(BadRequestException);
+        await expect(createPromise).rejects.toThrow(
+          'No booking settings found for Class Template studio. Cannot create booking',
+        );
+        expect(tx.classInstance.create).not.toHaveBeenCalled();
       });
 
       it('uses an active class instance when a cancelled duplicate exists for the template slot', async () => {

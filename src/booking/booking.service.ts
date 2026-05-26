@@ -1388,7 +1388,15 @@ export class BookingService {
 
       // Throw if no class template
       if (!classTemplate) {
-        throw new Error('No Class Template found. Cannot create booking');
+        throw new BadRequestException(
+          'No Class Template found. Cannot create booking',
+        );
+      }
+
+      if (createBookingDto.studio_id !== classTemplate.schedule.studio.id) {
+        throw new BadRequestException(
+          'Class Template does not belong to the selected studio. Cannot create booking',
+        );
       }
 
       // Search for existing class instances in the selected studio-local day.
@@ -1427,8 +1435,14 @@ export class BookingService {
       }
 
       const bookingSettings = await tx.bookingSettings.findUnique({
-        where: { studio_id: createBookingDto.studio_id },
+        where: { studio_id: classTemplate.schedule.studio.id },
       });
+
+      if (!bookingSettings) {
+        throw new BadRequestException(
+          'No booking settings found for Class Template studio. Cannot create booking',
+        );
+      }
 
       // startDate === createBookingDto.date, as booking date is already in UTC
       const startDate = createBookingDto.date;
