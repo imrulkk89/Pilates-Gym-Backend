@@ -515,7 +515,7 @@ export class BookingService {
 
     return results;
   }
-  
+
   async updateCalendarEventId(
     userId: string,
     bookingId: string,
@@ -1376,67 +1376,80 @@ export class BookingService {
   }
 
   private async createClassInstance(createBookingDto: CreateBookingDto) {
-    const classTemplate = await this.prismaService.classTemplate.findUnique({
-      where: { id: createBookingDto.class_id },
-      include: {
-        schedule: {
-          include: { studio: true },
+    return this.prismaService.$transaction(async (tx) => {
+      const classTemplate = await tx.classTemplate.findUnique({
+        where: { id: createBookingDto.class_id },
+        include: {
+          schedule: {
+            include: { studio: true },
+          },
         },
-      },
-    });
+      });
 
-    // Throw if no class template
-    if (!classTemplate) {
-      throw new Error('No Class Template found. Cannot create booking');
-    }
+      // Throw if no class template
+      if (!classTemplate) {
+        throw new Error('No Class Template found. Cannot create booking');
+      }
 
-    // Search for existing class instance
-    // As class templates and instances are set once per week,
-    // we need to search whether one exists in the selected day - zoned to studio
-    const timezone = classTemplate.schedule.studio.timezone;
-    const zonedBookingDate = toZonedTime(createBookingDto.date, timezone);
-    const startTimeZoned = startOfDay(zonedBookingDate);
-    const endTimeZoned = endOfDay(zonedBookingDate);
+      // Search for existing class instances in the selected studio-local day.
+      // The lock serialises first-booking materialisation for this occurrence.
+      // As class templates and instances are set once per week,
+      // we need to search whether one exists in the selected day - zoned to studio
+      const timezone = classTemplate.schedule.studio.timezone;
+      const zonedBookingDate = toZonedTime(createBookingDto.date, timezone);
+      const localDay = format(zonedBookingDate, 'yyyy-MM-dd');
+      const lockKey = `class-instance:${classTemplate.id}:${localDay}`;
+      const startTimeZoned = startOfDay(zonedBookingDate);
+      const endTimeZoned = endOfDay(zonedBookingDate);
 
-    const existingInstance = await this.prismaService.classInstance.findFirst({
-      where: {
-        class_template_id: classTemplate.id,
-        start_date: {
-          gte: fromZonedTime(startTimeZoned, timezone), // start of day in UTC
-          lte: fromZonedTime(endTimeZoned, timezone), // end of day in UTC
+      await tx.$executeRaw`
+        SELECT pg_advisory_xact_lock(hashtext(${lockKey}))
+      `;
+
+      const existingInstances = await tx.classInstance.findMany({
+        where: {
+          class_template_id: classTemplate.id,
+          start_date: {
+            gte: fromZonedTime(startTimeZoned, timezone), // start of day in UTC
+            lte: fromZonedTime(endTimeZoned, timezone), // end of day in UTC
+          },
         },
-      },
-    });
+        orderBy: {
+          created_at: 'asc',
+        },
+      });
 
-    if (existingInstance) {
-      return existingInstance;
-    }
+      if (existingInstances.length > 0) {
+        return (
+          existingInstances.find((instance) => !instance.is_deleted) ??
+          existingInstances[0]
+        );
+      }
 
-    const bookingSettings = await this.prismaService.bookingSettings.findUnique(
-      {
+      const bookingSettings = await tx.bookingSettings.findUnique({
         where: { studio_id: createBookingDto.studio_id },
-      },
-    );
+      });
 
-    // startDate === createBookingDto.date, as booking date is already in UTC
-    const startDate = createBookingDto.date;
-    // endDate === startDate + duration of class
-    const endDate = addMinutes(
-      startDate,
-      getTimeDifference(classTemplate.start_time, classTemplate.end_time),
-    );
+      // startDate === createBookingDto.date, as booking date is already in UTC
+      const startDate = createBookingDto.date;
+      // endDate === startDate + duration of class
+      const endDate = addMinutes(
+        startDate,
+        getTimeDifference(classTemplate.start_time, classTemplate.end_time),
+      );
 
-    return await this.prismaService.classInstance.create({
-      data: {
-        class_template_id: classTemplate.id,
-        class_type_id: classTemplate.class_type_id,
-        start_time: classTemplate.start_time,
-        end_time: classTemplate.end_time,
-        start_date: startDate,
-        end_date: endDate,
-        class_size: bookingSettings.class_size,
-        auto_created: true,
-      },
+      return await tx.classInstance.create({
+        data: {
+          class_template_id: classTemplate.id,
+          class_type_id: classTemplate.class_type_id,
+          start_time: classTemplate.start_time,
+          end_time: classTemplate.end_time,
+          start_date: startDate,
+          end_date: endDate,
+          class_size: bookingSettings.class_size,
+          auto_created: true,
+        },
+      });
     });
   }
 

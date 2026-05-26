@@ -1,0 +1,3 @@
+# Class Template To Class Instance Contract
+
+Class Templates are the source of recurring studio timetable slots, while Class Instances are dated occurrences of those slots for a studio-local calendar day. Bookings target Class Instances, and a cancelled Class Instance suppresses automatic rematerialisation of that Class Template for that day unless an Active Class Instance also exists. We keep this contract because it lets the timetable remain compact while preserving dated exceptions such as cancellations and occurrence-level booking state without pre-generating every future class occurrence.

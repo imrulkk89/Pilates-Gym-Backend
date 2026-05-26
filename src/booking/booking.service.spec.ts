@@ -1,4 +1,9 @@
-import { BadRequestException, HttpException, HttpStatus, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  HttpStatus,
+  ForbiddenException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CreditType, Prisma, PrismaClient } from '@prisma/client';
 import { DeepMockProxy } from 'jest-mock-extended';
@@ -9,6 +14,7 @@ import {
   buildBooking,
   buildBookingSettings,
   buildClassInstance,
+  buildClassTemplate,
   buildCreateBookingDto,
   buildCreditTransaction,
   buildFullBooking,
@@ -162,6 +168,293 @@ describe('BookingService', () => {
           reason: 'booking',
         }),
       );
+    });
+
+    describe('class instance materialisation', () => {
+      const buildTemplateSlotScenario = (
+        overrides: { createdInstanceId?: string } = {},
+      ) => {
+        const timezone = 'Australia/Melbourne';
+        const slotDate = new Date('2030-01-10T23:00:00.000Z');
+        const dto = buildCreateBookingDto({
+          class_id: 'class-template-1',
+          date: slotDate,
+          instance: false,
+        });
+        const classTemplate = {
+          ...buildClassTemplate({
+            id: dto.class_id,
+            class_type_id: 'class-type-1',
+            start_time: '10:00',
+            end_time: '10:45',
+          }),
+          schedule: {
+            studio: buildStudio({
+              id: dto.studio_id,
+              timezone,
+            }),
+          },
+        };
+        const bookingSettings = buildBookingSettings({
+          studio_id: dto.studio_id,
+          class_size: 12,
+        });
+        const createdInstance = buildClassInstance({
+          id: overrides.createdInstanceId ?? 'class-instance-created',
+          class_template_id: dto.class_id,
+          class_type_id: classTemplate.class_type_id,
+          start_date: slotDate,
+          end_date: new Date('2030-01-10T23:45:00.000Z'),
+          is_deleted: false,
+        });
+        const user = buildUserWithSubscription({
+          id: 'user-1',
+          subscription: buildSubscription() as any,
+        });
+        const createdBooking: any = {
+          ...buildFullBooking({
+            id: 'booking-1',
+            class_id: createdInstance.id,
+            studio_id: dto.studio_id,
+            user_id: 'user-1',
+            date: dto.date,
+            credit_history_id: 'credit-history-1',
+            is_waitlist: false,
+          }),
+          user,
+        };
+
+        return {
+          bookingSettings,
+          classTemplate,
+          createdBooking,
+          createdInstance,
+          dto,
+          slotDate,
+          user,
+        };
+      };
+
+      const buildMaterialisationTx = ({
+        bookingSettings,
+        classTemplate,
+        createdInstance,
+        events,
+        existingInstances = [],
+      }: {
+        bookingSettings?: ReturnType<typeof buildBookingSettings>;
+        classTemplate: ReturnType<typeof buildClassTemplate> & {
+          schedule: { studio: ReturnType<typeof buildStudio> };
+        };
+        createdInstance?: ReturnType<typeof buildClassInstance>;
+        events?: string[];
+        existingInstances?: ReturnType<typeof buildClassInstance>[];
+      }) => ({
+        $executeRaw: jest.fn().mockResolvedValue(1),
+        classTemplate: {
+          findUnique: jest.fn().mockResolvedValue(classTemplate),
+        },
+        classInstance: {
+          findMany: jest.fn().mockResolvedValue(existingInstances),
+          create: jest.fn().mockImplementation(async () => {
+            events?.push('classInstance.create');
+            return createdInstance;
+          }),
+        },
+        booking: {
+          create: jest.fn(),
+        },
+        bookingSettings: {
+          findUnique: jest.fn().mockResolvedValue(bookingSettings),
+        },
+      });
+
+      const mockTemplateSlotTransaction = (
+        tx: ReturnType<typeof buildMaterialisationTx>,
+        events?: string[],
+      ) => {
+        prismaService.$transaction.mockImplementation(async (callback) => {
+          events?.push('transaction:start');
+          const result = await callback(tx as any);
+          events?.push('transaction:end');
+          return result;
+        });
+      };
+
+      const mockSuccessfulBookingFlow = ({
+        createdBooking,
+        events,
+        user,
+      }: {
+        createdBooking: any;
+        events?: string[];
+        user: ReturnType<typeof buildUserWithSubscription>;
+      }) => {
+        bookingHelperService.isClassAfterSubscriptionEndDate.mockResolvedValue(
+          false,
+        );
+        prismaService.booking.findFirst.mockResolvedValue(null);
+        prismaService.$queryRaw.mockResolvedValue([]);
+        prismaService.user.findUnique.mockResolvedValue(user as any);
+        bookingHelperService.canUserBookClass.mockResolvedValue(true);
+        bookingHelperService.isCreditAvailable.mockResolvedValue(true);
+        creditHistoryService.create.mockResolvedValue(
+          buildCreditTransaction({ id: 'credit-history-1' }),
+        );
+        (prismaService.booking.create as jest.Mock).mockImplementation(
+          async () => {
+            events?.push('booking.create');
+            return createdBooking;
+          },
+        );
+        activityService.create.mockResolvedValue({ id: 'activity-1' } as any);
+        analyticsService.track.mockResolvedValue(undefined);
+        schedulerService.createOrUpdateSchedule.mockResolvedValue({
+          id: 'job-1',
+        } as any);
+        socketlabsService.sendBookingSuccessEmail.mockResolvedValue(undefined);
+      };
+
+      it('materialises a class instance under a transaction-scoped lock when no instance exists for the template slot', async () => {
+        const {
+          bookingSettings,
+          classTemplate,
+          createdBooking,
+          createdInstance,
+          dto,
+          slotDate,
+          user,
+        } = buildTemplateSlotScenario();
+        const tx = buildMaterialisationTx({
+          bookingSettings,
+          classTemplate,
+          createdInstance,
+        });
+
+        mockTemplateSlotTransaction(tx);
+        mockSuccessfulBookingFlow({ createdBooking, user });
+
+        await expect(service.create('user-1', dto)).resolves.toEqual(
+          createdBooking,
+        );
+
+        expect(prismaService.$transaction).toHaveBeenCalledTimes(1);
+        expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+        expect(tx.$executeRaw.mock.calls[0][0].join('')).toContain(
+          'pg_advisory_xact_lock',
+        );
+        expect(tx.classInstance.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              class_template_id: dto.class_id,
+              start_date: slotDate,
+              class_size: bookingSettings.class_size,
+            }),
+          }),
+        );
+        expect(prismaService.booking.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              class_id: createdInstance.id,
+            }),
+          }),
+        );
+      });
+
+      it('uses an active class instance when a cancelled duplicate exists for the template slot', async () => {
+        const {
+          classTemplate,
+          createdBooking,
+          createdInstance,
+          dto,
+          slotDate,
+          user,
+        } = buildTemplateSlotScenario({
+          createdInstanceId: 'class-instance-active',
+        });
+        const cancelledInstance = buildClassInstance({
+          id: 'class-instance-cancelled',
+          class_template_id: dto.class_id,
+          start_date: slotDate,
+          is_deleted: true,
+        });
+        const tx = buildMaterialisationTx({
+          classTemplate,
+          existingInstances: [cancelledInstance, createdInstance],
+        });
+
+        mockTemplateSlotTransaction(tx);
+        mockSuccessfulBookingFlow({ createdBooking, user });
+
+        await expect(service.create('user-1', dto)).resolves.toEqual(
+          createdBooking,
+        );
+
+        expect(tx.classInstance.create).not.toHaveBeenCalled();
+        expect(prismaService.booking.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              class_id: createdInstance.id,
+            }),
+          }),
+        );
+      });
+
+      it('does not rematerialise a class instance when only cancelled instances exist for the template slot', async () => {
+        const { classTemplate, dto, slotDate } = buildTemplateSlotScenario();
+        const cancelledInstance = buildClassInstance({
+          id: 'class-instance-cancelled',
+          class_template_id: dto.class_id,
+          start_date: slotDate,
+          is_deleted: true,
+        });
+        const tx = buildMaterialisationTx({
+          classTemplate,
+          existingInstances: [cancelledInstance],
+        });
+
+        bookingHelperService.isClassAfterSubscriptionEndDate.mockResolvedValue(
+          false,
+        );
+        mockTemplateSlotTransaction(tx);
+
+        await expect(service.create('user-1', dto)).rejects.toThrow(
+          'This class has been deleted!',
+        );
+        expect(tx.classInstance.create).not.toHaveBeenCalled();
+        expect(prismaService.booking.create).not.toHaveBeenCalled();
+      });
+
+      it('keeps the transaction scope limited to class instance materialisation', async () => {
+        const events: string[] = [];
+        const {
+          bookingSettings,
+          classTemplate,
+          createdBooking,
+          createdInstance,
+          dto,
+          user,
+        } = buildTemplateSlotScenario();
+        const tx = buildMaterialisationTx({
+          bookingSettings,
+          classTemplate,
+          createdInstance,
+          events,
+        });
+
+        mockTemplateSlotTransaction(tx, events);
+        mockSuccessfulBookingFlow({ createdBooking, events, user });
+
+        await service.create('user-1', dto);
+
+        expect(tx.booking.create).not.toHaveBeenCalled();
+        expect(events).toEqual([
+          'transaction:start',
+          'classInstance.create',
+          'transaction:end',
+          'booking.create',
+        ]);
+      });
     });
 
     it('throws when class is after subscription end date', async () => {
