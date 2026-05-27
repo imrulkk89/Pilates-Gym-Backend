@@ -251,7 +251,6 @@ export class WebhookService {
           end_date: endDate,
           credit_start_date: creditStartDate,
           credit_end_date: creditEndDate,
-          activated_date: fromTimestampInSeconds(subscriptionData.activated_at),
           next_billing_date: nextBillingDate,
           all_access: allAccessType,
           coupon: subscriptionData.coupon,
@@ -507,6 +506,9 @@ export class WebhookService {
           next_billing_date: nextBillingDate,
           start_date: startDate,
           end_date: endDate,
+          activated_date: subscriptionData.activated_at
+            ? fromTimestampInSeconds(subscriptionData.activated_at)
+            : startDate,
           credit_start_date: getCreditStartDate(
             startDate,
             subscription.studio.timezone,
@@ -1464,6 +1466,11 @@ export class WebhookService {
             next_billing_date: nextBillingDate,
             start_date: startDate,
             end_date: endDate,
+            ...(!isTrial && {
+              activated_date: subscriptionData.activated_at
+                ? fromTimestampInSeconds(subscriptionData.activated_at)
+                : startDate,
+            }),
             credit_start_date: getCreditStartDate(
               startDate,
               subscription.studio.timezone,

@@ -1,5 +1,9 @@
 import { Coupon, PriceType } from '@prisma/client';
-import { Estimate as ChargebeeEstimate } from 'chargebee-typescript/lib/resources';
+import { fromTimestampInSeconds } from 'src/helpers/date-converters';
+import {
+  Estimate as ChargebeeEstimate,
+  Subscription as ChargebeeSubscription,
+} from 'chargebee-typescript/lib/resources';
 import {
   add,
   addDays,
@@ -529,3 +533,16 @@ export const chargebeeEstimateAmount = (
     roaming_price: toUnits(Math.round(roaming_price)),
   };
 };
+
+export function getActivatedDate(
+  chargebeeSubscription: ChargebeeSubscription,
+  fallback: Date,
+): Date | null {
+  if (chargebeeSubscription.status !== SubscriptionStatus.ACTIVE) {
+    return null;
+  }
+  if (chargebeeSubscription.activated_at) {
+    return fromTimestampInSeconds(chargebeeSubscription.activated_at);
+  }
+  return fallback;
+}
