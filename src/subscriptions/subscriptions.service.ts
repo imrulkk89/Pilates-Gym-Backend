@@ -9,7 +9,10 @@ import {
   SubscriptionItem,
 } from '@prisma/client';
 import * as Sentry from '@sentry/nestjs';
-import { Estimate as ChargebeeEstimate } from 'chargebee-typescript/lib/resources';
+import {
+  Estimate as ChargebeeEstimate,
+  Subscription as ChargebeeSubscription,
+} from 'chargebee-typescript/lib/resources';
 import { plainToInstance } from 'class-transformer';
 import {
   addMinutes,
@@ -84,7 +87,7 @@ export class SubscriptionsService {
 
   async create(
     chargebeeId: string,
-    chargebeeSubscription: any,
+    chargebeeSubscription: ChargebeeSubscription,
     billingPeriod: string,
     startDate: Date,
     endDate: Date,
