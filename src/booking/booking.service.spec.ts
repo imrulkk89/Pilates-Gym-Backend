@@ -350,6 +350,14 @@ describe('BookingService', () => {
         );
 
         expect(prismaService.$transaction).toHaveBeenCalledTimes(1);
+        expect(prismaService.$transaction).toHaveBeenCalledWith(
+          expect.any(Function),
+          {
+            timeout: 10_000,
+            maxWait: 5_000,
+            isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+          },
+        );
         expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
         expect(tx.$executeRaw.mock.calls[0][0].join('')).toContain(
           'pg_advisory_xact_lock',
